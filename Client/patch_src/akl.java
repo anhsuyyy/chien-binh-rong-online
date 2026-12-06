@@ -6,7 +6,12 @@ import com.badlogic.gdx.scenes.scene2d.ui.Button;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Array;
 import com.github.tommyettinger.textra.TextraLabel;
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -50,6 +55,37 @@ public class akl extends aki {
                     }
                 }
                 return sb.toString().trim();
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (conn != null) {
+                try { conn.disconnect(); } catch (Throwable ignored) {}
+            }
+        }
+        return null;
+    }
+
+    private static byte[] fetchQuickBytes(String urlStr, int connectMs, int readMs) {
+        if (urlStr == null || urlStr.trim().isEmpty()) {
+            return null;
+        }
+        HttpURLConnection conn = null;
+        try {
+            URL u = new URL(urlStr.trim());
+            conn = (HttpURLConnection) u.openConnection();
+            conn.setConnectTimeout(connectMs);
+            conn.setReadTimeout(readMs);
+            conn.setUseCaches(false);
+            if (conn.getResponseCode() == 200) {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream(65536);
+                try (InputStream in = conn.getInputStream()) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        bos.write(buf, 0, n);
+                    }
+                }
+                return bos.toByteArray();
             }
         } catch (Throwable ignored) {
         } finally {
@@ -111,26 +147,32 @@ public class akl extends aki {
         xj.a(new Runnable() {
             @Override
             public void run() {
+                byte[] sharedBuf = new byte[131072];
                 try {
                     while (akl.this.f.size > 0) {
                         b next = akl.this.f.removeIndex(0);
-                        akl.this.downloadAndExtractSingle(next);
+                        akl.this.streamDownloadAndExtractSingle(next, sharedBuf);
                     }
                     if (auy.hasCoreResources()) {
-                        byte[] verBytes = aur.a(aei.o, 3, null, null);
-                        if (verBytes != null && verBytes.length > 0) {
-                            aei.a(verBytes, true);
-                        }
+                        final byte[] verBytes = fetchQuickBytes(aei.o, 5000, 15000);
                         Gdx.app.postRunnable(new Runnable() {
                             @Override
                             public void run() {
-                                akl.this.downloading = false;
-                                acx.reloadAfterUnzip();
-                                aef.a().b();
-                                aei.j = aei.i;
-                                aei.l = aei.k;
-                                aem.a().b(xm.a, true);
-                                akl.this.b.c();
+                                try {
+                                    if (verBytes != null && verBytes.length > 0) {
+                                        aei.a(verBytes, true);
+                                    }
+                                    acx.reloadAfterUnzip();
+                                    aef.a().b();
+                                    aei.j = aei.i;
+                                    aei.l = aei.k;
+                                    aem.a().b(xm.a, true);
+                                } catch (Throwable inner) {
+                                    inner.printStackTrace();
+                                } finally {
+                                    akl.this.downloading = false;
+                                    akl.this.b.c();
+                                }
                             }
                         });
                     } else {
@@ -254,7 +296,6 @@ public class akl extends aki {
                 akl.this.f.clear();
                 akl.this.f.addAll(discovered);
                 aei.j = 0L;
-                // Reserve +4096L so DownloadingPanel (akn) never hits j >= i before final unzip completes!
                 aei.i = finalTotal > 0L ? (finalTotal + 4096L) : 0L;
                 aei.k = aei.i;
                 aei.l = 0L;
@@ -280,33 +321,66 @@ public class akl extends aki {
         }
     }
 
-    private void downloadAndExtractSingle(final b item) {
-        final FileHandle tempHandle = auy.f("resources/temp/" + item.a);
-        if (tempHandle.exists()) {
-            tempHandle.delete();
-        }
-        aur.a(aei.n + item.a, 3, tempHandle, new aur.a() {
-            @Override
-            public void a(int n2) {
-                aei.j += (long) n2;
-                aei.l = Math.min(aei.k - 1L, aei.j);
-            }
-        }, null);
-        if (!tempHandle.exists() || tempHandle.length() <= 0L) {
-            throw new RuntimeException("Download failed for " + item.a);
-        }
-        if (item.a.endsWith(".zip")) {
-            auy.extractZipWithProgress(tempHandle, "resources", new auy.UnzipProgressListener() {
-                @Override
-                public void onEntry(int count, String entryName) {
-                    aei.l = Math.min(aei.k - 1L, aei.j);
+    private void streamDownloadAndExtractSingle(final b item, final byte[] sharedBuf) throws Exception {
+        String urlStr = aei.n + item.a;
+        Exception lastErr = null;
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            long startDownloaded = aei.j;
+            HttpURLConnection conn = null;
+            try {
+                URL u = new URL(urlStr);
+                conn = (HttpURLConnection) u.openConnection();
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(60000);
+                conn.setUseCaches(false);
+                if (conn.getResponseCode() != 200) {
+                    throw new IOException("HTTP " + conn.getResponseCode() + " for " + urlStr);
                 }
-            });
-            tempHandle.delete();
-        } else {
-            FileHandle dest = auy.f("resources/" + item.a);
-            tempHandle.moveTo(dest);
+                InputStream countingIn = new FilterInputStream(new BufferedInputStream(conn.getInputStream(), 262144)) {
+                    @Override
+                    public int read() throws IOException {
+                        int v = super.read();
+                        if (v >= 0) {
+                            aei.j += 1L;
+                            aei.l = Math.min(aei.k - 1L, aei.j);
+                        }
+                        return v;
+                    }
+
+                    @Override
+                    public int read(byte[] bArr, int off, int len) throws IOException {
+                        int n = super.read(bArr, off, len);
+                        if (n > 0) {
+                            aei.j += (long) n;
+                            aei.l = Math.min(aei.k - 1L, aei.j);
+                        }
+                        return n;
+                    }
+                };
+                if (item.a.endsWith(".zip")) {
+                    auy.extractZipStreamToDir(countingIn, "resources", sharedBuf, null);
+                } else {
+                    FileHandle dest = auy.localWrite("resources/" + item.a);
+                    try (java.io.OutputStream os = dest.write(false)) {
+                        int n;
+                        while ((n = countingIn.read(sharedBuf)) != -1) {
+                            os.write(sharedBuf, 0, n);
+                        }
+                    }
+                }
+                return;
+            } catch (Exception ex) {
+                lastErr = ex;
+                aei.j = startDownloaded;
+                aei.l = Math.min(aei.k - 1L, aei.j);
+                try { Thread.sleep(600L); } catch (InterruptedException ignored) {}
+            } finally {
+                if (conn != null) {
+                    try { conn.disconnect(); } catch (Throwable ignored) {}
+                }
+            }
         }
+        throw lastErr != null ? lastErr : new RuntimeException("Download failed for " + item.a);
     }
 
     static class b {

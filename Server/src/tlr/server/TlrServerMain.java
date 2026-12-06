@@ -82,8 +82,35 @@ public final class TlrServerMain {
             if (vpsHost != null && !vpsHost.trim().isEmpty()) {
                 return "http://" + vpsHost.trim() + ":" + HTTP_PORT;
             }
+            byte[] remoteBytes = (conn != null && conn.getRemoteAddressTCP() != null && conn.getRemoteAddressTCP().getAddress() != null)
+                ? conn.getRemoteAddressTCP().getAddress().getAddress()
+                : null;
+            String bestLanIp = null;
+            java.util.Enumeration<java.net.NetworkInterface> nics = java.net.NetworkInterface.getNetworkInterfaces();
+            while (nics != null && nics.hasMoreElements()) {
+                java.net.NetworkInterface nic = nics.nextElement();
+                if (!nic.isUp() || nic.isLoopback() || nic.isVirtual()) continue;
+                java.util.Enumeration<java.net.InetAddress> addrs = nic.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    java.net.InetAddress ia = addrs.nextElement();
+                    if (ia instanceof java.net.Inet4Address && !ia.isLoopbackAddress()) {
+                        byte[] lb = ia.getAddress();
+                        String ipStr = ia.getHostAddress();
+                        if (remoteBytes != null && remoteBytes.length == 4
+                            && lb[0] == remoteBytes[0] && lb[1] == remoteBytes[1] && lb[2] == remoteBytes[2]) {
+                            return "http://" + ipStr + ":" + HTTP_PORT;
+                        }
+                        if (bestLanIp == null && ia.isSiteLocalAddress()) {
+                            bestLanIp = ipStr;
+                        }
+                    }
+                }
+            }
+            if (bestLanIp != null) {
+                return "http://" + bestLanIp + ":" + HTTP_PORT;
+            }
         } catch (Throwable ignored) {}
-        return "http://192.168.0.119:" + HTTP_PORT;
+        return "http://127.0.0.1:" + HTTP_PORT;
     }
 
     public static synchronized void reloadServerResourcesAndData(String toastMsg) {

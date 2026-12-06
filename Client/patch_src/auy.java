@@ -317,17 +317,33 @@ public class auy {
         fileHandle.writeBytes(byArray, false);
     }
 
+    private static int readBigEndianIntHeader(byte[] data) {
+        if (data == null || data.length < 4) return -1;
+        return ((data[0] & 0xFF) << 24) | ((data[1] & 0xFF) << 16) | ((data[2] & 0xFF) << 8) | (data[3] & 0xFF);
+    }
+
     public static byte[] g(String string) {
         File agFile = resolveAssetsGameFile(string);
         if (agFile != null) {
             return Gdx.files.absolute(agFile.getAbsolutePath()).readBytes();
         }
+        String norm = normalizeResourcePath(string);
         FileHandle localFh = resolveLocalHandle(string);
+        FileHandle internalFh = Gdx.files.internal(norm);
+        if (norm.startsWith("version-") && internalFh.exists()) {
+            byte[] intBytes = internalFh.readBytes();
+            if (localFh == null || !localFh.exists()) {
+                return intBytes;
+            }
+            byte[] locBytes = localFh.readBytes();
+            if (readBigEndianIntHeader(intBytes) >= readBigEndianIntHeader(locBytes)) {
+                return intBytes;
+            }
+            return locBytes;
+        }
         if (localFh != null && localFh.exists()) {
             return localFh.readBytes();
         }
-        String norm = normalizeResourcePath(string);
-        FileHandle internalFh = Gdx.files.internal(norm);
         if (internalFh.exists()) {
             return internalFh.readBytes();
         }
@@ -356,34 +372,38 @@ public class auy {
         extractZipWithProgress(fileHandle, string, null);
     }
 
-    public static void extractZipWithProgress(FileHandle fileHandle, String string, UnzipProgressListener listener) {
-        FileHandle dirHandle = localWrite(string);
+    public static void extractZipStreamToDir(InputStream rawStream, String targetSubDir, byte[] sharedBuf, UnzipProgressListener listener) throws Exception {
+        FileHandle dirHandle = localWrite(targetSubDir);
         if (!dirHandle.exists()) {
             dirHandle.mkdirs();
         }
         File baseDir = dirHandle.file();
-        byte[] buf = new byte[65536];
+        byte[] buf = (sharedBuf != null && sharedBuf.length >= 16384) ? sharedBuf : new byte[131072];
+        java.util.HashSet<String> ensuredParents = new java.util.HashSet<String>(64);
         int extractedCount = 0;
-        try (InputStream inputStream = fileHandle.read(65536);
-             ZipInputStream zipInputStream = new ZipInputStream(inputStream)) {
+        try (ZipInputStream zipInputStream = new ZipInputStream(rawStream)) {
             ZipEntry zipEntry = zipInputStream.getNextEntry();
             while (zipEntry != null) {
                 String entryName = zipEntry.getName();
                 if (entryName != null && !entryName.contains("..")) {
                     File outFile = new File(baseDir, entryName);
                     if (zipEntry.isDirectory()) {
-                        if (!outFile.exists()) {
+                        String dp = outFile.getAbsolutePath();
+                        if (ensuredParents.add(dp) && !outFile.exists()) {
                             outFile.mkdirs();
                         }
                     } else {
                         File parent = outFile.getParentFile();
-                        if (parent != null && !parent.exists()) {
-                            parent.mkdirs();
+                        if (parent != null) {
+                            String pp = parent.getAbsolutePath();
+                            if (ensuredParents.add(pp) && !parent.exists()) {
+                                parent.mkdirs();
+                            }
                         }
-                        try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(outFile), 65536)) {
+                        try (FileOutputStream fos = new FileOutputStream(outFile)) {
                             int n;
                             while ((n = zipInputStream.read(buf)) != -1) {
-                                bos.write(buf, 0, n);
+                                fos.write(buf, 0, n);
                             }
                         }
                         extractedCount++;
@@ -398,6 +418,12 @@ public class auy {
             if (listener != null) {
                 listener.onEntry(extractedCount, "done");
             }
+        }
+    }
+
+    public static void extractZipWithProgress(FileHandle fileHandle, String string, UnzipProgressListener listener) {
+        try (InputStream inputStream = fileHandle.read(131072)) {
+            extractZipStreamToDir(inputStream, string, new byte[131072], listener);
         } catch (Exception e) {
             e.printStackTrace();
         }
