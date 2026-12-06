@@ -82,8 +82,35 @@ public final class TlrServerMain {
             if (vpsHost != null && !vpsHost.trim().isEmpty()) {
                 return "http://" + vpsHost.trim() + ":" + HTTP_PORT;
             }
+            byte[] remoteBytes = (conn != null && conn.getRemoteAddressTCP() != null && conn.getRemoteAddressTCP().getAddress() != null)
+                ? conn.getRemoteAddressTCP().getAddress().getAddress()
+                : null;
+            String bestLanIp = null;
+            java.util.Enumeration<java.net.NetworkInterface> nics = java.net.NetworkInterface.getNetworkInterfaces();
+            while (nics != null && nics.hasMoreElements()) {
+                java.net.NetworkInterface nic = nics.nextElement();
+                if (!nic.isUp() || nic.isLoopback() || nic.isVirtual()) continue;
+                java.util.Enumeration<java.net.InetAddress> addrs = nic.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    java.net.InetAddress ia = addrs.nextElement();
+                    if (ia instanceof java.net.Inet4Address && !ia.isLoopbackAddress()) {
+                        byte[] lb = ia.getAddress();
+                        String ipStr = ia.getHostAddress();
+                        if (remoteBytes != null && remoteBytes.length == 4
+                            && lb[0] == remoteBytes[0] && lb[1] == remoteBytes[1] && lb[2] == remoteBytes[2]) {
+                            return "http://" + ipStr + ":" + HTTP_PORT;
+                        }
+                        if (bestLanIp == null && ia.isSiteLocalAddress()) {
+                            bestLanIp = ipStr;
+                        }
+                    }
+                }
+            }
+            if (bestLanIp != null) {
+                return "http://" + bestLanIp + ":" + HTTP_PORT;
+            }
         } catch (Throwable ignored) {}
-        return "http://192.168.0.119:" + HTTP_PORT;
+        return "http://127.0.0.1:" + HTTP_PORT;
     }
 
     public static synchronized void reloadServerResourcesAndData(String toastMsg) {
@@ -149,52 +176,7 @@ public final class TlrServerMain {
         HttpServer http = HttpServer.create(new InetSocketAddress("0.0.0.0", HTTP_PORT), 0);
         http.setExecutor(Executors.newFixedThreadPool(6));
         ResourceSyncService.registerHttpRoutes(http);
-
-        http.createContext("/android-res/", ex -> {
-            String name = ex.getRequestURI().getPath().substring("/android-res/".length());
-            Path zipFile = baseDir.resolve("data/android_resources.zip").normalize();
-            long sz = Files.exists(zipFile) ? Files.size(zipFile) : 0L;
-            if ("info.txt".equals(name)) {
-                byte[] outBytes = (sz > 0 ? "ver_1;ver_2;" : "").getBytes(StandardCharsets.UTF_8);
-                ex.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
-                ex.sendResponseHeaders(200, outBytes.length);
-                ex.getResponseBody().write(outBytes);
-                ex.close();
-                return;
-            }
-            if ("ver_1".equals(name)) {
-                byte[] outBytes = (sz > 0 ? ("android_resources.zip," + sz + ";") : "").getBytes(StandardCharsets.UTF_8);
-                ex.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
-                ex.sendResponseHeaders(200, outBytes.length);
-                ex.getResponseBody().write(outBytes);
-                ex.close();
-                return;
-            }
-            if ("ver_2".equals(name)) {
-                byte[] outBytes = new byte[0];
-                ex.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
-                ex.sendResponseHeaders(200, 0);
-                ex.getResponseBody().write(outBytes);
-                ex.close();
-                return;
-            }
-            if ("android_resources.zip".equals(name) && Files.exists(zipFile)) {
-                ex.getResponseHeaders().set("Content-Type", "application/zip");
-                ex.sendResponseHeaders(200, sz);
-                try (java.io.InputStream fis = Files.newInputStream(zipFile);
-                     java.io.OutputStream os = ex.getResponseBody()) {
-                    byte[] buf = new byte[65536];
-                    int read;
-                    while ((read = fis.read(buf)) != -1) {
-                        os.write(buf, 0, read);
-                    }
-                }
-                ex.close();
-                return;
-            }
-            ex.sendResponseHeaders(404, -1);
-            ex.close();
-        });
+        ClientResourcePackService.registerHttpRoutes(http, baseDir);
 
         http.createContext("/resources/", ex -> {
             String rel = ex.getRequestURI().getPath().substring("/resources/".length());
@@ -396,7 +378,7 @@ public final class TlrServerMain {
                             int qty = Math.max(1, it.getInt("qty", 1));
                             DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(tid);
                             if (tpl != null) {
-                                PlayerAccount.ItemInst inst = ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17)
+                                PlayerAccount.ItemInst inst = ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27)
                                     ? PlayerAccount.createStandardEquipItem(tid)
                                     : new PlayerAccount.ItemInst(tid, qty);
                                 com.badlogic.gdx.utils.JsonValue optsArr = it.get("options");
@@ -653,15 +635,14 @@ public final class TlrServerMain {
             String httpRoot = resolveHttpRootForConnection(conn);
             String baseHttp = httpRoot + "/update-version/";
             String androidResBase = httpRoot + "/android-res/";
-            boolean isAndroid = platform != null && platform.toLowerCase(Locale.ROOT).contains("android");
-            if (isAndroid && (vRes == -1 || resVerStr == null || !resVerStr.contains("ver_1"))) {
+            if (resVerStr == null || !resVerStr.contains("ver_1")) {
                 PacketWriter.send(conn, 55, out -> {
                     out.writeByte(0);
                     out.writeUTF(androidResBase + "info.txt");
                     out.writeUTF(androidResBase);
                     out.writeUTF(baseHttp + "version_resources");
                 });
-            } else if (vRes != DataMain.resourceVersion) {
+            } else if (vRes > 0 && vRes != DataMain.resourceVersion) {
                 PacketWriter.send(conn, 55, out -> {
                     out.writeByte(1);
                     out.writeUTF(baseHttp + "version_resources");
@@ -1207,7 +1188,7 @@ public final class TlrServerMain {
                         out.writeInt(0);
                         out.writeByte(viewPl.bodyItems.length);
                         for (int i = 0; i < viewPl.bodyItems.length; i++) {
-                            PlayerAccount.ItemInst it = (FeatureFlags.STRICT_4_EQUIP_SLOTS && i >= 4) ? null : viewPl.bodyItems[i];
+                            PlayerAccount.ItemInst it = (i < FeatureFlags.ACTIVE_EQUIP_SLOTS) ? viewPl.bodyItems[i] : null;
                             PacketWriter.writeItem(out, it);
                         }
                     });

@@ -1,4 +1,3 @@
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.assets.AssetManager;
 import com.badlogic.gdx.assets.loaders.FileHandleResolver;
 import com.badlogic.gdx.files.FileHandle;
@@ -12,11 +11,11 @@ public class aef {
         return new FileHandleResolver() {
             @Override
             public FileHandle resolve(String fileName) {
-                FileHandle local = Gdx.files.local(fileName);
-                if (local.exists()) {
-                    return local;
+                FileHandle resolved = auy.f(fileName);
+                if (resolved != null && resolved.exists()) {
+                    return resolved;
                 }
-                return Gdx.files.internal(fileName);
+                return com.badlogic.gdx.Gdx.files.internal(fileName);
             }
         };
     }
@@ -36,12 +35,22 @@ public class aef {
     private void d() {
         boolean loadedAny = false;
         for (xm xm2 : xm.values()) {
-            if (this.a(this.a, xm2.ci, xm2.cj)) {
-                loadedAny = true;
+            try {
+                if (this.a(this.a, xm2.ci, xm2.cj)) {
+                    loadedAny = true;
+                }
+            } catch (Throwable t) {
+                System.err.println("[aef] Skip sound load warning (" + xm2 + "): " + t);
             }
         }
         if (loadedAny) {
-            this.a.finishLoading();
+            try {
+                if (this.a.contains(xm.a.ci, xm.a.cj)) {
+                    this.a.finishLoadingAsset(xm.a.ci);
+                }
+            } catch (Throwable t) {
+                System.err.println("[aef] finishLoadingAsset warning: " + t);
+            }
         }
         this.c = loadedAny && auy.hasCoreResources();
     }
@@ -56,7 +65,8 @@ public class aef {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private boolean a(AssetManager assetManager, String string, Class clazz) {
         String resolvedPath = auy.e(string);
-        if (!auy.c(resolvedPath)) {
+        FileHandle fh = auy.f(resolvedPath);
+        if (fh == null || !fh.exists()) {
             return false;
         }
         if (!assetManager.isLoaded(resolvedPath, clazz)) {
@@ -66,6 +76,8 @@ public class aef {
     }
 
     public void c() {
-        this.a.update();
+        try {
+            this.a.update(10);
+        } catch (Throwable ignored) {}
     }
 }

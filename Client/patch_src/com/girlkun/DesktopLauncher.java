@@ -8,7 +8,7 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 public class DesktopLauncher {
     public static void main(String[] args) {
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
-        config.setTitle("Chiến Binh Rồng Online - 1.0.2");
+        config.setTitle("Chiến Binh Rồng Online - v0");
         config.setWindowedMode(1280, 720);
         config.setResizable(false);
         config.useVsync(true);

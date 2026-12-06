@@ -160,7 +160,7 @@ public final class AdminChatCommandManager {
                         int q = parts.length >= 3 ? Integer.parseInt(parts[2]) : 1;
                         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(id);
                         if (tpl != null) {
-                            PlayerAccount.ItemInst inst = (tpl.type >= 1 && tpl.type <= 6 || tpl.type == 17)
+                            PlayerAccount.ItemInst inst = (tpl.type >= 1 && tpl.type <= 6 || tpl.type == 17 || tpl.type == 27)
                                 ? PlayerAccount.createStandardEquipItem(id)
                                 : new PlayerAccount.ItemInst(id, q);
                             p.addItemToBag(inst);

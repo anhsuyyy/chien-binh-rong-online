@@ -214,6 +214,10 @@ public final class ResourceSyncService {
         return activeDeltaEntries.size();
     }
 
+    public static Map<String, Path> getVirtualToDiskMap() {
+        return virtualToDiskMap;
+    }
+
     private static void snapshotVersionSigs() {
         if (versionsDir == null || !Files.isDirectory(versionsDir)) return;
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(versionsDir, "version_*")) {

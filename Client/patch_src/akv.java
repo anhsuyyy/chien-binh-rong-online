@@ -41,7 +41,7 @@ public class akv extends aki {
                     break;
                 case 2:
                     this.e = 0.25f;
-                    if (!auy.isDesktop() && !auy.hasCoreResources()) {
+                    if (!auy.hasCoreResources()) {
                         xk.syncResourceUrls();
                         this.b.d();
                     } else {

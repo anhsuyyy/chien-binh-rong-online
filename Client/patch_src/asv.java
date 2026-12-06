@@ -82,17 +82,17 @@ public class asv extends aly {
                             // Linh Hồn Rồng là cố định vĩnh viễn -> chỉ mở xem thông tin
                             atq.a().a((Actor) a.this.d[slotIdx], soul, amc.ATQ_MODE_C, atq.m);
                         } else if (a.this.d[slotIdx].b()) {
-                            atx.a().a("Ô Linh Hồn thứ " + (slotIdx + 1) + " mở khóa khi trang bị đạt " + (slotIdx + 1) + " sao (Linh Hồn Hóa tại Baba)!", null);
+                            atx.a().a("Ô Linh Hồn thứ " + (slotIdx + 1) + " mở khóa khi trang bị đạt " + (slotIdx + 1) + " sao (Linh Hồn Hóa tại Quốc Vương Namek)!", null);
                         } else {
-                            atx.a().a("Ô Linh Hồn thứ " + (slotIdx + 1) + " đã mở! Hãy bấm vào viên Linh Hồn Rồng (#103..#109) bên phải để khảm cố định.", null);
+                            atx.a().a("Ô Linh Hồn thứ " + (slotIdx + 1) + " đã mở! Hãy bấm vào viên Linh Hồn Rồng (#103..#109) bên phải để ép (được ép trùng dòng).", null);
                         }
                     }
                 });
             }
 
             this.guideLabel = new TextraLabel(
-                "[#FFF600]1 sao = 1 lỗ Linh Hồn[#FFFFFF] (Tối đa 5 lỗ) · Tỉ lệ [#85FF4D]100%[#FFFFFF] · Khảm cố định vĩnh viễn",
-                aeh.a(aeh.g, 20));
+                "[#FFF600]1 sao = 1 lỗ[#FFFFFF] · Tỉ lệ [#85FF4D]100%[#FFFFFF] · [#85FF4D]Được ép trùng loại[#FFFFFF] (Giáp LT chỉ tính Linh Hồn khi đang mặc)",
+                aeh.a(aeh.g, 19));
             this.guideLabel.setAlignment(2);
             this.guideLabel.setSize(620.0f, 28.0f);
             this.guideLabel.setPosition(21.0f, 14.0f);

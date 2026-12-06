@@ -41,7 +41,7 @@ public final class PacketWriter {
         out.writeInt(item.templateId);
         out.writeInt(Math.max(1, item.quantity));
         out.writeLong(item.expireMs);
-        out.writeBoolean(item.locked);
+        out.writeBoolean(false); // Game không có cơ chế Khóa đồ — luôn gửi unlocked (false)
         out.writeByte(item.options.size());
         for (PlayerAccount.ItemOpt op : item.options) {
             out.writeInt(op.id);
@@ -198,7 +198,7 @@ public final class PacketWriter {
         send(conn, 49, out -> {
             out.writeInt(p.bodyItems.length);
             for (int i = 0; i < p.bodyItems.length; i++) {
-                PlayerAccount.ItemInst it = (FeatureFlags.STRICT_4_EQUIP_SLOTS && i >= 4) ? null : p.bodyItems[i];
+                PlayerAccount.ItemInst it = (i < FeatureFlags.ACTIVE_EQUIP_SLOTS) ? p.bodyItems[i] : null;
                 writeItem(out, it);
             }
         });

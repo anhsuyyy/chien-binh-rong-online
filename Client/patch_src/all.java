@@ -5,8 +5,9 @@ import com.github.tommyettinger.textra.TextraLabel;
 
 /**
  * SlotItem (all in tlr103):
- *  - Maps 1..5 stars (c() = 1..5) directly to the full 5-tier frame & aura progression (b[0..4] & c[1,3,5,7,9])
- *    and upgrades (+1..+7) to crisp [+N] badge at top-right + subtle tier frame!
+ *  - Tách biệt hoàn toàn với Sao Linh Hồn Hóa: CHỈ cấp cường hóa trang bị (+1..+10) mới đổi màu viền & hào quang!
+ *  - Đúng chuẩn gốc Tinh Linh Rồng: cứ 2 cấp đổi 1 màu khung b[(upLv - 1) / 2] và 10 bậc hào quang c[upLv - 1].
+ *  - Không vẽ số +N ở góc trên ô đồ (đã phân biệt bằng màu khung & popup thông tin khi bấm xem).
  */
 public class all extends akz {
     private static final int[] b = new int[]{11339, 11340, 11341, 11342, 11343};
@@ -22,8 +23,6 @@ public class all extends akz {
         {11263, 11264, 11265, 11266},
         {11267, 11268, 11269, 11270}
     };
-    private static final Color UPGRADE_BADGE_GOLD = new Color(1.0f, 0.95f, 0.25f, 1.0f);
-    private static final Color UPGRADE_BADGE_MAX  = new Color(1.0f, 0.55f, 1.0f, 1.0f);
 
     private int d;
     private long e;
@@ -100,32 +99,20 @@ public class all extends akz {
         this.s.setColor(color);
     }
 
-    /** Maps 1..5 stars (or +1..+7 upgrade if 0 stars) to visual tier index! */
+    /** Chỉ lấy từ cấp cường hóa (+1..+10): cứ 2 cấp lên 1 màu khung mới (0..4). */
     private int resolveVisualTier() {
         if (this.k == null || this.k.b()) return -1;
-        int stars = this.k.c(); // 0..5
-        if (stars > 0) {
-            return Math.max(0, Math.min(4, stars - 1)); // 1..5 stars -> tier 0..4 (Gold -> Green -> Cyan -> Red -> Purple)
-        }
         int upLv = this.k.upgradeLevel();
-        if (upLv >= 7) return 3;
-        if (upLv >= 5) return 2;
-        if (upLv >= 3) return 0;
-        return -1;
+        if (upLv <= 0) return -1;
+        return Math.max(0, Math.min(b.length - 1, (upLv - 1) / 2));
     }
 
+    /** Chỉ lấy từ cấp cường hóa (+1..+10): 10 bậc hào quang (0..9). */
     private int resolveAuraRow() {
         if (this.k == null || this.k.b()) return -1;
-        int stars = this.k.c(); // 0..5
-        if (stars > 0) {
-            // 1->1, 2->3, 3->5, 4->7, 5->9 across the 10 aura rows
-            return Math.max(0, Math.min(9, stars * 2 - 1));
-        }
         int upLv = this.k.upgradeLevel();
-        if (upLv >= 7) return 6;
-        if (upLv >= 5) return 4;
-        if (upLv >= 3) return 0;
-        return -1;
+        if (upLv <= 0) return -1;
+        return Math.max(0, Math.min(c.length - 1, upLv - 1));
     }
 
     private void c() {
@@ -172,15 +159,6 @@ public class all extends akz {
                 int frameIdx = Math.max(0, Math.min(c[auraRow].length - 1, this.d));
                 acx2 = acx.a(c[auraRow][frameIdx]);
                 this.a.b(acx2, this.getX() + this.getWidth() / 2.0f, this.getY() + this.getHeight() / 2.0f, this.getWidth() * 1.55f, this.getHeight() * 1.55f, 0.0f, acv.e);
-            }
-            if (this.k.h) {
-                this.a.b(acx.a(11561), this.getX() + 14.0f, this.getY() + this.getHeight() - 17.0f, 18.0f, 24.0f, 0.0f, acv.e);
-            }
-            // Draw crisp "+1".."+7" badge at top-right of upgraded equipment slots!
-            int upLv = this.k.upgradeLevel();
-            if (upLv > 0) {
-                Color badgeCol = (upLv >= 7) ? UPGRADE_BADGE_MAX : UPGRADE_BADGE_GOLD;
-                this.a.a(this.l, "+" + upLv, this.getX() + this.getWidth() - 7.0f, this.getY() + this.getHeight() - 16.0f, acv.i, 20.0f, badgeCol);
             }
         }
         if (this.p && this.k != null && !this.k.b() && this.k.c != null && this.k.e > 1) {

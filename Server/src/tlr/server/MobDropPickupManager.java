@@ -15,6 +15,14 @@ import static tlr.server.CombatDamageEngine.*;
 public final class MobDropPickupManager {
     private MobDropPickupManager() {}
 
+    /** Tỷ lệ cấp Đá Ngũ Sắc khi rớt từ quái: Cấp 1 (70%) · Cấp 2 (17%) · Cấp 3 (10%) · Cấp 4 (3%). */
+    public static int rollDroppedStoneLevel(int roll0To99) {
+        if (roll0To99 < 70) return 1;
+        if (roll0To99 < 87) return 2;
+        if (roll0To99 < 97) return 3;
+        return 4;
+    }
+
     static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) {
         // Bonus kill EXP for Tinh Anh / Thủ Lĩnh / World Boss
         if (m.isWorldBoss) {
@@ -55,20 +63,40 @@ public final class MobDropPickupManager {
             }
         }
 
-        // 3. Senzu / Upgrade Stone drops
+        // 3. Senzu & Nguyên liệu Đập Đồ chuẩn (#101: 30%, #102: 15%, Đá Ngũ Sắc: 10% — Tinh Anh x2, Thủ Lĩnh x3; Boss 25% Linh Hồn Rồng)
         if (ThreadLocalRandom.current().nextInt(100) < Math.min(90, (int) (22 * dMult))) {
             int beanId = m.level >= 60 ? 196 : m.level >= 30 ? 195 : 193;
             spawnDrop(z, spawned, beanId, 1, 0L, dropX + 28f, dropY, killer.playerId, now);
         }
         if (FeatureFlags.ENABLE_FORGE) {
-            int stoneChance = (int) Math.round((m.isWorldBoss ? 100 : m.variantId == 2 ? 65 : m.variantId == 1 ? 35 : 8) * dMult);
-            if (ThreadLocalRandom.current().nextInt(100) < Math.min(100, stoneChance)) {
-                int stoneId = (m.variantId >= 1 || m.isWorldBoss) ? 102 : 101; // Đá cực quang xanh or Mảnh đá
-                spawnDrop(z, spawned, stoneId, 1, 0L, dropX + 52f, dropY, killer.playerId, now);
+            if (m.isWorldBoss) {
+                spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_STONE, 2, 0L, dropX + 52f, dropY, killer.playerId, now);
+                int soulChance = Math.min(100, (int) Math.round(25 * dMult));
+                if (ThreadLocalRandom.current().nextInt(100) < soulChance) {
+                    int soulId = ForgeConfig.ALL_DRAGON_SOULS[ThreadLocalRandom.current().nextInt(ForgeConfig.ALL_DRAGON_SOULS.length)];
+                    spawnDrop(z, spawned, soulId, 1, 0L, dropX - 28f, dropY, killer.playerId, now);
+                }
+            } else {
+                int rankMult = (m.variantId == 2) ? 3 : (m.variantId == 1 ? 2 : 1);
+                int shardChance  = Math.min(100, (int) Math.round(30 * rankMult * dMult));
+                int auroraChance = Math.min(100, (int) Math.round(15 * rankMult * dMult));
+                int colorChance  = Math.min(100, (int) Math.round(10 * rankMult * dMult));
+                if (ThreadLocalRandom.current().nextInt(100) < shardChance) {
+                    spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_SHARD, 1, 0L, dropX + 46f, dropY, killer.playerId, now);
+                }
+                if (ThreadLocalRandom.current().nextInt(100) < auroraChance) {
+                    spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_STONE, 1, 0L, dropX + 68f, dropY, killer.playerId, now);
+                }
+                if (ThreadLocalRandom.current().nextInt(100) < colorChance) {
+                    int color = ThreadLocalRandom.current().nextInt(5);
+                    int stoneLv = rollDroppedStoneLevel(ThreadLocalRandom.current().nextInt(100));
+                    int stoneId = ForgeConfig.getStoneTemplateId(color, stoneLv);
+                    spawnDrop(z, spawned, stoneId, 1, 0L, dropX - 50f, dropY, killer.playerId, now);
+                }
             }
         }
 
-        // 4. Equipment / Crystal / Gem / Boss Signature drops
+        // 4. Equipment / Gem / Boss Signature drops
         if (m.isWorldBoss) {
             // Gem pile (#174) + Lucky Coin (#245) + 2 signature boss items
             spawnDrop(z, spawned, 174, Math.max(10, m.level / 2), 0L, dropX - 52f, dropY, killer.playerId, now);
@@ -86,13 +114,6 @@ public final class MobDropPickupManager {
                 }
             }
         } else if (m.variantId >= 1) {
-            if (FeatureFlags.ENABLE_FORGE) {
-                int crystalPool[] = new int[]{117, 124, 131, 138, 145};
-                if (ThreadLocalRandom.current().nextInt(100) < Math.min(100, (int) ((m.variantId == 2 ? 75 : 40) * dMult))) {
-                    int cid = crystalPool[ThreadLocalRandom.current().nextInt(crystalPool.length)];
-                    spawnDrop(z, spawned, cid, 1, 0L, dropX - 50f, dropY, killer.playerId, now);
-                }
-            }
             if (m.variantId == 2 && ThreadLocalRandom.current().nextInt(100) < Math.min(100, (int) (55 * dMult))) {
                 spawnDrop(z, spawned, 174, 5, 0L, dropX + 76f, dropY, killer.playerId, now);
             }
@@ -204,7 +225,7 @@ public final class MobDropPickupManager {
             PacketWriter.sendToast(p.conn, "+" + d.quantity + " Ngọc!");
         } else {
             DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(d.templateId);
-            PlayerAccount.ItemInst inst = (tpl != null && (tpl.type >= 1 && tpl.type <= 6 || tpl.type == 17))
+            PlayerAccount.ItemInst inst = (tpl != null && (tpl.type >= 1 && tpl.type <= 6 || tpl.type == 17 || tpl.type == 27))
                 ? PlayerAccount.createStandardEquipItem(d.templateId)
                 : new PlayerAccount.ItemInst(d.templateId, d.quantity);
             int slot = p.addItemToBag(inst);

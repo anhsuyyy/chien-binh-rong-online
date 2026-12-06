@@ -66,6 +66,14 @@ public class aku extends aki {
             }
         }
 
+        private void navigateAfterServerSelect() {
+            if (!auy.hasCoreResources()) {
+                this.b.d();
+            } else {
+                this.b.c();
+            }
+        }
+
         private void handleServerButtonClick(adx srv) {
             if (srv != null && aek.SERVER_NAME_TEST.equals(srv.a)) {
                 aek.selectTestServer();
@@ -81,7 +89,7 @@ public class aku extends aki {
             }
             xk.syncResourceUrls();
             triggerImmediateReconnect();
-            this.b.c();
+            navigateAfterServerSelect();
         }
 
         private void applyPromaxInputAndConnect() {
@@ -92,7 +100,7 @@ public class aku extends aki {
             aek.selectPromaxServer(target);
             xk.syncResourceUrls();
             triggerImmediateReconnect();
-            this.b.c();
+            navigateAfterServerSelect();
         }
 
         private void a() {
@@ -159,7 +167,7 @@ public class aku extends aki {
                     aek.selectPromaxServer(latest);
                     xk.syncResourceUrls();
                     triggerImmediateReconnect();
-                    a.this.b.c();
+                    a.this.navigateAfterServerSelect();
                 }
             });
             pasteBtn.addListener(new ClickListener() {
@@ -212,7 +220,9 @@ public class aku extends aki {
             }
             this.f.clear();
 
-            String testHost = auy.isDesktop() ? "127.0.0.1" : "192.168.0.119";
+            String testEp = aek.getTestEndpoint();
+            int colon = testEp.lastIndexOf(':');
+            String testHost = colon > 0 ? testEp.substring(0, colon) : testEp;
             adx srvTest = new adx(aek.SERVER_NAME_TEST, testHost, 7550);
             adx srvPromax = new adx(aek.SERVER_NAME_PROMAX, aek.getPromaxEndpoint(), 443);
 

@@ -84,12 +84,17 @@ public class asx extends aly {
                             atq.a removeStoneAct = new atq.a(amc.ATQ_BTN_ORANGE, "Tháo đá"){
                                 @Override
                                 public void a(agh chosen) {
-                                    adz.a().bs(slotIdx);
+                                    ato.a().a("Xác nhận dùng 1 Bùa gỡ đá khảm (#448) để tháo viên đá này về hành trang?", null, new ato.c(){
+                                        @Override
+                                        public void a(Object o) {
+                                            adz.a().bs(slotIdx);
+                                        }
+                                    });
                                 }
                             };
                             atq.a().a(removeStoneAct, (Actor) a.this.d[slotIdx], stone, amc.ATQ_MODE_C, removeStoneAct);
                         } else if (a.this.c.a() == null || a.this.c.a().b()) {
-                            atx.a().a("Hãy chọn 1 món trang bị (Áo, Quần, Găng, Giày, Giáp LT) bên phải đặt vào giữa trước!", null);
+                            atx.a().a("Hãy chọn 1 trong 4 món chính (Áo, Quần, Găng, Giày) bên phải đặt vào giữa trước!", null);
                         } else {
                             atx.a().a("Ô Đá " + (slotIdx + 1) + " mở sẵn miễn phí! Hãy bấm vào viên Đá khảm bên phải để khảm (tối đa 1 viên mỗi màu).", null);
                         }

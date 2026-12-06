@@ -13,7 +13,7 @@ import com.esotericsoftware.minlog.Log;
 public class xk extends Game {
     private static final Color p = new Color(0.6666667f, 0.8156863f, 1.0f, 1.0f);
     public static xk a;
-    public static final String b = "Tinh linh r\u1ed3ng 2d";
+    public static final String b = "Chi\u1ebfn Binh R\u1ed3ng Online";
     public static final int c = 1280;
     public static final int d = 720;
     public static final boolean e = false;
@@ -38,11 +38,14 @@ public class xk extends Game {
         aei.o = base + "/update-version/version_resources";
         aei.p = base + "/resources/";
         aei.q.clear();
-        aei.q.add(new adx(aek.SERVER_NAME_TEST, auy.isDesktop() ? "127.0.0.1" : "192.168.0.119", 7550));
+        String testEp = aek.getTestEndpoint();
+        int colon = testEp.lastIndexOf(':');
+        String testHost = colon > 0 ? testEp.substring(0, colon) : testEp;
+        aei.q.add(new adx(aek.SERVER_NAME_TEST, testHost, 7550));
         aei.q.add(new adx(aek.SERVER_NAME_PROMAX, aek.getPromaxEndpoint(), 443));
         if (!auy.hasCoreResources()) {
             try {
-                FileHandle rv = Gdx.files.local("resources-version");
+                FileHandle rv = auy.localWrite("resources-version");
                 if (rv.exists()) {
                     rv.delete();
                 }
@@ -172,7 +175,7 @@ public class xk extends Game {
 
     static {
         f = 100.0f;
-        g = "1.0.2";
+        g = "v0";
         l = false;
     }
 }

@@ -198,7 +198,31 @@ public class aek {
     }
 
     public static String getTestEndpoint() {
-        return auy.isDesktop() ? "127.0.0.1:7550" : "192.168.0.119:7550";
+        if (auy.isDesktop()) {
+            return "127.0.0.1:7550";
+        }
+        String savedTestHost = ai != null ? ai.getString("test_lan_host", "") : "";
+        if (savedTestHost != null && !savedTestHost.trim().isEmpty()) {
+            return savedTestHost.trim() + ":7550";
+        }
+        return "192.168.1.24:7550";
+    }
+
+    public static void selectDirectLocalHost(String host) {
+        if (host == null || host.trim().isEmpty()) return;
+        String cleanHost = host.trim();
+        if (ai != null && !auy.isDesktop()) {
+            ai.putString("test_lan_host", cleanHost);
+        }
+        ClientWsTunnel.closeActiveBridgeSockets();
+        if (ai != null) {
+            ai.putString("server_mode", "TEST");
+            ai.putString("name", SERVER_NAME_TEST);
+            ai.putString("raw_endpoint", cleanHost + ":7550");
+            ai.putString("ip", cleanHost);
+            ai.putInteger("port", 7550);
+            ai.flush();
+        }
     }
 
     public static String getPromaxEndpoint() {
@@ -227,11 +251,11 @@ public class aek {
 
     public static boolean isPromaxSelected() {
         if (ai == null) {
-            return !auy.isDesktop();
+            return !auy.hasLocalAssetsGame();
         }
         String mode = ai.getString("server_mode", "");
         if (mode == null || mode.trim().isEmpty()) {
-            mode = auy.isDesktop() ? "TEST" : "PROMAX";
+            mode = auy.hasLocalAssetsGame() ? "TEST" : "PROMAX";
             ai.putString("server_mode", mode);
             ai.putString("name", "PROMAX".equals(mode) ? SERVER_NAME_PROMAX : SERVER_NAME_TEST);
             ai.flush();

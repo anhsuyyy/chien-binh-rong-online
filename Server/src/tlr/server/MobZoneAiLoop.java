@@ -462,6 +462,9 @@ public final class MobZoneAiLoop {
                         p.energyRecovTicks = (byte) Math.min(120, curTick + 1);
                     }
                 }
+                if (FeatureFlags.ENABLE_FORGE) {
+                    TrainingArmorManager.tickOnlinePlayer(p, now);
+                }
                 if (p.levelCapUnlockUntilMs > 0L && now >= p.levelCapUnlockUntilMs) {
                     p.levelCapUnlockUntilMs = 0L;
                     p.savedLevelCapUnlockRemMs = 0L;

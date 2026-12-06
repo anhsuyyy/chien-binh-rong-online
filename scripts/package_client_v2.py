@@ -21,6 +21,18 @@ for root, _, files in os.walk(patch_dir):
             rel = os.path.relpath(full, patch_dir).replace("\\", "/")
             patches[rel] = full
 
+ver_dir = os.path.join(ROOT, "Server", "data", "versions")
+initial_tables = {
+    "version-item": os.path.join(ver_dir, "version_item"),
+    "version-map": os.path.join(ver_dir, "version_map"),
+    "version-skill": os.path.join(ver_dir, "version_skill"),
+    "version-character-data": os.path.join(ver_dir, "version_character"),
+    "version-mob-data": os.path.join(ver_dir, "version_mob"),
+}
+for arc_name, src_ver in initial_tables.items():
+    if os.path.isfile(src_ver):
+        patches[arc_name] = src_ver
+
 print(f"Packaging {len(patches)} patched .class files into {out_jar}...")
 with zipfile.ZipFile(src_jar, "r") as zin, zipfile.ZipFile(tmp_jar, "w", zipfile.ZIP_DEFLATED) as zout:
     for item in zin.infolist():
@@ -60,3 +72,13 @@ if not is_port_open(7550):
         print(f"Built {built_target} ({os.path.getsize(built_target)} bytes)")
 else:
     print(f"Built {built_target} ({os.path.getsize(built_target)} bytes) (Server live on :7550; skipped open {proto_jar})")
+
+# Tự động đồng bộ luôn sang bản cài PC (Releases/ChienBinhRong_PC_v0/app/game.jar) để mở ChienBinhRong.exe nhận code mới ngay!
+pc_rel_jar = os.path.join(ROOT, "Releases", "ChienBinhRong_PC_v0", "app", "game.jar")
+if os.path.isdir(os.path.dirname(pc_rel_jar)):
+    try:
+        shutil.copy2(built_target, pc_rel_jar)
+        print(f"Synced PC Release JAR -> {pc_rel_jar}")
+    except PermissionError:
+        print(f"Note: {pc_rel_jar} is currently open in ChienBinhRong.exe (close ChienBinhRong.exe to update)")
+

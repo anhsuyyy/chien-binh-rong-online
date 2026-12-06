@@ -626,8 +626,8 @@ public final class GameWorld {
         ShopManager.openBabaForgeShop(p);
     }
 
-    public static void openGuruSoulShop(PlayerAccount p) {
-        ShopManager.openGuruSoulShop(p);
+    public static void openSatanShop(PlayerAccount p) {
+        ShopManager.openSatanShop(p);
     }
 
     public static void handleShopBuy(PlayerAccount p, int tabIndex, int itemTemplateId, int quantity) {

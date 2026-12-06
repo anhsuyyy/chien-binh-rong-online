@@ -1,40 +1,40 @@
 ---
 name: tlr-forge-items
 description: >-
-  Use this skill when modifying equipment stats, item drops, or the 6 Equipment
-  Forging systems at NPC Thay Boi Baba (#10): Upgrade (+1..+7), Soul Awakening
-  (1..5 stars), 7 Dragon Souls, 5-Color Stone Socketing/Removal, and Stone Merging.
+  Use this skill when modifying equipment stats, item drops, NRO Training Armor
+  (1000 mins at #25 Mr. Satan), or the Equipment Forging systems at NPC Ba Hat Mit
+  (#10) and Quoc Vuong Namek (#8): Compound +10% Upgrade (+1..+10), Soul Awakening
+  (1..5 stars), 7 Dragon Souls, 5-Color Stone Socketing/Removal, and 2/3 Stone Merging.
 ---
 
-# TLR Equipment & Forging System (`Reviewed: 2026-12-06`)
+# TLR Equipment, Forging & NRO Training Armor (`Reviewed: 2026-12-06`)
 
-## Primary Files (Read ONLY the single small file you touch!)
-- **Mob Drops & Ground Pickup (`220` lines)**: [MobDropPickupManager.java](../../../Server/src/tlr/server/MobDropPickupManager.java)
-- **Bag, Storage Box & 4-Slot Equip (`227` lines)**: [BagEquipManager.java](../../../Server/src/tlr/server/BagEquipManager.java)
-- **Consumables, Senzu Beans & Gift Boxes (`234` lines)**: [ItemUseManager.java](../../../Server/src/tlr/server/ItemUseManager.java)
-- **NPC Shops (`197` lines)**: [ShopManager.java](../../../Server/src/tlr/server/ShopManager.java)
-- **Server Forging & Stat Calculation**: [ForgeSystem.java](../../../Server/src/tlr/server/ForgeSystem.java), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java) (`accumulateEquippedItem`, `createStandardEquipItem`)
-- **Client Item & 6 Forge Panels/Tabs (`tlr103` names)**:
-  - Core Item / Slot / Bag: [agh.java](../../../Client/patch_src/agh.java) (`Item`), [all.java](../../../Client/patch_src/all.java) (`SlotItem`), [amc.java](../../../Client/patch_src/amc.java) (`BagTable`)
-  - `cmd=46` Cường hóa (`+1→+7`): [asi.java](../../../Client/patch_src/asi.java) / [asz.java](../../../Client/patch_src/asz.java)
-  - `cmd=103` Linh Hồn Hóa (`1→5 sao`): [asd.java](../../../Client/patch_src/asd.java) / [asu.java](../../../Client/patch_src/asu.java)
-  - `cmd=1` Khảm Linh Hồn Rồng: [ase.java](../../../Client/patch_src/ase.java) / [asv.java](../../../Client/patch_src/asv.java)
-  - `cmd=11` Khảm & Tháo 5 Đá Ngũ Sắc: [asg.java](../../../Client/patch_src/asg.java) / [asx.java](../../../Client/patch_src/asx.java)
-  - `cmd=43` Ghép Đá Khảm (`3→1`): [ary.java](../../../Client/patch_src/ary.java) / [asp.java](../../../Client/patch_src/asp.java)
-  - `cmd=68` Ghép Đá Cực Quang (`10→1`): [arx.java](../../../Client/patch_src/arx.java) / [aso.java](../../../Client/patch_src/aso.java)
+## Primary Single-Responsibility Files (`<= 400` lines each!)
+- **Math, Rates & Stone/Soul Config (`281` lines)**: [ForgeConfig.java](../../../Server/src/tlr/server/ForgeConfig.java)
+- **Upgrade `+1 → +10` (`203` lines)**: [ForgeUpgradeManager.java](../../../Server/src/tlr/server/ForgeUpgradeManager.java) + Client [asi.java](../../../Client/patch_src/asi.java), [asz.java](../../../Client/patch_src/asz.java)
+- **5-Color Stone Socket/Remove & 2/3 Merge (`300` lines)**: [ForgeStoneManager.java](../../../Server/src/tlr/server/ForgeStoneManager.java) + Client [asx.java](../../../Client/patch_src/asx.java), [ary.java](../../../Client/patch_src/ary.java), [asp.java](../../../Client/patch_src/asp.java), [aso.java](../../../Client/patch_src/aso.java)
+- **Soul Awakening `1 → 5 sao` & 7 Dragon Souls (`207` lines)**: [ForgeSoulManager.java](../../../Server/src/tlr/server/ForgeSoulManager.java) + Client [asu.java](../../../Client/patch_src/asu.java), [asv.java](../../../Client/patch_src/asv.java)
+- **NRO Training Armor `1,000 mins` (`220` lines)**: [TrainingArmorManager.java](../../../Server/src/tlr/server/TrainingArmorManager.java) + Client [aog.java](../../../Client/patch_src/aog.java) (`slot 7 "Giáp LT"`)
+- **Facade & Tooltip Rebuilder (`211` lines)**: [ForgeSystem.java](../../../Server/src/tlr/server/ForgeSystem.java)
+- **Mob Drops, Bag Equip & Shops**: [MobDropPickupManager.java](../../../Server/src/tlr/server/MobDropPickupManager.java), [BagEquipManager.java](../../../Server/src/tlr/server/BagEquipManager.java), [ShopManager.java](../../../Server/src/tlr/server/ShopManager.java), [amc.java](../../../Client/patch_src/amc.java)
 
 ## Core Verified Rules
-1. **5 Forgeable Equipment Types Only**: `#1 Áo`, `#2 Quần`, `#3 Găng`, `#4 Giày`, `#27 Giáp luyện tập` (for both Master & Pet; `#5 Ván bay` & `#6 Cải trang` are NOT forged).
-2. **NPC Split (`#10 Bà Hạt Mít` at `#28 Đảo Kame` vs `#8 Quốc Vương Namek` at `#4 Đảo Guru`) & Mechanics**:
-   - **`#10 Bà Hạt Mít` (`#28 Đảo Kame`)**: Handles Upgrade (`+1→+7`), 5-Color Stone Socketing/Removal, Stone Merging (`3→1` & `10→1`), and `Nguyên liệu Đá` shop (NO buff charms/Bùa!).
-   - **`#8 Quốc Vương Namek` (`#4 Đảo Guru`)**: Handles **Level Cap Unlock (`50 → 60 → 70 → 80 MAX`: Free online countdown `5h / 6h / 7h` frozen on logout, or Instant `100 / 150 / 200 Gems`)**, Soul Awakening (`1→5 sao`), 7 Dragon Souls Socketing (`#103..#109`), and `Linh Hồn Rồng` shop.
-   - **Upgrade (`+1 → +7`)**: Stored in `OPT_UPGRADE_LEVEL = 40` (displays `[+1]..[+7]` next to item name in `atq` + badge on `all`). Scales `+8%/lv` (`+56%` at `+7`) directly from `createStandardEquipItem` (never compounds). Uses `#102 Đá cực quang xanh` (`{1,2,3,5,8,12,18}`) + Gold (`100k→25M`, `90%→12%`) + auto `#239 Đá bảo vệ` at `+5..+7`. Never destroys gear.
-   - **Soul Awakening (`1 → 5 sao`)**: Stored in `OPT_STAR_SLOTS = 3`, strictly capped `1..5` (`+1 star = +1 Dragon Soul slot` per success). Single centered item slot (no gem slot), Gold only (`500k→25M`, `80%→5%`).
-   - **7 Dragon Souls (`#103..#109`, `100%`, permanent)**: Unlocks 1:1 with `1..5` stars.
-   - **5-Color Stones (`cmd=11`)**: 5 independent built-in slots (NEVER inject fake `opt 3 = 10` stars!); max 1 stone per color (`Đỏ #145..151/#368`, `Xanh dương #124..130/#366`, `Vàng #131..137/#365`, `Cam #138..144/#371`, `Xanh lá #117..123/#370`); removable via `#448 Bùa gỡ đá khảm`.
-3. **Zero Deprecated Stones Rule**: Never re-introduce `#110..116`, `#163..169`, `#214..215`, `#364`, `#367`, `#369`, `#437`, `#457` into shops, drops, chests, or quests.
+1. **Equipment Scope Split**:
+   - **4 Main Equips (`#1 Áo, #2 Quần, #3 Găng, #4 Giày`)**: Eligible for ALL forging (Upgrade `+1→+10`, 5-Color Stones, Soul Awakening `1→5 sao`, 7 Dragon Souls).
+   - **NRO Training Armor (`type=27`, `bodyPart=7`: `#219` `10%`, `#221` `20%`, `#220` `30%`)**: Sold at `#25 Mr. Satan` (`#28 Đảo Kame`). **CANNOT** Upgrade `+1→+10` or Socket 5-Color Stones; **CAN** Soul Awaken (`1→5 sao`) & Socket duplicate Dragon Souls at `#8 Quốc Vương Namek`.
+   - Accumulates `+1 min/online min` up to **`1,000` mins** (`opt 38` in Bag tooltip, NO HUD icon, frozen offline):
+     - **While WEARING (`bodyItems[7]`)**: `-10%/-20%/-30%` Atk + activates all socketed Dragon Souls (e.g. `-30% + 15% = -15%` Atk).
+     - **While IN BAG (`bodyItems[7] == null`, `mins > 0`)**: `+10%/+20%/+30%` Atk (`-1 min/online min`), **socketed Dragon Souls are INACTIVE**.
+2. **Compound `+10%` Half-Up Upgrade (`+1 → +10`, `cmd=46` at `#10 Bà Hạt Mít`)**:
+   - Formula: `next = (prev * 11L + 5L) / 10L` (`1000 → 1100 → ... → 2593` at `+10`; `1005 → 1106`).
+   - Slot visuals (`all.java`): NO `+N` text on slot icon; ONLY upgrade level (`1..10`) changes slot border (`2` levels per color `b[(upLv-1)/2]`) & `10` aura rows `c[upLv-1]`. Star icons (`atq$d.class` patched in `patch_ady_v2.py`) step `1..5 sao` across `5` colors (`1 sao` Gold → `5 sao` Purple).
+   - Decreasing rates `{90, 80, 70, 55, 42, 32, 24, 16, 10, 5}%`, Gold `{100k..60M}`, `#102` `{1,2,3,5,7,10,14,18,24,30}`.
+   - Checkpoints without `#239 Đá bảo vệ` (toggleable): `curLv < 4` only loses Gold & stones; `curLv 4..6` drops back to `+4` & `-10%` base; `curLv 7..9` drops back to `+7` & `-10%` base.
+   - All forge actions require `ato` (`PopupConfirm`) confirmation; `4–5 sao` Linh Hồn Hóa broadcasts World Notice via `TlrServerMain.broadcastWorldNotice`.
+3. **5-Color Stone Merging (`cmd=43`) & Drops**:
+   - `sub=1`: **2 stones (`50%`)**, fail loses both stones. `sub=4`: **3 stones (`100%`)**. Gold scales by input stone level `{100k, 250k, 500k, 1M, 2.5M, 5M}`.
+   - Field drops: `#101` (`30%`), `#102` (`15%`), `5-Color Stone` (`10%`) — Tinh Anh `×2`, Thủ Lĩnh `×3`; dropped stone levels `70% Lv.1 / 17% Lv.2 / 10% Lv.3 / 3% Lv.4`. Boss drops `25%` random Dragon Soul (`#103..#109`).
+   - `#10 Bà Hạt Mít` shop ONLY sells `#448` & `#239`; `#8 Quốc Vương Namek` has NO soul shop; duplicate Dragon Souls on the same item ARE allowed.
 
-## Build, Verify & New-Feature Rule
-- **New Item / Forge Mechanic Rule (`tlr-new-feature`)**: NEVER dump new item systems (e.g. Dragon Ball wish, Trade, Lucky Wheel, new NPC craft) into `ItemUseManager.java`, `BagEquipManager.java`, or `GameWorld.java`. Create a dedicated `<Feature>Manager.java` (`<= 400` lines) with a 1-line hook + `FeatureFlags.java` flag; when unlocking `ForgeSystem.java`, split sub-modes (`Upgrade`, `SoulAwaken`, `DragonSoul`, `ColorStone`) into `<= 400`-line files if expanded.
-- Note Java name-shadowing trap in Client dialogs: always resolve inner enums `alv$d`, `atq$e`, `atq$b` via `aod.resolveObfEnum(...)`.
-- Always run `python scripts/verify_game.py` (`VERIFY_GAME_ALL_GREEN`) after any edit (and `python scripts/build_client.py` if Client modified).
+## Build & Verify
+- Always run `python scripts/build_client.py` (when touching Client) and `python scripts/verify_game.py` (`VERIFY_GAME_ALL_GREEN`).
