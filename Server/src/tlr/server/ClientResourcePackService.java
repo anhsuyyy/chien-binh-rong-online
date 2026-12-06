@@ -35,6 +35,15 @@ public final class ClientResourcePackService {
 
     public static void registerHttpRoutes(HttpServer http, Path serverBaseDir) {
         cacheDir = serverBaseDir.resolve("data/.res_pack_cache").toAbsolutePath().normalize();
+        Thread warm = new Thread(() -> {
+            try {
+                ensurePackBuilt();
+            } catch (Throwable t) {
+                System.err.println("[ClientResourcePack] Pre-warm warning: " + t);
+            }
+        }, "TLR-ResPackPrewarm");
+        warm.setDaemon(true);
+        warm.start();
         http.createContext("/android-res/", ex -> {
             addCors(ex);
             if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) {

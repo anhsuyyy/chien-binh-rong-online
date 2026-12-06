@@ -608,14 +608,14 @@ public final class TlrServerMain {
             String httpRoot = resolveHttpRootForConnection(conn);
             String baseHttp = httpRoot + "/update-version/";
             String androidResBase = httpRoot + "/android-res/";
-            if (vRes == -1 || resVerStr == null || !resVerStr.contains("ver_1")) {
+            if (resVerStr == null || !resVerStr.contains("ver_1")) {
                 PacketWriter.send(conn, 55, out -> {
                     out.writeByte(0);
                     out.writeUTF(androidResBase + "info.txt");
                     out.writeUTF(androidResBase);
                     out.writeUTF(baseHttp + "version_resources");
                 });
-            } else if (vRes != DataMain.resourceVersion) {
+            } else if (vRes > 0 && vRes != DataMain.resourceVersion) {
                 PacketWriter.send(conn, 55, out -> {
                     out.writeByte(1);
                     out.writeUTF(baseHttp + "version_resources");

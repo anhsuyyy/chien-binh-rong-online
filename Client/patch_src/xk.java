@@ -38,7 +38,10 @@ public class xk extends Game {
         aei.o = base + "/update-version/version_resources";
         aei.p = base + "/resources/";
         aei.q.clear();
-        aei.q.add(new adx(aek.SERVER_NAME_TEST, auy.isDesktop() ? "127.0.0.1" : "192.168.0.119", 7550));
+        String testEp = aek.getTestEndpoint();
+        int colon = testEp.lastIndexOf(':');
+        String testHost = colon > 0 ? testEp.substring(0, colon) : testEp;
+        aei.q.add(new adx(aek.SERVER_NAME_TEST, testHost, 7550));
         aei.q.add(new adx(aek.SERVER_NAME_PROMAX, aek.getPromaxEndpoint(), 443));
         if (!auy.hasCoreResources()) {
             try {
