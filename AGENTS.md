@@ -29,7 +29,13 @@
 | **Đập đồ / Boss / Phó bản / Đệ tử / Nhiệm vụ** *(khi mở cờ)* | Skill tương ứng | `ForgeSystem.java` / `BossAiManager.java` / `DoanhTraiDungeon.java` / `PetManager.java` / `QuestManager.java` | `asi..asz.java`, `aod.java` | `verify_game.py` |
 | **Hình ảnh, Âm thanh, Map nền, Web Studio** | `tlr-assets-pipeline` | `Assets_Game/` *(nguồn duy nhất)*, `Studio/` (`:18888`) | `acx.java`, `auy.java` | `sync_assets.py` + `verify_game.py` |
 
-## 2. Sáu Bất Biến Cứng CẤM Vi Phạm
+## 2. Quy Tắc Bắt Buộc Khi Làm Chức Năng Mới (`1 Chức Năng Mới = 1 File Riêng <= 400 Dòng`)
+Khi thêm **bất kỳ chức năng mới nào** (Giao dịch, Ngọc Rồng, Bang hội, Sự kiện...) hoặc mở lại các hệ thống đang khóa cờ, **BẮT BUỘC** đọc skill `tlr-new-feature` (`.agent/skills/tlr-new-feature/SKILL.md`) và tuân thủ:
+1. **Tự động tách file riêng (`<= 400` dòng/file)**: Tạo class mới độc lập trong `Server/src/tlr/server/<TenChucNang>Manager.java` (và helper riêng trong `Client/patch_src/` nếu có UI/VFX mới). Nếu tính năng lớn hơn `400` dòng, chia tiếp thành từng file con đơn nhiệm.
+2. **CẤM nhồi logic mới vào file cũ**: Tuyệt đối không viết thêm hàng chục/trăm dòng xử lý vào `GameWorld.java`, `TlrServerMain.java`, `PlayerAccount.java`, `NpcDialogueManager.java`, `ItemUseManager.java` hay `BagEquipManager.java` — chỉ được đặt **1–3 dòng hook** kèm công tắc `FeatureFlags.ENABLE_...` gọi sang file mới. (Khi mở lại file cũ đang dài >500 dòng như `ForgeSystem`, `BossAiManager`, `PetManager`, `QuestManager` cũng tách nhỏ dần theo chuẩn `<= 400` dòng).
+3. **Cô lập nhánh & khóa bài test**: Tạo nhánh `feature/<ten>` từ `main` -> gắn cờ `FeatureFlags.java` -> thêm bài test vào `RegressionSmokeVerifier.java` -> chạy `python scripts/verify_game.py` đạt `VERIFY_GAME_ALL_GREEN` -> thêm 1 dòng vào Bảng Định Tuyến mục 1 ở trên trước khi xin duyệt gộp vào `main`.
+
+## 3. Sáu Bất Biến Cứng CẤM Vi Phạm
 1. **Chốt chặn chống lỗi chéo (`Zero-Regression`)**: Sau MỌI chỉnh sửa code/dữ liệu, bắt buộc chạy **`python scripts/verify_game.py`** đạt `VERIFY_GAME_ALL_GREEN`. Làm tính năng mới hoặc tái cấu trúc bắt buộc tạo nhánh riêng từ `main`, không sửa trực tiếp trên `main`.
 2. **Build Client bắt buộc qua `python scripts/build_client.py`** (`--release 8` trên `Client/game.jar.bak_tlr103` + `patch_ady_v2.py` + `package_client_v2.py` + **`-Xverify:all`** đạt 0 lỗi).
 3. **Quản lý Asset chuẩn**: Chỉ sửa/thêm ảnh đang dùng trong **`Assets_Game/`** rồi chạy `python scripts/sync_assets.py` (không tái tạo `Server/resources/` hay `Client/resources/`). **Tuyệt đối không tự ý đưa ảnh/vật phẩm chưa yêu cầu từ `Tham_Khao/` vào game.**

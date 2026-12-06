@@ -30,5 +30,6 @@ description: >-
    - **Lưỡng Long (`fusionType = 1`, `10m`)**: Pet tab / chat `hop the`, VFX `509001..509010` (`zo.java`), icon `#509000`, forms `#190/#192`, persists across death & freezes timer across logout; **10-minute cooldown** (`luongLongCdRemMs`) after unfusing.
    - **Potara (`fusionType = 2`, permanent)**: Bag item `#374` (`400374.png`), VFX `509101..509110` (`zp.java`), icon `#509100`, 5 forms (`#244/#243/#188/#246/#189`). Cannot use while in Lưỡng Long and vice versa.
 
-## Build & Verify
-- Server: `python scripts/build_server.py` | Client: `python scripts/build_client.py`
+## Build, Verify & New-Feature Rule
+- **New Pet / Fusion Mechanic Rule (`tlr-new-feature`)**: Any new Pet evolution, skill, or fusion variant MUST be placed in a dedicated `<PetFeature>Manager.java` (`<= 400` lines) gated by `FeatureFlags.java` — NEVER dump Pet logic back into `GameWorld.java` or `PlayerAccount.java`.
+- Always run `python scripts/verify_game.py` (`VERIFY_GAME_ALL_GREEN`) after any edit (and `python scripts/build_client.py` if Client modified).

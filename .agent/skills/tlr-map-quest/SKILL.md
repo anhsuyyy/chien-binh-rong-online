@@ -27,5 +27,6 @@ description: >-
 3. **Planet Cold Freeze Debuff (`Maps #52..#56`)**:
    - Applies `-50% MaxHP` & `-50% Attack` unless wearing a high-tier/ice-resistant costume checked in `PlayerAccount.hasColdResistCostume()`. Auto-restores `100%` stats on leaving `#52..#56`.
 
-## Build & Verify
-- Server compile: `python scripts/build_server.py`
+## Build, Verify & New-Feature Rule
+- **New Map / NPC / Event Rule (`tlr-new-feature`)**: NEVER bloat `NpcDialogueManager.java` or `MapTransferManager.java` past `~450` lines. Any new NPC feature, dungeon, or quest arc MUST live in its own dedicated `<Feature>Manager.java` (`<= 400` lines) with a 1-line delegation hook and a `FeatureFlags.java` toggle.
+- Always run `python scripts/verify_game.py` (`VERIFY_GAME_ALL_GREEN`) after any edit.

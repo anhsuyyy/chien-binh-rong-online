@@ -26,6 +26,9 @@ description: >-
 ## Render Layer Invariant (`yb.java` / `yj.java` / `ya.java`)
 - Character names & chat bubbles flush via `yb.renderCharacterTopLayerFromWorldPass` immediately after `abh.aa()` — **above** all Character/Boss/NPC bodies, **below** projectiles (`acb`) and explosions/VFX (`zy`, `V2SkillEngine`, `abf`). Never push overlapping names vertically.
 
+## New Client UI / VFX Modular Rule (`tlr-new-feature`)
+- When adding a new UI panel, HUD widget, or VFX engine on the Client, **create a standalone helper class** in `Client/patch_src/<FeatureName>Helper.java` (`<= 400` lines) and place only a **1–3 line call hook** inside the obfuscated class (`ajx.java`, `aod.java`, `ant.java`, etc.). Never inject hundreds of lines directly into obfuscated classes.
+
 ## Standardized Build & Bytecode Verification Commands
 1. **Desktop Client (`--release 8` + `patch_ady_v2` + `package_client_v2` + `-Xverify:all`)**:
    ```powershell

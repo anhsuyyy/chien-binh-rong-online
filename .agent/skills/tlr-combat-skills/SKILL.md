@@ -31,6 +31,6 @@ description: >-
    - **`#16 Khiên NL`**: Takes `-1` damage (not `0`), breaks immediately if incoming hit `> 1.5 × MaxHP`.
    - **`#43 Đẻ trứng (MobMe)`**: Sends auxiliary bolts on **`cmd=92 sub=96`** (NEVER `cmd=18`, which overwrites `abh.u.c` and freezes Namek melee/beams).
 
-## Build & Verify
-- If Server modified: `python scripts/build_server.py`
-- If Client modified: **Activate `tlr-client-ui-build` skill** and run `python scripts/build_client.py` (includes mandatory `-Xverify:all`).
+## Build, Verify & New-Feature Rule
+- **New Skill / Mechanic Rule (`tlr-new-feature`)**: NEVER bloat existing executors past `~450` lines or dump new mechanics into `GameWorld.java` / `PlayerAccount.java`. Any new combat subsystem MUST be created in its own dedicated `*Manager.java` / `*Executor.java` (`<= 400` lines) gated by `FeatureFlags.java`.
+- Always run `python scripts/verify_game.py` (`VERIFY_GAME_ALL_GREEN`) after any edit; if Client modified, run `python scripts/build_client.py` first (`-Xverify:all`).
