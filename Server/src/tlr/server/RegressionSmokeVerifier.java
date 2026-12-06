@@ -147,6 +147,11 @@ public final class RegressionSmokeVerifier {
         check(QuestManager.checkMapGateReason(p, 28) == null && QuestManager.checkMapGateReason(p, 54) == null,
             "Bản main phải mở thông cổng di chuyển giữa các bản đồ");
 
+        // 7. Kiểm tra cầu nối KryoNet NetBridge sẵn sàng cho VPS mới tinh
+        Class<?> bridgeCls = Class.forName("NetBridge");
+        check(bridgeCls.getMethod("createPacket", int.class, byte[].class) != null,
+            "Thiếu NetBridge.createPacket trong Server/classes");
+
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 }
