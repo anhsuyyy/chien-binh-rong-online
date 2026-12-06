@@ -27,7 +27,8 @@
 | **Vòng lặp AI Quái & Hồi phục khu vực** | `tlr-map-quest` | `MobZoneAiLoop.java` (`492` dòng), `GameWorld.java` (`640` dòng) | `aav.java`, `aqt.java` | `verify_game.py` |
 | **Lệnh Chat hỗ trợ/kiểm thử (`/hs, /lv...`)** | — | `AdminChatCommandManager.java` (`197` dòng) | — | `verify_game.py` |
 | **Đập đồ / Boss / Phó bản / Đệ tử / Nhiệm vụ** *(khi mở cờ)* | Skill tương ứng | `ForgeSystem.java` / `BossAiManager.java` / `DoanhTraiDungeon.java` / `PetManager.java` / `QuestManager.java` | `asi..asz.java`, `aod.java` | `verify_game.py` |
-| **Hình ảnh, Âm thanh, Map nền, Web Studio** | `tlr-assets-pipeline` | `Assets_Game/` *(nguồn duy nhất)*, `Studio/` (`:18888`) | `acx.java`, `auy.java` | `sync_assets.py` + `verify_game.py` |
+| **Hình ảnh, Âm thanh, Map nền, Web Studio** | `tlr-assets-pipeline` | `Assets_Game/` *(nguồn duy nhất)*, `ResourceSyncService.java`, `Studio/` (`:18888`) | `acx.java`, `auy.java` | `sync_assets.py` + `verify_game.py` |
+| **Đóng gói Client PC (`.exe`), APK & Gói Tải Lần Đầu** | `tlr-client-ui-build` | `ClientResourcePackService.java` (`210` dòng) | `auy.java`, `akv.java`, `akl.java`, `DesktopLauncher.java` | `build_pc_client.py` + `build_tlr_apk.py` + `verify_game.py` |
 
 ## 2. Quy Tắc Bắt Buộc Khi Làm Chức Năng Mới (`1 Chức Năng Mới = 1 File Riêng <= 400 Dòng`)
 Khi thêm **bất kỳ chức năng mới nào** (Giao dịch, Ngọc Rồng, Bang hội, Sự kiện...) hoặc mở lại các hệ thống đang khóa cờ, **BẮT BUỘC** đọc skill `tlr-new-feature` (`.agent/skills/tlr-new-feature/SKILL.md`) và tuân thủ:

@@ -149,52 +149,7 @@ public final class TlrServerMain {
         HttpServer http = HttpServer.create(new InetSocketAddress("0.0.0.0", HTTP_PORT), 0);
         http.setExecutor(Executors.newFixedThreadPool(6));
         ResourceSyncService.registerHttpRoutes(http);
-
-        http.createContext("/android-res/", ex -> {
-            String name = ex.getRequestURI().getPath().substring("/android-res/".length());
-            Path zipFile = baseDir.resolve("data/android_resources.zip").normalize();
-            long sz = Files.exists(zipFile) ? Files.size(zipFile) : 0L;
-            if ("info.txt".equals(name)) {
-                byte[] outBytes = (sz > 0 ? "ver_1;ver_2;" : "").getBytes(StandardCharsets.UTF_8);
-                ex.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
-                ex.sendResponseHeaders(200, outBytes.length);
-                ex.getResponseBody().write(outBytes);
-                ex.close();
-                return;
-            }
-            if ("ver_1".equals(name)) {
-                byte[] outBytes = (sz > 0 ? ("android_resources.zip," + sz + ";") : "").getBytes(StandardCharsets.UTF_8);
-                ex.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
-                ex.sendResponseHeaders(200, outBytes.length);
-                ex.getResponseBody().write(outBytes);
-                ex.close();
-                return;
-            }
-            if ("ver_2".equals(name)) {
-                byte[] outBytes = new byte[0];
-                ex.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
-                ex.sendResponseHeaders(200, 0);
-                ex.getResponseBody().write(outBytes);
-                ex.close();
-                return;
-            }
-            if ("android_resources.zip".equals(name) && Files.exists(zipFile)) {
-                ex.getResponseHeaders().set("Content-Type", "application/zip");
-                ex.sendResponseHeaders(200, sz);
-                try (java.io.InputStream fis = Files.newInputStream(zipFile);
-                     java.io.OutputStream os = ex.getResponseBody()) {
-                    byte[] buf = new byte[65536];
-                    int read;
-                    while ((read = fis.read(buf)) != -1) {
-                        os.write(buf, 0, read);
-                    }
-                }
-                ex.close();
-                return;
-            }
-            ex.sendResponseHeaders(404, -1);
-            ex.close();
-        });
+        ClientResourcePackService.registerHttpRoutes(http, baseDir);
 
         http.createContext("/resources/", ex -> {
             String rel = ex.getRequestURI().getPath().substring("/resources/".length());
@@ -653,8 +608,7 @@ public final class TlrServerMain {
             String httpRoot = resolveHttpRootForConnection(conn);
             String baseHttp = httpRoot + "/update-version/";
             String androidResBase = httpRoot + "/android-res/";
-            boolean isAndroid = platform != null && platform.toLowerCase(Locale.ROOT).contains("android");
-            if (isAndroid && (vRes == -1 || resVerStr == null || !resVerStr.contains("ver_1"))) {
+            if (vRes == -1 || resVerStr == null || !resVerStr.contains("ver_1")) {
                 PacketWriter.send(conn, 55, out -> {
                     out.writeByte(0);
                     out.writeUTF(androidResBase + "info.txt");

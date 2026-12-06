@@ -18,6 +18,7 @@ Client/game.jar
 Client/game.jar.*
 !Client/game.jar.bak_tlr103
 Client/patch_classes/
+Client/.tlr_cache/
 Client/version-*
 Client/resources-version
 Client/server-list
@@ -25,6 +26,7 @@ Client/*.log
 
 Server/resources/
 Server/classes/
+Server/data/.res_pack_cache/
 Server/lib/*
 !Server/lib/game-proto.jar
 Server/data/versions/_backup_setup102/

@@ -14,16 +14,17 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Cross-platform Resource Resolver (auy):
- *  - On Desktop: resolves "resources/..." and "images/..." DIRECTLY from the single source-of-truth
- *    D:/VibeCode/TLR/Assets_Game/ directory (zero Client/resources/ duplicate copy needed!).
- *  - On Android: resolves from local delta storage -> bundled APK internal assets.
+ * Cross-platform Resource Resolver (auy) — Chuẩn gốc Client PC & Android APK:
+ *  - Dev PC (có Assets_Game/ cạnh bên): đọc trực tiếp từ Assets_Game/ (0ms, không nhân bản).
+ *  - Bản cài PC người chơi (ChienBinhRong.exe độc lập): lưu gói tải về tại AppData/LocalLow/ChienBinhRongOnline/ (giống hệt RMS gốc TLR103) + đọc UI khởi động từ trong game.jar.
+ *  - Bản cài Android APK (~17 MB): lưu gói tải về tại LocalStorage ứng dụng + đọc UI khởi động từ assets/.
  */
 public class auy {
     public static final String a = "base_info";
 
     private static volatile boolean assetsGameChecked = false;
     private static volatile File assetsGameRoot = null;
+    private static volatile File standaloneDesktopDir = null;
     private static volatile Map<String, File> assetsGameIndex = new HashMap<String, File>();
     private static volatile long lastIndexScanMs = 0L;
 
@@ -41,6 +42,28 @@ public class auy {
         }
         ensureAssetsGameIndexed(false);
         return assetsGameRoot != null;
+    }
+
+    private static File getStandaloneDesktopDataDir() {
+        if (standaloneDesktopDir != null) {
+            return standaloneDesktopDir;
+        }
+        String customDir = System.getProperty("tlr.dataDir");
+        File dir;
+        if (customDir != null && !customDir.trim().isEmpty()) {
+            dir = new File(customDir.trim());
+        } else {
+            String home = System.getProperty("user.home", ".");
+            String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+            dir = os.contains("win")
+                ? new File(home, "AppData/LocalLow/ChienBinhRongOnline")
+                : new File(home, ".chienbinhrong");
+        }
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        standaloneDesktopDir = dir;
+        return dir;
     }
 
     private static synchronized void ensureAssetsGameIndexed(boolean forceRescan) {
@@ -79,6 +102,23 @@ public class auy {
         if (particlesDir.isDirectory()) {
             next.put("resources/particles", particlesDir);
         }
+        File verDir = new File(assetsGameRoot.getParentFile(), "Server/data/versions");
+        if (verDir.isDirectory()) {
+            String[][] verPairs = new String[][]{
+                {"version_resources", "resources-version"},
+                {"version_item", "version-item"},
+                {"version_map", "version-map"},
+                {"version_skill", "version-skill"},
+                {"version_character", "version-character-data"},
+                {"version_mob", "version-mob-data"}
+            };
+            for (String[] vp : verPairs) {
+                File vf = new File(verDir, vp[0]);
+                if (vf.isFile()) {
+                    next.put(vp[1], vf);
+                }
+            }
+        }
         walkAssetsGameDir(assetsGameRoot, "", next);
         assetsGameIndex = next;
     }
@@ -90,6 +130,21 @@ public class auy {
             if (c < '0' || c > '9') return false;
         }
         return true;
+    }
+
+    private static String normalizeResourcePath(String rawPath) {
+        if (rawPath == null) return "";
+        String norm = rawPath.replace('\\', '/');
+        while (norm.startsWith("/")) {
+            norm = norm.substring(1);
+        }
+        if (norm.startsWith("resources/icon/") && norm.endsWith(".png")) {
+            String stem = norm.substring("resources/icon/".length(), norm.length() - 4);
+            if (stem.length() <= 5 && isAllDigits(stem)) {
+                norm = "resources/icon/" + (700000 + Integer.parseInt(stem)) + ".png";
+            }
+        }
+        return norm;
     }
 
     private static void walkAssetsGameDir(File dir, String relPrefix, Map<String, File> out) {
@@ -139,16 +194,7 @@ public class auy {
         if (assetsGameRoot == null) {
             return null;
         }
-        String norm = rawPath.replace('\\', '/');
-        while (norm.startsWith("/")) {
-            norm = norm.substring(1);
-        }
-        if (norm.startsWith("resources/icon/") && norm.endsWith(".png")) {
-            String stem = norm.substring("resources/icon/".length(), norm.length() - 4);
-            if (stem.length() <= 5 && isAllDigits(stem)) {
-                norm = "resources/icon/" + (700000 + Integer.parseInt(stem)) + ".png";
-            }
-        }
+        String norm = normalizeResourcePath(rawPath);
         File hit = assetsGameIndex.get(norm);
         if (hit == null || !hit.exists()) {
             ensureAssetsGameIndexed(true);
@@ -157,28 +203,32 @@ public class auy {
         return (hit != null && hit.exists()) ? hit : null;
     }
 
-    private static String remapCachePathOnDesktop(String path) {
-        if (!isDesktop() || path == null) {
-            return path;
+    private static FileHandle resolveLocalHandle(String rawPath) {
+        String norm = normalizeResourcePath(rawPath);
+        if (isDesktop()) {
+            ensureAssetsGameIndexed(false);
+            if (assetsGameRoot != null) {
+                String mapped = norm;
+                if (norm.startsWith("resources/server_cache/")) {
+                    mapped = ".tlr_cache/server_cache/" + norm.substring("resources/server_cache/".length());
+                } else if (norm.startsWith("resources/temp/")) {
+                    mapped = ".tlr_cache/temp/" + norm.substring("resources/temp/".length());
+                } else if (norm.startsWith("resources/")) {
+                    mapped = ".tlr_cache/" + norm.substring("resources/".length());
+                }
+                return Gdx.files.local(mapped);
+            }
+            File target = norm.isEmpty() ? getStandaloneDesktopDataDir() : new File(getStandaloneDesktopDataDir(), norm);
+            return Gdx.files.absolute(target.getAbsolutePath());
         }
-        String norm = path.replace('\\', '/');
-        if (norm.startsWith("resources/server_cache/")) {
-            return ".tlr_cache/server_cache/" + norm.substring("resources/server_cache/".length());
-        }
-        if (norm.startsWith("resources/temp/")) {
-            return ".tlr_cache/temp/" + norm.substring("resources/temp/".length());
-        }
-        if (assetsGameRoot != null && norm.startsWith("resources/")) {
-            return ".tlr_cache/" + norm.substring("resources/".length());
-        }
-        return path;
+        return Gdx.files.local(norm);
     }
 
     public static boolean hasCoreResources() {
         if (Gdx.files == null) {
             return true;
         }
-        return c("resources/icon/100200.png") || c("resources/icon/700000.png") || c("resources/icon/0.png");
+        return c("resources/icon/100200.png") && c("resources/icon/700000.png");
     }
 
     public static final Preferences a(String string) {
@@ -189,7 +239,13 @@ public class auy {
     }
 
     public static String a() {
-        if (isDesktop() || Gdx.files == null) {
+        if (isDesktop()) {
+            if (hasLocalAssetsGame()) {
+                return ".";
+            }
+            return getStandaloneDesktopDataDir().getAbsolutePath();
+        }
+        if (Gdx.files == null) {
             return ".";
         }
         return Gdx.files.getLocalStoragePath();
@@ -199,18 +255,22 @@ public class auy {
         if (resolveAssetsGameFile(string) != null) {
             return true;
         }
-        return Gdx.files.internal(string).exists();
+        FileHandle localFh = resolveLocalHandle(string);
+        if (localFh != null && localFh.exists()) {
+            return true;
+        }
+        return Gdx.files.internal(normalizeResourcePath(string)).exists();
     }
 
     public static boolean c(String string) {
         if (resolveAssetsGameFile(string) != null) {
             return true;
         }
-        String mapped = remapCachePathOnDesktop(string);
-        if (Gdx.files.local(mapped).exists()) {
+        FileHandle localFh = resolveLocalHandle(string);
+        if (localFh != null && localFh.exists()) {
             return true;
         }
-        return !isDesktop() && Gdx.files.internal(string).exists();
+        return Gdx.files.internal(normalizeResourcePath(string)).exists();
     }
 
     public static boolean d(String string) {
@@ -222,8 +282,7 @@ public class auy {
     }
 
     public static FileHandle localWrite(String string) {
-        String mapped = remapCachePathOnDesktop(string);
-        FileHandle fileHandle = Gdx.files.local(mapped);
+        FileHandle fileHandle = resolveLocalHandle(string);
         if (fileHandle.parent() != null && !fileHandle.parent().exists()) {
             fileHandle.parent().mkdirs();
         }
@@ -238,16 +297,14 @@ public class auy {
         if (agFile != null) {
             return Gdx.files.absolute(agFile.getAbsolutePath());
         }
-        String mapped = remapCachePathOnDesktop(string);
-        FileHandle localFh = Gdx.files.local(mapped);
-        if (localFh.exists()) {
+        FileHandle localFh = resolveLocalHandle(string);
+        if (localFh != null && localFh.exists()) {
             return localFh;
         }
-        if (!isDesktop()) {
-            FileHandle internalFh = Gdx.files.internal(string);
-            if (internalFh.exists()) {
-                return internalFh;
-            }
+        String norm = normalizeResourcePath(string);
+        FileHandle internalFh = Gdx.files.internal(norm);
+        if (internalFh.exists()) {
+            return internalFh;
         }
         return localWrite(string);
     }
@@ -265,16 +322,14 @@ public class auy {
         if (agFile != null) {
             return Gdx.files.absolute(agFile.getAbsolutePath()).readBytes();
         }
-        String mapped = remapCachePathOnDesktop(string);
-        FileHandle localFh = Gdx.files.local(mapped);
-        if (localFh.exists()) {
+        FileHandle localFh = resolveLocalHandle(string);
+        if (localFh != null && localFh.exists()) {
             return localFh.readBytes();
         }
-        if (!isDesktop()) {
-            FileHandle internalFh = Gdx.files.internal(string);
-            if (internalFh.exists()) {
-                return internalFh.readBytes();
-            }
+        String norm = normalizeResourcePath(string);
+        FileHandle internalFh = Gdx.files.internal(norm);
+        if (internalFh.exists()) {
+            return internalFh.readBytes();
         }
         return new byte[0];
     }
@@ -354,8 +409,16 @@ public class auy {
             "version-map", "version-skill", "version-character-data", "version-mob-data"
         };
         for (String cf : cacheFiles) {
-            FileHandle fh = Gdx.files.local(cf);
-            if (fh.exists()) fh.delete();
+            FileHandle fh = resolveLocalHandle(cf);
+            if (fh != null && fh.exists()) {
+                fh.delete();
+            }
+        }
+        if (!hasLocalAssetsGame()) {
+            FileHandle resDir = resolveLocalHandle("resources");
+            if (resDir != null && resDir.exists()) {
+                resDir.deleteDirectory();
+            }
         }
     }
 

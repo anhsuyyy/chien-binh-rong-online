@@ -227,11 +227,11 @@ public class aek {
 
     public static boolean isPromaxSelected() {
         if (ai == null) {
-            return !auy.isDesktop();
+            return !auy.hasLocalAssetsGame();
         }
         String mode = ai.getString("server_mode", "");
         if (mode == null || mode.trim().isEmpty()) {
-            mode = auy.isDesktop() ? "TEST" : "PROMAX";
+            mode = auy.hasLocalAssetsGame() ? "TEST" : "PROMAX";
             ai.putString("server_mode", mode);
             ai.putString("name", "PROMAX".equals(mode) ? SERVER_NAME_PROMAX : SERVER_NAME_TEST);
             ai.flush();

@@ -21,6 +21,18 @@ for root, _, files in os.walk(patch_dir):
             rel = os.path.relpath(full, patch_dir).replace("\\", "/")
             patches[rel] = full
 
+ver_dir = os.path.join(ROOT, "Server", "data", "versions")
+initial_tables = {
+    "version-item": os.path.join(ver_dir, "version_item"),
+    "version-map": os.path.join(ver_dir, "version_map"),
+    "version-skill": os.path.join(ver_dir, "version_skill"),
+    "version-character-data": os.path.join(ver_dir, "version_character"),
+    "version-mob-data": os.path.join(ver_dir, "version_mob"),
+}
+for arc_name, src_ver in initial_tables.items():
+    if os.path.isfile(src_ver):
+        patches[arc_name] = src_ver
+
 print(f"Packaging {len(patches)} patched .class files into {out_jar}...")
 with zipfile.ZipFile(src_jar, "r") as zin, zipfile.ZipFile(tmp_jar, "w", zipfile.ZIP_DEFLATED) as zout:
     for item in zin.infolist():

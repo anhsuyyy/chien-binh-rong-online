@@ -29,13 +29,19 @@ description: >-
 ## New Client UI / VFX Modular Rule (`tlr-new-feature`)
 - When adding a new UI panel, HUD widget, or VFX engine on the Client, **create a standalone helper class** in `Client/patch_src/<FeatureName>Helper.java` (`<= 400` lines) and place only a **1–3 line call hook** inside the obfuscated class (`ajx.java`, `aod.java`, `ant.java`, etc.). Never inject hundreds of lines directly into obfuscated classes.
 
-## Standardized Build & Bytecode Verification Commands
-1. **Desktop Client (`--release 8` + `patch_ady_v2` + `package_client_v2` + `-Xverify:all`)**:
+## Standardized Build & Bytecode Verification Commands (`Original Lightweight Architecture`)
+1. **Desktop Dev Jar (`--release 8` + `patch_ady_v2` + `package_client_v2` + `-Xverify:all`)**:
    ```powershell
    python scripts/build_client.py
    ```
    *(Never skip `-Xverify:all` — must print `ALL_CLASSES_VERIFIED_OK=...` and `CLIENT_BUILD_AND_VERIFY_SUCCESS`!)*
-2. **Android Full-Resource APK (`Releases/TLR_Online.apk`)** *(only when user requests rebuilding APK)*:
+2. **Standalone PC Release (`Releases/ChienBinhRong_PC_v0/ChienBinhRong.exe` + `.zip` via `jlink` + `jpackage`)**:
+   ```powershell
+   python scripts/build_pc_client.py
+   ```
+   *(Original-style native `.exe` + slim self-contained JRE + lightweight `game.jar`; standalone player PCs auto-download resource pack into `%USERPROFILE%/AppData/LocalLow/ChienBinhRongOnline/` from Server `:7551/android-res/` via `ClientResourcePackService.java`).*
+3. **Android Release APK (`Releases/ChienBinhRong_v0.apk` — `~17 MB` Original Slim Architecture)**:
    ```powershell
    python scripts/build_tlr_apk.py
    ```
+   *(Pass `--full` ONLY if explicitly asked to embed all 538 MB of `Assets_Game/` offline inside the APK).*

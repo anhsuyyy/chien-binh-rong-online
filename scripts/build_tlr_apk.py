@@ -1,21 +1,29 @@
+import sys
 import tempfile
 import os, shutil, struct, subprocess, zipfile
 
+VERSION_TAG = "v0"
+BUNDLE_FULL_OFFLINE = ("--full" in sys.argv)
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 JAVA_EXE = r"C:\Program Files\Java\jdk-21.0.12.1\bin\java.exe"
 JAVAC_EXE = r"C:\Program Files\Java\jdk-21.0.12.1\bin\javac.exe"
 JDK_HOME = r"C:\Program Files\Java\jdk-21.0.12.1"
-APK_TOOLS = r"d:\VibeCode\TLR\tools\apk_tools"
+APK_TOOLS = os.path.join(ROOT, "tools", "apk_tools")
 R8_JAR = os.path.join(APK_TOOLS, "r8.jar")
 APKTOOL_JAR = os.path.join(APK_TOOLS, "apktool.jar")
 SIGNER_JAR = os.path.join(APK_TOOLS, "uber-apk-signer.jar")
 RELEASE_KS = os.path.join(APK_TOOLS, "tlr_release.jks")
 
-GAME_JAR = r"d:\VibeCode\TLR\Client\game.jar"
-ORIG_APK = r"d:\VibeCode\TLR\Releases\TLR_Online.apk"
-BAK_APK = r"d:\VibeCode\TLR\tools\apk_tools\TLR_Online.bak_vanilla.apk"
-SMALI18_SRC = r"d:\VibeCode\TLR\tools\apk_tools\smali_classes18"
-ASSETS_GAME_DIR = r"d:\VibeCode\TLR\Assets_Game"
-SERVER_VER_DIR = r"d:\VibeCode\TLR\Server\data\versions"
+GAME_JAR = os.path.join(ROOT, "Client", "game.jar")
+RELEASES_DIR = os.path.join(ROOT, "Releases")
+OUT_APK = os.path.join(RELEASES_DIR, f"ChienBinhRong_{VERSION_TAG}.apk")
+LEGACY_APK = os.path.join(RELEASES_DIR, "TLR_Online.apk")
+BAK_APK = os.path.join(APK_TOOLS, "TLR_Online.bak_vanilla.apk")
+SMALI18_SRC = os.path.join(APK_TOOLS, "smali_classes18")
+ASSETS_GAME_DIR = os.path.join(ROOT, "Assets_Game")
+SERVER_VER_DIR = os.path.join(ROOT, "Server", "data", "versions")
+os.makedirs(RELEASES_DIR, exist_ok=True)
 
 WORK = tempfile.mkdtemp(prefix="tlr_apk_sync_")
 if os.path.exists(WORK):
@@ -443,6 +451,12 @@ with zipfile.ZipFile(BAK_APK, "r") as zin, zipfile.ZipFile(unsigned_apk, "w") as
         if fn.endswith(".dex") and fn != "classes.dex":
             continue
         raw = zin.read(fn)
+        if fn == "resources.arsc":
+            old_entry = b"\x11\x13" + "Tinh linh rồng 2d".encode("utf-8") + b"\x00"
+            new_entry = b"\x0f\x13" + "Chiến Binh Rồng".encode("utf-8") + b"\x00"
+            assert len(old_entry) == len(new_entry), "ResStringPool UTF-8 byte length mismatch!"
+            if old_entry in raw:
+                raw = raw.replace(old_entry, new_entry, 1)
         zi = zipfile.ZipInfo(filename=fn, date_time=item.date_time)
         zi.compress_type = item.compress_type
         zi.external_attr = item.external_attr
@@ -463,15 +477,19 @@ with zipfile.ZipFile(BAK_APK, "r") as zin, zipfile.ZipFile(unsigned_apk, "w") as
         zout.writestr(zi, raw)
         next_idx += 1
 
-    # Bundle 6 initial binary version files so first launch needs 0 version downloads (even on 4G!)
+    # Mặc định build chuẩn APK gốc siêu gọn (~17 MB): chỉ nhúng 5 bảng định nghĩa cơ bản,
+    # để lần đầu mở APK tự tải gói tài nguyên từ Server (:7551/android-res/*) giống hệt APK gốc!
+    # (Nếu truyền --full thì mới nhúng toàn bộ Assets_Game + resources-version offline).
     version_map_pairs = [
-        ("version_resources", "assets/resources-version"),
         ("version_item", "assets/version-item"),
         ("version_map", "assets/version-map"),
         ("version_skill", "assets/version-skill"),
         ("version_character", "assets/version-character-data"),
         ("version_mob", "assets/version-mob-data"),
     ]
+    if BUNDLE_FULL_OFFLINE:
+        version_map_pairs.insert(0, ("version_resources", "assets/resources-version"))
+
     for src_name, dst_entry in version_map_pairs:
         vp = os.path.join(SERVER_VER_DIR, src_name)
         if os.path.exists(vp):
@@ -479,38 +497,39 @@ with zipfile.ZipFile(BAK_APK, "r") as zin, zipfile.ZipFile(unsigned_apk, "w") as
             zi.compress_type = zipfile.ZIP_DEFLATED
             zout.writestr(zi, open(vp, "rb").read())
 
-    # Bundle all Assets_Game files directly into assets/resources/... (ZIP_STORED for media/PNG so Android openFd/mmap works at 0ms)
-    NO_COMPRESS_EXT = (".png", ".jpg", ".jpeg", ".mp3", ".ogg", ".wav", ".mp4")
     bundled_res = 0
-    for r, _, fs in os.walk(ASSETS_GAME_DIR):
-        for f in sorted(fs):
-            low = f.lower()
-            if f.startswith(".") or low.endswith((".json", ".txt", ".md", ".tmp", ".bak")):
-                continue
-            full_p = os.path.join(r, f)
-            rel = os.path.relpath(full_p, ASSETS_GAME_DIR).replace("\\", "/")
-            if rel.startswith("07_Giao_Dien_He_Thong/01_Khung_Giao_Dien_MainImg/"):
-                vrel = "images/" + rel[len("07_Giao_Dien_He_Thong/01_Khung_Giao_Dien_MainImg/"):]
-            elif rel.startswith("08_Am_Thanh_Va_Hat/01_Hieu_Ung_Hat_Particles/"):
-                vrel = "particles/" + rel[len("08_Am_Thanh_Va_Hat/01_Hieu_Ung_Hat_Particles/"):]
-            elif rel.startswith("08_Am_Thanh_Va_Hat/02_Am_Thanh_Hieu_Ung_SFX/"):
-                vrel = "sounds/" + rel[len("08_Am_Thanh_Va_Hat/02_Am_Thanh_Hieu_Ung_SFX/"):]
-            elif rel.startswith("08_Am_Thanh_Va_Hat/03_Nhac_Nen_BGM/"):
-                vrel = "musics/" + rel[len("08_Am_Thanh_Va_Hat/03_Nhac_Nen_BGM/"):]
-            elif rel.startswith("06_Ban_Do_Map/") and low.endswith(".png"):
-                vrel = "map/backgrounds/" + f
-            elif low.endswith(".png") and f[:-4].isdigit():
-                vrel = "icon/" + f
-            else:
-                continue
-            arc_name = f"assets/resources/{vrel}"
-            ctype = zipfile.ZIP_STORED if low.endswith(NO_COMPRESS_EXT) else zipfile.ZIP_DEFLATED
-            zout.write(full_p, arcname=arc_name, compress_type=ctype)
-            bundled_res += 1
+    if BUNDLE_FULL_OFFLINE:
+        NO_COMPRESS_EXT = (".png", ".jpg", ".jpeg", ".mp3", ".ogg", ".wav", ".mp4")
+        for r, _, fs in os.walk(ASSETS_GAME_DIR):
+            for f in sorted(fs):
+                low = f.lower()
+                if f.startswith(".") or low.endswith((".json", ".txt", ".md", ".tmp", ".bak")):
+                    continue
+                full_p = os.path.join(r, f)
+                rel = os.path.relpath(full_p, ASSETS_GAME_DIR).replace("\\", "/")
+                if rel.startswith("07_Giao_Dien_He_Thong/01_Khung_Giao_Dien_MainImg/"):
+                    vrel = "images/" + rel[len("07_Giao_Dien_He_Thong/01_Khung_Giao_Dien_MainImg/"):]
+                elif rel.startswith("08_Am_Thanh_Va_Hat/01_Hieu_Ung_Hat_Particles/"):
+                    vrel = "particles/" + rel[len("08_Am_Thanh_Va_Hat/01_Hieu_Ung_Hat_Particles/"):]
+                elif rel.startswith("08_Am_Thanh_Va_Hat/02_Am_Thanh_Hieu_Ung_SFX/"):
+                    vrel = "sounds/" + rel[len("08_Am_Thanh_Va_Hat/02_Am_Thanh_Hieu_Ung_SFX/"):]
+                elif rel.startswith("08_Am_Thanh_Va_Hat/03_Nhac_Nen_BGM/"):
+                    vrel = "musics/" + rel[len("08_Am_Thanh_Va_Hat/03_Nhac_Nen_BGM/"):]
+                elif rel.startswith("06_Ban_Do_Map/") and low.endswith(".png"):
+                    vrel = "map/backgrounds/" + f
+                elif low.endswith(".png") and f[:-4].isdigit():
+                    vrel = "icon/" + f
+                else:
+                    continue
+                arc_name = f"assets/resources/{vrel}"
+                ctype = zipfile.ZIP_STORED if low.endswith(NO_COMPRESS_EXT) else zipfile.ZIP_DEFLATED
+                zout.write(full_p, arcname=arc_name, compress_type=ctype)
+                bundled_res += 1
 
-print(f"Packaged FULL unsigned APK ({os.path.getsize(unsigned_apk)} bytes, {bundled_res} bundled resources) with classes.dex..classes{next_idx-1}.dex")
+mode_str = "FULL-OFFLINE" if BUNDLE_FULL_OFFLINE else "ORIGINAL-SLIM"
+print(f"Packaged {mode_str} unsigned APK ({os.path.getsize(unsigned_apk)} bytes, {bundled_res} extra bundled resources) with classes.dex..classes{next_idx-1}.dex")
 
-# 6. Zipalign + V1/V2/V3 Release Sign using dedicated tlr_release.jks (-Xmx2g for ~545 MB APK)
+# 6. Zipalign + V1/V2/V3 Release Sign using dedicated tlr_release.jks
 signed_dir = os.path.join(WORK, "signed")
 os.makedirs(signed_dir, exist_ok=True)
 subprocess.run([
@@ -525,5 +544,12 @@ subprocess.run([
 
 signed_candidates = [os.path.join(signed_dir, f) for f in os.listdir(signed_dir) if f.endswith(".apk")]
 assert len(signed_candidates) == 1, f"Expected 1 signed APK, got {signed_candidates}"
-shutil.copy2(signed_candidates[0], ORIG_APK)
-print(f"SUCCESS! Updated release-signed {ORIG_APK} ({os.path.getsize(ORIG_APK)} bytes)")
+shutil.copy2(signed_candidates[0], OUT_APK)
+if os.path.exists(LEGACY_APK):
+    try:
+        os.remove(LEGACY_APK)
+    except OSError:
+        pass
+shutil.rmtree(WORK, ignore_errors=True)
+apk_mb = os.path.getsize(OUT_APK) / (1024 * 1024)
+print(f"APK_BUILD_SUCCESS ({VERSION_TAG} - {mode_str}): {OUT_APK} ({apk_mb:.2f} MB)")

@@ -144,7 +144,7 @@ public class akl extends aki {
                     }
                 }
             }, 0L, TimeUnit.MILLISECONDS);
-        } else if (!this.autoTriggeredOnce && !auy.isDesktop() && !auy.hasCoreResources() && this.f.size > 0 && aei.i > 0L) {
+        } else if (!this.autoTriggeredOnce && !auy.hasCoreResources() && this.f.size > 0 && aei.i > 0L) {
             this.autoTriggeredOnce = true;
             this.startDownloadNow();
         }
@@ -166,6 +166,14 @@ public class akl extends aki {
         }
         setSafeLabel("\u0110ang ki\u1ec3m tra g\u00f3i d\u1eef li\u1ec7u t\u1eeb m\u00e1y ch\u1ee7...");
         String infoTxt = aur.a(aei.m, null);
+        if ((infoTxt == null || infoTxt.trim().isEmpty()) && auy.isDesktop() && aek.isPromaxSelected()) {
+            String localProbe = aur.a("http://127.0.0.1:7551/android-res/info.txt", null);
+            if (localProbe != null && !localProbe.trim().isEmpty()) {
+                aek.selectTestServer();
+                xk.syncResourceUrls();
+                infoTxt = localProbe;
+            }
+        }
         if (infoTxt == null || infoTxt.trim().isEmpty()) {
             aei.j = 0L;
             aei.i = 0L;
@@ -255,9 +263,9 @@ public class akl extends aki {
             auy.extractZipWithProgress(tempHandle, "resources", new auy.UnzipProgressListener() {
                 @Override
                 public void onEntry(int count, String entryName) {
-                    aei.k = 18380L;
-                    aei.l = Math.min(18380L, (long) count);
-                    adz.a().g("\u0110ang gi\u1ea3i n\u00e9n h\u00ecnh \u1ea3nh: " + count + " / 18.380 t\u1ec7p...");
+                    aei.k = 3500L;
+                    aei.l = Math.min(3500L, (long) count);
+                    adz.a().g("\u0110ang gi\u1ea3i n\u00e9n d\u1eef li\u1ec7u (" + item.a + "): " + count + " t\u1ec7p...");
                 }
             });
             tempHandle.delete();
