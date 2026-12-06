@@ -16,14 +16,17 @@ package tlr.server;
 public final class FeatureFlags {
     private FeatureFlags() {}
 
-    /** Khóa chặt bảng trang bị & cửa hàng ở đúng 4 món cơ bản: Áo, Quần, Găng, Giày (ẩn Ván bay, Thú cưỡi, Cải trang, Pet bay...). */
+    /** Số ô trang bị mở trên bảng nhân vật (8 ô chuẩn 4x2: Áo, Quần, Găng, Giày, Cải trang, Phụ kiện, Thú cưỡi, Giáp LT). */
+    public static final int ACTIVE_EQUIP_SLOTS = 8;
+
+    /** Giữ cửa hàng NPC thường gọn 2 tab cơ bản & tạm tắt debuff lạnh Hành tinh Cold cho tới khi mở nhánh Cải trang. */
     public static final boolean STRICT_4_EQUIP_SLOTS = true;
 
     /** Hệ thống Đệ tử chiến đấu (Uub/Pan...) & Hợp thể Lưỡng Long / Bông tai Potara. */
     public static final boolean ENABLE_PETS = false;
 
-    /** Hệ thống Đập đồ tại Bà Hạt Mít (#10) & Linh Hồn tại Quốc Vương Namek (#8). */
-    public static final boolean ENABLE_FORGE = false;
+    /** Hệ thống Đập đồ tại Bà Hạt Mít (#10), Linh Hồn tại Quốc Vương Namek (#8) & Giáp Luyện Tập NRO tại Mr. Satan (#25). */
+    public static final boolean ENABLE_FORGE = true;
 
     /** Hệ thống Boss Thế Giới & Tiểu đội (BossAiManager). */
     public static final boolean ENABLE_WORLD_BOSSES = false;

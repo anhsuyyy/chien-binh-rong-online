@@ -72,7 +72,14 @@ public class asu extends aly {
                 @Override
                 public void clicked(InputEvent inputEvent, float f2, float f3) {
                     if (a.this.f.isDisabled()) return;
-                    adz.a().bn();
+                    aft data = afz.az;
+                    int nextStars = (data != null && data.a != null && !data.a.b()) ? (data.a.c() + 1) : 1;
+                    ato.a().a("Xác nhận Linh Hồn Hóa trang bị lên " + nextStars + " sao?", null, new ato.c(){
+                        @Override
+                        public void a(Object o) {
+                            adz.a().bn();
+                        }
+                    });
                 }
             });
 

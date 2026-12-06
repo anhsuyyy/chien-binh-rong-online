@@ -113,7 +113,12 @@ public class aso extends aly {
                 @Override
                 public void clicked(InputEvent inputEvent, float f2, float f3) {
                     if (b.this.g.isDisabled()) return;
-                    adz.a().ay(0);
+                    ato.a().a("Xác nhận ghép 10 Mảnh đá (#101) thành 1 Đá cực quang xanh (#102)?", null, new ato.c(){
+                        @Override
+                        public void a(Object o) {
+                            adz.a().ay(0);
+                        }
+                    });
                 }
             });
 
@@ -125,7 +130,12 @@ public class aso extends aly {
                 @Override
                 public void clicked(InputEvent inputEvent, float f2, float f3) {
                     if (b.this.i.isDisabled()) return;
-                    adz.a().az(0);
+                    ato.a().a("Xác nhận ghép toàn bộ Mảnh đá (#101) đang có thành Đá cực quang xanh (#102)?", null, new ato.c(){
+                        @Override
+                        public void a(Object o) {
+                            adz.a().az(0);
+                        }
+                    });
                 }
             });
 
@@ -180,8 +190,8 @@ public class aso extends aly {
                 this.n.setText("");
                 this.rateLabel.setText("");
                 this.infoLabel.setText("[#FFF600]CÔNG THỨC GHÉP ĐÁ CỰC QUANG:[#FFFFFF]\n"
-                        + "10 × Mảnh đá cực quang xanh (#101) + [#FFF600]200.000 Vàng[#FFFFFF]\n"
-                        + "→  1 × Đá cực quang xanh (#102) dùng để Cường hóa trang bị (+1 → +7)!");
+                        + "10 x Mảnh đá cực quang xanh (#101) + [#FFF600]200.000 Vàng[#FFFFFF]\n"
+                        + "-> 1 x Đá cực quang xanh (#102) dùng để Cường hóa trang bị (+1 -> +10).");
             } else {
                 this.infoLabel.setText("");
                 boolean enoughQty = data.a.e >= data.c;
@@ -192,7 +202,7 @@ public class aso extends aly {
                 this.g.setDisabled(!(enoughQty && enoughGold));
                 this.i.setDisabled(!(enoughQty && enoughGold));
                 this.n.setText("[#FFFD16]" + HudTextUtil.formatDots(data.e) + " Vàng");
-                this.rateLabel.setText("[#85FF4D]100% (Chắc chắn)");
+                this.rateLabel.setText("[#85FF4D]100%");
             }
 
             if (data.g == 0) {

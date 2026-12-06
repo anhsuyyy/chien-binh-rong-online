@@ -270,3 +270,31 @@ os.makedirs(os.path.dirname(out_path), exist_ok=True)
 with open(out_path, "wb") as f:
     f.write(final_cls)
 print(f"Patched {out_path} ({len(final_cls)} bytes)")
+
+# --- Vá atq$d.class (PopupInfoItem Star Bar): 1..5 sao -> 5 màu sao tăng dần khớp 5 màu viền cấp đồ ---
+# 1 sao (<=1): mainimg/11 (Sao vàng) | 2 sao (>1): mainimg/132 | 3 sao (>2): mainimg/133 | 4 sao (>3): mainimg/134 | 5 sao (>4): mainimg/135
+with zipfile.ZipFile(jar_path, "r") as zf:
+    star_raw = bytearray(zf.read("atq$d.class"))
+
+matched_star_offset = -1
+for i in range(len(star_raw) - 60):
+    if (
+        star_raw[i + 4 : i + 6] == bytes([0x10, 0x08])
+        and star_raw[i + 21 : i + 23] == bytes([0x10, 0x06])
+        and star_raw[i + 38] == 0x07
+        and star_raw[i + 54] == 0x05
+    ):
+        matched_star_offset = i
+        break
+
+assert matched_star_offset >= 0, "Could not locate star color thresholds in atq$d.class!"
+star_raw[matched_star_offset + 5] = 0x04   # bipush 4 (i > 4 -> 5 sao: Tím)
+star_raw[matched_star_offset + 22] = 0x03  # bipush 3 (i > 3 -> 4 sao: Đỏ/Hồng)
+star_raw[matched_star_offset + 38] = 0x05  # iconst_2 (i > 2 -> 3 sao: Xanh lam)
+star_raw[matched_star_offset + 54] = 0x04  # iconst_1 (i > 1 -> 2 sao: Xanh lá; 1 sao: Vàng)
+
+star_out_path = os.path.join(ROOT, "Client", "patch_classes", "atq$d.class")
+with open(star_out_path, "wb") as f:
+    f.write(star_raw)
+print(f"Patched {star_out_path} ({len(star_raw)} bytes)")
+

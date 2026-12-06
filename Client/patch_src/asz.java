@@ -140,7 +140,20 @@ public class asz extends aly {
                     if (b.this.j.isDisabled()) {
                         return;
                     }
-                    adz.a().ai();
+                    afy data = afz.ao;
+                    int curLv = (data != null && data.a != null && !data.a.b()) ? data.a.upgradeLevel() : 0;
+                    int nextLv = curLv + 1;
+                    String warn = "";
+                    if (curLv >= 4 && (data == null || data.c == null || data.c.b())) {
+                        int dropLv = curLv >= 7 ? 7 : 4;
+                        warn = "\n[#FF6B6B](Chưa đặt Đá bảo vệ #239: thất bại sẽ về +" + dropLv + " và giảm 10% chỉ số gốc!)[#FFFFFF]";
+                    }
+                    ato.a().a("Xác nhận cường hóa trang bị lên cấp +" + nextLv + "?" + warn, null, new ato.c(){
+                        @Override
+                        public void a(Object o) {
+                            adz.a().ai();
+                        }
+                    });
                 }
             });
             this.j.setDisabled(true);
@@ -148,7 +161,7 @@ public class asz extends aly {
 
         private boolean showGoldCoin() {
             afy data = afz.ao;
-            return data != null && data.a != null && !data.a.b() && data.a.upgradeLevel() < 7;
+            return data != null && data.a != null && !data.a.b() && data.a.upgradeLevel() < 10;
         }
 
         @Override
@@ -170,22 +183,20 @@ public class asz extends aly {
             this.j.setDisabled(true);
 
             if (data.a == null || data.a.b()) {
-                this.titleStep.setText("[#FFF600]CÔNG DỤNG CƯỜNG HÓA (+1 → +7):");
-                this.f.setText("[#FFFFFF]• Mỗi cấp tăng [#85FF4D]+8% chỉ số gốc[#FFFFFF] của trang bị ([#85FF4D]+56%[#FFFFFF] ở [+7]).");
+                this.titleStep.setText("[#FFF600]CƯỜNG HÓA TRANG BỊ (+1 -> +10):");
+                this.f.setText("[#FFFFFF]• Mỗi cấp cộng [#85FF4D]+10% chỉ số cấp trước[#FFFFFF] (2 cấp đổi 1 màu viền).");
                 this.g.setText("[#FFFFFF]• Nguyên liệu: [#FFF600]Đá cực quang xanh (#102)[#FFFFFF] + [#FFF600]Vàng[#FFFFFF].");
-                this.i.setText("[#B8FFE0]• Tuyệt đối không nổ đồ! Từ +5 → +7 dùng Đá bảo vệ (#239) để chống rớt cấp.\n• Chọn trang bị (Áo, Quần, Găng, Giày, Giáp LT) ở bên phải để bắt đầu.");
+                this.i.setText("[#B8FFE0]• Từ cấp +4 thất bại về +4 (-10% gốc); từ cấp +7 thất bại về +7 (-10% gốc) nếu không đặt #239.");
             } else {
                 int curLv = data.a.upgradeLevel();
-                if (curLv >= 7) {
-                    this.titleStep.setText("[#85FF4D]Trang bị đã đạt cấp tối đa [+" + curLv + "] (+56% chỉ số gốc)!");
+                if (curLv >= 10) {
+                    this.titleStep.setText("[#85FF4D]Trang bị đã đạt cấp tối đa +10!");
                     this.f.setText("[#FFFFFF]Chi phí cường hóa: [#85FF4D]Đã đạt tối đa");
-                    this.g.setText("[#FFFFFF]Cấp độ hiện tại: [purple][[+7][#FFFFFF] (Tối đa)");
-                    this.i.setText("[#B8FFE0]Trang bị này đã được cường hóa hoàn hảo lên [+7].");
+                    this.g.setText("[#FFFFFF]Cấp độ hiện tại: [#FFF600]+10 (Tối đa)");
+                    this.i.setText("");
                 } else {
                     int nextLv = curLv + 1;
-                    int curBonus = curLv * 8;
-                    int nextBonus = nextLv * 8;
-                    this.titleStep.setText("[#FFFFFF]Cấp cường hóa: [#FFF600][+" + curLv + "][#FFFFFF] (+" + curBonus + "%)  →  [#85FF4D][+" + nextLv + "][#FFFFFF] (+" + nextBonus + "% chỉ số gốc)");
+                    this.titleStep.setText("[#FFFFFF]Cấp cường hóa: [#FFF600]+" + curLv + "[#FFFFFF]  ->  [#85FF4D]+" + nextLv + "[#FFFFFF] (+10% chỉ số cấp trước)");
                     this.f.setText("[#FFFFFF]Chi phí nâng cấp:        [#FFF600]" + HudTextUtil.formatDots(data.d) + " Vàng");
 
                     boolean hasEnoughStones = data.b != null && !data.b.b() && data.e > 0.0f;
@@ -193,18 +204,19 @@ public class asz extends aly {
                     if (hasEnoughStones) {
                         this.g.setText("[#FFFFFF]Tỉ lệ thành công: [#85FF4D]" + this.k.format(data.f) + "%");
                     } else {
-                        this.g.setText("[#FFFFFF]Tỉ lệ thành công: [#FF6B6B]Thiếu Đá cực quang xanh (#102) — Tối đa " + this.k.format(data.f) + "%");
+                        this.g.setText("[#FFFFFF]Tỉ lệ thành công: [#FF6B6B]Thiếu Đá cực quang xanh (#102) — " + this.k.format(data.f) + "%");
                     }
 
-                    String protectNote;
-                    if (nextLv < 5) {
-                        protectNote = "[#85FF4D]An toàn (+1 → +4): Thất bại giữ nguyên cấp [+" + curLv + "], không nổ đồ!";
-                    } else if (data.c != null && !data.c.b()) {
-                        protectNote = "[#85FF4D]Đã đặt Đá bảo vệ (#239): Thất bại giữ nguyên cấp [+" + curLv + "]!";
-                    } else {
-                        protectNote = "[#FFD166]Từ +5 → +7: Nên đặt Đá bảo vệ (#239) để thất bại không bị rớt xuống [+" + (curLv - 1) + "].";
+                    String extraLine = "";
+                    if (curLv >= 4) {
+                        int dropLv = curLv >= 7 ? 7 : 4;
+                        if (data.c != null && !data.c.b()) {
+                            extraLine = "\n[#85FF4D]Đang dùng Đá bảo vệ (#239) (bấm ô #239 nếu muốn tháo).";
+                        } else {
+                            extraLine = "\n[#FF6B6B]Chưa đặt #239: thất bại về +" + dropLv + " và giảm 10% chỉ số gốc.";
+                        }
                     }
-                    this.i.setText("[#FFFFFF]Yêu cầu: [#FFF600]" + data.g + "[#FFFFFF] viên [#85FF4D]Đá cực quang xanh (#102)[#FFFFFF]\n" + protectNote);
+                    this.i.setText("[#FFFFFF]Yêu cầu: [#FFF600]" + data.g + "[#FFFFFF] viên [#85FF4D]Đá cực quang xanh (#102)[#FFFFFF]" + extraLine);
 
                     if (hasEnoughStones && hasEnoughGold) {
                         this.j.setDisabled(false);

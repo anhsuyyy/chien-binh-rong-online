@@ -91,46 +91,56 @@ public class asp extends aly {
             this.i.setPosition(454.0f, 332.0f);
             this.addActor(this.i);
 
-            this.j = new ale(this.h, aeh.g, 26, "Ghép 1 viên");
-            this.j.setSize(195.0f, 74.0f);
-            this.j.setPosition(112.0f, 205.0f);
+            this.j = new ale(this.h, aeh.g, 23, "Ghép 2 đá (50%)");
+            this.j.setSize(215.0f, 74.0f);
+            this.j.setPosition(96.0f, 205.0f);
             this.addActor(this.j);
             this.j.addListener(new ClickListener(){
                 @Override
                 public void clicked(InputEvent inputEvent, float f2, float f3) {
                     if (a.this.j.isDisabled()) return;
-                    adz.a().ac();
+                    ato.a().a("Xác nhận ghép 2 viên đá (tỉ lệ 50%, thất bại mất cả 2 viên)?", null, new ato.c(){
+                        @Override
+                        public void a(Object o) {
+                            adz.a().ac();
+                        }
+                    });
                 }
             });
 
-            this.k = new ale(this.h, aeh.g, 26, "Ghép toàn bộ");
-            this.k.setSize(195.0f, 74.0f);
-            this.k.setPosition(354.0f, 205.0f);
+            this.k = new ale(this.h, aeh.g, 23, "Ghép 3 đá (100%)");
+            this.k.setSize(215.0f, 74.0f);
+            this.k.setPosition(350.0f, 205.0f);
             this.addActor(this.k);
             this.k.addListener(new ClickListener(){
                 @Override
                 public void clicked(InputEvent inputEvent, float f2, float f3) {
                     if (a.this.k.isDisabled()) return;
-                    adz.a().ad();
+                    ato.a().a("Xác nhận ghép 3 viên đá lên cấp kế (tỉ lệ 100%)?", null, new ato.c(){
+                        @Override
+                        public void a(Object o) {
+                            adz.a().ad();
+                        }
+                    });
                 }
             });
 
-            this.infoLabel = new TextraLabel("", aeh.a(aeh.g, 22, 2.0f));
+            this.infoLabel = new TextraLabel("", aeh.a(aeh.g, 21, 2.0f));
             this.infoLabel.setWrap(true);
             this.infoLabel.setAlignment(2);
-            this.infoLabel.setSize(590.0f, 110.0f);
+            this.infoLabel.setSize(590.0f, 114.0f);
             this.infoLabel.setPosition(36.0f, 52.0f);
             this.addActor(this.infoLabel);
 
-            this.n = new TextraLabel("", aeh.a(aeh.g, 26));
+            this.n = new TextraLabel("", aeh.a(aeh.g, 24));
             this.n.align = 10;
-            this.n.setSize(280.0f, 28.0f);
+            this.n.setSize(380.0f, 28.0f);
             this.n.setPosition(250.0f, 96.0f);
             this.addActor(this.n);
 
             this.m = new TextraLabel("", aeh.a(aeh.g, 26));
             this.m.align = 10;
-            this.m.setSize(320.0f, 28.0f);
+            this.m.setSize(340.0f, 28.0f);
             this.m.setPosition(250.0f, 45.0f);
             this.addActor(this.m);
         }
@@ -165,20 +175,21 @@ public class asp extends aly {
                 this.k.setDisabled(true);
                 this.m.setText("");
                 this.n.setText("");
-                this.infoLabel.setText("[#FFF600]CÔNG THỨC GHÉP ĐÁ KHẢM:[#FFFFFF]\n"
-                        + "3 viên Đá cùng màu Cấp N + [#FFF600]500.000 Vàng[#FFFFFF]  →  1 viên Cấp N+1\n"
-                        + "[#85FF4D]Tỉ lệ thành công 100% — Không cần Đá bảo vệ!");
+                this.infoLabel.setText("[#FFF600]GHÉP ĐÁ NGŨ SẮC (CẤP 1 -> 7):[#FFFFFF]\n"
+                        + "• [#FFD166]Ghép 2 đá (50%)[#FFFFFF]: Xịt mất cả 2 viên  |  [#85FF4D]Ghép 3 đá (100%)[#FFFFFF]: Lên cấp kế\n"
+                        + "• Phí Vàng: [#FFF600]100k -> 250k -> 500k -> 1M -> 2.5M -> 5M[#FFFFFF].");
             } else {
                 this.infoLabel.setText("");
-                boolean enoughQty = data.a.e >= data.d;
+                boolean enough2 = data.a.e >= 2;
+                boolean enough3 = data.a.e >= 3;
                 boolean enoughGold = afz.i >= (long) data.f;
-                String col = enoughQty ? "[#85FF4D]" : "[#FF5555]";
-                this.f.setText(col + data.a.e + "/" + data.d);
-                this.i.setText("[#85FF4D]+" + data.e);
-                this.j.setDisabled(!(enoughQty && enoughGold));
-                this.k.setDisabled(!(enoughQty && enoughGold));
+                String col = enough3 ? "[#85FF4D]" : (enough2 ? "[#FFD166]" : "[#FF5555]");
+                this.f.setText(col + "Có: " + data.a.e + " viên");
+                this.i.setText("[#85FF4D]+1 Cấp kế");
+                this.j.setDisabled(!(enough2 && enoughGold));
+                this.k.setDisabled(!(enough3 && enoughGold));
                 this.m.setText("[#FFFD16]" + HudTextUtil.formatDots(data.f) + " Vàng");
-                this.n.setText("[#85FF4D]100% (Chắc chắn)");
+                this.n.setText("[#FFD166]50% (2 đá)[#FFFFFF] / [#85FF4D]100% (3 đá)");
             }
 
             if (data.h == 0) {

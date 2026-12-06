@@ -133,38 +133,40 @@ public final class RegressionSmokeVerifier {
             check(dis.readInt() == p.playerId, "Sai playerId trên gói tin");
         }
 
-        // 6. Kiểm tra Trang bị 4 món cơ bản & Cô lập tính năng bản main
-        check(FeatureFlags.STRICT_4_EQUIP_SLOTS, "Bản main phải bật STRICT_4_EQUIP_SLOTS = true");
-        check(!FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_FORGE && !FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_DOANH_TRAI,
-            "Bản main phải tắt Đệ tử / Đập đồ / Boss / Phó bản để cô lập sạch");
+        // 6. Kiểm tra Trang bị 8 ô (4x2), Không khóa đồ, Giáp Luyện Tập NRO & Hệ thống Đập Đồ (feature/forge-system)
+        check(FeatureFlags.ACTIVE_EQUIP_SLOTS == 8, "Bảng nhân vật phải mở đủ 8 ô trang bị (0..7)");
+        check(FeatureFlags.ENABLE_FORGE, "Nhánh feature/forge-system phải bật ENABLE_FORGE = true");
+        check(!FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_DOANH_TRAI && !FeatureFlags.ENABLE_STORY_QUESTS,
+            "Phải giữ tắt Đệ tử / Boss / Phó bản / Nhiệm vụ để cô lập sạch nhánh Đập đồ");
 
         long defBeforeArmor = p.defense;
         p.bodyItems[0] = PlayerAccount.createStandardEquipItem(1); // Áo tân thủ Goku (#1, type=1)
-        p.bodyItems[4] = PlayerAccount.createStandardEquipItem(152); // Giả lập Cải trang ở ô 4 -> phải bị bỏ qua ở STRICT_4_EQUIP_SLOTS
         p.recalcStats(true);
         check(p.defense > defBeforeArmor, "Mặc Áo (#1) phải cộng thêm Giáp (trước=" + defBeforeArmor + ", sau=" + p.defense + ")");
-        check(p.getMountTemplateId() == -1, "STRICT_4_EQUIP_SLOTS phải khóa Thú cưỡi = -1");
         check(QuestManager.checkMapGateReason(p, 28) == null && QuestManager.checkMapGateReason(p, 54) == null,
-            "Bản main phải mở thông cổng di chuyển giữa các bản đồ");
+            "Phải mở thông cổng di chuyển giữa các bản đồ");
+
+        verifyForgeAndTrainingArmor();
 
         // 7. Kiểm tra cầu nối KryoNet NetBridge sẵn sàng cho VPS mới tinh
         Class<?> bridgeCls = Class.forName("NetBridge");
         check(bridgeCls.getMethod("createPacket", int.class, byte[].class) != null,
             "Thiếu NetBridge.createPacket trong Server/classes");
 
-        // 8. Chốt chặn chống phình file (ép buộc mọi chức năng mới phải tách file riêng <= 400-550 dòng)
+        // 8. Chốt chặn chống phình file (ép buộc mọi chức năng mới phải tách file riêng <= 400 dòng)
         Path srvPkgDir = serverDir.resolve("src").resolve("tlr").resolve("server");
         try (java.util.stream.Stream<Path> paths = Files.list(srvPkgDir)) {
             for (Path jf : paths.filter(f -> f.toString().endsWith(".java")).toArray(Path[]::new)) {
                 String fn = jf.getFileName().toString();
                 long lines = Files.readAllLines(jf, java.nio.charset.StandardCharsets.UTF_8).size();
                 long maxAllowed = 550;
-                if ("BossAiManager.java".equals(fn)) maxAllowed = 3000;
+                if (fn.startsWith("Forge") || "TrainingArmorManager.java".equals(fn)) maxAllowed = 400;
+                else if ("BossAiManager.java".equals(fn)) maxAllowed = 3000;
                 else if ("PetManager.java".equals(fn)) maxAllowed = 2400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
                 else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
                 else if ("WorldConfig.java".equals(fn)) maxAllowed = 1200;
-                else if ("QuestManager.java".equals(fn) || "ForgeSystem.java".equals(fn) || "DataMain.java".equals(fn)) maxAllowed = 1100;
+                else if ("QuestManager.java".equals(fn) || "DataMain.java".equals(fn)) maxAllowed = 1100;
                 else if ("GameWorld.java".equals(fn)) maxAllowed = 700;
                 else if ("PacketWriter.java".equals(fn)) maxAllowed = 600;
                 check(lines <= maxAllowed,
@@ -173,5 +175,88 @@ public final class RegressionSmokeVerifier {
         }
 
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
+    }
+
+    private static void verifyForgeAndTrainingArmor() {
+        // A. Toán học Lãi kép +10% Half-Up (+1..+10) & Mốc rớt về +4 / +7 kèm phạt -10% gốc khi không Đá bảo vệ
+        check(ForgeConfig.MAX_UPGRADE_LEVEL == 10, "Trần cường hóa phải là 10");
+        check(ForgeConfig.calcCompoundUpgradedStat(1000, 1) == 1100, "1000 ở +1 phải là 1100");
+        check(ForgeConfig.calcCompoundUpgradedStat(1000, 2) == 1210, "1000 ở +2 phải là 1210");
+        check(ForgeConfig.calcCompoundUpgradedStat(1000, 3) == 1331, "1000 ở +3 phải là 1331");
+        check(ForgeConfig.calcCompoundUpgradedStat(1000, 4) == 1464, "1000 ở +4 phải là 1464");
+        check(ForgeConfig.calcCompoundUpgradedStat(1000, 7) == 1948, "1000 ở +7 phải là 1948");
+        check(ForgeConfig.calcCompoundUpgradedStat(1000, 10) == 2593, "1000 ở +10 phải là 2593");
+        check(ForgeConfig.plus10PctHalfUp(1005) == 1106, "Làm tròn Half-Up: 1005 + 10% phải là 1106");
+        check(ForgeConfig.minus10PctHalfUp(1000) == 900, "1000 giảm 10% gốc phải còn 900");
+        check(ForgeConfig.calcCompoundUpgradedStat(900, 4) == 1318, "900 tính lại ở +4 phải đúng bằng 1318");
+        check(ForgeConfig.calcUpgradeFailCheckpointLevel(3) == 3
+            && ForgeConfig.calcUpgradeFailCheckpointLevel(4) == 4
+            && ForgeConfig.calcUpgradeFailCheckpointLevel(6) == 4
+            && ForgeConfig.calcUpgradeFailCheckpointLevel(7) == 7
+            && ForgeConfig.calcUpgradeFailCheckpointLevel(9) == 7,
+            "Sai mốc cấp trở về khi đập xịt (curLv 4..6 -> 4, curLv 7..9 -> 7)");
+
+        // Giả lập găng tay gốc SĐ = 1000 ở [+6], đập lên [+7] xịt không bảo vệ -> về [+4], gốc còn 900, SĐ = 1318
+        PlayerAccount.ItemInst glove = PlayerAccount.createStandardEquipItem(3); // Găng Goku (#3, type=3)
+        glove.baseOpts.clear();
+        glove.baseOpts.add(new PlayerAccount.ItemOpt(13, 1000));
+        glove.baseOpts.add(new PlayerAccount.ItemOpt(16, 2));
+        ForgeSystem.setOptParam(glove, ForgeConfig.OPT_UPGRADE_LEVEL, 6);
+        ForgeSystem.repairLegacyForgedOptions(glove);
+        check(ForgeSystem.getOptParam(glove, 13) == 1771, "Găng gốc 1000 ở [+6] phải hiển thị SĐ = 1771");
+        ForgeSystem.setOptParam(glove, ForgeConfig.OPT_UPGRADE_LEVEL, ForgeConfig.calcUpgradeFailCheckpointLevel(6));
+        ForgeConfig.applyFailBasePenalty10Pct(glove);
+        ForgeSystem.repairLegacyForgedOptions(glove);
+        check(ForgeSystem.getUpgradeLevel(glove) == 4, "Đập xịt ở +6 không #239 phải rớt về mốc +4");
+        check(ForgeSystem.getOptParam(glove, 13) == 1318, "Sau rớt về +4 & phạt -10% gốc (900), SĐ phải bằng 1318");
+
+        // B. Tỷ lệ thành công giảm dần (+1..+10) & Vàng ghép đá tăng theo cấp + Tỷ lệ rơi cấp đá 70/17/10/3%
+        for (int lv = 2; lv <= 10; lv++) {
+            check(ForgeConfig.UPGRADE_RATE[lv] < ForgeConfig.UPGRADE_RATE[lv - 1], "Tỷ lệ đập đồ phải giảm dần ở cấp +" + lv);
+        }
+        check(ForgeConfig.getMergeGoldForStoneLevel(1) == 100_000 && ForgeConfig.getMergeGoldForStoneLevel(6) == 5_000_000,
+            "Sai mức Vàng nội suy ghép Đá Ngũ Sắc");
+        check(MobDropPickupManager.rollDroppedStoneLevel(0) == 1 && MobDropPickupManager.rollDroppedStoneLevel(69) == 1
+            && MobDropPickupManager.rollDroppedStoneLevel(70) == 2 && MobDropPickupManager.rollDroppedStoneLevel(86) == 2
+            && MobDropPickupManager.rollDroppedStoneLevel(87) == 3 && MobDropPickupManager.rollDroppedStoneLevel(96) == 3
+            && MobDropPickupManager.rollDroppedStoneLevel(97) == 4 && MobDropPickupManager.rollDroppedStoneLevel(99) == 4,
+            "Sai phân phối cấp Đá Ngũ Sắc 70% / 17% / 10% / 3%");
+
+        // C. Giáp Luyện Tập NRO (#219=10%, #221=20%, #220=30%, tối đa 1000 phút, quy tắc kích hoạt Linh Hồn)
+        check(!ForgeConfig.isMain4ForgeEquip(220) && ForgeConfig.isSoulForgeEquip(220),
+            "Giáp luyện tập (#220) cấm đập +1..+7 / Đá Ngũ Sắc nhưng phải cho phép Ép Linh Hồn");
+        PlayerAccount tp = new PlayerAccount();
+        tp.username = "__smoke_training_armor__";
+        tp.initCharacter("TestGiapLT", 1);
+        tp.level = 50; // Base SĐ = 50 * 20 = 1000!
+        tp.recalcStats(true);
+        check(tp.attack == 1000L, "Lv.50 chưa đồ phải có SĐ = 1000 (hiện tại: " + tp.attack + ")");
+
+        PlayerAccount.ItemInst armor30 = TrainingArmorManager.createNewTrainingArmor(220, 120); // Giáp 30%, sẵn 120 phút
+        ForgeSystem.setOptParam(armor30, ForgeConfig.OPT_STAR_SLOTS, 5);
+        for (int i = 0; i < 5; i++) {
+            armor30.socketSouls.add(new PlayerAccount.ItemInst(ForgeConfig.SOUL_DMG, 1)); // 5 x +3% SĐ = +15% SĐ
+        }
+        TrainingArmorManager.rebuildTrainingArmorOptions(armor30, 120);
+
+        // 1) Đang MẶC trên người (bodyItems[7]): -30% SĐ giáp + 15% SĐ Linh Hồn = -15% SĐ -> 1000 * 0.85 = 850!
+        tp.bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR] = armor30;
+        tp.recalcStats(true);
+        check(tp.attack == 850L, "Mặc Giáp LT 30% có ép +15% SĐ Linh Hồn phải còn 850 SĐ (-15%), thực tế: " + tp.attack);
+
+        // 2) THÁO cất Hành trang khi còn 120 phút: chỉ tính +30% SĐ của giáp (KHÔNG tính +15% Linh Hồn!) -> 1000 * 1.30 = 1300!
+        tp.bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR] = null;
+        tp.bagItems[0] = armor30;
+        tp.recalcStats(true);
+        check(tp.attack == 1300L, "Tháo Giáp LT 30% (còn phút) ra túi chỉ được tính +30% SĐ (=1300), thực tế: " + tp.attack);
+
+        // 3) Hết thời gian (0 phút) trong Hành trang -> ngắt hoàn toàn +% SĐ -> về 1000!
+        TrainingArmorManager.setMinutes(armor30, 0);
+        tp.recalcStats(true);
+        check(tp.attack == 1000L, "Giáp LT 0 phút trong túi phải ngắt cộng SĐ (=1000), thực tế: " + tp.attack);
+
+        // 4) Kiểm tra chặn trần tối đa 1000 phút
+        TrainingArmorManager.setMinutes(armor30, 1500);
+        check(TrainingArmorManager.getMinutes(armor30) == 1000, "Giáp LT phải khóa trần tối đa 1000 phút");
     }
 }

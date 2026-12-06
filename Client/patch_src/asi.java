@@ -1,6 +1,6 @@
 /**
  * NangCapTrangBiPanel (asi in tlr103, cmd=46):
- *  - Title: "CƯỜNG HÓA TRANG BỊ (+1 → +7)"
+ *  - Title: "CƯỜNG HÓA TRANG BỊ (+1 → +10)"
  */
 public class asi extends alv {
     private asz f;
@@ -13,7 +13,7 @@ public class asi extends alv {
     @Override
     protected void i() {
         this.f = new asz(this.a.m);
-        this.a("CƯỜNG HÓA TRANG BỊ (+1 → +7)", this.f);
+        this.a("CƯỜNG HÓA TRANG BỊ (+1 → +10)", this.f);
     }
 
     public asz j() {

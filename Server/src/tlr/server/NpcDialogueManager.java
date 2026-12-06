@@ -44,13 +44,13 @@ public final class NpcDialogueManager {
                 return;
             }
             openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít",
-                "Ta chuyên Cường hóa cấp trang bị ([+1]→[+7]), Khảm/Tháo 5 loại Đá Ngũ Sắc và Ghép Đá cho 5 món: Áo, Quần, Găng, Giày, Giáp luyện tập!",
+                "Ta chuyên Cường hóa trang bị (+1 -> +10, lãi kép +10%/cấp), Khảm/Tháo 5 Đá Ngũ Sắc và Ghép Đá cho 4 món chính: Áo, Quần, Găng, Giày!",
                 new String[]{
-                    "Cường hóa (+1→+7)",
+                    "Cường hóa (+1 -> +10)",
                     "Khảm & Tháo Đá (5 ô)",
-                    "Ghép Đá Khảm (3→1)",
-                    "Ghép Đá Cực Quang (10→1)",
-                    "Cửa hàng Đá & Bảo vệ",
+                    "Ghép Đá Ngũ Sắc",
+                    "Ghép Đá Cực Quang (10 -> 1)",
+                    "Cửa hàng Bảo vệ & Gỡ đá",
                     "Đóng"
                 });
             return;
@@ -64,7 +64,7 @@ public final class NpcDialogueManager {
             if (curCap >= 80) {
                 capStatus = "Giới hạn cấp độ của con đã đạt tối đa Lv.80 MAX!";
             } else if (p.levelCapUnlockUntilMs > nowMs) {
-                capStatus = "Đang khai phá giới hạn Lv." + curCap + " → Lv." + nextCap
+                capStatus = "Đang khai phá giới hạn Lv." + curCap + " -> Lv." + nextCap
                     + " (còn " + LevelCapManager.formatRemainDuration(p.levelCapUnlockUntilMs - nowMs) + " online, thoát game tạm dừng).";
             } else {
                 capStatus = "Giới hạn hiện tại: Lv." + curCap + "/80 (Cấp của con: Lv." + p.level + ").";
@@ -80,20 +80,23 @@ public final class NpcDialogueManager {
             } else {
                 openNpcMenu(p, npcTemplateId, portraitStr, npcName,
                     "Chào chiến binh " + p.name + "! " + capStatus
-                        + "\nTa nắm giữ bí thuật Khai phá giới hạn sức mạnh, Linh Hồn Hóa (1→5 sao) và Ép Linh Hồn Rồng!",
+                        + "\nTa nắm giữ bí thuật Khai phá giới hạn sức mạnh, Linh Hồn Hóa (1-5 sao) và Ép Linh Hồn Rồng (Linh Hồn Rồng rớt khi săn Boss Thế Giới)!",
                     withOptionalQuest(isQuest8,
                         "Mở giới hạn Level",
-                        "Linh Hồn Hóa (1→5 sao)",
+                        "Linh Hồn Hóa (1-5 sao)",
                         "Ép Linh Hồn Rồng",
-                        "Cửa hàng Linh Hồn",
+                        "Hồi phục HP & MP",
                         "Đóng"));
             }
             return;
         }
         if (npcTemplateId == 25) { // Mr. Satan (#25 tại #28 Đảo Kame)
             boolean isQuest25 = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
+            String satanGreet = FeatureFlags.ENABLE_FORGE
+                ? "Hahaha! Ta là nhà vô địch thế giới Mr. Satan! Cửa hàng của ta tại Đảo Kame có bán 3 cấp Giáp Luyện Tập (10% / 20% / 30% tích tối đa 1.000 phút) cùng trang bị và vật phẩm!"
+                : "Hahaha! Ta là nhà vô địch thế giới Mr. Satan! Cửa hàng của ta tại Đảo Kame có đủ trang bị và vật phẩm hỗ trợ!";
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Hahaha! Ta là nhà vô địch thế giới Mr. Satan! Cửa hàng của ta tại Đảo Kame có đủ trang bị và vật phẩm hỗ trợ!",
+                satanGreet,
                 withOptionalQuest(isQuest25, "Cửa hàng", "Hồi phục HP & MP", "Đóng"));
             return;
         }
@@ -253,7 +256,7 @@ public final class NpcDialogueManager {
             else if (chosen.startsWith("Khảm & Tháo Đá") || chosen.startsWith("Khảm Đá") || chosen.startsWith("Tháo Đá")) ForgeSystem.openSocketStoneUi(p);
             else if (chosen.startsWith("Ghép Đá Cực Quang")) ForgeSystem.openMergeAuroraUi(p);
             else if (chosen.startsWith("Ghép Đá")) ForgeSystem.openMergeStoneUi(p);
-            else if (chosen.startsWith("Cửa hàng Đá")) ShopManager.openBabaForgeShop(p);
+            else if (chosen.startsWith("Cửa hàng")) ShopManager.openBabaForgeShop(p);
             return;
         }
         if (npcId == 8) {
@@ -286,10 +289,6 @@ public final class NpcDialogueManager {
             }
             if (chosen.startsWith("Ép Linh Hồn") || chosen.startsWith("Khảm Linh Hồn")) {
                 ForgeSystem.openSocketSoulUi(p);
-                return;
-            }
-            if (chosen.startsWith("Cửa hàng Linh Hồn")) {
-                ShopManager.openGuruSoulShop(p);
                 return;
             }
             return;
@@ -372,7 +371,11 @@ public final class NpcDialogueManager {
                 healPlayerFull(p);
                 return;
             case "Cửa hàng":
-                ShopManager.openClassShop(p);
+                if (npcId == 25 && FeatureFlags.ENABLE_FORGE) {
+                    ShopManager.openSatanShop(p);
+                } else {
+                    ShopManager.openClassShop(p);
+                }
                 return;
             default:
                 return;

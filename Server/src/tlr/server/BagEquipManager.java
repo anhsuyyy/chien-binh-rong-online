@@ -34,8 +34,8 @@ public final class BagEquipManager {
                     return;
                 }
                 int rawSlot = resolveRawEquipSlot(tpl.type);
-                if (FeatureFlags.STRICT_4_EQUIP_SLOTS && rawSlot >= 4) {
-                    PacketWriter.sendToast(p.conn, "Loại trang bị này hiện chưa mở trong phiên bản cơ bản!");
+                if (rawSlot >= FeatureFlags.ACTIVE_EQUIP_SLOTS) {
+                    PacketWriter.sendToast(p.conn, "Ô trang bị này hiện chưa mở!");
                     return;
                 }
                 int bodySlot = resolveEquipSlot(tpl.type);
@@ -94,7 +94,12 @@ public final class BagEquipManager {
             }
             case 3: {
                 if (idx1 >= 0 && idx1 < p.bagItems.length) {
+                    boolean wasArmor = p.bagItems[idx1] != null && TrainingArmorManager.isTrainingArmorId(p.bagItems[idx1].templateId);
                     p.bagItems[idx1] = null;
+                    if (wasArmor) {
+                        p.recalcStats(false);
+                        PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                    }
                     PacketWriter.sendBagItems(p.conn, p);
                     p.save();
                 }
@@ -117,8 +122,13 @@ public final class BagEquipManager {
                 if (idx1 < 0 || idx1 >= p.bagItems.length || p.bagItems[idx1] == null) return;
                 for (int i = 0; i < p.boxItems.length; i++) {
                     if (p.boxItems[i] == null) {
+                        boolean wasArmor = TrainingArmorManager.isTrainingArmorId(p.bagItems[idx1].templateId);
                         p.boxItems[i] = p.bagItems[idx1];
                         p.bagItems[idx1] = null;
+                        if (wasArmor) {
+                            p.recalcStats(false);
+                            PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                        }
                         PacketWriter.sendBagItems(p.conn, p);
                         PacketWriter.sendBoxItems(p.conn, p);
                         p.save();
@@ -130,8 +140,13 @@ public final class BagEquipManager {
             }
             case 7: { // Box -> Bag
                 if (idx1 < 0 || idx1 >= p.boxItems.length || p.boxItems[idx1] == null) return;
+                boolean wasArmor = TrainingArmorManager.isTrainingArmorId(p.boxItems[idx1].templateId);
                 if (p.addItemToBag(p.boxItems[idx1]) >= 0) {
                     p.boxItems[idx1] = null;
+                    if (wasArmor) {
+                        p.recalcStats(false);
+                        PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                    }
                     PacketWriter.sendBagItems(p.conn, p);
                     PacketWriter.sendBoxItems(p.conn, p);
                     if (p.mainQuestId == 3 && p.mainQuestStep == 2) {
@@ -185,9 +200,9 @@ public final class BagEquipManager {
                 ItemUseManager.useConsumable(p, bagIdx, 1);
                 break;
             }
-            case 11: {
+            case 11: { // Đã xóa hoàn toàn cơ chế Khóa đồ — mọi vật phẩm luôn ở trạng thái tự do (locked = false)!
                 if (idx1 >= 0 && idx1 < p.bagItems.length && p.bagItems[idx1] != null) {
-                    p.bagItems[idx1].locked = !p.bagItems[idx1].locked;
+                    p.bagItems[idx1].locked = false;
                     PacketWriter.sendBagItems(p.conn, p);
                 }
                 break;
@@ -219,9 +234,7 @@ public final class BagEquipManager {
     }
 
     private static int resolveEquipSlot(int itemType) {
-        if (FeatureFlags.STRICT_4_EQUIP_SLOTS && (itemType < 1 || itemType > 4)) {
-            return -1;
-        }
-        return resolveRawEquipSlot(itemType);
+        int raw = resolveRawEquipSlot(itemType);
+        return (raw >= 0 && raw < FeatureFlags.ACTIVE_EQUIP_SLOTS) ? raw : -1;
     }
 }

@@ -378,7 +378,7 @@ public final class TlrServerMain {
                             int qty = Math.max(1, it.getInt("qty", 1));
                             DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(tid);
                             if (tpl != null) {
-                                PlayerAccount.ItemInst inst = ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17)
+                                PlayerAccount.ItemInst inst = ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27)
                                     ? PlayerAccount.createStandardEquipItem(tid)
                                     : new PlayerAccount.ItemInst(tid, qty);
                                 com.badlogic.gdx.utils.JsonValue optsArr = it.get("options");
@@ -1188,7 +1188,7 @@ public final class TlrServerMain {
                         out.writeInt(0);
                         out.writeByte(viewPl.bodyItems.length);
                         for (int i = 0; i < viewPl.bodyItems.length; i++) {
-                            PlayerAccount.ItemInst it = (FeatureFlags.STRICT_4_EQUIP_SLOTS && i >= 4) ? null : viewPl.bodyItems[i];
+                            PlayerAccount.ItemInst it = (i < FeatureFlags.ACTIVE_EQUIP_SLOTS) ? viewPl.bodyItems[i] : null;
                             PacketWriter.writeItem(out, it);
                         }
                     });

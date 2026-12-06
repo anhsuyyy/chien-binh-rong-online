@@ -20,8 +20,13 @@ import java.util.Comparator;
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class aog extends amg {
+    private static final int[] PET_4_SLOT_INDICES = { 0, 1, 2, 3 };
     private static final String[] BASIC_4_SLOT_LABELS = {
         "Áo", "Quần", "Găng", "Giày"
+    };
+    private static final int[] MASTER_8_SLOT_INDICES = { 0, 1, 2, 3, 4, 5, 6, 7 };
+    private static final String[] MASTER_8_SLOT_LABELS = {
+        "Áo", "Quần", "Găng", "Giày", "Cải trang", "Phụ kiện", "Thú cưỡi", "Giáp LT"
     };
     private static final atq.e ATQ_MODE_C = aod.resolveObfEnum("atq$e", "c");
 
@@ -126,7 +131,13 @@ public class aog extends amg {
         if (this.j == null || this.j.isEmpty()) {
             this.d();
         }
-        int slotCount = Math.min(BASIC_4_SLOT_LABELS.length, this.i.size);
+        boolean isPetMode = (this.c != null && this.c.ordinal() == 1);
+        int[] activeIndices = isPetMode ? PET_4_SLOT_INDICES : MASTER_8_SLOT_INDICES;
+        String[] activeLabels = isPetMode ? BASIC_4_SLOT_LABELS : MASTER_8_SLOT_LABELS;
+        int slotCount = 0;
+        for (int sIdx : activeIndices) {
+            if (sIdx >= 0 && sIdx < this.i.size) slotCount++;
+        }
         if (this.e.getChildren().size != slotCount) {
             for (Actor actor : this.e.getChildren()) {
                 if (actor instanceof all) {
@@ -143,15 +154,16 @@ public class aog extends amg {
                     this.e.add(slot).size(123.0f).fill().pad(6.0f).row();
                 }
             }
-            for (int idx = 0; idx < slotCount && idx < BASIC_4_SLOT_LABELS.length; idx++) {
+            for (int idx = 0; idx < slotCount && idx < activeLabels.length; idx++) {
                 all slot = (all) this.e.getChildren().get(idx);
-                slot.a("[%120]" + BASIC_4_SLOT_LABELS[idx]);
+                slot.a("[%120]" + activeLabels[idx]);
                 slot.d(true);
             }
         }
         for (int idx = 0; idx < slotCount; idx++) {
+            int srcIdx = activeIndices[idx];
             all slot = (all) this.e.getChildren().get(idx);
-            slot.a(this.i.get(idx));
+            slot.a(srcIdx < this.i.size ? this.i.get(srcIdx) : agh.a);
         }
     }
 

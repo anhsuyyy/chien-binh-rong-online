@@ -37,8 +37,18 @@ public class amc extends aly {
     private a i;
     private boolean j;
 
+    /** Chỉ 4 món chính (Áo, Quần, Găng, Giày) mới được Cường hóa (+1..+7) và Khảm Đá Ngũ Sắc! */
+    public static boolean isMain4EquipType(int type) {
+        return type >= 1 && type <= 4;
+    }
+
+    /** 4 món chính + Giáp luyện tập (#27) đều được Linh Hồn Hóa (1..5 sao) và Ép Linh Hồn Rồng! */
+    public static boolean isSoulEquipType(int type) {
+        return (type >= 1 && type <= 4) || type == 27;
+    }
+
     public static boolean isForgeableEquipType(int type) {
-        return type == 1 || type == 2 || type == 3 || type == 4 || type == 27;
+        return isMain4EquipType(type);
     }
 
     public static boolean isValidSocketStoneId(int tplId) {
@@ -74,17 +84,21 @@ public class amc extends aly {
                         int iType = item.c.b;
                         switch (amc.this.b) {
                             case a: {
+                                // Không có cơ chế Khóa đồ (atq.d là Khóa -> bỏ hẳn; atq.i là Vứt bỏ)!
                                 agp cat = agp.a(iType);
                                 if (cat == null) break;
-                                boolean canEquipBasic4 = (iType >= 1 && iType <= 4 && cat.c != -1);
-                                boolean canUseConsumable = !canEquipBasic4 && (iType == 13 || iType == 14 || iType == 15 || iType == 18 || iType == 19 || iType == 31 || tplId == 235 || tplId == 428);
-                                atq.a primaryAct = canEquipBasic4 ? atq.e : (canUseConsumable ? atq.c : (item.h ? atq.i : atq.d));
-                                if (item.c.h) {
-                                    atq.a().a(primaryAct, (Actor) slot, slot.a(), ATQ_MODE_C,
-                                            atq.i, atq.be, item.h ? null : atq.d, canEquipBasic4 ? atq.e : null, canUseConsumable ? atq.c : null);
+                                boolean canEquip = (cat.c >= 0 && cat.c < 8);
+                                boolean canUseConsumable = !canEquip && (iType == 13 || iType == 14 || iType == 15 || iType == 18 || iType == 19 || iType == 31 || tplId == 235 || tplId == 428);
+                                if (canEquip) {
+                                    atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e, atq.i);
+                                } else if (canUseConsumable) {
+                                    if (item.c.h) {
+                                        atq.a().a(atq.c, (Actor) slot, slot.a(), ATQ_MODE_C, atq.c, atq.be, atq.i);
+                                    } else {
+                                        atq.a().a(atq.c, (Actor) slot, slot.a(), ATQ_MODE_C, atq.c, atq.i);
+                                    }
                                 } else {
-                                    atq.a().a(primaryAct, (Actor) slot, slot.a(), ATQ_MODE_C,
-                                            atq.i, item.h ? null : atq.d, canEquipBasic4 ? atq.e : null, canUseConsumable ? atq.c : null);
+                                    atq.a().a(atq.m, (Actor) slot, slot.a(), ATQ_MODE_C, atq.m, atq.i);
                                 }
                                 break;
                             }
@@ -92,7 +106,7 @@ public class amc extends aly {
                                 if (amc.this.j) {
                                     atq.a().a(atq.b, (Actor) slot, slot.a(), ATQ_MODE_C, atq.b);
                                 } else {
-                                    atq.a().a(atq.a, (Actor) slot, slot.a(), ATQ_MODE_C, atq.i, atq.a);
+                                    atq.a().a(atq.a, (Actor) slot, slot.a(), ATQ_MODE_C, atq.a);
                                 }
                                 break;
                             }
@@ -101,23 +115,15 @@ public class amc extends aly {
                                 break;
                             }
                             case e: {
-                                if (item.h) {
-                                    atq.a().a((Actor) slot, slot.a(), ATQ_MODE_C, atq.m);
-                                } else {
-                                    atq.a().a(atq.t, (Actor) slot, slot.a(), ATQ_MODE_C, atq.t);
-                                }
+                                atq.a().a(atq.t, (Actor) slot, slot.a(), ATQ_MODE_C, atq.t);
                                 break;
                             }
                             case f: {
-                                if (item.h) {
-                                    atq.a().a((Actor) slot, slot.a(), ATQ_MODE_C, atq.m);
-                                } else {
-                                    atq.a().a(atq.aa, (Actor) slot, slot.a(), ATQ_MODE_C, atq.aa);
-                                }
+                                atq.a().a(atq.aa, (Actor) slot, slot.a(), ATQ_MODE_C, atq.aa);
                                 break;
                             }
                             case g: {
-                                if (item.h || iType != 6) {
+                                if (iType != 6) {
                                     atq.a().a((Actor) slot, slot.a(), ATQ_MODE_C, atq.m);
                                 } else {
                                     atq.a().a(atq.ad, (Actor) slot, slot.a(), ATQ_MODE_C, atq.ad);
@@ -148,15 +154,21 @@ public class amc extends aly {
                                 atq.a().a(pickUpgrade, (Actor) slot, slot.a(), ATQ_MODE_C, pickUpgrade);
                                 break;
                             }
-                            case k: { // Khảm 7 Linh Hồn Rồng (cmd=1)
+                            case k: { // Khảm 7 Linh Hồn Rồng (cmd=1): 4 món chính + Giáp luyện tập (có xác nhận!)
                                 atq.a act;
-                                if (isForgeableEquipType(iType)) {
+                                if (isSoulEquipType(iType)) {
                                     act = atq.az; // Chọn trang bị
                                 } else if (tplId >= 103 && tplId <= 109) {
-                                    act = new atq.a(ATQ_BTN_ORANGE, "Khảm Linh Hồn"){
+                                    act = new atq.a(ATQ_BTN_ORANGE, "Ép Linh Hồn"){
                                         @Override
-                                        public void a(agh chosen) {
-                                            if (chosen != null) adz.a().aw(chosen.b);
+                                        public void a(final agh chosen) {
+                                            if (chosen == null || chosen.c == null) return;
+                                            ato.a().a("Xác nhận ép " + chosen.c.d + " vào trang bị (cố định vĩnh viễn)?", null, new ato.c(){
+                                                @Override
+                                                public void a(Object o) {
+                                                    adz.a().aw(chosen.b);
+                                                }
+                                            });
                                         }
                                     };
                                 } else {
@@ -165,14 +177,25 @@ public class amc extends aly {
                                 atq.a().a(act, (Actor) slot, slot.a(), ATQ_MODE_C, act);
                                 break;
                             }
-                            case p: { // Khảm & Tháo 5 loại Đá Ngũ Sắc (cmd=11)
+                            case p: { // Khảm & Tháo 5 loại Đá Ngũ Sắc (cmd=11): chỉ 4 món chính (có xác nhận!)
                                 atq.a act;
-                                if (isForgeableEquipType(iType)) {
+                                if (isMain4EquipType(iType)) {
                                     act = atq.ar; // Chọn trang bị
                                 } else if (isValidSocketStoneId(tplId)) {
-                                    act = atq.as; // Khảm đá
+                                    act = new atq.a(ATQ_BTN_ORANGE, "Khảm đá"){
+                                        @Override
+                                        public void a(final agh chosen) {
+                                            if (chosen == null || chosen.c == null) return;
+                                            ato.a().a("Xác nhận khảm " + chosen.c.d + " vào trang bị?", null, new ato.c(){
+                                                @Override
+                                                public void a(Object o) {
+                                                    atq.as.a(chosen);
+                                                }
+                                            });
+                                        }
+                                    };
                                 } else {
-                                    act = atq.m; // Bùa gỡ đá khảm #448 (xem thông tin; tháo trực tiếp trên 5 ô đá)
+                                    act = atq.m;
                                 }
                                 atq.a().a(act, (Actor) slot, slot.a(), ATQ_MODE_C, act);
                                 break;
@@ -244,7 +267,7 @@ public class amc extends aly {
                 this.i = new a(){
                     @Override
                     public boolean a(agh it) {
-                        return it != null && !it.b() && !it.h;
+                        return it != null && !it.b();
                     }
                 };
                 break;
@@ -294,32 +317,32 @@ public class amc extends aly {
                 };
                 break;
             }
-            case k: { // Khảm 7 Linh Hồn Rồng: 5 món trang bị chuẩn + 7 viên Linh Hồn Rồng (#103..#109)!
+            case k: { // Khảm 7 Linh Hồn Rồng: 4 món chính + Giáp luyện tập + 7 viên Linh Hồn Rồng (#103..#109)!
                 this.i = new a(){
                     @Override
                     public boolean a(agh it) {
                         if (it == null || it.b() || it.c == null) return false;
-                        return isForgeableEquipType(it.c.b) || (it.c.a >= 103 && it.c.a <= 109);
+                        return isSoulEquipType(it.c.b) || (it.c.a >= 103 && it.c.a <= 109);
                     }
                 };
                 break;
             }
-            case p: { // Khảm & Tháo 5 loại Đá Ngũ Sắc: 5 món trang bị chuẩn + 5 loại đá chuẩn + #448 Bùa gỡ đá khảm!
+            case p: { // Khảm & Tháo 5 loại Đá Ngũ Sắc: chỉ 4 món chính + 5 loại đá chuẩn + #448 Bùa gỡ đá khảm!
                 this.i = new a(){
                     @Override
                     public boolean a(agh it) {
                         if (it == null || it.b() || it.c == null) return false;
-                        return isForgeableEquipType(it.c.b) || isValidSocketStoneId(it.c.a) || it.c.a == 448;
+                        return isMain4EquipType(it.c.b) || isValidSocketStoneId(it.c.a) || it.c.a == 448;
                     }
                 };
                 break;
             }
-            case j: { // Cường hóa (+1 -> +7): 5 món trang bị chuẩn + #102 Đá cực quang xanh + #239 Đá bảo vệ!
+            case j: { // Cường hóa (+1 -> +7): chỉ 4 món chính + #102 Đá cực quang xanh + #239 Đá bảo vệ!
                 this.i = new a(){
                     @Override
                     public boolean a(agh it) {
                         if (it == null || it.b() || it.c == null) return false;
-                        return isForgeableEquipType(it.c.b) || it.c.a == 102 || it.c.a == 239;
+                        return isMain4EquipType(it.c.b) || it.c.a == 102 || it.c.a == 239;
                     }
                 };
                 break;
@@ -362,11 +385,11 @@ public class amc extends aly {
                 };
                 break;
             }
-            case t: { // Linh Hồn Hóa (1 -> 5 sao): chỉ hiển thị 5 món trang bị chuẩn!
+            case t: { // Linh Hồn Hóa (1 -> 5 sao): 4 món chính + Giáp luyện tập!
                 this.i = new a(){
                     @Override
                     public boolean a(agh it) {
-                        return it != null && !it.b() && it.c != null && isForgeableEquipType(it.c.b);
+                        return it != null && !it.b() && it.c != null && isSoulEquipType(it.c.b);
                     }
                 };
                 break;

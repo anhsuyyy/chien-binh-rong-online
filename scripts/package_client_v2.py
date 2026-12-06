@@ -72,3 +72,13 @@ if not is_port_open(7550):
         print(f"Built {built_target} ({os.path.getsize(built_target)} bytes)")
 else:
     print(f"Built {built_target} ({os.path.getsize(built_target)} bytes) (Server live on :7550; skipped open {proto_jar})")
+
+# Tự động đồng bộ luôn sang bản cài PC (Releases/ChienBinhRong_PC_v0/app/game.jar) để mở ChienBinhRong.exe nhận code mới ngay!
+pc_rel_jar = os.path.join(ROOT, "Releases", "ChienBinhRong_PC_v0", "app", "game.jar")
+if os.path.isdir(os.path.dirname(pc_rel_jar)):
+    try:
+        shutil.copy2(built_target, pc_rel_jar)
+        print(f"Synced PC Release JAR -> {pc_rel_jar}")
+    except PermissionError:
+        print(f"Note: {pc_rel_jar} is currently open in ChienBinhRong.exe (close ChienBinhRong.exe to update)")
+

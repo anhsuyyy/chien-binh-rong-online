@@ -158,21 +158,20 @@ public class agh {
         return this.q;
     }
 
-    /** Upgrade level (+1..+7 from option 40). */
+    /** Upgrade level (+1..+10 from option 40). */
     public int upgradeLevel() {
         if (this.b() || this.d == null) return 0;
         for (agi op : this.d) {
             if (op != null && op.a != null && op.a.a == 40) {
-                return Math.max(0, Math.min(7, op.b));
+                return Math.max(0, Math.min(10, op.b));
             }
         }
         return 0;
     }
 
     /**
-     * Note: Server PacketWriter writes socketStones into `this.i` (1st socket array)
-     * and socketSouls into `this.k` (2nd socket array).
-     * Both d() and f() mark socketed entries as active cleanly (1 star = 1 Linh Hồn slot, Stones always active!).
+     * Gộp gọn toàn bộ Linh Hồn Rồng đã ép (this.k) thành 1 mục duy nhất:
+     *   "Linh hồn rồng đã ép:" + danh sách chỉ số % cộng gộp bên dưới (không lặp lại tên "Linh hồn luyện tập" 5 lần!).
      */
     public Array<agm> d() {
         if (this.l == null) {
@@ -180,16 +179,40 @@ public class agh {
             if (this.k == null) {
                 return this.l;
             }
-            int stars = this.c();
+            int[] optOrder = new int[7];
+            int[] optSum   = new int[7];
+            int uniqueCnt  = 0;
             for (int idx = 0; idx < this.k.length; ++idx) {
                 agh sub = this.k[idx];
                 if (sub == null || sub.b() || sub.c == null) continue;
-                boolean active = (sub.c.a >= 103 && sub.c.a <= 109) ? ((idx + 1) <= Math.max(stars, idx + 1)) : true;
-                agm entry = new agm(sub.c.d, active);
-                if (sub.d != null) {
-                    for (agi op : sub.d) {
-                        entry.b.add(new agi(op));
-                    }
+                int optId = -1;
+                int delta = 0;
+                switch (sub.c.a) {
+                    case 103: optId = 28; delta = 5; break; // +5% TNSM & Vàng rơi từ quái
+                    case 104: optId = 41; delta = 5; break; // +5% HP
+                    case 105: optId = 42; delta = 5; break; // +5% KI
+                    case 106: optId = 89; delta = 5; break; // +5% Hút HP & KI
+                    case 107: optId = 88; delta = 2; break; // +2% Né đòn
+                    case 108: optId = 23; delta = 5; break; // +5% Phản sát thương
+                    case 109: optId = 43; delta = 3; break; // +3% Tấn công
+                }
+                if (optId < 0) continue;
+                int found = -1;
+                for (int u = 0; u < uniqueCnt; u++) {
+                    if (optOrder[u] == optId) { found = u; break; }
+                }
+                if (found >= 0) {
+                    optSum[found] += delta;
+                } else if (uniqueCnt < optOrder.length) {
+                    optOrder[uniqueCnt] = optId;
+                    optSum[uniqueCnt] = delta;
+                    uniqueCnt++;
+                }
+            }
+            if (uniqueCnt > 0) {
+                agm entry = new agm("[#FFF600]Linh hồn rồng đã ép:[reset]", true);
+                for (int u = 0; u < uniqueCnt; u++) {
+                    entry.b.add(new agi(optOrder[u], optSum[u]));
                 }
                 this.l.add(entry);
             }

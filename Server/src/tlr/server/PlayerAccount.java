@@ -29,6 +29,7 @@ public class PlayerAccount {
         public long expireMs = -1L;
         public boolean locked = false;
         public final List<ItemOpt> options = new ArrayList<>();
+        public List<ItemOpt> baseOpts = new ArrayList<>();      // Chỉ số gốc hiện tại của trang bị (khi bị phạt -10%)
         public List<ItemInst> socketStones = new ArrayList<>(); // agd.i: 5-color stones
         public List<ItemInst> socketSouls = new ArrayList<>();  // agd.k: 7 Dragon Souls
 
@@ -340,6 +341,7 @@ public class PlayerAccount {
             }
         }
         this.itemBuffUntilMs.clear();
+        TrainingArmorManager.clearSessionOnLogout(this.playerId);
         if (this.levelCapUnlockUntilMs > 0L) {
             long rem = this.levelCapUnlockUntilMs - now;
             this.savedLevelCapUnlockRemMs = rem >= 500L ? rem : 0L;
@@ -720,7 +722,10 @@ public class PlayerAccount {
                 it.options.add(new ItemOpt(43, pctBonus)); // +% Sức đánh
                 break;
             }
-            case 27: { // Giáp luyện tập
+            case 27: { // Giáp luyện tập NRO (tích thời gian tối đa 1,000 phút)
+                if (TrainingArmorManager.isTrainingArmorId(templateId)) {
+                    return TrainingArmorManager.createNewTrainingArmor(templateId, 0);
+                }
                 it.options.add(new ItemOpt(15, 25 * tier));
                 it.options.add(new ItemOpt(11, 250 * tier));
                 break;
@@ -775,7 +780,7 @@ public class PlayerAccount {
             }
         }
         int armorId = bodyItems[0] != null ? bodyItems[0].templateId : -1;
-        int costumeId = (!FeatureFlags.STRICT_4_EQUIP_SLOTS && bodyItems[4] != null) ? bodyItems[4].templateId : -1;
+        int costumeId = (FeatureFlags.ACTIVE_EQUIP_SLOTS > 4 && bodyItems[4] != null) ? bodyItems[4].templateId : -1;
         return WorldConfig.computeCharDataId(this.classId, armorId, costumeId, this.ssjLevel, this.isMonkey);
     }
 
@@ -793,7 +798,7 @@ public class PlayerAccount {
     }
 
     public int getMountTemplateId() {
-        if (FeatureFlags.STRICT_4_EQUIP_SLOTS || bodyItems.length <= 6 || bodyItems[6] == null) return -1;
+        if (FeatureFlags.ACTIVE_EQUIP_SLOTS <= 6 || bodyItems.length <= 6 || bodyItems[6] == null) return -1;
         switch (bodyItems[6].templateId) {
             case 213: return 1; // Cân đẩu vân
             case 179: return 2; // Phi cơ Độc nhãn
@@ -885,8 +890,8 @@ public class PlayerAccount {
         }
     }
 
-    /** Accumulator for Equipment + Cường hóa (+8%/lv) + 5 Stones + 7 Dragon Souls + Cải trang (% cap 30%). */
-    private static final class EquipBonus {
+    /** Accumulator for Equipment + Cường hóa (+10%/lv compound Half-Up) + 5 Stones + 7 Dragon Souls + Giáp luyện tập NRO. */
+    static final class EquipBonus {
         long flatHp, flatMp, flatAtk, flatDef, flatDodge, flatRegen;
         int critTenths, critDmgTenths;
         int pctHp, pctMp, pctAtk;
@@ -939,19 +944,21 @@ public class PlayerAccount {
         }
 
         if (forgeable) {
-            // GDD §2B.1: Cường hóa +1 -> +7 tăng +8% chỉ số gốc của món trang bị mỗi cấp (+56% ở +7)!
-            // Tính trực tiếp từ chỉ số chuẩn gốc của template (std) để không bao giờ bị nhân trùng với tooltip đã hiển thị +8%/cấp!
-            double upMult = 1.0 + 0.08 * upgradeLv;
-            ItemInst std = createStandardEquipItem(it.templateId);
-            for (ItemOpt op : std.options) {
+            List<ItemOpt> baseList = FeatureFlags.ENABLE_FORGE
+                ? ForgeConfig.getEffectiveBaseOptions(it)
+                : createStandardEquipItem(it.templateId).options;
+            for (ItemOpt op : baseList) {
+                int val = (FeatureFlags.ENABLE_FORGE && ForgeConfig.isScalableBaseStatOpt(op.id))
+                    ? ForgeConfig.calcCompoundUpgradedStat(op.param, upgradeLv)
+                    : op.param;
                 switch (op.id) {
-                    case 11: eb.flatHp += Math.round(op.param * upMult); break;
-                    case 12: eb.flatMp += Math.round(op.param * upMult); break;
-                    case 13: eb.flatAtk += Math.round(op.param * upMult); break;
-                    case 15: eb.flatDef += Math.round(op.param * upMult); break;
+                    case 11: eb.flatHp += val; break;
+                    case 12: eb.flatMp += val; break;
+                    case 13: eb.flatAtk += val; break;
+                    case 15: eb.flatDef += val; break;
                     case 16: eb.critTenths += op.param * 10; break;
-                    case 17: eb.flatDodge += Math.round(op.param * upMult); break;
-                    case 20: eb.flatRegen += Math.round(op.param * upMult); break;
+                    case 17: eb.flatDodge += val; break;
+                    case 20: eb.flatRegen += val; break;
                 }
             }
             return;
@@ -1017,9 +1024,13 @@ public class PlayerAccount {
         this.nroCritg = totalCritPts;
 
         EquipBonus eb = new EquipBonus();
-        int maxEquipSlot = FeatureFlags.STRICT_4_EQUIP_SLOTS ? Math.min(4, bodyItems.length) : bodyItems.length;
+        int maxEquipSlot = Math.min(FeatureFlags.ACTIVE_EQUIP_SLOTS, bodyItems.length);
         for (int sIdx = 0; sIdx < maxEquipSlot; sIdx++) {
+            if (sIdx == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR) continue; // Tính riêng qua TrainingArmorManager bên dưới!
             accumulateEquippedItem(bodyItems[sIdx], eb);
+        }
+        if (FeatureFlags.ENABLE_FORGE) {
+            TrainingArmorManager.applyToPlayerStats(this, eb);
         }
 
         long baseHp = this.nroHpg + eb.flatHp;
@@ -1148,7 +1159,7 @@ public class PlayerAccount {
         this.dodgePct = Math.min(60, Math.max(0, eb.dodgePct));
         this.reflectPct = Math.min(60, Math.max(0, eb.reflectPct));
 
-        boolean hasMountEquipped = !FeatureFlags.STRICT_4_EQUIP_SLOTS && bodyItems.length > 6 && bodyItems[6] != null;
+        boolean hasMountEquipped = FeatureFlags.ACTIVE_EQUIP_SLOTS > 6 && bodyItems.length > 6 && bodyItems[6] != null;
         long baseMove = hasMountEquipped ? 80L : 65L;
         long baseFly = hasMountEquipped ? 85L : 65L;
         this.moveSpeed = Math.round(baseMove * speedMult);
@@ -1216,7 +1227,8 @@ public class PlayerAccount {
 
     public boolean canFitInBag(int templateId) {
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(templateId);
-        boolean stackable = tpl != null && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19 || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
+        boolean isEquip = tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27);
+        boolean stackable = tpl != null && !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19 || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
         if (stackable) {
             for (int i = 0; i < bagItems.length; i++) {
                 if (bagItems[i] != null && bagItems[i].templateId == templateId) {
@@ -1234,7 +1246,8 @@ public class PlayerAccount {
 
     public int addItemToBag(ItemInst item) {
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(item.templateId);
-        boolean stackable = tpl != null && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19 || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
+        boolean isEquip = tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27);
+        boolean stackable = tpl != null && !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19 || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
         if (stackable) {
             for (int i = 0; i < bagItems.length; i++) {
                 if (bagItems[i] != null && bagItems[i].templateId == item.templateId) {
@@ -1486,6 +1499,15 @@ public class PlayerAccount {
                     sb.append("[").append(op.id).append(",").append(op.param).append("]");
                 }
                 sb.append("]");
+                if (it.baseOpts != null && !it.baseOpts.isEmpty()) {
+                    sb.append(",\"base\":[");
+                    for (int k = 0; k < it.baseOpts.size(); k++) {
+                        if (k > 0) sb.append(",");
+                        ItemOpt bo = it.baseOpts.get(k);
+                        sb.append("[").append(bo.id).append(",").append(bo.param).append("]");
+                    }
+                    sb.append("]");
+                }
                 if (it.socketStones != null && !it.socketStones.isEmpty()) {
                     sb.append(",\"stones\":[");
                     boolean firstSt = true;
@@ -1708,6 +1730,12 @@ public class PlayerAccount {
                 if (opts != null) {
                     for (JsonValue o = opts.child; o != null; o = o.next) {
                         if (o.size >= 2) it.options.add(new ItemOpt(o.get(0).asInt(), o.get(1).asInt()));
+                    }
+                }
+                JsonValue base = v.get("base");
+                if (base != null) {
+                    for (JsonValue b = base.child; b != null; b = b.next) {
+                        if (b.size >= 2) it.baseOpts.add(new ItemOpt(b.get(0).asInt(), b.get(1).asInt()));
                     }
                 }
                 JsonValue stones = v.get("stones");

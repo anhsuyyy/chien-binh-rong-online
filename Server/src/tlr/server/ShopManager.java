@@ -90,56 +90,71 @@ public final class ShopManager {
     }
 
 
+    public static void openSatanShop(PlayerAccount p) {
+        int planetPodId = WorldConfig.isXaydaClass(p.classId) ? 190 : (WorldConfig.isNamekClass(p.classId) ? 191 : 189);
+        List<PlayerAccount.ItemInst> tabTrainingArmor = Arrays.asList(
+            TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER1_10PCT, 0), // #219 Tạ đeo tay (10%)
+            TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER2_20PCT, 0), // #221 Mai rùa (20%)
+            TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER3_30PCT, 0)  // #220 Giáp luyện tập (30%)
+        );
+        List<PlayerAccount.ItemInst> tabClassGear = new ArrayList<>();
+        for (DataMain.ItemTemplateDef it : DataMain.ITEMS.values()) {
+            if (it.classId == p.classId && it.type >= 1 && it.type <= 4) {
+                tabClassGear.add(PlayerAccount.createStandardEquipItem(it.id));
+            }
+        }
+        tabClassGear.sort(Comparator.comparingInt((PlayerAccount.ItemInst a) -> {
+            DataMain.ItemTemplateDef d = DataMain.ITEMS.get(a.templateId);
+            return d != null ? d.levelReq : 0;
+        }).thenComparingInt(a -> {
+            DataMain.ItemTemplateDef d = DataMain.ITEMS.get(a.templateId);
+            return d != null ? d.type : 0;
+        }));
+        List<PlayerAccount.ItemInst> tabBasicSupport = Arrays.asList(
+            new PlayerAccount.ItemInst(planetPodId, 5),
+            new PlayerAccount.ItemInst(192, 1),
+            new PlayerAccount.ItemInst(193, 5),
+            new PlayerAccount.ItemInst(195, 5),
+            new PlayerAccount.ItemInst(197, 5),
+            new PlayerAccount.ItemInst(200, 5),
+            new PlayerAccount.ItemInst(207, 5),
+            new PlayerAccount.ItemInst(235, 1)
+        );
+        final int shopSeqId = 150 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
+        PacketWriter.send(p.conn, 61, out -> {
+            out.writeInt(shopSeqId);
+            out.writeBoolean(true);
+            out.writeByte(3);
+            writeShopTab(out, "Giáp luyện tập", tabTrainingArmor, 170);
+            writeShopTab(out, "Trang bị", tabClassGear, 170);
+            writeShopTab(out, "Vật phẩm", tabBasicSupport, 170);
+        });
+    }
+
+    /** Cửa hàng Bà Hạt Mít (#10): CHỈ bán Bùa gỡ đá khảm (#448) và Đá bảo vệ (#239); đá & nguyên liệu chỉ rớt từ quái! */
     public static void openBabaForgeShop(PlayerAccount p) {
         List<PlayerAccount.ItemInst> tabForgeMats = Arrays.asList(
-            new PlayerAccount.ItemInst(ForgeSystem.ITEM_REMOVE_CHARM, 1),   // #448 Gỡ đá khảm
-            new PlayerAccount.ItemInst(ForgeSystem.ITEM_PROTECT_STONE, 1),  // #239 Đá bảo vệ
-            new PlayerAccount.ItemInst(ForgeSystem.ITEM_AURORA_SHARD, 10),  // #101 Mảnh đá cực quang xanh
-            new PlayerAccount.ItemInst(ForgeSystem.ITEM_AURORA_STONE, 1),   // #102 Đá cực quang xanh
-            new PlayerAccount.ItemInst(145, 1), // Đá đỏ cấp 1 (+HP)
-            new PlayerAccount.ItemInst(124, 1), // Đá xanh dương cấp 1 (+KI)
-            new PlayerAccount.ItemInst(131, 1), // Đá vàng cấp 1 (+SD)
-            new PlayerAccount.ItemInst(138, 1), // Đá cam cấp 1 (+ST Chí mạng)
-            new PlayerAccount.ItemInst(117, 1)  // Đá xanh lá cấp 1 (+Chí mạng)
+            new PlayerAccount.ItemInst(ForgeSystem.ITEM_REMOVE_CHARM, 1),   // #448 Bùa gỡ đá khảm
+            new PlayerAccount.ItemInst(ForgeSystem.ITEM_PROTECT_STONE, 1)   // #239 Đá bảo vệ
         );
         final int shopSeqId = 200 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
             out.writeByte(1);
-            writeShopTab(out, "Nguyên liệu Đá", tabForgeMats, 170);
+            writeShopTab(out, "Bảo vệ & Gỡ đá", tabForgeMats, 170);
         });
     }
 
-    public static void openGuruSoulShop(PlayerAccount p) {
-        List<PlayerAccount.ItemInst> tabSouls = Arrays.asList(
-            new PlayerAccount.ItemInst(ForgeSystem.SOUL_EXP_GOLD, 1),
-            new PlayerAccount.ItemInst(ForgeSystem.SOUL_HP, 1),
-            new PlayerAccount.ItemInst(ForgeSystem.SOUL_KI, 1),
-            new PlayerAccount.ItemInst(ForgeSystem.SOUL_LEECH, 1),
-            new PlayerAccount.ItemInst(ForgeSystem.SOUL_DODGE, 1),
-            new PlayerAccount.ItemInst(ForgeSystem.SOUL_REFLECT, 1),
-            new PlayerAccount.ItemInst(ForgeSystem.SOUL_DMG, 1)
-        );
-        final int shopSeqId = 250 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
-        PacketWriter.send(p.conn, 61, out -> {
-            out.writeInt(shopSeqId);
-            out.writeBoolean(true);
-            out.writeByte(1);
-            writeShopTab(out, "Linh Hồn Rồng", tabSouls, 174);
-        });
-    }
-
-    private static int getItemShopPrice(int templateId, int currencyTplId) {
+    public static int getItemShopPrice(int templateId, int currencyTplId) {
         if (currencyTplId == 174) {
-            if (templateId >= 103 && templateId <= 109) return 150;
             return 50;
+        }
+        if (TrainingArmorManager.isTrainingArmorId(templateId)) {
+            return TrainingArmorManager.getShopGoldPrice(templateId);
         }
         if (templateId == ForgeSystem.ITEM_REMOVE_CHARM) return 500_000;
         if (templateId == ForgeSystem.ITEM_PROTECT_STONE) return 3_000_000;
-        if (templateId == ForgeSystem.ITEM_AURORA_SHARD) return 25_000;
-        if (templateId == ForgeSystem.ITEM_AURORA_STONE) return 300_000;
-        if (ForgeSystem.getStoneColor(templateId) >= 0 && ForgeSystem.getStoneLevel(templateId) == 1) return 250_000;
         if (templateId == 189 || templateId == 190 || templateId == 191 || templateId == 224 || templateId == 373 || templateId == 193) return 1_000;
         if (templateId == 192) return 50_000;
         if (templateId == 374) return 500_000;
@@ -169,8 +184,22 @@ public final class ShopManager {
     public static void handleShopBuy(PlayerAccount p, int tabIndex, int itemTemplateId, int quantity) {
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(itemTemplateId);
         if (tpl == null) return;
-        int qty = Math.max(1, quantity);
-        boolean gemTab = (tabIndex == 1 || tabIndex == 2) || (itemTemplateId >= 103 && itemTemplateId <= 109);
+        // Cấm mua bán các loại Đá rớt từ quái (#101, #102, Đá Ngũ Sắc), Linh Hồn Rồng (#103..#109) và đá rác cũ!
+        if (ForgeConfig.isDeprecatedJunkForgeItem(itemTemplateId)
+                || itemTemplateId == ForgeConfig.ITEM_AURORA_SHARD
+                || itemTemplateId == ForgeConfig.ITEM_AURORA_STONE
+                || ForgeConfig.getStoneColor(itemTemplateId) >= 0
+                || (itemTemplateId >= 103 && itemTemplateId <= 109)) {
+            PacketWriter.sendToast(p.conn, "Vật phẩm này không bán trong cửa hàng — hãy săn Quái hoặc Boss để thu thập!");
+            return;
+        }
+        boolean isTrainingArmor = TrainingArmorManager.isTrainingArmorId(itemTemplateId);
+        boolean isSingleEquip = isTrainingArmor || (tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17;
+        int qty = isSingleEquip ? 1 : Math.max(1, quantity);
+        boolean gemTab = !FeatureFlags.STRICT_4_EQUIP_SLOTS
+            && (tpl.type == 6 || tpl.type == 5 || tpl.type == 17
+                || itemTemplateId == 213 || itemTemplateId == 179 || itemTemplateId == 217
+                || itemTemplateId == 266 || itemTemplateId == 272);
         long unitPrice = getItemShopPrice(itemTemplateId, gemTab ? 174 : 170);
         long total = unitPrice * qty;
         if (gemTab) {
@@ -180,10 +209,12 @@ public final class ShopManager {
             if (p.gold < total) { PacketWriter.sendToast(p.conn, "Không đủ Vàng!"); return; }
             p.gold -= total;
         }
-        PlayerAccount.ItemInst bought = (tpl.type >= 1 && tpl.type <= 6 || tpl.type == 17)
-            ? PlayerAccount.createStandardEquipItem(itemTemplateId)
-            : new PlayerAccount.ItemInst(itemTemplateId, qty);
+        PlayerAccount.ItemInst bought = isTrainingArmor
+            ? TrainingArmorManager.createNewTrainingArmor(itemTemplateId, 0)
+            : (isSingleEquip ? PlayerAccount.createStandardEquipItem(itemTemplateId) : new PlayerAccount.ItemInst(itemTemplateId, qty));
         if (p.addItemToBag(bought) < 0) {
+            if (gemTab) p.gem += total;
+            else p.gold += total;
             PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
             return;
         }
