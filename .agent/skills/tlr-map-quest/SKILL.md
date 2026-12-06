@@ -1,0 +1,30 @@
+---
+name: tlr-map-quest
+description: >-
+  Use this skill when modifying the 71 authentic maps, portals/waypoints, mob/NPC spawns,
+  the +-5 level difference EXP/damage rule, Planet Cold -50% freeze debuff, or the
+  main storyline quests (QuestManager.java).
+---
+
+# TLR Maps, Spawns & Main Quests (`Reviewed: 2026-12-06`)
+
+## Primary Files
+- **Map Topology, Portals & Spawns**: [WorldConfig.java](../../../Server/src/tlr/server/WorldConfig.java), [WorldRegions.java](../../../Server/src/tlr/server/WorldRegions.java), [DataMain.java](../../../Server/src/tlr/server/DataMain.java)
+- **Quests**: [QuestManager.java](../../../Server/src/tlr/server/QuestManager.java)
+- **Level Curve, Cold Debuff & `ΔLv ±5` Rule**: [GameWorld.java](../../../Server/src/tlr/server/GameWorld.java) (`computeNroHitTiemNang`, `tickMobs`), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java) (`hasColdResistCostume`, `recalcStats`)
+- **Binary Map Table**: `Server/data/versions/version_map` (71 authentic TLR maps `#1..#71`, 168 mobs, 43 NPCs — editable via Web Studio `:18888`; V2 NPC layout active: Storage Box `#23` ONLY in 3 home maps `#6/#1/#11`, Bà Hạt Mít `#10` + Kame `#7` + Satan `#25` at `#28 Đảo Kame`, Quốc Vương Namek `#8` at `#4 Đảo Guru`)
+
+## Core Verified Rules
+1. **Map & Portal Rules (`71 Authentic Maps #1..#71`)**:
+   - First portal on a map edge = walk-into border sensor (`enterOnClick = false`, `EDGE_PORTAL_W = 60f`); additional portals on the same side = in-map clickable doors (`enterOnClick = true`).
+   - Ground mob placement (`spawnGroundHalf`): solid platforms `≥ 180px`, `oneWay ≥ 200px`, margin `65px`, flying mobs (`moveType == 2`) placed at `findHighestSurfaceY + 185f`.
+   - Standard Mob HP curve (`Lv.1 → Lv.80`): `Lv.1–15: 300→4,500` | `Lv.16–30: 5.5k→20k` | `Lv.31–50: 23k→75k` | `Lv.51–65: 85k→200k` | `Lv.66–80: 220k→500k` (`TNSM ≈ HP × 1.2`).
+2. **Level Difference Rule (`ΔLv = mobLv - playerLv`)**:
+   - `|ΔLv| ≤ 5`: `100%` EXP/TN, `100%` mob damage.
+   - `playerLv - mobLv > 5`: `50%` EXP/TN.
+   - `mobLv - playerLv > 5`: `125%` EXP/TN, **`200%` (`2x`) mob damage**.
+3. **Planet Cold Freeze Debuff (`Maps #52..#56`)**:
+   - Applies `-50% MaxHP` & `-50% Attack` unless wearing a high-tier/ice-resistant costume checked in `PlayerAccount.hasColdResistCostume()`. Auto-restores `100%` stats on leaving `#52..#56`.
+
+## Build & Verify
+- Server compile: `python scripts/build_server.py`

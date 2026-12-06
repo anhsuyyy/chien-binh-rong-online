@@ -1,0 +1,9 @@
+{
+  "npcId": 3,
+  "tenNpc": "Ông Paragus",
+  "avatarHud": "300300.png",
+  "frames": [
+    "300301",
+    "300302"
+  ]
+}

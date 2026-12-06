@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Vá bytecode ady.class (gắn hook V2SkillEngine cmd=18 & BossEngine cmd=92) từ Client/game.jar.bak_tlr103."""
+import os
+import struct
+import zipfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+jar_path = os.path.join(ROOT, "Client", "game.jar.bak_tlr103")
+with zipfile.ZipFile(jar_path, "r") as zf:
+    raw = bytearray(zf.read("ady.class"))
+
+pos = 8
+cp_count = struct.unpack_from(">H", raw, pos)[0]
+pos += 2
+
+cp = [None]
+i = 1
+while i < cp_count:
+    tag = raw[pos]
+    pos += 1
+    if tag == 1:
+        ln = struct.unpack_from(">H", raw, pos)[0]
+        pos += 2
+        s = raw[pos : pos + ln].decode("utf-8", errors="surrogatepass")
+        pos += ln
+        cp.append((tag, s))
+    elif tag in (3, 4):
+        cp.append((tag, raw[pos : pos + 4]))
+        pos += 4
+    elif tag in (5, 6):
+        cp.append((tag, raw[pos : pos + 8]))
+        pos += 8
+        cp.append(None)
+        i += 1
+    elif tag in (7, 8, 16, 19, 20):
+        cp.append((tag, struct.unpack_from(">H", raw, pos)[0]))
+        pos += 2
+    elif tag in (9, 10, 11, 12, 17, 18):
+        v1, v2 = struct.unpack_from(">HH", raw, pos)
+        pos += 4
+        cp.append((tag, v1, v2))
+    elif tag == 15:
+        v1, v2 = struct.unpack_from(">BH", raw, pos)
+        pos += 3
+        cp.append((tag, v1, v2))
+    else:
+        raise RuntimeError(f"Unknown CP tag {tag}")
+    i += 1
+
+cp_end_pos = pos
+field_b_idx = None
+for idx, entry in enumerate(cp):
+    if entry and entry[0] == 9:
+        cls_name = cp[cp[entry[1]][1]][1]
+        nt = cp[entry[2]]
+        if cls_name == "ady" and cp[nt[1]][1] == "b" and cp[nt[2]][1] == "Lajx;":
+            field_b_idx = idx
+            break
+assert field_b_idx is not None
+
+new_cp_bytes = bytearray()
+next_cp = cp_count
+
+
+def add_utf8(s):
+    global next_cp
+    b = s.encode("utf-8")
+    new_cp_bytes.append(1)
+    new_cp_bytes.extend(struct.pack(">H", len(b)))
+    new_cp_bytes.extend(b)
+    idx = next_cp
+    next_cp += 1
+    return idx
+
+
+def add_class(utf_idx):
+    global next_cp
+    new_cp_bytes.append(7)
+    new_cp_bytes.extend(struct.pack(">H", utf_idx))
+    idx = next_cp
+    next_cp += 1
+    return idx
+
+
+def add_nat(name_idx, desc_idx):
+    global next_cp
+    new_cp_bytes.append(12)
+    new_cp_bytes.extend(struct.pack(">HH", name_idx, desc_idx))
+    idx = next_cp
+    next_cp += 1
+    return idx
+
+
+def add_methodref(cls_idx, nat_idx):
+    global next_cp
+    new_cp_bytes.append(10)
+    new_cp_bytes.extend(struct.pack(">HH", cls_idx, nat_idx))
+    idx = next_cp
+    next_cp += 1
+    return idx
+
+
+mref_v2 = add_methodref(add_class(add_utf8("V2SkillEngine")), add_nat(add_utf8("handleCmd18"), add_utf8("(Lajx;Labh;IZLaee;)V")))
+mref_boss = add_methodref(add_class(add_utf8("BossEngine")), add_nat(add_utf8("handleCmd92"), add_utf8("(Lajx;ILaee;)V")))
+
+
+def parse_last_stackmap_offset(s_data):
+    num_entries = struct.unpack_from(">H", s_data, 0)[0]
+    sp = 2
+    cur_off = -1
+    for _ in range(num_entries):
+        ft = s_data[sp]
+        sp += 1
+        if ft <= 63:
+            delta = ft
+        elif ft <= 127:
+            delta = ft - 64
+            vt = s_data[sp]
+            sp += 1
+            if vt in (7, 8):
+                sp += 2
+        elif ft == 247:
+            delta = struct.unpack_from(">H", s_data, sp)[0]
+            sp += 2
+            vt = s_data[sp]
+            sp += 1
+            if vt in (7, 8):
+                sp += 2
+        elif 248 <= ft <= 251:
+            delta = struct.unpack_from(">H", s_data, sp)[0]
+            sp += 2
+        elif 252 <= ft <= 254:
+            delta = struct.unpack_from(">H", s_data, sp)[0]
+            sp += 2
+            for _ in range(ft - 251):
+                vt = s_data[sp]
+                sp += 1
+                if vt in (7, 8):
+                    sp += 2
+        elif ft == 255:
+            delta = struct.unpack_from(">H", s_data, sp)[0]
+            sp += 2
+            nl = struct.unpack_from(">H", s_data, sp)[0]
+            sp += 2
+            for _ in range(nl):
+                vt = s_data[sp]
+                sp += 1
+                if vt in (7, 8):
+                    sp += 2
+            ns = struct.unpack_from(">H", s_data, sp)[0]
+            sp += 2
+            for _ in range(ns):
+                vt = s_data[sp]
+                sp += 1
+                if vt in (7, 8):
+                    sp += 2
+        cur_off = delta if cur_off == -1 else (cur_off + delta + 1)
+    return num_entries, cur_off
+
+
+p = cp_end_pos + 6
+icnt = struct.unpack_from(">H", raw, p)[0]
+p += 2 + 2 * icnt
+fcnt = struct.unpack_from(">H", raw, p)[0]
+p += 2
+for _ in range(fcnt):
+    p += 6
+    ac = struct.unpack_from(">H", raw, p)[0]
+    p += 2
+    for _ in range(ac):
+        p += 2
+        alen = struct.unpack_from(">I", raw, p)[0]
+        p += 4 + alen
+
+mcnt = struct.unpack_from(">H", raw, p)[0]
+p += 2
+patched_bd = False
+patched_x = False
+out_methods = bytearray()
+m_start_pos = p
+
+for _ in range(mcnt):
+    m0 = p
+    acc, ni, di, ac = struct.unpack_from(">HHHH", raw, p)
+    p += 8
+    mname = cp[ni][1]
+    mdesc = cp[di][1]
+    if not (mdesc == "(Laee;)V" and mname in ("bd", "x")):
+        for _ in range(ac):
+            p += 2
+            alen = struct.unpack_from(">I", raw, p)[0]
+            p += 4 + alen
+        out_methods.extend(raw[m0:p])
+        continue
+
+    out_methods.extend(raw[m0 : m0 + 8])
+    for _ in range(ac):
+        a0 = p
+        ani = struct.unpack_from(">H", raw, p)[0]
+        p += 2
+        alen = struct.unpack_from(">I", raw, p)[0]
+        p += 4
+        aname = cp[ani][1]
+        abody = bytearray(raw[p : p + alen])
+        p += alen
+        if aname != "Code":
+            out_methods.extend(raw[a0:p])
+            continue
+
+        max_stack, max_locals, code_len = struct.unpack_from(">HHI", abody, 0)
+        code = bytearray(abody[8 : 8 + code_len])
+        rest_pos = 8 + code_len
+        exc_len = struct.unpack_from(">H", abody, rest_pos)[0]
+        exc_bytes = abody[rest_pos : rest_pos + 2 + exc_len * 8]
+        rest_pos += 2 + exc_len * 8
+        sub_ac = struct.unpack_from(">H", abody, rest_pos)[0]
+        rest_pos += 2
+
+        if mname == "bd":
+            assert code_len == 7440 and code[7439] == 0xB1 and code[117] == 0xAA
+            ts_pad_end = (117 + 4) & ~3
+            struct.pack_into(">i", code, ts_pad_end, 7440 - 117)
+            code.extend(bytearray([0x2A, 0xB4, (field_b_idx >> 8) & 0xFF, field_b_idx & 0xFF, 0x2D, 0x15, 0x04, 0x15, 0x05, 0x2B, 0xB8, (mref_v2 >> 8) & 0xFF, mref_v2 & 0xFF, 0xB1]))
+            new_max_stack = max(max_stack, 6)
+            expected_last = 7439
+            ff = bytearray([255]) + struct.pack(">HH", 0, 6) + struct.pack(">BH", 7, 46) + struct.pack(">BH", 7, 86) + bytearray([0]) + struct.pack(">BH", 7, 28) + bytearray([1, 1]) + struct.pack(">H", 0)
+            patched_bd = True
+        else:
+            assert code_len == 877 and code[876] == 0xB1 and code[6] == 0xAA
+            ts_pad_end = (6 + 4) & ~3
+            struct.pack_into(">i", code, ts_pad_end, 877 - 6)
+            code.extend(bytearray([0x2A, 0xB4, (field_b_idx >> 8) & 0xFF, field_b_idx & 0xFF, 0x1C, 0x2B, 0xB8, (mref_boss >> 8) & 0xFF, mref_boss & 0xFF, 0xB1]))
+            new_max_stack = max(max_stack, 4)
+            expected_last = 876
+            ff = bytearray([255]) + struct.pack(">HH", 0, 3) + struct.pack(">BH", 7, 46) + struct.pack(">BH", 7, 86) + bytearray([1]) + struct.pack(">H", 0)
+            patched_x = True
+
+        new_sub_attrs = bytearray()
+        for _ in range(sub_ac):
+            s_ani = struct.unpack_from(">H", abody, rest_pos)[0]
+            rest_pos += 2
+            s_alen = struct.unpack_from(">I", abody, rest_pos)[0]
+            rest_pos += 4
+            s_name = cp[s_ani][1]
+            s_data = bytearray(abody[rest_pos : rest_pos + s_alen])
+            rest_pos += s_alen
+            if s_name == "StackMapTable":
+                num_entries, cur_off = parse_last_stackmap_offset(s_data)
+                assert cur_off == expected_last
+                struct.pack_into(">H", s_data, 0, num_entries + 1)
+                s_data.extend(ff)
+            new_sub_attrs.extend(struct.pack(">HI", s_ani, len(s_data)))
+            new_sub_attrs.extend(s_data)
+
+        new_code_attr = bytearray()
+        new_code_attr.extend(struct.pack(">HHI", new_max_stack, max_locals, len(code)))
+        new_code_attr.extend(code)
+        new_code_attr.extend(exc_bytes)
+        new_code_attr.extend(struct.pack(">H", sub_ac))
+        new_code_attr.extend(new_sub_attrs)
+        out_methods.extend(struct.pack(">HI", ani, len(new_code_attr)))
+        out_methods.extend(new_code_attr)
+
+assert patched_bd and patched_x
+final_cls = bytearray(raw[:8]) + struct.pack(">H", next_cp) + raw[10:cp_end_pos] + new_cp_bytes + raw[cp_end_pos:m_start_pos] + out_methods + raw[p:]
+
+out_path = os.path.join(ROOT, "Client", "patch_classes", "ady.class")
+os.makedirs(os.path.dirname(out_path), exist_ok=True)
+with open(out_path, "wb") as f:
+    f.write(final_cls)
+print(f"Patched {out_path} ({len(final_cls)} bytes)")

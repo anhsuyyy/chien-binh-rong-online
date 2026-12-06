@@ -1,0 +1,21 @@
+{
+  "skillId": 40,
+  "tenKyNang": "Kaioken",
+  "danhSachAnh": {
+    "504000.png": "Icon nút kỹ năng & HUD (Kaioken)",
+    "504001.png": "Kaioken VFX #1",
+    "504002.png": "Kaioken VFX #2",
+    "504003.png": "Kaioken VFX #3",
+    "504004.png": "Kaioken VFX #4",
+    "504005.png": "Kaioken VFX #5",
+    "504006.png": "Kaioken VFX #6",
+    "504007.png": "Kaioken VFX #7",
+    "504008.png": "Kaioken VFX #8",
+    "504009.png": "Kaioken VFX #9",
+    "504010.png": "Kaioken VFX #10",
+    "504011.png": "Kaioken VFX #11",
+    "504012.png": "Kaioken VFX #12",
+    "504013.png": "Kaioken VFX #13",
+    "504014.png": "Kaioken VFX #14"
+  }
+}

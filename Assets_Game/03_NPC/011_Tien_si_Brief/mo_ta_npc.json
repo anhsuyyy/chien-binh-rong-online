@@ -1,0 +1,9 @@
+{
+  "npcId": 11,
+  "tenNpc": "Tiến sĩ Brief",
+  "avatarHud": "301100.png",
+  "frames": [
+    "301101",
+    "301102"
+  ]
+}

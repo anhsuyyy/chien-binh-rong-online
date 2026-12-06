@@ -1,0 +1,207 @@
+import com.badlogic.gdx.math.Vector2;
+
+public class abr extends xv<abh> {
+    private static final int[] i = {77, 78, 79};
+    private static final int[] j = {77, 78, 79};
+    private static final int[] k = {19, 20, 21, 22};
+    private static final int[] l = {175, 176, 177, 178, 179};
+    private static final int[][][] m = {
+        {
+            {0},
+            {0},
+            {0},
+            {145, 146, 147, 148},
+            {153, 154, 155, 156},
+            {18712, 18713, 18714, 18715}
+        },
+        {
+            {0},
+            {0},
+            {0},
+            {145, 146, 147, 148},
+            {153, 154, 155, 156},
+            {0}
+        },
+        {
+            {0},
+            {0},
+            {0},
+            {12602, 12603, 12604, 12605},
+            {12610, 12611, 12612, 12613},
+            {0}
+        },
+        {
+            {0},
+            {0},
+            {0},
+            {145, 146, 147, 148},
+            {153, 154, 155, 156},
+            {18728, 18729, 18730, 18731}
+        },
+        {
+            {0},
+            {0},
+            {0},
+            {145, 146, 147, 148},
+            {153, 154, 155, 156},
+            {0}
+        }
+    };
+
+    private int n;
+    private long o;
+    private int p = 50;
+    private int q;
+    private long r;
+    private int s = 50;
+    private int t;
+    private long u;
+    private int v = 50;
+    private int w;
+    private long x;
+    private int y = 50;
+    private int z;
+    private long aa;
+    private int ab = 50;
+    private final Vector2 tmpBodyCenter = new Vector2();
+
+    public abr(abh player) {
+        super(player);
+    }
+
+    @Override
+    protected void b(float dt) {
+        abh pl = (abh) this.b;
+        if (pl.v.ag && avc.b(this.o, this.p)) {
+            this.o = System.currentTimeMillis();
+            this.n++;
+            if (this.n > i.length - 1) {
+                this.n = 0;
+            }
+        }
+        if ((pl.h() == xp.ch || pl.h() == xp.ci) && avc.b(this.r, this.s)) {
+            this.r = System.currentTimeMillis();
+            this.q++;
+            if (this.q > j.length - 1) {
+                this.q = 0;
+            }
+        }
+        // Biến khỉ (#7) tụ lực: chạy dải frame 19-22 suốt quá trình gồng (xp.dk / xp.dl / zm)!
+        boolean isAlreadyMonkey = pl.aa || pl.w == 1;
+        if (isAlreadyMonkey && !pl.q() && (pl.h() == xp.dk || pl.h() == xp.dl)) {
+            // Safety unlock: once transformed into Monkey, NEVER stay stuck in charge pose!
+            pl.a(pl.x ? xp.de : xp.db);
+        }
+        boolean monkeyCharging = !isAlreadyMonkey && (pl.h() == xp.dk || pl.h() == xp.dl
+            || pl.b(zm.class) != null);
+        if (monkeyCharging && avc.b(this.u, 45)) {
+            this.u = System.currentTimeMillis();
+            this.t++;
+            if (this.t > k.length - 1) {
+                this.t = 0;
+            }
+        }
+        if (pl.v.x && avc.b(this.x, this.y)) {
+            this.x = System.currentTimeMillis();
+            this.w++;
+            if (this.w > l.length - 1) {
+                this.w = 0;
+            }
+        }
+        if (pl.ab > 0) {
+            if (avc.b(this.aa, this.ab)) {
+                this.aa = System.currentTimeMillis();
+                this.z++;
+            }
+            if (this.z > m[pl.t.f.a - 1][pl.ab - 1].length - 1) {
+                this.z = 0;
+            }
+        }
+    }
+
+    @Override
+    protected void c(acw g) {
+        abh pl = (abh) this.b;
+        if (pl.s || pl.v == null) {
+            return;
+        }
+        if (pl.v.ag) {
+            acx img = acx.a(i[this.n]);
+            float sc = pl.z ? 1.5f : 1.0f;
+            float w = img.b() * sc;
+            float h = img.c() * sc;
+            g.a(img, pl.e().x, pl.e().y, w, h, 0.0f, acv.e);
+            img.e();
+        }
+        // Skip native demon_wave circle (77..79) when V2CastEffect is active so only Gold Aura renders!
+        if ((pl.h() == xp.ch || pl.h() == xp.ci) && pl.b(V2SkillEngine.V2CastEffect.class) == null) {
+            acx img = acx.a(j[this.q]);
+            float sc = pl.z ? 1.5f : 1.0f;
+            float w = img.b() * sc;
+            float h = img.c() * sc;
+            g.a(img, pl.e().x, pl.e().y, w, h, 0.0f, acv.e);
+            img.e();
+        }
+        // Biến khỉ (#7) tụ lực: vẽ dải hào quang tia vàng 19-22 sau lưng căn chuẩn tâm thân nhân vật!
+        boolean monkeyCharging = !(pl.aa || pl.w == 1) && (pl.h() == xp.dk || pl.h() == xp.dl
+            || pl.b(zm.class) != null);
+        if (monkeyCharging) {
+            V2SkillEngine.getBodyCenterWorld(pl, this.tmpBodyCenter);
+            float dynScale = 1.46f * V2SkillEngine.bodyScaleRatio(pl) * V2SkillEngine.silhouetteBulkFactor(pl);
+            V2SkillEngine.drawIconScaled(
+                g, k[this.t % k.length],
+                this.tmpBodyCenter.x, this.tmpBodyCenter.y,
+                dynScale, 0.0f, pl.i, acv.e
+            );
+        }
+        if (pl.v.x) {
+            acx img = acx.a(l[this.w]);
+            if (pl.h() == xp.q) {
+                if (pl.i) {
+                    g.a(img, pl.e().x - pl.g().width * 2.0f + 0.3f, pl.e().y + 0.2f, 270.0f, acv.h);
+                } else {
+                    img.a(true);
+                    g.a(img, pl.e().x + pl.g().width * 2.0f - 0.3f, pl.e().y + 0.2f, 90.0f, acv.h);
+                    img.e();
+                }
+            } else {
+                g.a(img, pl.e().x, pl.e().y - pl.g().height / 2.0f - 0.2f, 0.0f, acv.h);
+            }
+        }
+        if (pl.ab > 0 && pl.ac().f()) {
+            int frameId = m[pl.t.f.a - 1][pl.ab - 1][this.z];
+            if (frameId > 0) {
+                acx img = acx.a(frameId);
+                float sc = avc.c(pl.v.aa, pl.v.ab) * 25.0f;
+                float maxSc = (pl.aa || pl.z) ? 1.5f : 1.0f;
+                if (sc <= 0.05f || sc > maxSc) {
+                    sc = maxSc;
+                }
+                float xOff;
+                if (pl.ab == 5) {
+                    xOff = pl.aa ? 0.4f : -0.15f;
+                } else {
+                    xOff = pl.aa ? 0.2f : -0.3f;
+                }
+                float yFly = pl.aa ? 0.6f : 0.2f;
+                float yFoot;
+                if (pl.ab == 5) {
+                    yFoot = (pl.aa || pl.z) ? 0.6f : 0.3f;
+                } else {
+                    yFoot = (pl.aa || pl.z) ? 0.45f : 0.3f;
+                }
+                float w = img.b() * sc;
+                float h = img.c() * sc;
+                if (pl.h() == xp.q) {
+                    if (pl.i) {
+                        g.a(img, pl.e().x - pl.g().width * 2.0f - xOff, pl.e().y + yFly, w, h, 270.0f, acv.h);
+                    } else {
+                        g.a(img, pl.e().x + pl.g().width * 2.0f + xOff, pl.e().y + yFly, w, h, 90.0f, acv.h);
+                    }
+                } else {
+                    g.a(img, pl.e().x, pl.e().y - pl.g().height / 2.0f - yFoot, w, h, 0.0f, acv.h);
+                }
+            }
+        }
+    }
+}

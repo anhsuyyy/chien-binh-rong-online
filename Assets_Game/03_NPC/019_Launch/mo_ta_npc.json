@@ -1,0 +1,9 @@
+{
+  "npcId": 19,
+  "tenNpc": "Launch",
+  "avatarHud": "301900.png",
+  "frames": [
+    "301901",
+    "301902"
+  ]
+}

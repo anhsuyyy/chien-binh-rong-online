@@ -1,0 +1,42 @@
+# Secrets, tokens & signing keys (NEVER COMMIT)
+*token*
+*secret*
+*.jks
+*.keystore
+tools/ngrok/
+tools/apk_tools/
+
+# Live player runtime saves (NEVER COMMIT)
+Server/data/players/
+
+# Heavy reference vaults & generated build outputs
+Tham_Khao/
+Releases/
+Client/resources/
+Client/jre/
+Client/game.jar
+Client/game.jar.*
+!Client/game.jar.bak_tlr103
+Client/patch_classes/
+Client/version-*
+Client/resources-version
+Client/server-list
+Client/*.log
+
+Server/resources/
+Server/classes/
+Server/lib/*
+!Server/lib/game-proto.jar
+Server/data/versions/_backup_setup102/
+
+Studio/node_modules/
+
+# Nested independent deployment repositories & scratch/temp files
+CloudDeploy/
+WebPortal/
+.forge/
+scratch/
+*.apk
+*.zip
+*.rar
+*.log

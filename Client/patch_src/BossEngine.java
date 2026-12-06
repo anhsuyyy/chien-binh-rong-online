@@ -1,0 +1,213 @@
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.utils.Array;
+
+/**
+ * Handles custom cmd=92 sub-opcodes:
+ *  - sub=95: Native TLR Fusion VFX (zo Lưỡng Long 15637..15646 / zp Potara 15647..15656) on Master!
+ *  - sub=96: Auxiliary MobMe bolt shot (keeps cmd=18 & caster.u.c untouched so Namek melee/beam never locks up!)
+ *  - sub=97: Persistent Auto-Settings sync
+ *  - sub=98: Unified TDHS stun stars + hurt pose freeze (no whiteout screen!)
+ *  - sub=99: HUD Buff / Skill / Fusion ItemTime timeline icons & smart compact countdowns
+ */
+public final class BossEngine {
+    public static final int SUB_FUSION_VFX = 95;
+    public static final int SUB_MOBME_SHOT = 96;
+    public static final int SUB_AUTO_SETTINGS_SYNC = 97;
+    public static final int SUB_PLAYER_STUN_STARS = 98;
+    public static final int SUB_HUD_BUFF_TIMERS = 99;
+
+    private static final class HudBuffEntry {
+        final int iconId;
+        final boolean persistent;
+        final long expireAtMs;
+
+        HudBuffEntry(int iconId, boolean persistent, long expireAtMs) {
+            this.iconId = iconId;
+            this.persistent = persistent;
+            this.expireAtMs = expireAtMs;
+        }
+    }
+
+    private static final Array<HudBuffEntry> HUD_BUFFS = new Array<HudBuffEntry>(10);
+    private static final Color TIMER_TEXT_WHITE = new Color(1.0f, 1.0f, 1.0f, 1.0f);
+    private static final Color TIMER_TEXT_WARN = new Color(1.0f, 0.90f, 0.28f, 1.0f);
+    private static acx miniFrameTex;
+
+    private BossEngine() {}
+
+    public static boolean isBoss(aat mob) {
+        return false;
+    }
+
+    public static void updateBossMovement(aat mob, float delta) {
+        // No-op: Bosses use abx PlayerMovement natively!
+    }
+
+    public static void triggerLocalBlind(int durationMs) {
+        // Whiteout overlay intentionally disabled per user preference (stun freezes in hurt pose with TDHS stars).
+    }
+
+    public static void clearLocalBlind() {
+    }
+
+    public static boolean isLocalPlayerBlinded() {
+        return false;
+    }
+
+    public static void drawWorldBlindWhiteout(acw g) {
+        // Whiteout screen disabled.
+    }
+
+    public static void handleCmd92(ajx screen, int sub, aee in) {
+        if (sub == SUB_FUSION_VFX && in != null) {
+            try {
+                int pid = in.e();
+                int fusionMode = in.c() & 0xFF;
+                boolean closeDialog = (fusionMode <= 10);
+                int fusionType = (fusionMode > 10) ? (fusionMode - 10) : fusionMode;
+                abh pl = (abh.aa() != null && abh.aa().a == pid)
+                    ? abh.aa()
+                    : (screen != null ? screen.a(pid) : null);
+                if (pl != null) {
+                    if (fusionType == 1) {
+                        // Hợp thể thường / Lưỡng Long Nhất Thể: frames 15637..15646 (zo)!
+                        zo eff = zo.r.obtain();
+                        eff.b(pl);
+                        pl.a(new xv[]{eff});
+                    } else {
+                        // Hợp thể Bông tai Potara (#374): frames 15647..15656 (zp)!
+                        zp eff = zp.r.obtain();
+                        eff.b(pl);
+                        pl.a(new xv[]{eff});
+                    }
+                    aem.a().a(xm.af);
+                    if (closeDialog && pl == abh.aa() && screen != null && screen.k() != null) {
+                        screen.k().b((alv) null);
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
+        if (sub == SUB_MOBME_SHOT && in != null) {
+            try {
+                int casterId = in.e();
+                byte tType = in.c();
+                int tId = in.e();
+                V2SkillEngine.handleMobMeShot(screen, casterId, tType, tId);
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
+        if (sub == SUB_AUTO_SETTINGS_SYNC && in != null) {
+            try {
+                boolean avBoss = in.b();
+                boolean atkMob = in.b();
+                boolean atkBoss = in.b();
+                int mobTplId = in.e();
+                AutoSettingsExt.applyServerSync(avBoss, atkMob, atkBoss, mobTplId);
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
+        if (sub == SUB_PLAYER_STUN_STARS && in != null) {
+            try {
+                int pid = in.e();
+                int stunMs = in.e();
+                try {
+                    in.b();
+                } catch (Throwable ignored) {
+                }
+                V2SkillEngine.attachPlayerBlindStars(screen, pid, stunMs);
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
+        if (sub == SUB_HUD_BUFF_TIMERS && in != null) {
+            try {
+                int count = in.c() & 0xFF;
+                long now = System.currentTimeMillis();
+                synchronized (HUD_BUFFS) {
+                    HUD_BUFFS.clear();
+                    for (int i = 0; i < count; i++) {
+                        int iconId = in.e();
+                        int remainMs = in.e();
+                        if (iconId <= 0) continue;
+                        if (remainMs < 0) {
+                            HUD_BUFFS.add(new HudBuffEntry(iconId, true, Long.MAX_VALUE));
+                        } else if (remainMs > 0) {
+                            HUD_BUFFS.add(new HudBuffEntry(iconId, false, now + remainMs));
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /**
+     * Draws active timed skill / Fusion icons + crisp compact countdowns (45s, 1p5s, 1h30p, 1d5h)
+     * in a clean horizontal row right beneath the Character Name bar on MyPlayerHud (ans.java).
+     */
+    public static void drawHudBuffTimers(acw g, float startX, float iconCenterY) {
+        if (g == null || abh.aa() == null || abh.aa().q()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        synchronized (HUD_BUFFS) {
+            if (HUD_BUFFS.size == 0) {
+                return;
+            }
+            if (miniFrameTex == null) {
+                miniFrameTex = acx.a("mainimg/105");
+            }
+            final float frameSize = 52.0f;
+            final float iconSize = 44.0f;
+            final float stepX = 66.0f;
+            int drawnIdx = 0;
+
+            for (int i = 0; i < HUD_BUFFS.size; i++) {
+                HudBuffEntry e = HUD_BUFFS.get(i);
+                if (e == null) continue;
+                int remainSec = 0;
+                if (!e.persistent) {
+                    long remMs = e.expireAtMs - now;
+                    if (remMs <= 0L) {
+                        HUD_BUFFS.removeIndex(i--);
+                        continue;
+                    }
+                    remainSec = Math.max(1, (int) ((remMs + 999L) / 1000L));
+                }
+
+                float cx = startX + drawnIdx * stepX + frameSize * 0.5f;
+                if (miniFrameTex != null && miniFrameTex.d() != null) {
+                    g.b(miniFrameTex, cx, iconCenterY, frameSize, frameSize, 0.0f, acv.e);
+                }
+                acx iconTex = acx.a(e.iconId);
+                if (iconTex != null && iconTex.d() != null) {
+                    g.b(iconTex, cx, iconCenterY, iconSize, iconSize, 0.0f, acv.e);
+                }
+                if (!e.persistent && remainSec > 0) {
+                    String label = HudTextUtil.formatCompactDuration(remainSec);
+                    Color col = (remainSec <= 5) ? TIMER_TEXT_WARN : TIMER_TEXT_WHITE;
+                    HudTextUtil.drawFittedCentered(
+                        g,
+                        HudTextUtil.getTimerFont(),
+                        label,
+                        cx,
+                        iconCenterY - frameSize * 0.5f - 15.0f,
+                        25.0f,
+                        18.5f,
+                        stepX - 2.0f,
+                        col
+                    );
+                }
+                drawnIdx++;
+                if (drawnIdx >= 9) {
+                    break;
+                }
+            }
+        }
+        g.d();
+    }
+}

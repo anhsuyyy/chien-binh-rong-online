@@ -1,0 +1,36 @@
+package tlr.server;
+
+/**
+ * Bảng Công Tắc Cô Lập Tính Năng — Chiến Binh Rồng Online (Bản main cơ bản chuẩn).
+ *
+ * Nguyên tắc chống lỗi chéo (Zero Regression):
+ *  - Bản main đầu tiên chỉ bật bộ khung cốt lõi đã kiểm chứng:
+ *      + Đăng nhập / Tạo nhân vật (5 nhân vật - 3 hành tinh) & Lưu trữ hồ sơ
+ *      + 71 Bản đồ gốc (#1..#71), Cổng di chuyển, Tàu vũ trụ, Phi thuyền Capsule & NPC chuẩn V2
+ *      + Mở giới hạn Level (50 -> 60 -> 70 -> 80 MAX tại Quốc Vương Namek #8 Đảo Guru)
+ *      + Hệ thống 5 Chỉ Số gốc (HP, KI, Sức đánh, Giáp, Chí mạng: lên 1 cấp tự +1 điểm cả 5 chỉ số + 10 điểm tự do)
+ *      + 28 Kỹ năng nhân vật, Đánh quái (luật chênh cấp +-5), Thu hoạch & Ăn Đậu thần, Auto đánh quái cơ bản
+ *      + Trang bị 4 món cơ bản (#1 Áo, #2 Quần, #3 Găng, #4 Giày), Rương đồ tại nhà & Cửa hàng cơ bản
+ *  - Các hệ thống nâng cao bên dưới được khóa tắt sạch sẽ ở main để mở dần từng mảng trên nhánh feature/* riêng.
+ */
+public final class FeatureFlags {
+    private FeatureFlags() {}
+
+    /** Khóa chặt bảng trang bị & cửa hàng ở đúng 4 món cơ bản: Áo, Quần, Găng, Giày (ẩn Ván bay, Thú cưỡi, Cải trang, Pet bay...). */
+    public static final boolean STRICT_4_EQUIP_SLOTS = true;
+
+    /** Hệ thống Đệ tử chiến đấu (Uub/Pan...) & Hợp thể Lưỡng Long / Bông tai Potara. */
+    public static final boolean ENABLE_PETS = false;
+
+    /** Hệ thống Đập đồ tại Bà Hạt Mít (#10) & Linh Hồn tại Quốc Vương Namek (#8). */
+    public static final boolean ENABLE_FORGE = false;
+
+    /** Hệ thống Boss Thế Giới & Tiểu đội (BossAiManager). */
+    public static final boolean ENABLE_WORLD_BOSSES = false;
+
+    /** Phó bản Doanh Trại Độc Nhãn 7 phòng (DoanhTraiDungeon). */
+    public static final boolean ENABLE_DOANH_TRAI = false;
+
+    /** Chuỗi Nhiệm vụ chính tuyến khóa cổng & Nhiệm vụ hàng ngày (QuestManager). */
+    public static final boolean ENABLE_STORY_QUESTS = false;
+}

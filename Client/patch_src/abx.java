@@ -1,0 +1,1233 @@
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.physics.box2d.Fixture;
+import com.badlogic.gdx.physics.box2d.RayCastCallback;
+import java.util.Objects;
+
+/**
+ * Patched Movement component (abx):
+ *  - Keeps 100% original local player (abh.aa()) movement & physics.
+ *  - Eliminates the 100ms sonic-afterimage (aab) stutter-snap on Character Bosses (abh.a >= 100_000),
+ *    gliding Bosses smoothly along (X, Y) at their true moveSpeed/flySpeed so players can cleanly outrun & kite them.
+ *  - Smooths remote player ground (X, Y) interpolation and relaxes snap timeout to 400ms.
+ */
+public class abx extends xv<abh> {
+    public boolean i = true;
+    private Vector2 m = new Vector2();
+    private Vector2 n = new Vector2();
+    protected long j = System.currentTimeMillis();
+    protected Vector2 k = new Vector2(-1.0f, -1.0f);
+    private long o;
+    private Vector2 p = new Vector2(-1.0f, -1.0f);
+    private Vector2 q = new Vector2(-1.0f, -1.0f);
+    private float r;
+    private float s;
+    private float t = 19.0f;
+    public boolean l;
+    private float u;
+    private float v = 0.2f;
+    private float w;
+    private final Vector2[] x = new Vector2[]{new Vector2(), new Vector2()};
+    private boolean y;
+    private float z;
+    private float aa;
+    private final Vector2 bossLastPos = new Vector2(-999.0f, -999.0f);
+    private float petDeadElapsed = 0.0f;
+    private int lastSafeMapId = -999;
+    private float dropThroughStartY = -999.0f;
+    private float dropThroughElapsed = 0.0f;
+    private boolean wasStunFrozen = false;
+
+    public abx(abh player) {
+        super(player);
+    }
+
+    private static boolean isCharacterBoss(abh pl) {
+        return pl != null && pl.a >= 100_000;
+    }
+
+    private static boolean isDiscipleActor(abh pl) {
+        return pl != null && pl.a < 0;
+    }
+
+    private static boolean isServerGlidedActor(abh pl) {
+        return pl != null && (pl.a >= 100_000 || pl.a < 0);
+    }
+
+    private boolean hasOneWayOverlapInBody(abh pl) {
+        Rectangle bounds = pl.g();
+        Vector2 pos = pl.k().getPosition();
+        final boolean[] hit = new boolean[]{false};
+        float yBot = pos.y - bounds.height * 0.5f - 0.04f;
+        float yTop = pos.y + bounds.height * 0.5f + 0.04f;
+        for (int side = -1; side <= 1; side += 2) {
+            if (hit[0]) break;
+            float rx = pos.x + (bounds.width * 0.45f) * side;
+            this.x[0].set(rx, yTop);
+            this.x[1].set(rx, yBot);
+            pl.l().f().rayCast(new RayCastCallback() {
+                @Override
+                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                    if (fixture.getUserData() == xr.b) {
+                        hit[0] = true;
+                        return 0.0f;
+                    }
+                    return -1.0f;
+                }
+            }, this.x[0], this.x[1]);
+        }
+        return hit[0];
+    }
+
+    private boolean guardFloorAndMapLoad(abh pl, float dt) {
+        if (!pl.equals(abh.aa()) || pl.k() == null) {
+            return false;
+        }
+        // 1. Freeze physics & clear isSensor while map Box2D floor is loading (aar.s == false) or right on map switch!
+        if (pl.b instanceof ajx) {
+            aar mapComp = ((ajx) pl.b).h();
+            if (mapComp != null) {
+                if (!mapComp.s || mapComp.t) {
+                    this.l = false;
+                    this.dropThroughElapsed = 0.0f;
+                    pl.b(false);
+                    pl.k().setLinearVelocity(0.0f, 0.0f);
+                    pl.k().setGravityScale(0.0f);
+                    this.b(0);
+                    return true;
+                }
+                if (mapComp.j != this.lastSafeMapId) {
+                    this.lastSafeMapId = mapComp.j;
+                    this.l = false;
+                    this.dropThroughElapsed = 0.0f;
+                    pl.b(false);
+                    Vector2 v0 = pl.k().getLinearVelocity();
+                    if (v0.y != 0.0f) {
+                        pl.k().setLinearVelocity(0.0f, 0.0f);
+                    }
+                }
+            }
+        }
+
+        Vector2 pos = pl.k().getPosition();
+        Vector2 vel = pl.k().getLinearVelocity();
+        Rectangle bounds = pl.g();
+        float halfW = (bounds != null && bounds.width > 0.05f) ? (bounds.width * 0.5f) : 0.30f;
+        float halfH = (bounds != null && bounds.height > 0.1f) ? (bounds.height * 0.5f) : 0.675f;
+        float footY = pos.y - halfH;
+
+        // 2. Impenetrable Horizontal Solid-Step / Wall Ejection Guard (crucial when pl.p() isSensor==true during a running jump!):
+        //    Starts rays from BEHIND center (pos.x - dir*0.35f) so Box2D RayCast ALWAYS hits even if edge entered a PolygonShape step!
+        float moveDir = (Math.abs(vel.x) > 0.01f) ? (vel.x < 0.0f ? -1.0f : 1.0f) : (pl.i ? -1.0f : 1.0f);
+        float[] probeYs = new float[]{footY + 0.10f, pos.y, pos.y + halfH - 0.06f};
+        final float[] nearestWallX = new float[]{Float.NaN};
+        final float fDir = moveDir;
+        for (int pyIdx = 0; pyIdx < probeYs.length; pyIdx++) {
+            float py = probeYs[pyIdx];
+            this.x[0].set(pos.x - fDir * 0.35f, py);
+            this.x[1].set(pos.x + fDir * (halfW + 0.08f), py);
+            pl.l().f().rayCast(new RayCastCallback() {
+                @Override
+                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && fixture.getUserData() != xr.b) {
+                        if (normal != null && (fDir * normal.x) < -0.55f) {
+                            if (Float.isNaN(nearestWallX[0]) || (fDir > 0.0f ? point.x < nearestWallX[0] : point.x > nearestWallX[0])) {
+                                nearestWallX[0] = point.x;
+                            }
+                            return fraction;
+                        }
+                    }
+                    return 1.0f;
+                }
+            }, this.x[0], this.x[1]);
+        }
+        if (!Float.isNaN(nearestWallX[0])) {
+            float frontEdge = pos.x + fDir * halfW;
+            if ((fDir > 0.0f && frontEdge > nearestWallX[0] - 0.01f) || (fDir < 0.0f && frontEdge < nearestWallX[0] + 0.01f)) {
+                pos.x = nearestWallX[0] - fDir * (halfW + 0.015f);
+                pl.a(pos.x, pos.y, 0.0f);
+                if (fDir * vel.x > 0.0f) {
+                    vel.x = 0.0f;
+                    pl.k().setLinearVelocity(0.0f, vel.y);
+                }
+            }
+        }
+
+        // 3. Sky-Downward Solid Ground (xr.a) Guard (starts 8.0m HIGH ABOVE in the sky so Box2D RayCast is NEVER inside a PolygonShape box!):
+        if (!pl.x) {
+            final float[] solidTopY = new float[]{-9999.0f};
+            final float maxStepTop = pos.y + 0.05f; // Only ground/steps at or below waist, ignoring ceilings overhead!
+            this.x[0].set(pos.x, pos.y + 8.0f);
+            this.x[1].set(pos.x, -2.0f);
+            pl.l().f().rayCast(new RayCastCallback() {
+                @Override
+                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                    if (fixture.getUserData() == xr.a && (normal == null || normal.y > 0.5f) && point.y <= maxStepTop) {
+                        if (point.y > solidTopY[0]) {
+                            solidTopY[0] = point.y;
+                        }
+                    }
+                    return 1.0f;
+                }
+            }, this.x[0], this.x[1]);
+
+            if (solidTopY[0] > -9000.0f) {
+                // First lift character cleanly ABOVE solid ground BEFORE disabling sensor so Box2D NEVER depenetrates downward!
+                if (footY < solidTopY[0] - 0.015f) {
+                    pos.y = solidTopY[0] + halfH + 0.01f;
+                    footY = pos.y - halfH;
+                    pl.a(pos.x, pos.y, 0.0f);
+                    if (vel.y < 0.0f) {
+                        vel.y = 0.0f;
+                        pl.k().setLinearVelocity(vel.x, 0.0f);
+                    }
+                }
+                if (pl.p() && vel.y <= 0.05f && (footY - solidTopY[0]) <= 0.35f) {
+                    this.l = false;
+                    this.dropThroughElapsed = 0.0f;
+                    pl.b(false);
+                }
+            } else if (pos.y < 0.22f) {
+                // Emergency under-map rescue if player somehow reached y < 22px
+                final float[] rescueY = new float[]{-9999.0f};
+                this.x[0].set(pos.x, 25.0f);
+                this.x[1].set(pos.x, -5.0f);
+                pl.l().f().rayCast(new RayCastCallback() {
+                    @Override
+                    public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                        if (fixture.getUserData() == xr.a && (normal == null || normal.y > 0.5f)) {
+                            if (rescueY[0] < -9000.0f || point.y > rescueY[0]) {
+                                rescueY[0] = point.y;
+                            }
+                        }
+                        return 1.0f;
+                    }
+                }, this.x[0], this.x[1]);
+                float safeY = (rescueY[0] > -9000.0f) ? (rescueY[0] + halfH + 0.06f) : 3.5f;
+                pl.a(pos.x, safeY, 0.0f);
+                pl.k().setLinearVelocity(0.0f, 0.0f);
+                this.l = false;
+                pl.b(false);
+            }
+        }
+
+        // 4. Reliable sensor reset after intentional drop-down (abx.m) or upward jump (abx.l)
+        if (this.l) {
+            this.dropThroughElapsed += dt;
+            if (this.dropThroughElapsed >= 0.26f || (this.dropThroughStartY > -900.0f && pos.y <= this.dropThroughStartY - 0.40f)) {
+                if (!hasOneWayOverlapInBody(pl)) {
+                    this.l = false;
+                    this.dropThroughElapsed = 0.0f;
+                    if (this.p.epsilonEquals(-1.0f, -1.0f)) {
+                        pl.b(false);
+                    }
+                }
+            }
+        } else if (pl.p() && this.p.epsilonEquals(-1.0f, -1.0f) && vel.y <= 0.05f) {
+            if (!hasOneWayOverlapInBody(pl)) {
+                pl.b(false);
+            }
+        }
+        return false;
+    }
+
+    @Override
+    protected void b(float dt) {
+        abh pl = (abh) this.b;
+        if (pl == null || pl.t == null || pl.k() == null) {
+            return;
+        }
+        if (guardFloorAndMapLoad(pl, dt)) {
+            return;
+        }
+        // Player Stun Freeze: suspend completely still (hovering in mid-air if airborne!) in hurt pose (xp.m)!
+        if (!pl.q() && !isCharacterBoss(pl) && V2SkillEngine.isPlayerStunned(pl)) {
+            this.wasStunFrozen = true;
+            pl.k().setLinearVelocity(0.0f, 0.0f);
+            pl.k().setGravityScale(0.0f);
+            if (pl.equals(abh.aa())) {
+                abj atk = pl.b(abj.class);
+                if (atk != null) {
+                    atk.b(false);
+                }
+                this.b(0);
+            }
+            if (pl.h() != xp.m) {
+                pl.a(xp.m);
+            }
+            return;
+        } else if (this.wasStunFrozen) {
+            this.wasStunFrozen = false;
+            if (!pl.q()) {
+                pl.k().setGravityScale(pl.x ? 0.0f : 1.0f);
+                if (pl.h() == xp.m) {
+                    pl.a(pl.x ? xp.de : xp.db);
+                }
+            }
+        }
+        if (isCharacterBoss(pl)) {
+            // Never allow a still-living Boss (pkType == 3 active combat or hp > 0) to get stuck in death tombstone pose (xp.h)!
+            if (pl.t.d != null && pl.t.d.f == 3 && pl.t.j <= 0L) {
+                pl.t.j = 1L;
+            }
+            if (pl.h() == xp.h && pl.t.j > 0L) {
+                pl.a(pl.x ? xp.de : xp.db);
+            }
+        }
+        if (isServerGlidedActor(pl) && !pl.q() && pl.t.j > 0L) {
+            Vector2 curPos = pl.e();
+            if (this.bossLastPos.x > -900.0f && curPos.dst(this.bossLastPos) >= 0.95f) {
+                // Boss or Disciple executed an Instant Teleport (cmd=16)! Spawn crisp afterimage at departure + lock target p!
+                if (pl.b instanceof ajx) {
+                    aab afterImg = new aab((ajx) pl.b);
+                    afterImg.a(this.bossLastPos.x, this.bossLastPos.y, 0.0f);
+                    ((ajx) pl.b).a((xv) afterImg);
+                }
+                aem.a().a(xm.bn);
+                this.p.set(curPos);
+            }
+            this.bossLastPos.set(curPos);
+        }
+        if (isDiscipleActor(pl)) {
+            // Purge any older duplicate actor in screen.n() sharing the same petId so tombstones never duplicate on respawn!
+            if (pl.b instanceof ajx) {
+                com.badlogic.gdx.utils.Array<abh> actors = ((ajx) pl.b).n();
+                for (int idx = actors.size - 1; idx >= 0; idx--) {
+                    abh other = actors.get(idx);
+                    if (other != null && other != pl && other.a == pl.a) {
+                        if (abh.ab() == other) {
+                            other.l().a((xv) other, true);
+                        } else if (abh.ab() == pl) {
+                            other.l().a((xv) other, true);
+                        }
+                    }
+                }
+            }
+            // Keep Disciple fixture solid on ground so Box2D never drags it through one-way platforms!
+            if (!pl.x && pl.p()) {
+                pl.b(false);
+            }
+            if (pl.q() || pl.t.j <= 0L) {
+                // Leave dead Disciple's soul/gravestone (xp.h) at its death spot until revival!
+                this.b(0);
+                if (pl.x) {
+                    pl.c(false);
+                }
+                pl.k().setGravityScale(1.0f);
+                pl.k().setLinearVelocity(0.0f, pl.k().getLinearVelocity().y);
+                if (pl.h() != xp.h) {
+                    pl.a(xp.h);
+                }
+                return;
+            } else {
+                this.petDeadElapsed = 0.0f;
+                if (pl.h() == xp.h) {
+                    pl.a(pl.x ? xp.de : xp.db);
+                }
+            }
+        }
+        this.r = (float) pl.t.w / 10.0f;
+        this.s = (float) pl.t.x / 10.0f;
+        this.m(dt);
+        if (this.y) {
+            return;
+        }
+        this.q();
+        this.r();
+        this.o();
+        this.d(dt);
+        this.h(dt);
+        this.g(dt);
+        this.s();
+        this.k(dt);
+        if (V2SkillEngine.isHoldingTroi(pl) && (!pl.equals(abh.aa()) || this.m.epsilonEquals(Vector2.Zero))) {
+            pl.k().setLinearVelocity(0.0f, 0.0f);
+            pl.k().setGravityScale(0.0f);
+        } else if (isDiscipleActor(pl) && !this.p.epsilonEquals(-1.0f, -1.0f)) {
+            // Zero gravity tug-of-war while gliding Disciple along server path!
+            pl.k().setGravityScale(0.0f);
+        } else if (!pl.x) {
+            if (this.p() || (isServerGlidedActor(pl) && !this.p.epsilonEquals(-1.0f, -1.0f) && Math.abs(this.p.y - pl.e().y) > 0.04f)) {
+                pl.k().setGravityScale(0.0f);
+            } else {
+                pl.k().setGravityScale(1.0f);
+            }
+        }
+        if (pl.q()) {
+            if (pl.k().getGravityScale() == 0.0f) {
+                pl.k().setGravityScale(1.0f);
+            }
+            pl.k().setLinearVelocity(0.0f, pl.k().getLinearVelocity().y);
+        }
+        if (pl.k().getLinearVelocity().x != 0.0f) {
+            if (pl.equals(abh.aa()) && Math.abs(pl.k().getLinearVelocity().x) > 0.005f) {
+                pl.i = pl.k().getLinearVelocity().x < 0.0f;
+            }
+            if (this.l(12.0f / xk.f)) {
+                pl.k().setLinearVelocity(0.0f, pl.k().getLinearVelocity().y);
+            }
+        }
+        pl.d(this.p());
+        if (isServerGlidedActor(pl)) {
+            this.bossLastPos.set(pl.e());
+        }
+    }
+
+    private void o() {
+        abh pl = (abh) this.b;
+        if (!pl.equals(abh.aa())) {
+            return;
+        }
+        if (pl.b(abj.class).n() || !this.p.epsilonEquals(-1.0f, -1.0f)) {
+            if (!this.m.epsilonEquals(Vector2.Zero)) {
+                this.b(1);
+                pl.b(abj.class).b(false);
+            }
+            this.k();
+        }
+        if (this.p()) {
+            this.k();
+        }
+    }
+
+    private boolean p() {
+        abh pl = (abh) this.b;
+        if (V2SkillEngine.isHoldingTroi(pl)) {
+            return false;
+        }
+        switch (pl.h()) {
+            case at:
+            case au:
+            case z:
+            case aa:
+            case ab:
+            case ac:
+            case am:
+            case an:
+            case ao:
+            case as:
+            case az:
+            case ay:
+            case ax:
+            case be:
+            case bf:
+            case bw:
+            case cg:
+            case ci:
+            case cj:
+            case ck:
+            case cm:
+            case cq:
+            case co:
+            case cr:
+            case ct:
+            case cs:
+            case cu:
+            case cd:
+            case ce:
+            case cv:
+            case cw:
+            case ar:
+            case ap:
+            case aq:
+            case bj:
+            case bk:
+            case bn:
+            case bo:
+            case bl:
+            case bm:
+            case bp:
+            case bq:
+            case ah:
+            case ai:
+            case aj:
+            case ak:
+            case df:
+            case br:
+            case bs:
+            case bt:
+            case bu:
+            case bz:
+            case ca:
+            case cb:
+            case cc:
+            case ba:
+            case bb:
+            case bc:
+            case bd:
+            case dg:
+            case dh:
+            case di:
+            case dj:
+            case r:
+            case u:
+            case s:
+            case v:
+            case t:
+            case w:
+            case dk:
+            case dl:
+            case h:
+            case cn:
+            case cp:
+            case ch:
+            case cf: {
+                return true;
+            }
+            default: {
+                return false;
+            }
+        }
+    }
+
+    private void q() {
+    }
+
+    private void r() {
+        abh pl = (abh) this.b;
+        if (pl.equals(abh.aa())) {
+            this.m.set(aeq.a().a("Horizontal"), aeq.a().a("Vertical")).add(aeq.a().b);
+            if (aeq.a().b.x != 0.0f) {
+                pl.i = aeq.a().b.x < 0.0f;
+            }
+            if (!this.m.epsilonEquals(Vector2.Zero)) {
+                ((ajx) pl.b).a((ym) null);
+                if (V2SkillEngine.isHoldingTroi(pl)) {
+                    V2SkillEngine.dismissLocalTroi(pl);
+                }
+            } else if (V2SkillEngine.isHoldingTroi(pl)
+                    && (aeq.a().a(aek.l.a) || aeq.a().b(aek.m.a))) {
+                V2SkillEngine.dismissLocalTroi(pl);
+            }
+        }
+    }
+
+    private void d(float dt) {
+        abh pl = (abh) this.b;
+        if (!pl.equals(abh.aa())) {
+            return;
+        }
+        if (!this.u()) {
+            return;
+        }
+        switch (pl.h()) {
+            case at:
+            case au:
+            case av: {
+                return;
+            }
+            default: {
+                break;
+            }
+        }
+        if (!ye.n) {
+            return;
+        }
+        if (pl.x) {
+            this.e(dt);
+        } else {
+            this.f(dt);
+        }
+    }
+
+    private void e(float dt) {
+        this.q.set(this.m.nor().scl(this.s));
+        if (aeq.a().b.y < -0.4f || aeq.a().a(aek.m.a)) {
+            this.q.y = 0.0f;
+            adz.a().u();
+        }
+        ((abh) this.b).k().setLinearVelocity(this.q);
+    }
+
+    private void f(float dt) {
+        abh pl = (abh) this.b;
+        float horiz = aeq.a().a("Horizontal");
+        this.n.set(horiz + aeq.a().b.x, 0.0f).nor().scl(this.r);
+        if (!this.n.epsilonEquals(Vector2.Zero)) {
+            pl.b(abj.class).b(false);
+        }
+        this.n.set(this.n.x, pl.k().getLinearVelocity().y);
+        if (this.p()) {
+            this.n.y = 0.0f;
+        }
+        pl.k().setLinearVelocity(this.n);
+        if (aeq.a().b.y > 0.4f) {
+            this.t();
+        } else if (aeq.a().b.y < -0.9f) {
+            this.m();
+        }
+        if (aeq.a().a(aek.l.a)) {
+            this.t();
+        }
+        if (aeq.a().b(aek.m.a)) {
+            this.m();
+        }
+    }
+
+    private void g(float dt) {
+        abh pl = (abh) this.b;
+        if (!pl.equals(abh.aa())) {
+            return;
+        }
+        Vector2 vel = pl.k().getLinearVelocity();
+        if (!pl.x) {
+            if (this.m.y > 0.0f && vel.y < -5.0f) {
+                pl.c(true);
+            }
+        } else if (V2SkillEngine.isHoldingTroi(pl)) {
+            // Do NOT send adz.a().u() stop-sync packets while hovering mid-air holding #47 Trói!
+            this.k();
+        } else if (this.m.epsilonEquals(Vector2.Zero)) {
+            this.u += dt;
+            if (this.u >= 0.5f) {
+                adz.a().u();
+            }
+        } else {
+            this.k();
+        }
+        switch (pl.h()) {
+            case at:
+            case av: {
+                if (pl.k().getLinearVelocity().y < 0.0f) {
+                    pl.k().setLinearVelocity(0.0f, 0.0f);
+                }
+                break;
+            }
+            default: {
+                break;
+            }
+        }
+    }
+
+    public void k() {
+        this.u = 0.0f;
+    }
+
+    private void smoothStepBoss(abh boss, float dt) {
+        if (this.p.epsilonEquals(-1.0f, -1.0f)) {
+            return;
+        }
+        Vector2 cur = boss.e();
+        float dx = this.p.x - cur.x;
+        float dy = this.p.y - cur.y;
+        float dist = (float) Math.hypot(dx, dy);
+
+        // If hugely desynced (> 650px), snap silently without sonic afterimage
+        if (dist > 6.5f && avc.b(this.o, 1200)) {
+            boss.a(this.p, 0.0f);
+            boss.k().setLinearVelocity(Vector2.Zero);
+            this.b(3);
+            return;
+        }
+
+        if (Math.abs(dx) > 0.004f) {
+            boss.i = dx < 0.0f;
+        }
+
+        float minSpd = isDiscipleActor(boss) ? 6.8f : 2.2f;
+        float spd = Math.max(minSpd, boss.x ? this.s : this.r);
+        // Catch up briskly if Disciple ever trails > 110px behind authoritative server position!
+        if (isDiscipleActor(boss) && dist > 1.1f) {
+            spd = Math.max(spd, Math.min(14.0f, dist * 5.5f));
+        }
+        float maxStep = spd * Math.min(0.05f, Math.max(0.004f, dt));
+        if (dist <= maxStep || dist < 0.02f) {
+            boss.a(this.p.x, this.p.y, 0.0f);
+            boss.k().setLinearVelocity(0.0f, boss.x ? 0.0f : boss.k().getLinearVelocity().y);
+            this.b(3);
+            return;
+        }
+
+        float inv = maxStep / dist;
+        float nx = cur.x + dx * inv;
+        float ny = cur.y + dy * inv;
+        if (dy < -0.06f) {
+            this.l = true; // Smoothly pass down through one-way ledges when descending to player's floor!
+        }
+        boss.a(nx, ny, 0.0f);
+        if (boss.x || Math.abs(dy) > 0.03f) {
+            boss.k().setGravityScale(0.0f);
+            boss.k().setLinearVelocity(0.0f, 0.0f);
+        } else {
+            boss.k().setLinearVelocity(0.0f, boss.k().getLinearVelocity().y);
+        }
+    }
+
+    private void h(float dt) {
+        abh pl = (abh) this.b;
+        if (pl.q()) {
+            return;
+        }
+        if (!this.u()) {
+            pl.k().setLinearVelocity(Vector2.Zero);
+            // CRITICAL: Do NOT wipe this.p on Server-glided Bosses/Disciples during attack animations!
+            // Wiping this.p stranded the Disciple far away after finishing a punch!
+            if (!isServerGlidedActor(pl)) {
+                this.b(2);
+            }
+            return;
+        }
+        if (isServerGlidedActor(pl)) {
+            smoothStepBoss(pl, dt);
+            return;
+        }
+        if (!this.p.epsilonEquals(-1.0f, -1.0f)
+                && ((!pl.ag() && avc.b(this.o, 400))
+                || (pl.equals(abh.aa()) && Objects.requireNonNull(pl.b(abj.class)).n() && avc.b(this.o, 5000)))) {
+            if (pl.e().dst(this.p) > 1.8f) {
+                aab afterImg = new aab((ajx) pl.b);
+                afterImg.a(pl.e().x, pl.e().y, 0.0f);
+                ((ajx) pl.b).a((xv) afterImg);
+            }
+            pl.a(this.p, 0.0f);
+            pl.k().setLinearVelocity(Vector2.Zero);
+            this.b(3);
+            return;
+        }
+        if (pl.x) {
+            this.i(dt);
+        } else {
+            this.j(dt);
+        }
+    }
+
+    private void i(float dt) {
+        abh pl = (abh) this.b;
+        if (!this.m.epsilonEquals(Vector2.Zero)) {
+            this.b(4);
+            this.n.set(Vector2.Zero);
+            return;
+        }
+        if (this.p.epsilonEquals(-1.0f, -1.0f) || this.b == null || pl.k() == null) {
+            return;
+        }
+        if (this.p.x != pl.e().x) {
+            pl.i = this.p.x < pl.e().x;
+        }
+        final Vector2 target = new Vector2(this.p);
+        if (this.l(12.0f / xk.f)) {
+            this.x[0].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y + pl.g().height * 3.0f);
+            this.x[1].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y - pl.g().height / 2.0f);
+            pl.l().f().rayCast(new RayCastCallback() {
+                @Override
+                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() != xr.b) {
+                        target.set(target.x, point.y + ((abh) abx.this.b).g().height / 2.0f);
+                        return 0.0f;
+                    }
+                    return 1.0f;
+                }
+            }, this.x[0], this.x[1]);
+        }
+        this.a(dt, target);
+    }
+
+    private void a(float dt, Vector2 target) {
+        abh pl = (abh) this.b;
+        this.q.set(target).sub(pl.e());
+        if (pl.e().epsilonEquals(target, this.s * dt)) {
+            this.b(5);
+            pl.k().setLinearVelocity(0.0f, 0.0f);
+            return;
+        }
+        if (pl.equals(abh.aa()) && this.l(12.0f / xk.f)) {
+            this.q.x = 0.0f;
+        }
+        pl.k().setLinearVelocity(this.q.nor().scl(this.s));
+        if (!pl.p()) {
+            pl.b(true);
+        }
+        if (this.n() && target.y >= pl.e().y - 0.40f) {
+            pl.c(false);
+        }
+        if (!pl.equals(abh.aa()) && target.y > pl.e().y && !pl.x) {
+            pl.c(true);
+        }
+    }
+
+    private void j(float dt) {
+        abh pl = (abh) this.b;
+        if (!this.m.epsilonEquals(Vector2.Zero)) {
+            this.b(6);
+            return;
+        }
+        if (this.p.epsilonEquals(-1.0f, -1.0f)) {
+            return;
+        }
+        if (this.p.x != pl.e().x) {
+            pl.i = this.p.x < pl.e().x;
+        }
+        Vector2 cur = pl.e();
+        if (pl.equals(abh.aa())) {
+            final Vector2 target = new Vector2(this.p);
+            if (this.l(12.0f / xk.f)) {
+                this.x[0].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y + pl.g().height * 3.0f);
+                this.x[1].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y - pl.g().height / 2.0f);
+                pl.l().f().rayCast(new RayCastCallback() {
+                    @Override
+                    public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                        if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() != xr.b) {
+                            target.set(target.x, point.y + ((abh) abx.this.b).g().height / 2.0f);
+                            return 0.0f;
+                        }
+                        return 1.0f;
+                    }
+                }, this.x[0], this.x[1]);
+            }
+            this.a(dt, cur, target);
+        } else {
+            Vector2 next = new Vector2(cur);
+            float lerpAlpha = 1.0f - (float) Math.pow(0.65, Math.min(0.05f, Math.max(0.002f, dt)) * 60.0f);
+            next.lerp(this.p, lerpAlpha);
+            if (next.x != cur.x) {
+                pl.i = next.x < cur.x;
+            }
+            float ny = Math.abs(this.p.y - cur.y) > 0.08f ? next.y : cur.y;
+            pl.a(next.x, ny, 0.0f);
+            if (cur.epsilonEquals(this.p, Math.max(0.03f, this.r * dt / xk.f))) {
+                pl.k().setLinearVelocity(Vector2.Zero);
+                pl.a(this.p.x, this.p.y, 0.0f);
+                this.b(9);
+            }
+        }
+    }
+
+    private void a(float dt, Vector2 cur, Vector2 target) {
+        abh pl = (abh) this.b;
+        this.q.set(target).sub(cur);
+        if (this.q.epsilonEquals(Vector2.Zero)) {
+            return;
+        }
+        if (this.q.len2() < this.r * dt) {
+            pl.k().setLinearVelocity(this.q.x / 100.0f, pl.k().getLinearVelocity().y);
+            this.b(7);
+            return;
+        }
+        if (cur.epsilonEquals(target, this.r * dt)) {
+            pl.k().setLinearVelocity(this.q.x / 100.0f, pl.k().getLinearVelocity().y);
+            this.b(8);
+            return;
+        }
+        float dx = target.x - cur.x;
+        if (Math.abs(dx) > 0.025f) {
+            float vy = this.q.y;
+            if ((double) (target.y - cur.y) < 0.1) {
+                vy = pl.k().getLinearVelocity().y;
+            }
+            pl.k().setLinearVelocity(dx > 0.0f ? this.r : -this.r, vy);
+        } else {
+            pl.k().setLinearVelocity(0.0f, pl.k().getLinearVelocity().y);
+            if (Math.abs(target.y - cur.y) <= 0.12f) {
+                this.b(8);
+                return;
+            }
+        }
+        if (target.y - cur.y > 0.1f) {
+            pl.c(true);
+        } else if (cur.y > target.y && Math.abs(cur.y - target.y) >= pl.g().height / 2.0f) {
+            this.m();
+        }
+    }
+
+    private void s() {
+        if (!this.i) {
+            return;
+        }
+        abh pl = (abh) this.b;
+        if (pl == null || !pl.equals(abh.aa())) {
+            return;
+        }
+        if (this.k.epsilonEquals(pl.e())) {
+            return;
+        }
+        if (!this.u()) {
+            return;
+        }
+        this.j = System.currentTimeMillis();
+        this.k.set(pl.e());
+        adz.a().a(pl.e().x * xk.f, pl.e().y * xk.f, pl.x, pl.p());
+    }
+
+    private void k(float dt) {
+        abh pl = (abh) this.b;
+        if (pl.p()) {
+            return;
+        }
+        Vector2 vel = pl.k().getLinearVelocity();
+        if (vel.x == 0.0f) {
+            this.w = 0.0f;
+            return;
+        }
+        this.w += dt;
+        if (this.w < this.v) {
+            return;
+        }
+        if (this.l(12.0f / xk.f)) {
+            pl.k().setLinearVelocity(0.0f, vel.y);
+        }
+    }
+
+    private void t() {
+        if (((abh) this.b).h() == xp.dd) {
+            return;
+        }
+        if (!this.n()) {
+            return;
+        }
+        adz.a().g();
+    }
+
+    public void l() {
+        abh pl = (abh) this.b;
+        if (pl.equals(abh.aa()) && !this.n()) {
+            return;
+        }
+        if (this.v()) {
+            pl.b(true);
+        }
+        pl.k().setLinearVelocity(pl.k().getLinearVelocity().x, this.t);
+    }
+
+    public void m() {
+        if (!this.n()) {
+            return;
+        }
+        if (!this.w()) {
+            return;
+        }
+        this.l = true;
+        this.dropThroughStartY = ((abh) this.b).e().y;
+        this.dropThroughElapsed = 0.0f;
+        ((abh) this.b).b(true);
+    }
+
+    public void a(float destX, float destY, boolean allowAfterImage) {
+        abh pl = (abh) this.b;
+        if (pl.equals(abh.aa()) && destX != -1.0f && destY != -1.0f && V2SkillEngine.isHoldingTroi(pl)) {
+            V2SkillEngine.dismissLocalTroi(pl);
+        }
+        switch (pl.h()) {
+            case at:
+            case au:
+            case av: {
+                return;
+            }
+            default: {
+                break;
+            }
+        }
+        // Never trigger sonic afterimage (aab) on Character Boss or Disciple movement updates!
+        if (!isServerGlidedActor(pl) && allowAfterImage && destX != -1.0f && destY != 1.0f && Math.abs(destX - pl.e().x) >= 220.0f / xk.f) {
+            aab afterImg = new aab((ajx) pl.b);
+            afterImg.a(pl.e().x, pl.e().y, 0.0f);
+            ((ajx) pl.b).a((xv) afterImg);
+            pl.a(destX, destY, 0.0f);
+        }
+        if (!this.p.epsilonEquals(destX, destY)) {
+            this.o = System.currentTimeMillis();
+        }
+        this.p.set(destX, destY);
+    }
+
+    public void a(Vector2 dest, boolean allowAfterImage) {
+        abh pl = (abh) this.b;
+        if (pl.equals(abh.aa()) && dest != null && dest.x != -1.0f && dest.y != -1.0f && V2SkillEngine.isHoldingTroi(pl)) {
+            V2SkillEngine.dismissLocalTroi(pl);
+        }
+        switch (pl.h()) {
+            case at:
+            case au:
+            case av: {
+                return;
+            }
+            default: {
+                break;
+            }
+        }
+        if (!isServerGlidedActor(pl) && allowAfterImage && dest.x != -1.0f && dest.y != 1.0f && pl.e().dst(dest) >= 2.2f) {
+            aab afterImg = new aab((ajx) pl.b);
+            afterImg.a(pl.e().x, pl.e().y, 0.0f);
+            ((ajx) pl.b).a((xv) afterImg);
+            pl.a(dest.x, dest.y, 0.0f);
+        }
+        if (!this.p.epsilonEquals(dest)) {
+            this.o = System.currentTimeMillis();
+        }
+        this.p.set(dest);
+    }
+
+    protected void b(int reason) {
+        this.p.set(-1.0f, -1.0f);
+    }
+
+    private boolean u() {
+        abh pl = (abh) this.b;
+        if (!this.i) {
+            return false;
+        }
+        if (pl.an || pl.ao) {
+            return false;
+        }
+        if (pl.q.i) {
+            return false;
+        }
+        if (pl.r.i) {
+            return false;
+        }
+        if (V2SkillEngine.isHoldingTroi(pl) && !pl.q() && !V2SkillEngine.isPlayerStunned(pl)) {
+            return !pl.v.c();
+        }
+        switch (pl.h()) {
+            case z:
+            case aa:
+            case ab:
+            case ac:
+            case am:
+            case an:
+            case ao:
+            case as:
+            case az:
+            case ay:
+            case ax:
+            case be:
+            case bf:
+            case bw:
+            case cg:
+            case ci:
+            case cj:
+            case ck:
+            case cq:
+            case co:
+            case cr:
+            case ct:
+            case cs:
+            case cu:
+            case cd:
+            case ce:
+            case cv:
+            case cw:
+            case ar:
+            case ap:
+            case aq:
+            case bj:
+            case bk:
+            case bn:
+            case bo:
+            case bl:
+            case bm:
+            case bp:
+            case bq:
+            case ah:
+            case ai:
+            case aj:
+            case ak:
+            case df:
+            case br:
+            case bs:
+            case bt:
+            case bu:
+            case bz:
+            case ca:
+            case cb:
+            case cc:
+            case ba:
+            case bb:
+            case bc:
+            case bd:
+            case dg:
+            case dh:
+            case di:
+            case dj:
+            case r:
+            case u:
+            case s:
+            case v:
+            case t:
+            case w:
+            case dk:
+            case dl:
+            case h:
+            case cn:
+            case cp:
+            case ch:
+            case cf:
+            case al:
+            case ad:
+            case ae: {
+                if (isCharacterBoss(pl) || V2SkillEngine.isHoldingTroi(pl)) {
+                    break;
+                }
+                return false;
+            }
+            case aw:
+            case bv: {
+                if (V2SkillEngine.isHoldingTroi(pl)) {
+                    break;
+                }
+                return false;
+            }
+            default: {
+                break;
+            }
+        }
+        return !pl.v.c();
+    }
+
+    private boolean v() {
+        abh pl = (abh) this.b;
+        Rectangle bounds = pl.g();
+        Vector2 pos = pl.e();
+        final boolean[] hit = new boolean[]{false};
+        this.x[0].set(pos.x - bounds.width / 2.0f, pos.y);
+        this.x[1].set(pos.x - bounds.width / 2.0f, pos.y + bounds.height * 2.0f);
+        pl.l().f().rayCast(new RayCastCallback() {
+            @Override
+            public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() == xr.b) {
+                    hit[0] = true;
+                    return 0.0f;
+                }
+                return -1.0f;
+            }
+        }, this.x[0], this.x[1]);
+        if (!hit[0]) {
+            this.x[0].set(pos.x + bounds.width / 2.0f, pos.y);
+            this.x[1].set(pos.x + bounds.width / 2.0f, pos.y + bounds.height * 2.0f);
+            pl.l().f().rayCast(new RayCastCallback() {
+                @Override
+                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() == xr.b) {
+                        hit[0] = true;
+                        return 0.0f;
+                    }
+                    return -1.0f;
+                }
+            }, this.x[0], this.x[1]);
+        }
+        return hit[0];
+    }
+
+    private boolean l(float step) {
+        abh pl = (abh) this.b;
+        Rectangle bounds = pl.g();
+        Vector2 pos = pl.e();
+        final boolean[] hit = new boolean[]{false};
+        final float dir = pl.i ? -1.0f : 1.0f;
+        float halfW = bounds.width * 0.5f;
+        float halfH = bounds.height * 0.5f;
+        float[] ys = new float[]{pos.y - halfH + 0.08f, pos.y, pos.y + halfH - 0.05f};
+        for (int i = 0; i < ys.length && !hit[0]; i++) {
+            this.x[0].set(pos.x, ys[i]);
+            this.x[1].set(pos.x + (halfW + step) * dir, ys[i]);
+            pl.l().f().rayCast(new RayCastCallback() {
+                @Override
+                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() != xr.b) {
+                        if (normal != null && (dir * normal.x) < -0.55f) {
+                            hit[0] = true;
+                            return 0.0f;
+                        }
+                    }
+                    return -1.0f;
+                }
+            }, this.x[0], this.x[1]);
+        }
+        return hit[0];
+    }
+
+    public boolean n() {
+        abh pl = (abh) this.b;
+        float drop = pl.g().height / 2.0f * 0.05f;
+        Vector2 bodyPos = pl.k().getPosition();
+        final boolean[] hit = new boolean[]{false};
+        this.x[0].set(bodyPos.x - pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f);
+        this.x[1].set(bodyPos.x - pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f - drop);
+        pl.l().f().rayCast(new RayCastCallback() {
+            @Override
+            public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                if (fixture.getUserData() != null && fixture.getUserData() instanceof xr) {
+                    hit[0] = true;
+                    return 0.0f;
+                }
+                return -1.0f;
+            }
+        }, this.x[0], this.x[1]);
+        if (!hit[0]) {
+            this.x[0].set(bodyPos.x + pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f);
+            this.x[1].set(bodyPos.x + pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f - drop);
+            pl.l().f().rayCast(new RayCastCallback() {
+                @Override
+                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr) {
+                        hit[0] = true;
+                        return 0.0f;
+                    }
+                    return -1.0f;
+                }
+            }, this.x[0], this.x[1]);
+        }
+        return hit[0];
+    }
+
+    private boolean w() {
+        abh pl = (abh) this.b;
+        float drop = pl.g().height / 2.0f * 0.05f;
+        Vector2 bodyPos = pl.k().getPosition();
+        this.x[0].set(bodyPos.x - pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f);
+        this.x[1].set(bodyPos.x - pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f - drop);
+        final boolean[] hit = new boolean[]{false};
+        pl.l().f().rayCast(new RayCastCallback() {
+            @Override
+            public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() == xr.b) {
+                    hit[0] = true;
+                    return 0.0f;
+                }
+                return -1.0f;
+            }
+        }, this.x[0], this.x[1]);
+        if (!hit[0]) {
+            this.x[0].set(bodyPos.x + pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f);
+            this.x[1].set(bodyPos.x + pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f - drop);
+            pl.l().f().rayCast(new RayCastCallback() {
+                @Override
+                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() == xr.b) {
+                        hit[0] = true;
+                        return 0.0f;
+                    }
+                    return -1.0f;
+                }
+            }, this.x[0], this.x[1]);
+        }
+        return hit[0];
+    }
+
+    private void m(float dt) {
+        if (this.y && this.aa < this.z) {
+            this.aa += dt;
+        }
+        if (this.y && this.aa >= this.z) {
+            this.y = false;
+            if (!((abh) this.b).x) {
+                ((abh) this.b).k().setGravityScale(1.0f);
+            }
+        }
+    }
+
+    public void a(float duration, float speedX) {
+        abh pl = (abh) this.b;
+        this.y = true;
+        this.z = duration;
+        this.aa = 0.0f;
+        if (pl.equals(abh.aa())) {
+            pl.k().setLinearVelocity(speedX, 0.0f);
+            pl.k().setGravityScale(0.0f);
+        }
+        aab afterImg = new aab((ajx) pl.b);
+        afterImg.a(pl.e().x, pl.e().y, 0.0f);
+        ((ajx) pl.b).a((xv) afterImg);
+        aem.a().a(xm.bn);
+    }
+}

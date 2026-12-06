@@ -1,0 +1,10 @@
+{
+  "npcId": 39,
+  "tenNpc": "Porunga",
+  "avatarHud": "303900.png",
+  "frames": [
+    "303901",
+    "303902",
+    "303903"
+  ]
+}

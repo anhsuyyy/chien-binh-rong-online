@@ -1,0 +1,32 @@
+# Sổ Đăng Kiểm & Trạng Thái Tính Năng — Chiến Binh Rồng Online (`feature-status.md`)
+
+> **Quy tắc bắt buộc cho AI Agent & Developer**:
+> 1. Các hạng mục gắn nhãn **`[ĐÃ KHÓA CHUẨN TRONG MAIN]`** đã vượt qua kiểm thử tự động (`python scripts/verify_game.py`). **TUYỆT ĐỐI CẤM tự ý sửa công thức, giao diện hoặc dữ liệu** của các mục này khi đang làm tính năng khác, trừ khi người dùng yêu cầu đích danh.
+> 2. Mỗi tính năng mới ở mục **`[CHỜ MỞ TRÊN NHÁNH RIÊNG]`** khi triển khai bắt buộc tách nhánh `feature/<ten-tinh-nang>` từ `main`, bật công tắc tương ứng trong [FeatureFlags.java](../Server/src/tlr/server/FeatureFlags.java), vượt qua `python scripts/verify_game.py` và được người dùng duyệt trước khi gộp vào `main`.
+
+---
+
+## 1. `[ĐÃ KHÓA CHUẨN TRONG MAIN]` — Nền tảng cơ bản sạch (`main`)
+
+| Phân hệ | Quy chuẩn đã khóa | File chính |
+| :--- | :--- | :--- |
+| **Đăng nhập & Nhân vật** | Đăng nhập, tạo nhân vật `5` hệ thuộc `3` hành tinh (**Goku, Vegeta, Piccolo, Gohan, Trunks**), khởi đầu `Lv.1`, lưu hồ sơ JSON an toàn. | [TlrServerMain.java](../Server/src/tlr/server/TlrServerMain.java), [PlayerAccount.java](../Server/src/tlr/server/PlayerAccount.java) |
+| **71 Bản đồ, Di chuyển & NPC cơ bản V2** | Chuẩn `71` map gốc (`#1..#71`), cổng Waypoint biên/trong map, `3` Trạm tàu vũ trụ (`#8, #3, #13`), tàu Kanassa/Vampa, Phi thuyền & Chiến thuyền Tenis `#192`, Rương đồ `#23` chỉ đặt ở `3` Map Nhà (`#6, #1, #11`). | [NpcTravelManager.java](../Server/src/tlr/server/NpcTravelManager.java), [WorldConfig.java](../Server/src/tlr/server/WorldConfig.java), [WorldRegions.java](../Server/src/tlr/server/WorldRegions.java) |
+| **Hệ thống 5 Chỉ Số & Mở giới hạn Level (`Max Lv.80`)** | Mỗi `+1 Level` tự động `+1 điểm` vào **cả 5 chỉ số** + nhận `+10 điểm tự do` (`Lv.80 = 800 điểm`): **HP (`+400/đ`)**, **KI (`+400/đ`)**, **Sức đánh (`+20/đ`)**, **Giáp (`+2/đ`)**, **Chí mạng (`+0.1%/đ`)**. Khóa trần `Lv.50 → 60 → 70 → 80` mở tại **Quốc Vương Namek `#8` (`#4 Đảo Guru`)** (`5h/6h/7h` miễn phí online hoặc `100/150/200 Ngọc`). | [PlayerAccount.java](../Server/src/tlr/server/PlayerAccount.java), [PlayerSkillCombatManager.java](../Server/src/tlr/server/PlayerSkillCombatManager.java), [aop.java](../Client/patch_src/aop.java), [aga.java](../Client/patch_src/aga.java) |
+| **28 Kỹ năng, Đánh quái & Đậu thần** | Tách biệt tuyệt đối `28` kỹ năng Nhân vật (học/nâng bằng `#207 Sách kỹ năng`, VFX V2 chuẩn 60 FPS), đánh quái thường / Tinh Anh / Thủ Lĩnh theo luật `ΔLv ±5`, thu hoạch & ăn Đậu thần, bảng Tự động đánh quái cơ bản (`aqt.java`). | [PlayerSkillCombatManager.java](../Server/src/tlr/server/PlayerSkillCombatManager.java), [GameWorld.java](../Server/src/tlr/server/GameWorld.java), [V2SkillEngine.java](../Client/patch_src/V2SkillEngine.java) |
+| **Trang bị 4 Món Cơ Bản & Cửa hàng 2 Tab** | Khóa chặt `STRICT_4_EQUIP_SLOTS = true`: chỉ hiển thị & cho phép mặc đúng **4 ô (`#1 Áo`, `#2 Quần`, `#3 Găng`, `#4 Giày`)** trên [aog.java](../Client/patch_src/aog.java) và hành trang [amc.java](../Client/patch_src/amc.java); Cửa hàng NPC gọn 2 tab (`Trang bị` 4 món theo hệ & `Vật phẩm` cơ bản). | [InventoryDropManager.java](../Server/src/tlr/server/InventoryDropManager.java), [ShopManager.java](../Server/src/tlr/server/ShopManager.java), [aog.java](../Client/patch_src/aog.java), [amc.java](../Client/patch_src/amc.java) |
+| **Kho Tài Nguyên `Assets_Game/` & Máy Quét Hồi Quy** | Nguồn tài nguyên duy nhất `Assets_Game/` theo mã 6 chữ số (`1CCCSS .. 7xxxxx`), kiểm tra tự động qua `python scripts/verify_game.py` (`213` kiểm chứng logic + `-Xverify:all` trên `3,283` class). | [verify_game.py](../scripts/verify_game.py), [RegressionSmokeVerifier.java](../Server/src/tlr/server/RegressionSmokeVerifier.java) |
+
+---
+
+## 2. `[TẠM TẮT — CHỜ MỞ TRÊN NHÁNH FEATURE/* RIÊNG]`
+
+| Tính năng chờ mở | Công tắc trong `FeatureFlags.java` | Nhánh dự kiến khi mở |
+| :--- | :--- | :--- |
+| **Chuỗi Nhiệm vụ chính tuyến & Hàng ngày** | `ENABLE_STORY_QUESTS = false` | `feature/story-quests` |
+| **Đập đồ Bà Hạt Mít `#10` & Linh Hồn Quốc Vương `#8`** | `ENABLE_FORGE = false` | `feature/forge-system` |
+| **Boss Thế giới Đa Phase & Tiểu đội** | `ENABLE_WORLD_BOSSES = false` | `feature/world-bosses` |
+| **Phó bản Doanh Trại Độc Nhãn 7 phòng** | `ENABLE_DOANH_TRAI = false` | `feature/doanh-trai` |
+| **Đệ tử chiến đấu & Hợp thể Lưỡng Long / Potara** | `ENABLE_PETS = false` | `feature/pet-fusion` |
+| **Cải trang, Ván bay, Thú cưỡi, Pet bay, Danh hiệu** | `STRICT_4_EQUIP_SLOTS = true` | `feature/extended-equips` |
+| **Gọi Rồng Thần ước Ngọc Rồng / Bang hội / Giao dịch** | *(Chưa mở)* | `feature/shenron`, `feature/clan` |

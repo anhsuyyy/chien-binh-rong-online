@@ -1,0 +1,16 @@
+{
+  "skillId": 44,
+  "tenKyNang": "Liên hoàn",
+  "danhSachAnh": {
+    "504400.png": "Icon nút kỹ năng & HUD (Liên hoàn)",
+    "504401.png": "Liên hoàn VFX #1",
+    "504402.png": "Liên hoàn VFX #2",
+    "504403.png": "Liên hoàn VFX #3",
+    "504404.png": "Liên hoàn VFX #4",
+    "504405.png": "Liên hoàn VFX #5",
+    "504406.png": "Liên hoàn VFX #6",
+    "504407.png": "Liên hoàn VFX #7",
+    "504408.png": "Liên hoàn VFX #8",
+    "504409.png": "Liên hoàn VFX #9"
+  }
+}

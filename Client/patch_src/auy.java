@@ -1,0 +1,375 @@
+import com.badlogic.gdx.Application;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Preferences;
+import com.badlogic.gdx.files.FileHandle;
+import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * Cross-platform Resource Resolver (auy):
+ *  - On Desktop: resolves "resources/..." and "images/..." DIRECTLY from the single source-of-truth
+ *    D:/VibeCode/TLR/Assets_Game/ directory (zero Client/resources/ duplicate copy needed!).
+ *  - On Android: resolves from local delta storage -> bundled APK internal assets.
+ */
+public class auy {
+    public static final String a = "base_info";
+
+    private static volatile boolean assetsGameChecked = false;
+    private static volatile File assetsGameRoot = null;
+    private static volatile Map<String, File> assetsGameIndex = new HashMap<String, File>();
+    private static volatile long lastIndexScanMs = 0L;
+
+    public interface UnzipProgressListener {
+        void onEntry(int count, String entryName);
+    }
+
+    public static boolean isDesktop() {
+        return Gdx.app == null || Gdx.app.getType() == Application.ApplicationType.Desktop;
+    }
+
+    public static boolean hasLocalAssetsGame() {
+        if (!isDesktop()) {
+            return false;
+        }
+        ensureAssetsGameIndexed(false);
+        return assetsGameRoot != null;
+    }
+
+    private static synchronized void ensureAssetsGameIndexed(boolean forceRescan) {
+        long now = System.currentTimeMillis();
+        if (assetsGameChecked && !forceRescan) {
+            return;
+        }
+        if (forceRescan && (now - lastIndexScanMs) < 2000L) {
+            return;
+        }
+        assetsGameChecked = true;
+        lastIndexScanMs = now;
+
+        if (assetsGameRoot == null) {
+            String prop = System.getProperty("tlr.assetsGame");
+            File[] candidates = prop != null && !prop.trim().isEmpty()
+                ? new File[]{new File(prop.trim()), new File("../Assets_Game"), new File("Assets_Game")}
+                : new File[]{new File("../Assets_Game"), new File("Assets_Game")};
+            for (File cand : candidates) {
+                if (cand.isDirectory() && new File(cand, "01_NhanVat_CaiTrang_Boss").isDirectory()) {
+                    try {
+                        assetsGameRoot = cand.getCanonicalFile();
+                    } catch (Exception e) {
+                        assetsGameRoot = cand.getAbsoluteFile();
+                    }
+                    break;
+                }
+            }
+        }
+        if (assetsGameRoot == null || !assetsGameRoot.isDirectory()) {
+            return;
+        }
+
+        Map<String, File> next = new HashMap<String, File>(24576);
+        File particlesDir = new File(assetsGameRoot, "08_Am_Thanh_Va_Hat/01_Hieu_Ung_Hat_Particles");
+        if (particlesDir.isDirectory()) {
+            next.put("resources/particles", particlesDir);
+        }
+        walkAssetsGameDir(assetsGameRoot, "", next);
+        assetsGameIndex = next;
+    }
+
+    private static boolean isAllDigits(String s) {
+        if (s == null || s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < '0' || c > '9') return false;
+        }
+        return true;
+    }
+
+    private static void walkAssetsGameDir(File dir, String relPrefix, Map<String, File> out) {
+        File[] list = dir.listFiles();
+        if (list == null) return;
+        for (File f : list) {
+            String fn = f.getName();
+            if (fn.startsWith(".")) continue;
+            String rel = relPrefix.isEmpty() ? fn : (relPrefix + "/" + fn);
+            if (f.isDirectory()) {
+                walkAssetsGameDir(f, rel, out);
+                continue;
+            }
+            String low = fn.toLowerCase(Locale.ROOT);
+            if (low.endsWith(".json") || low.endsWith(".txt") || low.endsWith(".md") || low.endsWith(".bak") || low.endsWith(".tmp")) {
+                continue;
+            }
+            if (rel.startsWith("07_Giao_Dien_He_Thong/01_Khung_Giao_Dien_MainImg/")) {
+                String sub = rel.substring("07_Giao_Dien_He_Thong/01_Khung_Giao_Dien_MainImg/".length());
+                out.put("resources/images/" + sub, f);
+                out.put("images/" + sub, f);
+            } else if (rel.startsWith("08_Am_Thanh_Va_Hat/01_Hieu_Ung_Hat_Particles/")) {
+                String sub = rel.substring("08_Am_Thanh_Va_Hat/01_Hieu_Ung_Hat_Particles/".length());
+                out.put("resources/particles/" + sub, f);
+            } else if (rel.startsWith("08_Am_Thanh_Va_Hat/02_Am_Thanh_Hieu_Ung_SFX/")) {
+                String sub = rel.substring("08_Am_Thanh_Va_Hat/02_Am_Thanh_Hieu_Ung_SFX/".length());
+                out.put("resources/sounds/" + sub, f);
+            } else if (rel.startsWith("08_Am_Thanh_Va_Hat/03_Nhac_Nen_BGM/")) {
+                String sub = rel.substring("08_Am_Thanh_Va_Hat/03_Nhac_Nen_BGM/".length());
+                out.put("resources/musics/" + sub, f);
+            } else if (rel.startsWith("06_Ban_Do_Map/") && low.endsWith(".png")) {
+                out.put("resources/map/backgrounds/" + fn, f);
+            } else if (low.endsWith(".png")) {
+                String stem = fn.substring(0, fn.length() - 4);
+                if (isAllDigits(stem)) {
+                    out.put("resources/icon/" + fn, f);
+                }
+            }
+        }
+    }
+
+    public static File resolveAssetsGameFile(String rawPath) {
+        if (!isDesktop() || rawPath == null || rawPath.isEmpty()) {
+            return null;
+        }
+        ensureAssetsGameIndexed(false);
+        if (assetsGameRoot == null) {
+            return null;
+        }
+        String norm = rawPath.replace('\\', '/');
+        while (norm.startsWith("/")) {
+            norm = norm.substring(1);
+        }
+        if (norm.startsWith("resources/icon/") && norm.endsWith(".png")) {
+            String stem = norm.substring("resources/icon/".length(), norm.length() - 4);
+            if (stem.length() <= 5 && isAllDigits(stem)) {
+                norm = "resources/icon/" + (700000 + Integer.parseInt(stem)) + ".png";
+            }
+        }
+        File hit = assetsGameIndex.get(norm);
+        if (hit == null || !hit.exists()) {
+            ensureAssetsGameIndexed(true);
+            hit = assetsGameIndex.get(norm);
+        }
+        return (hit != null && hit.exists()) ? hit : null;
+    }
+
+    private static String remapCachePathOnDesktop(String path) {
+        if (!isDesktop() || path == null) {
+            return path;
+        }
+        String norm = path.replace('\\', '/');
+        if (norm.startsWith("resources/server_cache/")) {
+            return ".tlr_cache/server_cache/" + norm.substring("resources/server_cache/".length());
+        }
+        if (norm.startsWith("resources/temp/")) {
+            return ".tlr_cache/temp/" + norm.substring("resources/temp/".length());
+        }
+        if (assetsGameRoot != null && norm.startsWith("resources/")) {
+            return ".tlr_cache/" + norm.substring("resources/".length());
+        }
+        return path;
+    }
+
+    public static boolean hasCoreResources() {
+        if (Gdx.files == null) {
+            return true;
+        }
+        return c("resources/icon/100200.png") || c("resources/icon/700000.png") || c("resources/icon/0.png");
+    }
+
+    public static final Preferences a(String string) {
+        if (isDesktop()) {
+            return Gdx.app.getPreferences("tlr103_" + string);
+        }
+        return Gdx.app.getPreferences(string);
+    }
+
+    public static String a() {
+        if (isDesktop() || Gdx.files == null) {
+            return ".";
+        }
+        return Gdx.files.getLocalStoragePath();
+    }
+
+    public static boolean b(String string) {
+        if (resolveAssetsGameFile(string) != null) {
+            return true;
+        }
+        return Gdx.files.internal(string).exists();
+    }
+
+    public static boolean c(String string) {
+        if (resolveAssetsGameFile(string) != null) {
+            return true;
+        }
+        String mapped = remapCachePathOnDesktop(string);
+        if (Gdx.files.local(mapped).exists()) {
+            return true;
+        }
+        return !isDesktop() && Gdx.files.internal(string).exists();
+    }
+
+    public static boolean d(String string) {
+        return c(string);
+    }
+
+    public static String e(String string) {
+        return string;
+    }
+
+    public static FileHandle localWrite(String string) {
+        String mapped = remapCachePathOnDesktop(string);
+        FileHandle fileHandle = Gdx.files.local(mapped);
+        if (fileHandle.parent() != null && !fileHandle.parent().exists()) {
+            fileHandle.parent().mkdirs();
+        }
+        return fileHandle;
+    }
+
+    public static FileHandle f(String string) {
+        if (string != null && (string.startsWith("resources/temp/") || string.startsWith("resources/server_cache/"))) {
+            return localWrite(string);
+        }
+        File agFile = resolveAssetsGameFile(string);
+        if (agFile != null) {
+            return Gdx.files.absolute(agFile.getAbsolutePath());
+        }
+        String mapped = remapCachePathOnDesktop(string);
+        FileHandle localFh = Gdx.files.local(mapped);
+        if (localFh.exists()) {
+            return localFh;
+        }
+        if (!isDesktop()) {
+            FileHandle internalFh = Gdx.files.internal(string);
+            if (internalFh.exists()) {
+                return internalFh;
+            }
+        }
+        return localWrite(string);
+    }
+
+    public static void a(String string, byte[] byArray) {
+        if (byArray == null) {
+            return;
+        }
+        FileHandle fileHandle = localWrite(string);
+        fileHandle.writeBytes(byArray, false);
+    }
+
+    public static byte[] g(String string) {
+        File agFile = resolveAssetsGameFile(string);
+        if (agFile != null) {
+            return Gdx.files.absolute(agFile.getAbsolutePath()).readBytes();
+        }
+        String mapped = remapCachePathOnDesktop(string);
+        FileHandle localFh = Gdx.files.local(mapped);
+        if (localFh.exists()) {
+            return localFh.readBytes();
+        }
+        if (!isDesktop()) {
+            FileHandle internalFh = Gdx.files.internal(string);
+            if (internalFh.exists()) {
+                return internalFh.readBytes();
+            }
+        }
+        return new byte[0];
+    }
+
+    public static byte[] a(FileHandle fileHandle) {
+        if (fileHandle != null && fileHandle.exists()) {
+            return fileHandle.readBytes();
+        }
+        return new byte[0];
+    }
+
+    public static FileHandle h(String string) {
+        FileHandle fileHandle = localWrite(string);
+        byte[] byArray = avc.a(auy.g(string));
+        fileHandle.writeBytes(byArray, false);
+        return fileHandle;
+    }
+
+    public static FileHandle a(byte[] byArray) {
+        return new a(byArray);
+    }
+
+    public static void a(FileHandle fileHandle, String string) {
+        extractZipWithProgress(fileHandle, string, null);
+    }
+
+    public static void extractZipWithProgress(FileHandle fileHandle, String string, UnzipProgressListener listener) {
+        FileHandle dirHandle = localWrite(string);
+        if (!dirHandle.exists()) {
+            dirHandle.mkdirs();
+        }
+        File baseDir = dirHandle.file();
+        byte[] buf = new byte[65536];
+        int extractedCount = 0;
+        try (InputStream inputStream = fileHandle.read(65536);
+             ZipInputStream zipInputStream = new ZipInputStream(inputStream)) {
+            ZipEntry zipEntry = zipInputStream.getNextEntry();
+            while (zipEntry != null) {
+                String entryName = zipEntry.getName();
+                if (entryName != null && !entryName.contains("..")) {
+                    File outFile = new File(baseDir, entryName);
+                    if (zipEntry.isDirectory()) {
+                        if (!outFile.exists()) {
+                            outFile.mkdirs();
+                        }
+                    } else {
+                        File parent = outFile.getParentFile();
+                        if (parent != null && !parent.exists()) {
+                            parent.mkdirs();
+                        }
+                        try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(outFile), 65536)) {
+                            int n;
+                            while ((n = zipInputStream.read(buf)) != -1) {
+                                bos.write(buf, 0, n);
+                            }
+                        }
+                        extractedCount++;
+                        if (listener != null && (extractedCount == 1 || extractedCount % 250 == 0)) {
+                            listener.onEntry(extractedCount, entryName);
+                        }
+                    }
+                }
+                zipInputStream.closeEntry();
+                zipEntry = zipInputStream.getNextEntry();
+            }
+            if (listener != null) {
+                listener.onEntry(extractedCount, "done");
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    public static void b() {
+        String[] cacheFiles = new String[]{
+            "server-list", "resources-version", "version-item",
+            "version-map", "version-skill", "version-character-data", "version-mob-data"
+        };
+        for (String cf : cacheFiles) {
+            FileHandle fh = Gdx.files.local(cf);
+            if (fh.exists()) fh.delete();
+        }
+    }
+
+    public static class a extends FileHandle {
+        byte[] a;
+
+        public a(byte[] byArray) {
+            super((File) null);
+            this.a = byArray;
+        }
+
+        @Override
+        public InputStream read() {
+            return new ByteArrayInputStream(this.a);
+        }
+    }
+}
