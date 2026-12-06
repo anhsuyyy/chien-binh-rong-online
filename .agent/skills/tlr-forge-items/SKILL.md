@@ -8,8 +8,12 @@ description: >-
 
 # TLR Equipment & Forging System (`Reviewed: 2026-12-06`)
 
-## Primary Files
-- **Server Forging & Stat Calculation**: [ForgeSystem.java](../../../Server/src/tlr/server/ForgeSystem.java), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java) (`accumulateEquippedItem`, `createStandardEquipItem`), [GameWorld.java](../../../Server/src/tlr/server/GameWorld.java) (`openBabaForgeShop`)
+## Primary Files (Read ONLY the single small file you touch!)
+- **Mob Drops & Ground Pickup (`220` lines)**: [MobDropPickupManager.java](../../../Server/src/tlr/server/MobDropPickupManager.java)
+- **Bag, Storage Box & 4-Slot Equip (`227` lines)**: [BagEquipManager.java](../../../Server/src/tlr/server/BagEquipManager.java)
+- **Consumables, Senzu Beans & Gift Boxes (`234` lines)**: [ItemUseManager.java](../../../Server/src/tlr/server/ItemUseManager.java)
+- **NPC Shops (`197` lines)**: [ShopManager.java](../../../Server/src/tlr/server/ShopManager.java)
+- **Server Forging & Stat Calculation**: [ForgeSystem.java](../../../Server/src/tlr/server/ForgeSystem.java), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java) (`accumulateEquippedItem`, `createStandardEquipItem`)
 - **Client Item & 6 Forge Panels/Tabs (`tlr103` names)**:
   - Core Item / Slot / Bag: [agh.java](../../../Client/patch_src/agh.java) (`Item`), [all.java](../../../Client/patch_src/all.java) (`SlotItem`), [amc.java](../../../Client/patch_src/amc.java) (`BagTable`)
   - `cmd=46` Cường hóa (`+1→+7`): [asi.java](../../../Client/patch_src/asi.java) / [asz.java](../../../Client/patch_src/asz.java)

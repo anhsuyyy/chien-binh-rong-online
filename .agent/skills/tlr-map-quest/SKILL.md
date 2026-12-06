@@ -8,10 +8,11 @@ description: >-
 
 # TLR Maps, Spawns & Main Quests (`Reviewed: 2026-12-06`)
 
-## Primary Files
-- **Map Topology, Portals & Spawns**: [WorldConfig.java](../../../Server/src/tlr/server/WorldConfig.java), [WorldRegions.java](../../../Server/src/tlr/server/WorldRegions.java), [DataMain.java](../../../Server/src/tlr/server/DataMain.java)
+## Primary Files (Read ONLY the single small file you touch!)
+- **Map Portals, Enter Game & Zone Transfer (`381` lines)**: [MapTransferManager.java](../../../Server/src/tlr/server/MapTransferManager.java), [WorldConfig.java](../../../Server/src/tlr/server/WorldConfig.java), [WorldRegions.java](../../../Server/src/tlr/server/WorldRegions.java)
+- **NPC Dialogues (`434` lines), Level Cap `50-60-70-80` (`119` lines) & Spaceports/Capsule (`187` lines)**: [NpcDialogueManager.java](../../../Server/src/tlr/server/NpcDialogueManager.java), [LevelCapManager.java](../../../Server/src/tlr/server/LevelCapManager.java), [SpaceportCapsuleManager.java](../../../Server/src/tlr/server/SpaceportCapsuleManager.java)
 - **Quests**: [QuestManager.java](../../../Server/src/tlr/server/QuestManager.java)
-- **Level Curve, Cold Debuff & `ΔLv ±5` Rule**: [GameWorld.java](../../../Server/src/tlr/server/GameWorld.java) (`computeNroHitTiemNang`, `tickMobs`), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java) (`hasColdResistCostume`, `recalcStats`)
+- **Level Curve, Mob AI Loop (`492` lines) & `ΔLv ±5` Rule**: [PlayerExpLevelManager.java](../../../Server/src/tlr/server/PlayerExpLevelManager.java), [MobZoneAiLoop.java](../../../Server/src/tlr/server/MobZoneAiLoop.java), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java) (`hasColdResistCostume`, `recalcStats`)
 - **Binary Map Table**: `Server/data/versions/version_map` (71 authentic TLR maps `#1..#71`, 168 mobs, 43 NPCs — editable via Web Studio `:18888`; V2 NPC layout active: Storage Box `#23` ONLY in 3 home maps `#6/#1/#11`, Bà Hạt Mít `#10` + Kame `#7` + Satan `#25` at `#28 Đảo Kame`, Quốc Vương Namek `#8` at `#4 Đảo Guru`)
 
 ## Core Verified Rules

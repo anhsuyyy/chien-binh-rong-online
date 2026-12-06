@@ -1,0 +1,227 @@
+package tlr.server;
+
+import com.esotericsoftware.kryonet.Connection;
+
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.*;
+
+import static tlr.server.GameWorld.*;
+import static tlr.server.CombatDamageEngine.*;
+
+/**
+ * Quản lý Hành Trang, Rương Đồ, Gán Phím Tắt & Mặc / Tháo 4 Món Trang Bị Cơ Bản (Áo, Quần, Găng, Giày).
+ */
+public final class BagEquipManager {
+    private BagEquipManager() {}
+
+    // === INVENTORY & EQUIPMENT ACTIONS (cmd=41) ===
+    public static void handleInventoryAction(PlayerAccount p, byte sub, int idx1, int idx2) {
+        ZoneInstance z = getZone(p.mapId, p.zoneId);
+        switch (sub) {
+            case 0: { // Equip from Bag[idx1]
+                if (idx1 < 0 || idx1 >= p.bagItems.length || p.bagItems[idx1] == null) return;
+                PlayerAccount.ItemInst item = p.bagItems[idx1];
+                DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(item.templateId);
+                if (tpl == null) return;
+                if (tpl.classId > 0 && tpl.classId <= 5 && tpl.classId != p.classId) {
+                    DataMain.CharClassDef reqCls = DataMain.CLASSES.get(tpl.classId);
+                    PacketWriter.sendToast(p.conn, "Trang bị này dành riêng cho " + (reqCls != null ? reqCls.name : ("Hệ " + tpl.classId)) + "!");
+                    return;
+                }
+                if (p.level < tpl.levelReq) {
+                    PacketWriter.sendToast(p.conn, "Yêu cầu đạt Cấp " + tpl.levelReq + " để mặc!");
+                    return;
+                }
+                int rawSlot = resolveRawEquipSlot(tpl.type);
+                if (FeatureFlags.STRICT_4_EQUIP_SLOTS && rawSlot >= 4) {
+                    PacketWriter.sendToast(p.conn, "Loại trang bị này hiện chưa mở trong phiên bản cơ bản!");
+                    return;
+                }
+                int bodySlot = resolveEquipSlot(tpl.type);
+                if (bodySlot < 0 || bodySlot >= p.bodyItems.length) {
+                    ItemUseManager.useConsumable(p, idx1, 1);
+                    return;
+                }
+                PlayerAccount.ItemInst old = p.bodyItems[bodySlot];
+                p.bodyItems[bodySlot] = item;
+                p.bagItems[idx1] = old;
+                p.recalcStats(false);
+                PacketWriter.sendBodyItems(p.conn, p);
+                PacketWriter.sendBagItems(p.conn, p);
+                PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                broadcastAppearance(z, p);
+                int mountId = p.getMountTemplateId();
+                z.broadcast(79, out -> {
+                    out.writeByte(4);
+                    out.writeInt(p.playerId);
+                    out.writeInt(mountId);
+                });
+
+                if (p.mainQuestId == 3 && p.mainQuestStep == 3 && bodySlot == 0) {
+                    p.mainQuestStep = 4;
+                    p.mainQuestProgress = 0;
+                    PacketWriter.sendMainQuest(p.conn, p);
+                }
+                p.save();
+                break;
+            }
+            case 1: { // Unequip from Body[idx1]
+                if (idx1 < 0 || idx1 >= p.bodyItems.length || p.bodyItems[idx1] == null) return;
+                int free = p.addItemToBag(p.bodyItems[idx1]);
+                if (free < 0) {
+                    PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
+                    return;
+                }
+                p.bodyItems[idx1] = null;
+                p.recalcStats(false);
+                PacketWriter.sendBodyItems(p.conn, p);
+                PacketWriter.sendBagItems(p.conn, p);
+                PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                broadcastAppearance(z, p);
+                int mountId = p.getMountTemplateId();
+                z.broadcast(79, out -> {
+                    out.writeByte(4);
+                    out.writeInt(p.playerId);
+                    out.writeInt(mountId);
+                });
+                p.save();
+                break;
+            }
+            case 2: {
+                ItemUseManager.useConsumable(p, idx1, Math.max(1, idx2));
+                break;
+            }
+            case 3: {
+                if (idx1 >= 0 && idx1 < p.bagItems.length) {
+                    p.bagItems[idx1] = null;
+                    PacketWriter.sendBagItems(p.conn, p);
+                    p.save();
+                }
+                break;
+            }
+            case 4:
+            case 5: { // "Sắp xếp" button in Bag (sub=4) / Box (sub=5)!
+                PlayerAccount.ItemInst[] target = (sub == 5) ? p.boxItems : p.bagItems;
+                List<PlayerAccount.ItemInst> compact = new ArrayList<>();
+                for (PlayerAccount.ItemInst it : target) if (it != null) compact.add(it);
+                Arrays.fill(target, null);
+                for (int i = 0; i < compact.size(); i++) target[i] = compact.get(i);
+                PacketWriter.sendBagItems(p.conn, p);
+                PacketWriter.sendBoxItems(p.conn, p);
+                PacketWriter.sendItemShortcuts(p.conn, p);
+                p.save();
+                break;
+            }
+            case 6: { // Bag -> Box
+                if (idx1 < 0 || idx1 >= p.bagItems.length || p.bagItems[idx1] == null) return;
+                for (int i = 0; i < p.boxItems.length; i++) {
+                    if (p.boxItems[i] == null) {
+                        p.boxItems[i] = p.bagItems[idx1];
+                        p.bagItems[idx1] = null;
+                        PacketWriter.sendBagItems(p.conn, p);
+                        PacketWriter.sendBoxItems(p.conn, p);
+                        p.save();
+                        return;
+                    }
+                }
+                PacketWriter.sendToast(p.conn, "Rương đồ đã đầy!");
+                break;
+            }
+            case 7: { // Box -> Bag
+                if (idx1 < 0 || idx1 >= p.boxItems.length || p.boxItems[idx1] == null) return;
+                if (p.addItemToBag(p.boxItems[idx1]) >= 0) {
+                    p.boxItems[idx1] = null;
+                    PacketWriter.sendBagItems(p.conn, p);
+                    PacketWriter.sendBoxItems(p.conn, p);
+                    if (p.mainQuestId == 3 && p.mainQuestStep == 2) {
+                        boolean hasAnyBoxItem = false;
+                        for (PlayerAccount.ItemInst bi : p.boxItems) {
+                            if (bi != null) { hasAnyBoxItem = true; break; }
+                        }
+                        if (!hasAnyBoxItem) {
+                            p.mainQuestStep = 3;
+                            p.mainQuestProgress = 0;
+                            PacketWriter.sendMainQuest(p.conn, p);
+                        }
+                    }
+                    p.save();
+                } else {
+                    PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
+                }
+                break;
+            }
+            case 8: { // Quick eat Magic Bean (Space key!)
+                for (int i = 0; i < p.bagItems.length; i++) {
+                    if (p.bagItems[i] != null) {
+                        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(p.bagItems[i].templateId);
+                        if (tpl != null && tpl.type == 14) {
+                            ItemUseManager.useConsumable(p, i, 1);
+                            return;
+                        }
+                    }
+                }
+                PacketWriter.sendToast(p.conn, "Đã hết Đậu thần!");
+                break;
+            }
+            case 9: { // Bind Bag[idx1] to shortcut slot idx2
+                if (idx2 >= 0 && idx2 < 3) {
+                    p.itemShortcuts[idx2] = idx1;
+                    PacketWriter.sendItemShortcuts(p.conn, p);
+                    if (p.mainQuestId == 1 && p.mainQuestStep == 3) {
+                        p.mainQuestStep = 4;
+                        p.mainQuestProgress = 0;
+                        PacketWriter.sendMainQuest(p.conn, p);
+                    }
+                    p.save();
+                }
+                break;
+            }
+            case 10: { // Use shortcut
+                int bagIdx = idx1;
+                if (idx1 >= 0 && idx1 < 3 && p.itemShortcuts[idx1] >= 0 && (bagIdx >= p.bagItems.length || p.bagItems[bagIdx] == null)) {
+                    bagIdx = p.itemShortcuts[idx1];
+                }
+                ItemUseManager.useConsumable(p, bagIdx, 1);
+                break;
+            }
+            case 11: {
+                if (idx1 >= 0 && idx1 < p.bagItems.length && p.bagItems[idx1] != null) {
+                    p.bagItems[idx1].locked = !p.bagItems[idx1].locked;
+                    PacketWriter.sendBagItems(p.conn, p);
+                }
+                break;
+            }
+            case 12: { // "T.bị đệ tử" (adz.q(bagIdx) -> cmd=41 sub=12)!
+                if (!FeatureFlags.ENABLE_PETS) {
+                    PacketWriter.sendToast(p.conn, "Tính năng Đệ tử hiện chưa mở!");
+                    break;
+                }
+                PetManager.handleEquipPetItem(p, idx1);
+                break;
+            }
+            case 13: { // "Tháo bỏ" from Pet body (adz.r(petBodySlot) -> cmd=41 sub=13)!
+                if (!FeatureFlags.ENABLE_PETS) {
+                    break;
+                }
+                PetManager.handleUnequipPetItem(p, idx1);
+                break;
+            }
+        }
+    }
+
+    private static int resolveRawEquipSlot(int itemType) {
+        DataMain.ItemCategoryDef cat = DataMain.ITEM_CATEGORIES.get(itemType);
+        if (cat != null && cat.bodyPart >= 0 && cat.bodyPart < 14) {
+            return cat.bodyPart;
+        }
+        return -1;
+    }
+
+    private static int resolveEquipSlot(int itemType) {
+        if (FeatureFlags.STRICT_4_EQUIP_SLOTS && (itemType < 1 || itemType > 4)) {
+            return -1;
+        }
+        return resolveRawEquipSlot(itemType);
+    }
+}

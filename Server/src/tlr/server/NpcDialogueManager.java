@@ -7,12 +7,13 @@ import java.util.*;
 import java.util.concurrent.*;
 
 import static tlr.server.GameWorld.*;
+import static tlr.server.CombatDamageEngine.*;
 
 /**
- * Quản lý Hội thoại Menu NPC V2, Mở Giới Hạn Level (Quốc Vương Namek #8) & Di chuyển Tàu Vũ Trụ / Capsule.
+ * Quản lý Hội Thoại Menu NPC Chuẩn V2, Hồi Phục HP/KI & Thu Hoạch Cây Đậu Thần.
  */
-public final class NpcTravelManager {
-    private NpcTravelManager() {}
+public final class NpcDialogueManager {
+    private NpcDialogueManager() {}
 
     // === NPC INTERACTION, HD PORTRAITS & DIALOGUE (cmd=54, 61, 89) ===
     // 100% Authentic Tinh Linh Rồng (71 maps, 5 planets + Phó bản Doanh Trại Độc Nhãn):
@@ -64,7 +65,7 @@ public final class NpcTravelManager {
                 capStatus = "Giới hạn cấp độ của con đã đạt tối đa Lv.80 MAX!";
             } else if (p.levelCapUnlockUntilMs > nowMs) {
                 capStatus = "Đang khai phá giới hạn Lv." + curCap + " → Lv." + nextCap
-                    + " (còn " + formatRemainDuration(p.levelCapUnlockUntilMs - nowMs) + " online, thoát game tạm dừng).";
+                    + " (còn " + LevelCapManager.formatRemainDuration(p.levelCapUnlockUntilMs - nowMs) + " online, thoát game tạm dừng).";
             } else {
                 capStatus = "Giới hạn hiện tại: Lv." + curCap + "/80 (Cấp của con: Lv." + p.level + ").";
             }
@@ -167,7 +168,7 @@ public final class NpcTravelManager {
                     "Phi thuyền trạm trung chuyển sẵn sàng đưa chiến binh " + p.name + " qua lại giữa các hành tinh!",
                     new String[]{"Báo cáo nhiệm vụ", "Tàu vũ trụ", "Đóng"});
             } else {
-                openStarterSpaceportMenu(p);
+                SpaceportCapsuleManager.openStarterSpaceportMenu(p);
             }
             return;
         }
@@ -267,15 +268,15 @@ public final class NpcTravelManager {
                 return;
             }
             if (chosen.startsWith("Mở giới hạn Level")) {
-                openGuruLevelCapMenu(p, portraitStr, npcName);
+                LevelCapManager.openGuruLevelCapMenu(p, portraitStr, npcName);
                 return;
             }
             if (chosen.startsWith("Mở thường (Miễn phí")) {
-                handleGuruNormalUnlock(p, portraitStr, npcName);
+                LevelCapManager.handleGuruNormalUnlock(p, portraitStr, npcName);
                 return;
             }
             if (chosen.startsWith("Mở nhanh (")) {
-                handleGuruInstantUnlock(p, portraitStr, npcName);
+                LevelCapManager.handleGuruInstantUnlock(p, portraitStr, npcName);
                 return;
             }
             if (!FeatureFlags.ENABLE_FORGE) return;
@@ -341,7 +342,7 @@ public final class NpcTravelManager {
             }
             case "Tàu vũ trụ":
             case "Tàu vũ trụ (3 hành tinh)":
-                openStarterSpaceportMenu(p);
+                SpaceportCapsuleManager.openStarterSpaceportMenu(p);
                 return;
             case "Vào Phó bản Trại Độc Nhãn (30 phút)":
                 DoanhTraiDungeon.openOrEnter(p);
@@ -378,13 +379,13 @@ public final class NpcTravelManager {
         }
     }
 
-    private static void travelViaNpc(PlayerAccount p, int targetMapId, float targetX) {
+    static void travelViaNpc(PlayerAccount p, int targetMapId, float targetX) {
         String gateMsg = QuestManager.checkMapGateReason(p, targetMapId);
         if (gateMsg != null) {
             PacketWriter.sendToast(p.conn, gateMsg);
             return;
         }
-        if (!canUseShip(p)) return;
+        if (!SpaceportCapsuleManager.canUseShip(p)) return;
         DataMain.MapDef md = DataMain.MAPS.get(targetMapId);
         if (md == null) return;
         p.shipMenu = null;
@@ -418,7 +419,7 @@ public final class NpcTravelManager {
         p.save();
     }
 
-    private static void openNpcMenu(PlayerAccount p, int npcId, String avatar, String title, String text, String[] options) {
+    static void openNpcMenu(PlayerAccount p, int npcId, String avatar, String title, String text, String[] options) {
         p.lastNpcMenuOpts = options;
         PacketWriter.send(p.conn, 54, out -> {
             out.writeByte(1);
@@ -429,278 +430,5 @@ public final class NpcTravelManager {
             out.writeByte(options.length);
             for (String op : options) out.writeUTF(op);
         });
-    }
-
-    /** Convenience alias used by /tau & /tram commands: opens authentic Capsule menu (3 starter planets only). */
-    public static void openSpaceshipMenu(PlayerAccount p) {
-        openCapsuleMenu(p);
-    }
-
-    /**
-     * 3 Starter Spaceports (Brief #8/#20, Neiru #3, Ginger #13):
-     * Travels between Trái Đất, Namếc, Xayda, and Vùng Tuyết / Hành tinh Cold (#54 Làng Jingle).
-     */
-    public static void openStarterSpaceportMenu(PlayerAccount p) {
-        int homeMap = WorldConfig.homeMapForClass(p.classId);
-        DataMain.MapDef homeMd = DataMain.MAPS.get(homeMap);
-        WorldRegions.Planet here = WorldRegions.planetOfMap(p.mapId);
-
-        List<int[]> rows = new ArrayList<>();
-        List<String> labels = new ArrayList<>();
-        rows.add(new int[]{0, homeMap, 0, 0});
-        labels.add("Về nhà (" + (homeMd != null ? homeMd.name : ("Map " + homeMap)) + ")");
-
-        for (WorldRegions.Planet pl : WorldRegions.PLANETS) {
-            if (!pl.starterPlanet && pl.id != WorldRegions.COLD) continue;
-            DataMain.MapDef entryMd = DataMain.MAPS.get(pl.entryMapId);
-            String destName = entryMd != null ? entryMd.name : ("Map " + pl.entryMapId);
-            String label = "Hành tinh " + pl.name + " (" + destName + ")";
-            if (here != null && here.id == pl.id) label += " (đang ở đây)";
-            if (QuestManager.checkMapGateReason(p, pl.entryMapId) != null) label = "[Khóa] " + label;
-            rows.add(new int[]{1, pl.entryMapId, Math.round(pl.entryX), 0});
-            labels.add(label);
-        }
-        sendShipMenu(p, rows, labels);
-    }
-
-    private static final int[][] CAPSULE_HUBS = new int[][]{
-        {8,  2790}, // Làng Aru (Trái Đất)
-        {28, 1050}, // Đảo Kame (Trái Đất)
-        {20, 1750}, // Thành phố phía tây (Trái Đất)
-        {30, 1850}, // Thị trấn Manta (Sa mạc Manta)
-        {16, 800},  // Thánh địa Karin
-        {19, 1300}, // Rừng Karin (Phó bản Trại Độc Nhãn)
-        {18, 800},  // Thần điện Thượng đế
-        {35, 700},  // Đại hội võ thuật
-        {3,  3100}, // Làng Neiru (Namếc -> Chiến trường Fide)
-        {4,  320},  // Đảo Guru (Namếc)
-        {13, 2500}  // Làng Kakarot (Xayda — Bardock/Vua Vegeta)
-    };
-    private static final String[] CAPSULE_HUB_LABELS = new String[]{
-        "Làng Aru · Trái Đất",
-        "Đảo Kame · Trái Đất",
-        "Thành phố phía tây · Trái Đất",
-        "Thị trấn Manta · Sa mạc Manta",
-        "Thánh địa Karin · Trái Đất",
-        "Rừng Karin · Trái Đất (Phó bản Trại Độc Nhãn)",
-        "Thần điện Thượng đế · Trái Đất",
-        "Đại hội võ thuật · Trái Đất",
-        "Làng Neiru · Namếc (Đi Chiến trường Fide)",
-        "Đảo Guru · Namếc",
-        "Làng Kakarot · Xayda (Bardock / Vua Vegeta)"
-    };
-
-    /**
-     * Authentic NRO Capsule Kỳ Bí (matches MapService.getMapCapsule):
-     * lists "Về chỗ cũ" (only starter-planet maps), "Về nhà", and main hubs of the 3 starter planets.
-     * NEVER bypasses NPC gateways into Nappa / Cold / Tương Lai / Ngục Tù / Champa.
-     */
-    public static void openCapsuleMenu(PlayerAccount p) {
-        int homeMap = WorldConfig.homeMapForClass(p.classId);
-        DataMain.MapDef homeMd = DataMain.MAPS.get(homeMap);
-
-        List<int[]> rows = new ArrayList<>();
-        List<String> labels = new ArrayList<>();
-
-        if (p.mapBeforeCapsule > 0 && p.mapBeforeCapsule != p.mapId && WorldRegions.isStarterPlanetMap(p.mapBeforeCapsule)) {
-            DataMain.MapDef prevMd = DataMain.MAPS.get(p.mapBeforeCapsule);
-            if (prevMd != null) {
-                rows.add(new int[]{2, p.mapBeforeCapsule, Math.round(p.beforeCapsuleX), 1});
-                labels.add("Về chỗ cũ: " + prevMd.name);
-            }
-        }
-
-        rows.add(new int[]{0, homeMap, 0, 1});
-        labels.add("Về nhà (" + (homeMd != null ? homeMd.name : ("Map " + homeMap)) + ")");
-
-        for (int i = 0; i < CAPSULE_HUBS.length; i++) {
-            int mid = CAPSULE_HUBS[i][0];
-            int sx = CAPSULE_HUBS[i][1];
-            String label = CAPSULE_HUB_LABELS[i];
-            if (p.mapId == mid) label += " (đang ở đây)";
-            if (QuestManager.checkMapGateReason(p, mid) != null) label = "[Khóa] " + label;
-            rows.add(new int[]{2, mid, sx, 1});
-            labels.add(label);
-        }
-        sendShipMenu(p, rows, labels);
-    }
-
-    private static void sendShipMenu(PlayerAccount p, List<int[]> rows, List<String> labels) {
-        p.shipMenu = rows;
-        PacketWriter.send(p.conn, 89, out -> {
-            out.writeByte(0);
-            out.writeInt(0);
-            out.writeByte(labels.size());
-            for (String s : labels) out.writeUTF(s);
-        });
-    }
-
-    public static void handleSpaceshipTravel(PlayerAccount p, int destIndex) {
-        if (p == null || p.conn == null) return;
-        List<int[]> rows = p.shipMenu;
-        if (rows == null || destIndex < 0 || destIndex >= rows.size()) {
-            openCapsuleMenu(p);
-            return;
-        }
-        int[] row = rows.get(destIndex);
-        int type = row[0];
-        int targetMapId = row[1];
-        float targetX = row[2];
-        boolean fromCapsule = (row.length > 3 && row[3] == 1);
-
-        if (type == 0) { // Về nhà
-            if (!canUseShip(p)) return;
-            if (fromCapsule && WorldRegions.isStarterPlanetMap(p.mapId)) {
-                p.mapBeforeCapsule = p.mapId;
-                p.beforeCapsuleX = p.x;
-            }
-            p.shipMenu = null;
-            int homeMap = WorldConfig.homeMapForClass(p.classId);
-            joinZoneAndSendMap(p, homeMap, pickZoneForMapChange(homeMap),
-                WorldConfig.homeSpawnXForClass(p.classId), WorldConfig.homeSpawnYForClass(p.classId), true);
-            return;
-        }
-
-        // Spaceport (type=1) allows starter planets + Hành tinh Cold (#54); Capsule (type=2) allows starter planets only.
-        boolean allowDest = WorldRegions.isStarterPlanetMap(targetMapId) || (type == 1 && targetMapId == 54);
-        if (!allowDest) {
-            PacketWriter.sendToast(p.conn, "Khu vực này cần di chuyển qua NPC vận chuyển tương ứng!");
-            p.shipMenu = null;
-            return;
-        }
-
-        String gateMsg = QuestManager.checkMapGateReason(p, targetMapId);
-        if (gateMsg != null) {
-            PacketWriter.sendToast(p.conn, gateMsg);
-            if (fromCapsule) openCapsuleMenu(p);
-            else openStarterSpaceportMenu(p);
-            return;
-        }
-        if (!canUseShip(p)) return;
-        DataMain.MapDef md = DataMain.MAPS.get(targetMapId);
-        if (md == null) return;
-
-        if (fromCapsule && WorldRegions.isStarterPlanetMap(p.mapId)) {
-            p.mapBeforeCapsule = p.mapId;
-            p.beforeCapsuleX = p.x;
-        }
-        p.shipMenu = null;
-        float sx = Math.max(160f, Math.min(md.pixelW - 160f, targetX > 0f ? targetX : md.pixelW * 0.35f));
-        float sy = md.findGroundY(sx) + 68f;
-        joinZoneAndSendMap(p, targetMapId, pickZoneForMapChange(targetMapId), sx, sy, true);
-    }
-
-    private static boolean canUseShip(PlayerAccount p) {
-        if (p.hp <= 0) {
-            PacketWriter.sendToast(p.conn, "Không thể dùng Tàu vũ trụ khi đang kiệt sức!");
-            return false;
-        }
-        long now = System.currentTimeMillis();
-        if (now - p.lastMapChangeMs < 1200L || now < p.skillLockUntilMs) return false;
-        if (p.energyRecovUntilMs > 0L) cancelEnergyRecovery(p);
-        return true;
-    }
-
-
-    static String formatRemainDuration(long remMs) {
-        long totalSec = Math.max(1L, (remMs + 999L) / 1000L);
-        long hrs = totalSec / 3600L;
-        long mins = (totalSec % 3600L) / 60L;
-        long secs = totalSec % 60L;
-        if (hrs > 0) return hrs + "h " + mins + "p " + secs + "s";
-        if (mins > 0) return mins + "p " + secs + "s";
-        return secs + "s";
-    }
-
-    private static void openGuruLevelCapMenu(PlayerAccount p, String portraitStr, String npcName) {
-        int curCap = p.getEffectiveLevelCap();
-        int nextCap = p.getNextLevelCap();
-        if (curCap >= 80 || nextCap < 0) {
-            openNpcMenu(p, 8, portraitStr, npcName,
-                "Con đã khai phá toàn bộ giới hạn sức mạnh lên mốc tối đa Lv.80 MAX rồi!",
-                new String[]{"Đóng"});
-            return;
-        }
-        int hours = p.getNormalUnlockHours();
-        int gemCost = p.getInstantUnlockGemCost();
-        long nowMs = System.currentTimeMillis();
-        if (p.levelCapUnlockUntilMs > nowMs) {
-            openNpcMenu(p, 8, portraitStr, npcName,
-                "Con đang trong quá trình khai phá giới hạn Lv." + curCap + " → Lv." + nextCap
-                    + "\n⏳ Thời gian còn lại: " + formatRemainDuration(p.levelCapUnlockUntilMs - nowMs)
-                    + " (chỉ tính khi online, thoát game tạm dừng).\nCon có muốn dùng " + gemCost + " Ngọc xanh để hoàn tất ngay lập tức không?",
-                new String[]{
-                    "Mở nhanh (" + gemCost + " Ngọc xanh)",
-                    "Đóng"
-                });
-            return;
-        }
-        if (p.level < curCap) {
-            openNpcMenu(p, 8, portraitStr, npcName,
-                "Cấp độ hiện tại của con là Lv." + p.level + "/" + curCap
-                    + ".\nHãy tu luyện đạt đến mốc Lv." + curCap + " rồi quay lại gặp ta để mở khóa lên Lv." + nextCap + " nhé!"
-                    + "\n(Mốc Lv." + curCap + " → Lv." + nextCap + ": Mở thường miễn phí " + hours + " tiếng online hoặc Mở nhanh " + gemCost + " Ngọc xanh)",
-                new String[]{"Đóng"});
-            return;
-        }
-        openNpcMenu(p, 8, portraitStr, npcName,
-            "Con đã đạt mốc giới hạn Lv." + curCap + "! Hãy chọn cách khai phá lên mốc Lv." + nextCap + ":\n"
-                + "• Mở thường: Miễn phí (đếm ngược " + hours + " tiếng online, thoát game không tính giờ)\n"
-                + "• Mở nhanh: Hoàn tất tức thì với " + gemCost + " Ngọc xanh (Đang có: " + p.gem + " Ngọc)",
-            new String[]{
-                "Mở thường (Miễn phí - " + hours + " giờ)",
-                "Mở nhanh (" + gemCost + " Ngọc xanh)",
-                "Đóng"
-            });
-    }
-
-    private static void handleGuruNormalUnlock(PlayerAccount p, String portraitStr, String npcName) {
-        int curCap = p.getEffectiveLevelCap();
-        int nextCap = p.getNextLevelCap();
-        if (curCap >= 80 || nextCap < 0) return;
-        long nowMs = System.currentTimeMillis();
-        if (p.levelCapUnlockUntilMs > nowMs) {
-            PacketWriter.sendToast(p.conn, "Đang đếm ngược mở giới hạn (còn " + formatRemainDuration(p.levelCapUnlockUntilMs - nowMs) + ")!");
-            return;
-        }
-        if (p.level < curCap) {
-            PacketWriter.sendToast(p.conn, "Bạn cần đạt Lv." + curCap + " mới có thể bắt đầu mở giới hạn!");
-            return;
-        }
-        int hours = p.getNormalUnlockHours();
-        p.levelCapUnlockUntilMs = nowMs + hours * 3600_000L;
-        p.savedLevelCapUnlockRemMs = hours * 3600_000L;
-        p.save();
-        PacketWriter.sendHudBuffTimers(p);
-        openNpcMenu(p, 8, portraitStr, npcName,
-            "Ta đã bắt đầu truyền nội lực khai phá giới hạn Lv." + curCap + " → Lv." + nextCap + " cho con!\n"
-                + "⏳ Thời gian mở: " + hours + " tiếng online (hiển thị đếm ngược dưới thanh máu, thoát game sẽ tạm dừng).",
-            new String[]{"Đóng"});
-    }
-
-    private static void handleGuruInstantUnlock(PlayerAccount p, String portraitStr, String npcName) {
-        int curCap = p.getEffectiveLevelCap();
-        int nextCap = p.getNextLevelCap();
-        if (curCap >= 80 || nextCap < 0) return;
-        long nowMs = System.currentTimeMillis();
-        if (p.level < curCap && p.levelCapUnlockUntilMs <= nowMs) {
-            PacketWriter.sendToast(p.conn, "Bạn cần đạt Lv." + curCap + " mới có thể mở giới hạn!");
-            return;
-        }
-        int gemCost = p.getInstantUnlockGemCost();
-        if (p.gem < gemCost) {
-            PacketWriter.sendToast(p.conn, "Không đủ Ngọc xanh! Cần " + gemCost + " Ngọc (hiện có " + p.gem + " Ngọc).");
-            return;
-        }
-        p.gem -= gemCost;
-        p.levelCap = nextCap;
-        p.levelCapUnlockUntilMs = 0L;
-        p.savedLevelCapUnlockRemMs = 0L;
-        p.save();
-        PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
-        PacketWriter.sendToast(p.conn, "Khai phá thành công! Giới hạn cấp độ đã tăng lên Lv." + nextCap + "!");
-        openNpcMenu(p, 8, portraitStr, npcName,
-            "Tuyệt vời! Sức mạnh tiềm ẩn của con đã bùng nổ, giới hạn cấp độ mới là Lv." + nextCap + (nextCap >= 80 ? " MAX!" : "!"),
-            new String[]{"Đóng"});
     }
 }

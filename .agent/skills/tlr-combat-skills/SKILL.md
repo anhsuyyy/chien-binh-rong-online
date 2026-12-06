@@ -8,8 +8,10 @@ description: >-
 
 # TLR Combat, Stats & 28 Player Skills (`Reviewed: 2026-12-06`)
 
-## Primary Files (Read ONLY what you touch)
-- **Server Combat & Skill Execution**: [GameWorld.java](../../../Server/src/tlr/server/GameWorld.java), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java), [WorldConfig.java](../../../Server/src/tlr/server/WorldConfig.java) (`canonicalSkillsForClass`)
+## Primary Files (Read ONLY the single small file you touch!)
+- **5-Stat Allocation (`86` lines)**: [StatPointManager.java](../../../Server/src/tlr/server/StatPointManager.java), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java)
+- **Skill Learning (`76` lines) & EXP/Level (`100` lines)**: [SkillLearnManager.java](../../../Server/src/tlr/server/SkillLearnManager.java), [PlayerExpLevelManager.java](../../../Server/src/tlr/server/PlayerExpLevelManager.java)
+- **Skill Execution by Planet (`176–490` lines each)**: [SkillCastDispatcher.java](../../../Server/src/tlr/server/SkillCastDispatcher.java), [BasicAttackBeamSkills.java](../../../Server/src/tlr/server/BasicAttackBeamSkills.java), [EarthSkillExecutor.java](../../../Server/src/tlr/server/EarthSkillExecutor.java), [NamekSkillExecutor.java](../../../Server/src/tlr/server/NamekSkillExecutor.java), [XaydaSkillExecutor.java](../../../Server/src/tlr/server/XaydaSkillExecutor.java), [CombatDamageEngine.java](../../../Server/src/tlr/server/CombatDamageEngine.java)
 - **Client Skill VFX & Input**: [V2SkillEngine.java](../../../Client/patch_src/V2SkillEngine.java), [abj.java](../../../Client/patch_src/abj.java), [yk.java](../../../Client/patch_src/yk.java), [MoveThenAttackAbh.java](../../../Client/patch_src/MoveThenAttackAbh.java), [ann.java](../../../Client/patch_src/ann.java), [zm.java](../../../Client/patch_src/zm.java)
 - **Binary Skill Table**: `Server/data/versions/version_skill` (parsed/edited via `Studio/lib/binaryParser.mjs` & `:18888`)
 

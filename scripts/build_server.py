@@ -23,6 +23,7 @@ if not os.path.isfile(PROTO_JAR):
 SRC_GLOB = os.path.join(ROOT, "Server", "src", "tlr", "server", "*.java")
 OUT_DIR = os.path.join(ROOT, "Server", "classes")
 
+shutil.rmtree(OUT_DIR, ignore_errors=True)
 os.makedirs(OUT_DIR, exist_ok=True)
 java_files = sorted(glob.glob(SRC_GLOB))
 print(f"Compiling {len(java_files)} Server Java files (--release 11)...")

@@ -8,7 +8,7 @@
 | :--- | :--- | :--- |
 | `Client/patch_src/` | Mã nguồn vá Client (`65` file `.java`, Java 8) | `python scripts/build_client.py` |
 | `Client/game.jar.bak_tlr103` | Base JAR gốc sạch `v1.0.3` làm nền biên dịch & đóng gói *(KHÔNG ghi đè)* | Chỉ đọc bởi `build_client.py` |
-| `Server/src/tlr/server/` | Mã nguồn Server KryoNet + HTTP + WsBridge (`20` file `.java` đã chia nhỏ độc lập: `GameWorld`, `PlayerSkillCombatManager`, `InventoryDropManager`, `NpcTravelManager`, `ShopManager`, `FeatureFlags`, `RegressionSmokeVerifier`..., Java 11+) | `python scripts/build_server.py` + `python scripts/verify_game.py` |
+| `Server/src/tlr/server/` | Mã nguồn Server KryoNet + HTTP + WsBridge (`36` file `.java` đơn nhiệm `76–490` dòng/file: `StatPointManager`, `SkillLearnManager`, `PlayerExpLevelManager`, `LevelCapManager`, `BasicAttackBeamSkills`, `EarthSkillExecutor`, `NamekSkillExecutor`, `XaydaSkillExecutor`, `CombatDamageEngine`, `MobDropPickupManager`, `BagEquipManager`, `ItemUseManager`, `NpcDialogueManager`, `SpaceportCapsuleManager`, `ShopManager`, `MapTransferManager`, `MobZoneAiLoop`..., Java 11+) | `python scripts/build_server.py` + `python scripts/verify_game.py` |
 | `Server/data/versions/` | 6 bảng nhị phân gốc (`version_resources`, `item`, `skill`, `map`, `mob`, `character`) | Đọc bởi `DataMain.java`, sửa qua `Studio/` |
 | `Server/data/studio-overrides.json` | Cấu hình ghi đè Boss, Skill, tỉ lệ EXP/Drop từ Web Studio | `Studio/server.mjs` (`:18888`) |
 | `Server/data/vanilla_baseline.idx` | Bảng đối chiếu CRC32 `18,048` tài nguyên gốc | Đọc bởi `ResourceSyncService.java` |
