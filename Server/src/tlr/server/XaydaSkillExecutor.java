@@ -1,0 +1,373 @@
+package tlr.server;
+
+import com.esotericsoftware.kryonet.Connection;
+
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.*;
+
+import static tlr.server.GameWorld.*;
+import static tlr.server.CombatDamageEngine.*;
+
+/**
+ * Thực thi Kỹ Năng Hệ Xayda & Dùng Chung (#4 Thần Lực, #7 Hóa Khỉ, #12 Tự Phát Nổ, #16 Khiên NL, #37 TTNL, #46 Huýt Sáo, #47 Trói, #28..#32 Biến Hình).
+ */
+public final class XaydaSkillExecutor {
+    private XaydaSkillExecutor() {}
+
+    static boolean tryExecute(ZoneInstance z, PlayerAccount p, int skillId, int learnedLv, int clampedLv,
+                               DataMain.SkillLevelDef lvDef, int dmgPct, long mpCost, int targetType, int targetId, long now) {
+        switch (skillId) {
+            case 17: {
+                // Xayda (#17 Huýt sáo): TLR power-up pose + NRO eff_39 musical notes (cmd=80 sub=1) + AoE +MaxHP% & Crit buff!
+                final int durMs = 30_000;
+                final int vfxMs = 5_500;
+                final int hpBonusPct = 25 + learnedLv * 4;
+                z.broadcast(18, out -> {
+                    out.writeInt(p.playerId);
+                    out.writeByte(6);
+                    out.writeByte(0);
+                    out.writeInt(650);
+                });
+                for (PlayerAccount ally : z.players) {
+                    if (ally.hp <= 0 || Math.hypot(ally.x - p.x, ally.y - p.y) > 550.0) continue;
+                    long oldMax = ally.maxHp;
+                    ally.huytSaoUntilMs = now + durMs;
+                    ally.huytSaoHpBonusPct = Math.max(ally.huytSaoHpBonusPct, hpBonusPct);
+                    ally.recalcStats(false);
+                    long gainedHp = Math.max(0L, ally.maxHp - oldMax);
+                    ally.hp = Math.min(ally.maxHp, ally.hp + gainedHp);
+                    final int allyId = ally.playerId;
+                    z.broadcast(80, out -> {
+                        out.writeByte(1);
+                        out.writeInt(allyId);
+                        out.writeInt(vfxMs);
+                    });
+                    PacketWriter.sendHpMpUpdate(ally.conn, ally);
+                    PacketWriter.sendHudBuffTimers(ally);
+                }
+                break;
+            }
+            case 4: {
+                // Xayda (#4 Trói): TLR god_bind pose + NRO eff_32 glowing Spider-Web VFX (Studio-editable bind duration!)
+                int bindMs = DataMain.getSkillExtraDurationMs(4, clampedLv, 5000 + learnedLv * 500);
+                BossAiManager.BossRuntime bossTarget = resolveTargetBoss(z, p, targetType, targetId);
+                if (bossTarget != null && (targetType == 1 || resolveTargetMob(z, p, targetType, targetId) == null)) {
+                    bossTarget.actor.bindUntilMs = now + bindMs;
+                    z.broadcast(18, out -> {
+                        out.writeInt(p.playerId);
+                        out.writeByte(4);
+                        out.writeByte(0);
+                        out.writeInt(bossTarget.actor.playerId);
+                        out.writeInt(bindMs);
+                    });
+                    z.broadcast(80, out -> {
+                        out.writeByte(6);
+                        out.writeByte(0);
+                        out.writeInt(bossTarget.actor.playerId);
+                        out.writeInt(bindMs);
+                    });
+                    break;
+                }
+                LiveMob m = resolveTargetMob(z, p, targetType, targetId);
+                if (m == null) break;
+                m.bindUntilMs = now + bindMs;
+                z.broadcast(18, out -> {
+                    out.writeInt(p.playerId);
+                    out.writeByte(4);
+                    out.writeByte(1);
+                    out.writeInt(m.mobId);
+                    out.writeInt(bindMs);
+                });
+                z.broadcast(80, out -> {
+                    out.writeByte(6);
+                    out.writeByte(1);
+                    out.writeInt(m.mobId);
+                    out.writeInt(bindMs);
+                });
+                break;
+            }
+            case 7: {
+                final int mkLv = Math.max(1, Math.min(7, learnedLv));
+                final long monkeyDurMs = DataMain.getSkillExtraDurationMs(7, mkLv, (mkLv + 5) * 10_000);
+                final int monkeyHpPct = DataMain.getSkillExtraEffectPct(7, mkLv, (mkLv + 3) * 10);
+                // Authentic NRO stacking: DO NOT reset p.ssjLevel! Hóa Khỉ (#7) stacks with Biến Hình (#28..32)!
+                p.skillLockUntilMs = now + 2000L; // NRO EffectSkillService.setIsMonkey: exact 2000ms (2.0s) transform!
+                z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(7); out.writeByte(0); });
+                schedule(() -> {
+                    synchronized (p) {
+                        p.skillLockUntilMs = 0L;
+                        if (p.hp <= 0) return;
+                        long oldMaxHp = p.maxHp;
+                        p.isMonkey = true;
+                        p.monkeySkillLevel = (byte) mkLv;
+                        p.monkeyUntilMs = System.currentTimeMillis() + monkeyDurMs;
+                        p.recalcStats(false);
+                        long gainedHp = Math.max(0L, p.maxHp - oldMaxHp);
+                        p.hp = Math.min(p.maxHp, p.hp + gainedHp);
+                        // Send cmd=18 byte 7 byte 1 FIRST so Client sets pl.aa = true & clears xp.dk/xp.dl BEFORE model rebuild!
+                        z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(7); out.writeByte(1); });
+                        broadcastAppearance(z, p);
+                        PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                        PacketWriter.sendHpMpUpdate(p.conn, p);
+                        PacketWriter.sendHudBuffTimers(p);
+                    }
+                }, 2000);
+                break;
+            }
+            case 12: {
+                // NRO Tự phát nổ (Bom Hi Sinh): strictly HP hành trang (equipMaxHp) * (100%->130%), NO buffs/debuffs/crit!
+                final int boomLv = Math.max(1, Math.min(7, learnedLv));
+                final int chargeMs = 2000 + boomLv;
+                float defBoomRad = (lvDef != null && lvDef.rangeX > 0f) ? lvDef.rangeX : (400f + boomLv * 30f);
+                final float boomRadius = DataMain.getSkillExtraRadiusPx(12, boomLv, defBoomRad);
+                final int boomPct = (lvDef != null && lvDef.damagePercent > 0) ? lvDef.damagePercent : DataMain.getSkillExtraEffectPct(12, boomLv, 95 + boomLv * 5);
+                final long rawBoomDmg = Math.max(100L, Math.round(p.equipMaxHp * (boomPct / 100.0)));
+                final long bomMpCost = mpCost;
+                p.skillLockUntilMs = now + 2000L;
+                z.broadcast(18, out -> {
+                    out.writeInt(p.playerId);
+                    out.writeByte(12);
+                    out.writeByte(0);
+                    out.writeInt(chargeMs);
+                });
+                schedule(() -> {
+                    p.skillLockUntilMs = 0L;
+                    if (p.hp <= 0 || getZone(p.mapId, p.zoneId) != z) {
+                        z.broadcast(18, out -> {
+                            out.writeInt(p.playerId);
+                            out.writeByte(12);
+                            out.writeByte(1);
+                            out.writeByte(0);
+                            out.writeByte(0);
+                        });
+                        return;
+                    }
+                    long nowBoom = System.currentTimeMillis();
+                    p.mp = Math.max(0L, p.mp - bomMpCost);
+                    p.lastSkillUseMs.put(12, nowBoom);
+                    PacketWriter.send(p.conn, 28, out -> {
+                        out.writeByte(0);
+                        out.writeByte(12);
+                        out.writeInt(0);
+                    });
+                    List<LiveMob> hits = findMobsNear(z, p.x, p.y, boomRadius);
+                    Map<Integer, Long> dmgs = new LinkedHashMap<>();
+                    for (LiveMob hm : hits) {
+                        if (hm.hp <= 0) continue;
+                        dmgs.put(hm.mobId, applyFixedEquipMobDamage(z, p, hm, rawBoomDmg, 0));
+                    }
+                    // Also blast all attackable Character-Bosses in boomRadius (piercing NRO Boom, pure equipMaxHp, NO debuff mults)!
+                    List<BossAiManager.BossRuntime> hitBosses = BossAiManager.findAttackableBossesNear(z, p.x, p.y, boomRadius);
+                    for (BossAiManager.BossRuntime br : hitBosses) {
+                        long bDealt = BossAiManager.applyPlayerHitToBoss(z, p, br, rawBoomDmg, true, 0, nowBoom, 12, true);
+                        final int bId = br.actor.playerId;
+                        final long newHp = br.actor.hp;
+                        final long newMax = br.actor.maxHp;
+                        if (bDealt > 0L) {
+                            if (newHp <= 0L) {
+                                // Trigger native xp.h death pose on Boss abh via 0-delay hit!
+                                z.broadcast(18, out -> {
+                                    out.writeInt(p.playerId);
+                                    out.writeByte(19);
+                                    out.writeByte(1);
+                                    out.writeByte(0);
+                                    out.writeByte(1);
+                                    out.writeInt(bId);
+                                    out.writeLong(bDealt);
+                                    out.writeByte(0);
+                                });
+                            } else {
+                                z.broadcast(52, out -> {
+                                    out.writeByte(5);
+                                    out.writeInt(bId);
+                                    out.writeLong(newHp);
+                                    out.writeLong(newMax);
+                                });
+                            }
+                        }
+                    }
+                    final long selfSacrifice = Math.max(1L, p.hp + p.maxHp);
+                    clearMonkeyAndMobMeOnDeath(z, p);
+                    p.hp = 0L;
+                    z.broadcast(18, out -> {
+                        out.writeInt(p.playerId);
+                        out.writeByte(12);
+                        out.writeByte(1);
+                        out.writeByte(dmgs.size());
+                        for (Map.Entry<Integer, Long> e : dmgs.entrySet()) {
+                            out.writeInt(e.getKey());
+                            out.writeLong(e.getValue());
+                            out.writeByte(0);
+                        }
+                        out.writeByte(1);
+                        out.writeInt(p.playerId);
+                        out.writeLong(selfSacrifice);
+                        out.writeByte(0);
+                    });
+                    PacketWriter.sendHpMpUpdate(p.conn, p);
+                    schedule(() -> {
+                        if (p.hp <= 0 && p.conn != null && p.conn.isConnected()) {
+                            PacketWriter.send(p.conn, 30, out -> {
+                                out.writeByte(1);
+                                out.writeUTF("Bạn đã kiệt sức! Chọn hồi sinh hoặc quay về!");
+                            });
+                        }
+                    }, 350);
+                }, chargeMs);
+                break;
+            }
+            case 16: {
+                int durMs = DataMain.getSkillExtraDurationMs(16, clampedLv, (clampedLv + 2) * 5_000);
+                p.shieldUntilMs = now + durMs;
+                z.broadcast(18, out -> {
+                    out.writeInt(p.playerId);
+                    out.writeByte(16);
+                    out.writeByte(0);
+                    out.writeInt(durMs);
+                });
+                PacketWriter.sendHudBuffTimers(p);
+                break;
+            }
+            case 21:
+            case 37: {
+                // Authentic NRO Tái tạo năng lượng (#37): 10 ticks (10s), +(lv+3)% MaxHP & MaxKI per sec, cancelled on move!
+                int recLv = Math.max(1, Math.min(7, learnedLv));
+                int baseDurMs = DataMain.getSkillExtraDurationMs(37, recLv, 10_000);
+                int durMs = ((baseDurMs + 400) / 10) * 10 + recLv; // Remainder encodes Lv.1..7 for Client HD VFX via cmd=18 byte 21!
+                p.energyRecovSkillLevel = (byte) recLv;
+                p.energyRecovTicks = 0;
+                p.energyRecovStartX = p.x;
+                p.energyRecovStartY = p.y;
+                p.energyRecovUntilMs = now + baseDurMs;
+                z.broadcast(18, out -> {
+                    out.writeInt(p.playerId);
+                    out.writeByte(21);
+                    out.writeByte(0);
+                    out.writeInt(durMs);
+                });
+                PacketWriter.sendHudBuffTimers(p);
+                break;
+            }
+            case 28: case 29: case 30: case 31: case 32: {
+                // Authentic NRO × TLR stacking: DO NOT cancel p.isMonkey! Biến Hình (#28..32) stacks with Hóa Khỉ (#7)!
+                int maxStage = Math.max(1, Math.min(6, learnedLv));
+                long oldMaxHp = p.maxHp;
+                long oldMaxMp = p.maxMp;
+                p.ssjLevel = (byte) ((p.ssjLevel + 1) > maxStage ? 0 : (p.ssjLevel + 1));
+                p.recalcStats(false);
+                if (p.ssjLevel > 0) {
+                    long gainedHp = Math.max(0L, p.maxHp - oldMaxHp);
+                    long gainedMp = Math.max(0L, p.maxMp - oldMaxMp);
+                    p.hp = Math.min(p.maxHp, p.hp + gainedHp);
+                    p.mp = Math.min(p.maxMp, p.mp + gainedMp);
+                }
+                z.broadcast(79, out -> {
+                    out.writeByte(2);
+                    out.writeInt(p.playerId);
+                    out.writeByte(p.ssjLevel);
+                });
+                broadcastAppearance(z, p);
+                byte vfxSkillId = (byte) (skillId == 32 ? 28 : skillId);
+                z.broadcast(18, out -> {
+                    out.writeInt(p.playerId);
+                    out.writeByte(vfxSkillId);
+                    out.writeByte(0);
+                });
+                PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                PacketWriter.sendHpMpUpdate(p.conn, p);
+                break;
+            }
+            case 46: {
+                // #46 Huýt sáo (Xayda, NRO tid=21): +40% -> +100% MaxHP for 30s on self & allies within 450px!
+                final int durMs = DataMain.getSkillExtraDurationMs(46, clampedLv, 30_000);
+                final int hpBonusPct = DataMain.getSkillExtraEffectPct(46, clampedLv, (clampedLv + 3) * 10);
+                final float radPx = DataMain.getSkillExtraRadiusPx(46, clampedLv, 450f);
+
+                List<Integer> buffedIds = new ArrayList<>();
+                for (PlayerAccount ally : z.players) {
+                    if (ally.hp <= 0 || Math.hypot(ally.x - p.x, ally.y - p.y) > radPx) continue;
+                    long oldMax = ally.maxHp;
+                    ally.huytSaoUntilMs = now + durMs;
+                    ally.huytSaoHpBonusPct = Math.max(ally.huytSaoHpBonusPct, hpBonusPct);
+                    ally.recalcStats(false);
+                    long gainedHp = Math.max(0L, ally.maxHp - oldMax);
+                    ally.hp = Math.min(ally.maxHp, ally.hp + gainedHp);
+                    buffedIds.add(ally.playerId);
+                    PacketWriter.sendFullMyPlayerRefresh(ally.conn, ally);
+                    PacketWriter.syncPlayerHpMpToZone(ally);
+                }
+                final int vfxMs = 3000; // 3s overhead musical notes right on cast (HUD icon counts down full 30s)
+                z.broadcast(18, out -> {
+                    out.writeInt(p.playerId);
+                    out.writeByte(46);
+                    out.writeByte((byte) clampedLv);
+                    out.writeInt(vfxMs);
+                    out.writeByte(buffedIds.size());
+                    for (int aid : buffedIds) {
+                        out.writeInt(aid);
+                    }
+                });
+                break;
+            }
+            case 47: {
+                // #47 Trói (Xayda, NRO tid=23): Caster shoots rope & stands holding target in NRO energy web for lv*5s (5s -> 35s) + 100% Crit!
+                // Moving, using another skill, or getting CC'd immediately breaks the rope!
+                BossAiManager.BossRuntime bossTarget = resolveTargetBossInRange(z, p, 47, clampedLv, targetType, targetId);
+                LiveMob mobTarget = resolveTargetMobInRange(z, p, 47, clampedLv, targetType, targetId, false);
+                boolean hitBoss = (bossTarget != null && (targetType == 1 || mobTarget == null));
+                if (!hitBoss && mobTarget == null) break;
+
+                final int bindMs = DataMain.getSkillExtraDurationMs(47, clampedLv, clampedLv * 5000);
+                final byte primType = (byte) (hitBoss ? 1 : 0);
+                final int primId = hitBoss ? bossTarget.actor.playerId : mobTarget.mobId;
+
+                if (hitBoss && bossTarget.spec.immuneCc) {
+                    BossAiManager.notifyCcImmuneBoss(z, bossTarget);
+                    break;
+                }
+                // Release any other player's previous Trói on the same target cleanly
+                releaseTroiOnTarget(z, primType, primId);
+
+                p.holdingTroiUntilMs = now + bindMs;
+                p.holdingTroiStartedAtMs = now;
+                p.holdingTroiTargetType = primType;
+                p.holdingTroiTargetId = primId;
+                p.holdingTroiStartX = p.x;
+                p.holdingTroiStartY = p.y;
+
+                if (hitBoss) {
+                    bossTarget.actor.bindUntilMs = now + bindMs;
+                    z.broadcast(80, out -> {
+                        out.writeByte(6);
+                        out.writeByte(0);
+                        out.writeInt(primId);
+                        out.writeInt(bindMs);
+                    });
+                } else {
+                    mobTarget.bindUntilMs = now + bindMs;
+                    z.broadcast(80, out -> {
+                        out.writeByte(6);
+                        out.writeByte(1);
+                        out.writeInt(primId);
+                        out.writeInt(bindMs);
+                    });
+                }
+                z.broadcast(18, out -> {
+                    out.writeInt(p.playerId);
+                    out.writeByte(47);
+                    out.writeByte(0);
+                    out.writeByte(primType);
+                    out.writeInt(primId);
+                    out.writeInt(bindMs);
+                });
+                PacketWriter.sendHudBuffTimers(p);
+                break;
+            }
+
+            default:
+                return false;
+        }
+        return true;
+    }
+}

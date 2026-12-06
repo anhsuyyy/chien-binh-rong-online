@@ -1,0 +1,490 @@
+package tlr.server;
+
+import com.esotericsoftware.kryonet.Connection;
+
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.*;
+
+import static tlr.server.GameWorld.*;
+import static tlr.server.CombatDamageEngine.*;
+
+/**
+ * Bộ Máy Tính Toán Tầm Đánh, Xác Định Mục Tiêu (Quái / Boss / PvP), Trừ Máu & Hút HP-KI.
+ */
+public final class CombatDamageEngine {
+    private CombatDamageEngine() {}
+
+    static boolean hasValidCombatTargetInRange(ZoneInstance z, PlayerAccount p, int skillId, int learnedLv, int targetType, int targetId) {
+        long now = System.currentTimeMillis();
+        if (targetType == 1) {
+            if (resolveTargetBossInRange(z, p, skillId, learnedLv, targetType, targetId) != null) return true;
+            return resolveTargetPvpPlayerInRange(z, p, skillId, learnedLv, targetType, targetId, now) != null;
+        }
+        if (resolveTargetMobInRange(z, p, skillId, learnedLv, targetType, targetId, true) != null) {
+            return true;
+        }
+        return resolveTargetBossInRange(z, p, skillId, learnedLv, targetType, targetId) != null;
+    }
+
+    /** Authoritative PK check matching Client abj.a(abh) + retaliation window for Master & Disciple! */
+    public static boolean canPlayerAttackPlayer(PlayerAccount attacker, PlayerAccount victim, long now) {
+        if (attacker == null || victim == null || attacker.playerId == victim.playerId) return false;
+        if (victim.isBoss || victim.playerId <= 0 || victim.playerId >= 100_000 || victim.hp <= 0L) return false;
+        if (attacker.pkType == 3 || victim.pkType == 3) return true; // PK Đồ sát
+        if ((attacker.pkType == 2 || attacker.pkType == 4) && (victim.pkType == 2 || victim.pkType == 4)) return true; // Cờ PK
+        if (attacker.pkType == 1 && victim.pkType == 1) return true; // Thách đấu
+        return attacker.lastPvpAttackerId == victim.playerId && now < attacker.lastPvpAttackedUntilMs;
+    }
+
+    public static PlayerAccount findPlayerInZone(ZoneInstance z, int playerId) {
+        if (z == null || playerId <= 0 || playerId >= 100_000) return null;
+        for (PlayerAccount other : z.players) {
+            if (other != null && other.playerId == playerId && !other.isBoss) {
+                return other;
+            }
+        }
+        return null;
+    }
+
+    static PlayerAccount resolveTargetPvpPlayerInRange(ZoneInstance z, PlayerAccount p, int skillId, int learnedLv, int targetType, int targetId, long now) {
+        if (targetType != 1 || targetId <= 0 || targetId >= 100_000) return null;
+        PlayerAccount victim = findPlayerInZone(z, targetId);
+        if (!canPlayerAttackPlayer(p, victim, now)) return null;
+        float maxRx = computeMaxSkillRangeX(p, skillId, learnedLv);
+        float maxRy = computeMaxSkillRangeY(p, skillId, learnedLv);
+        float maxDist = computeMaxSkillDist(p, skillId, learnedLv);
+        double dist = Math.hypot(victim.x - p.x, victim.y - p.y);
+        if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) {
+            if (Math.abs(victim.x - p.x) <= maxRx && Math.abs(victim.y - p.y) <= maxRy) {
+                return victim;
+            }
+            if (dist <= MAX_PLAYER_MELEE_STEP_DIST && Math.abs(victim.y - p.y) <= 145f) {
+                DataMain.MapDef md = DataMain.MAPS.get(p.mapId);
+                float standX = victim.x + (p.x <= victim.x ? -54f : 54f);
+                p.x = Math.max(60f, Math.min((md != null ? md.pixelW : 1600) - 60f, standX));
+                p.y = victim.y;
+                return victim;
+            }
+            return null;
+        }
+        return (dist <= maxDist && Math.abs(victim.x - p.x) <= maxRx && Math.abs(victim.y - p.y) <= maxRy) ? victim : null;
+    }
+
+    /**
+     * Applies PvP (Player -> Player) or Disciple Revenge (Pet -> Player) damage to a real online PlayerAccount,
+     * respecting Defense, Dodge (#107), Shield (#16), Item DR, and triggering Disciple Revenge on the victim!
+     */
+    public static long applyActorHitToPlayer(ZoneInstance z, int attackerActorId, String attackerName,
+                                             PlayerAccount victim, long rawDmg, boolean isCrit, int syncDelayMs,
+                                             long now, boolean notifyVictimPetRevenge) {
+        if (z == null || victim == null || victim.hp <= 0L) return 0L;
+        if (attackerActorId > 0 && attackerActorId < 100_000 && attackerActorId != victim.playerId) {
+            victim.lastPvpAttackerId = attackerActorId;
+            victim.lastPvpAttackedUntilMs = now + 60_000L;
+        }
+        if (notifyVictimPetRevenge && attackerActorId > 0 && attackerActorId != victim.playerId) {
+            PetManager.onMasterAttackedByActor(z, victim, attackerActorId, attackerName, now);
+        }
+        if (victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
+            return 0L;
+        }
+        long dealt = Math.max(1L, rawDmg - Math.max(0L, victim.defense));
+        int itemDrPct = victim.getItemDamageReductionPct(now);
+        if (itemDrPct > 0) {
+            dealt = Math.max(1L, Math.round(dealt * (100 - itemDrPct) / 100.0));
+        }
+        if (victim.shieldUntilMs > now) {
+            long breakThreshold = Math.round(victim.maxHp * 1.5);
+            if (dealt > breakThreshold) {
+                victim.shieldUntilMs = 0L;
+                final int vid = victim.playerId;
+                z.broadcast(18, out -> {
+                    out.writeInt(vid);
+                    out.writeByte(16);
+                    out.writeByte(1);
+                });
+                PacketWriter.sendHudBuffTimers(victim);
+            } else {
+                victim.hp = Math.max(1L, victim.hp - 1L);
+                PacketWriter.syncPlayerHpMpToZone(victim);
+                return 1L;
+            }
+        }
+        victim.hp = Math.max(0L, victim.hp - dealt);
+        final boolean died = (victim.hp <= 0L);
+        if (died) {
+            clearMonkeyAndMobMeOnDeath(z, victim);
+        }
+        PacketWriter.syncPlayerHpMpToZone(victim);
+        schedule(() -> {
+            if (victim.conn != null && victim.conn.isConnected()) {
+                PacketWriter.sendHpMpUpdate(victim.conn, victim);
+                if (died && victim.hp <= 0L) {
+                    PacketWriter.send(victim.conn, 30, out -> {
+                        out.writeByte(1);
+                        out.writeUTF("Bạn đã kiệt sức! Chọn hồi sinh hoặc quay về!");
+                    });
+                }
+            }
+        }, Math.max(120, syncDelayMs));
+        return dealt;
+    }
+
+    // On-screen combat range ceiling (aligned with Client yk / MoveThenAttackAbh & Web Studio radiusPx!)
+    static final float MAX_PLAYER_RANGED_DIST = 1200.0f;
+    static final float MAX_PLAYER_MELEE_STEP_DIST = 225.0f;
+
+    static float computeMaxSkillDist(PlayerAccount p, int skillId, int learnedLv) {
+        float rx = computeMaxSkillRangeX(p, skillId, learnedLv);
+        float ry = computeMaxSkillRangeY(p, skillId, learnedLv);
+        return Math.min(MAX_PLAYER_RANGED_DIST, (float) Math.hypot(rx, ry));
+    }
+
+    static BossAiManager.BossRuntime resolveTargetBossInRange(ZoneInstance z, PlayerAccount p, int skillId, int learnedLv, int targetType, int targetId) {
+        float maxRx = computeMaxSkillRangeX(p, skillId, learnedLv);
+        float maxRy = computeMaxSkillRangeY(p, skillId, learnedLv);
+        float maxDist = computeMaxSkillDist(p, skillId, learnedLv);
+        if (targetType == 1 && targetId > 0) {
+            BossAiManager.BossRuntime rt = BossAiManager.findAttackableBossInZone(z, targetId);
+            if (rt == null) return null;
+            double dist = Math.hypot(rt.actor.x - p.x, rt.actor.y - p.y);
+            if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) {
+                if (Math.abs(rt.actor.x - p.x) <= maxRx && Math.abs(rt.actor.y - p.y) <= maxRy) {
+                    return rt;
+                }
+                if (dist <= MAX_PLAYER_MELEE_STEP_DIST && Math.abs(rt.actor.y - p.y) <= 145f) {
+                    DataMain.MapDef md = DataMain.MAPS.get(p.mapId);
+                    float standX = rt.actor.x + (p.x <= rt.actor.x ? -54f : 54f);
+                    p.x = Math.max(60f, Math.min((md != null ? md.pixelW : 1600) - 60f, standX));
+                    p.y = rt.actor.y;
+                    return rt;
+                }
+                return null;
+            }
+            if (dist <= maxDist && Math.abs(rt.actor.x - p.x) <= maxRx && Math.abs(rt.actor.y - p.y) <= maxRy) {
+                return rt;
+            }
+            return null;
+        }
+        return BossAiManager.findNearestAttackableBossInZone(z, p.x, p.y, maxRx, maxRy);
+    }
+
+    static BossAiManager.BossRuntime resolveTargetBoss(ZoneInstance z, PlayerAccount p, int targetType, int targetId) {
+        if (targetType == 1 && targetId > 0) {
+            BossAiManager.BossRuntime rt = BossAiManager.findAttackableBossInZone(z, targetId);
+            if (rt == null) return null;
+            double dist = Math.hypot(rt.actor.x - p.x, rt.actor.y - p.y);
+            return dist <= MAX_PLAYER_RANGED_DIST ? rt : null;
+        }
+        return BossAiManager.findNearestAttackableBossInZone(z, p.x, p.y, 480f, 340f);
+    }
+
+    static long computeRawPlayerSkillDamage(PlayerAccount p, int dmgPct, boolean isCrit) {
+        double raw = p.attack * (dmgPct / 100.0);
+        if (isCrit) raw *= (1.0 + p.critDmgPct / 1000.0); // p.critDmgPct in 0.1% tenths (1000 = +100.0%, 1045 = +104.5%)
+        if (p.dcttNextHitDouble) {
+            raw *= 2.0;
+            p.dcttNextHitDouble = false;
+        }
+        raw *= (0.95 + ThreadLocalRandom.current().nextDouble() * 0.10);
+        return Math.max(1L, Math.round(raw));
+    }
+
+    static float computeMaxSkillRangeX(PlayerAccount p, int skillId, int learnedLv) {
+        if (skillId == 33 || skillId == 34 || skillId == 35) {
+            // Chưởng (Kamejoko / Masenko / Antomic) ALWAYS has fixed constant 500px range across all levels!
+            return 500f + 85f;
+        }
+        DataMain.SkillTemplateDef st = DataMain.SKILLS.get(skillId);
+        DataMain.SkillLevelDef lvDef = st != null ? st.getLevel(Math.max(1, learnedLv)) : null;
+        float defaultRad = (skillId == 41) ? 460f : ((skillId == 9 || skillId == 22) ? 440f
+            : ((lvDef != null && lvDef.rangeX > 0f) ? lvDef.rangeX : ((WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) ? 120f : 340f)));
+        float customRad = DataMain.getSkillExtraRadiusPx(skillId, Math.max(1, learnedLv), -1f);
+        float baseRad = customRad > 0f ? Math.max(defaultRad, customRad) : defaultRad;
+        if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) {
+            return Math.min(240f, baseRad + (p.isMonkey ? 85f : 65f));
+        }
+        return Math.min(1180f, baseRad + 85f);
+    }
+
+    static float computeMaxSkillRangeY(PlayerAccount p, int skillId, int learnedLv) {
+        DataMain.SkillTemplateDef st = DataMain.SKILLS.get(skillId);
+        DataMain.SkillLevelDef lvDef = st != null ? st.getLevel(Math.max(1, learnedLv)) : null;
+        float customRad = DataMain.getSkillExtraRadiusPx(skillId, Math.max(1, learnedLv), -1f);
+        if (customRad > 0f) {
+            return Math.min(860f, customRad * 0.80f + 75f);
+        }
+        if (skillId == 47) return 380f; // Allow airborne #47 Trói onto ground targets!
+        if (skillId == 27 || skillId == 41) return 350f;
+        if (skillId == 9 || skillId == 22) return 340f;
+        float base = (lvDef != null && lvDef.rangeY > 0f) ? lvDef.rangeY : ((WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) ? 105f : 230f);
+        if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) {
+            return base + (p.isMonkey ? 85f : 65f);
+        }
+        return Math.min(860f, Math.max(base, computeMaxSkillRangeX(p, skillId, learnedLv) * 0.72f) + 65f);
+    }
+
+    /**
+     * Normal mobs patrol client-side (aay.java) within +-wanderRange around their spawn anchor (m.x, m.y).
+     * Accounting for wanderRange prevents false range rejections (which caused the player to stall next to moving mobs!).
+     */
+    static float getMobPatrolAllowanceX(LiveMob m) {
+        if (m == null || m.isWorldBoss) return 0f;
+        DataMain.MobTemplateDef tpl = DataMain.MOBS.get(m.templateId);
+        int wr = (tpl != null) ? Math.max(0, tpl.wanderRange) : 160;
+        return Math.min(380f, wr + 75f);
+    }
+
+    static LiveMob resolveTargetMobInRange(ZoneInstance z, PlayerAccount p, int skillId, int learnedLv, int targetType, int targetId, boolean notifyOutOfRange) {
+        float maxRx = computeMaxSkillRangeX(p, skillId, learnedLv);
+        float maxRy = computeMaxSkillRangeY(p, skillId, learnedLv);
+        float maxDist = computeMaxSkillDist(p, skillId, learnedLv);
+        if (targetType == 0 && targetId > 0) {
+            LiveMob m = z.findMob(targetId);
+            if (m == null || m.hp <= 0) {
+                return null;
+            }
+            float patrolAllowX = getMobPatrolAllowanceX(m);
+            double effDx = Math.max(0.0, Math.abs(m.x - p.x) - patrolAllowX);
+            double effDy = Math.max(0.0, Math.abs(m.y - p.y) - 75.0);
+            double effDist = Math.hypot(effDx, effDy);
+            if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) {
+                if ((effDx <= maxRx && effDy <= maxRy)
+                        || (effDist <= MAX_PLAYER_MELEE_STEP_DIST && effDy <= 155.0)) {
+                    return m;
+                }
+                return null;
+            }
+            if (effDist <= maxDist && effDx <= maxRx && effDy <= maxRy) {
+                return m;
+            }
+            return null;
+        }
+        LiveMob best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (LiveMob m : z.mobs) {
+            if (m.hp <= 0) continue;
+            float patrolAllowX = getMobPatrolAllowanceX(m);
+            double effDx = Math.max(0.0, Math.abs(m.x - p.x) - patrolAllowX);
+            double effDy = Math.max(0.0, Math.abs(m.y - p.y) - 75.0);
+            if (effDx > maxRx || effDy > maxRy) continue;
+            double d = Math.hypot(effDx, effDy);
+            if (d <= maxDist && d < bestDist) {
+                bestDist = d;
+                best = m;
+            }
+        }
+        return best;
+    }
+
+    static LiveMob resolveTargetMob(ZoneInstance z, PlayerAccount p, int targetType, int targetId) {
+        if (targetType == 0 && targetId > 0) {
+            LiveMob m = z.findMob(targetId);
+            if (m == null || m.hp <= 0) return null;
+            float patrolAllowX = getMobPatrolAllowanceX(m);
+            double effDx = Math.max(0.0, Math.abs(m.x - p.x) - patrolAllowX);
+            double effDy = Math.max(0.0, Math.abs(m.y - p.y) - 75.0);
+            return Math.hypot(effDx, effDy) <= MAX_PLAYER_RANGED_DIST + 45.0 ? m : null;
+        }
+        LiveMob best = null;
+        double bestDist = MAX_PLAYER_RANGED_DIST + 45.0;
+        for (LiveMob m : z.mobs) {
+            if (m.hp <= 0) continue;
+            float patrolAllowX = getMobPatrolAllowanceX(m);
+            double effDx = Math.max(0.0, Math.abs(m.x - p.x) - patrolAllowX);
+            double effDy = Math.max(0.0, Math.abs(m.y - p.y) - 75.0);
+            double d = Math.hypot(effDx, effDy);
+            if (d < bestDist) {
+                bestDist = d;
+                best = m;
+            }
+        }
+        return best;
+    }
+
+    static List<LiveMob> findMobsNear(ZoneInstance z, float cx, float cy, float radius) {
+        List<LiveMob> list = new ArrayList<>();
+        for (LiveMob m : z.mobs) {
+            if (m.hp > 0 && Math.hypot(m.x - cx, m.y - cy) <= radius) list.add(m);
+        }
+        return list;
+    }
+
+    static long applyMobDamage(ZoneInstance z, PlayerAccount p, LiveMob m, int dmgPct, boolean isCrit) {
+        return applyMobDamage(z, p, m, dmgPct, isCrit, 0);
+    }
+
+    /**
+     * Authentic NRO Mob.getTiemNangForPlayer (Mob.java:123..153):
+     * Grants +Tiềm năng / +Sức mạnh on EVERY hit (including Người rơm #20 and Cọc gỗ #95),
+     * scaled by damage dealt & level difference (+10%/lv against stronger mobs, -15%/lv if >3 levels below).
+     */
+
+    public static void applyPlayerLeechOnHit(PlayerAccount p, long dealt) {
+        if (p == null || p.isBoss || p.hp <= 0L || p.leechHpKiPct <= 0 || dealt <= 0L) return;
+        long leechAmt = Math.max(1L, Math.round(dealt * (p.leechHpKiPct / 100.0)));
+        long prevHp = p.hp;
+        long prevMp = p.mp;
+        p.hp = Math.min(p.maxHp, p.hp + Math.min(leechAmt, p.maxHp / 5L));
+        p.mp = Math.min(p.maxMp, p.mp + Math.min(leechAmt, p.maxMp / 5L));
+        if ((p.hp != prevHp || p.mp != prevMp) && p.conn != null) {
+            PacketWriter.sendHpMpUpdate(p.conn, p);
+        }
+    }
+
+    /**
+     * Applies pure Equipment-based fixed damage (used by #9 Quả cầu kênh khi, #12 Tự phát nổ, #22 Makankosappo):
+     * NEVER crits, NEVER consumes dcttNextHitDouble, and NEVER multiplies by Sôcôla or Thôi miên wake bonus!
+     */
+    static long applyFixedEquipMobDamage(ZoneInstance z, PlayerAccount p, LiveMob m, long fixedDmg, int impactDropDelayMs) {
+        if (m.hp <= 0) return 0L;
+        long now = System.currentTimeMillis();
+        long dmg = (m.templateId == 20) ? 1L : Math.max(1L, fixedDmg);
+
+        if (now < m.sleepUntilMs) {
+            m.sleepUntilMs = 0L;
+            z.broadcast(80, out -> {
+                out.writeByte(5);
+                out.writeByte(1);
+                out.writeInt(m.mobId);
+                out.writeInt(0);
+            });
+            z.broadcast(18, out -> {
+                out.writeInt(p.playerId);
+                out.writeByte(42);
+                out.writeByte(2);
+                out.writeByte(0);
+                out.writeInt(m.mobId);
+            });
+        }
+
+        final long tnGain = PlayerExpLevelManager.computeNroHitTiemNang(p, m, dmg);
+        if (m.templateId == 95) {
+            m.hp = m.maxHp;
+            if (impactDropDelayMs > 0) {
+                schedule(() -> {
+                    if (p.conn != null && p.conn.isConnected()) PlayerExpLevelManager.addPlayerExp(p, tnGain);
+                }, impactDropDelayMs);
+            } else {
+                PlayerExpLevelManager.addPlayerExp(p, tnGain);
+            }
+            return dmg;
+        }
+
+        m.aggroPlayerId = p.playerId;
+        m.aggroUntilMs = now + 20_000L;
+        long actualDealtToMob = Math.min(m.hp, dmg);
+        m.hp = Math.max(0L, m.hp - dmg);
+        applyPlayerLeechOnHit(p, actualDealtToMob);
+
+        if (impactDropDelayMs > 0) {
+            schedule(() -> {
+                if (p.conn != null && p.conn.isConnected()) PlayerExpLevelManager.addPlayerExp(p, tnGain);
+            }, impactDropDelayMs);
+        } else {
+            PlayerExpLevelManager.addPlayerExp(p, tnGain);
+        }
+
+        if (m.hp <= 0L) {
+            m.aggroPlayerId = -1;
+            m.aggroUntilMs = 0L;
+            m.bindUntilMs = 0L;
+            releaseTroiOnTarget(z, (byte) 0, m.mobId);
+            long extraWait = Math.max(0, impactDropDelayMs);
+            m.respawnAtMs = now + extraWait + (m.templateId == 20 ? 3000L : 5000L);
+            if (impactDropDelayMs > 0) {
+                schedule(() -> MobDropPickupManager.onMobKilled(z, p, m), impactDropDelayMs);
+            } else {
+                MobDropPickupManager.onMobKilled(z, p, m);
+            }
+        }
+        return dmg;
+    }
+
+    static long applyMobDamage(ZoneInstance z, PlayerAccount p, LiveMob m, int dmgPct, boolean isCrit, int impactDropDelayMs) {
+        if (m.hp <= 0) return 0L;
+        long now = System.currentTimeMillis();
+        long dmg;
+        if (m.templateId == 20) {
+            // Exact live setup102 behavior: Người rơm (10/10 HP) always takes 1 damage per hit!
+            dmg = 1L;
+        } else {
+            double raw = p.attack * (dmgPct / 100.0);
+            if (isCrit) raw *= (1.0 + p.critDmgPct / 1000.0);
+            if (p.dcttNextHitDouble) {
+                raw *= 2.0; // Dịch chuyển tức thời: +100% next hit damage!
+                p.dcttNextHitDouble = false;
+            }
+            if (now < m.socolaUntilMs && m.socolaBonusPct > 0) {
+                raw *= (1.0 + m.socolaBonusPct / 100.0); // Biến Sôcôla bonus damage!
+            }
+            if (now < m.sleepUntilMs) {
+                int wakePct = Math.max(50, m.sleepWakeBonusPct);
+                raw *= (1.0 + wakePct / 100.0); // Thôi miên wake-up strike +50%..+110% damage!
+                m.sleepUntilMs = 0L;
+                z.broadcast(80, out -> {
+                    out.writeByte(5);
+                    out.writeByte(1);
+                    out.writeInt(m.mobId);
+                    out.writeInt(0);
+                });
+                z.broadcast(18, out -> {
+                    out.writeInt(p.playerId);
+                    out.writeByte(42);
+                    out.writeByte(2); // Wake up & clear NRO sleep Zzz
+                    out.writeByte(0);
+                    out.writeInt(m.mobId);
+                });
+            }
+            raw *= (0.95 + ThreadLocalRandom.current().nextDouble() * 0.10);
+            dmg = Math.max(1L, Math.round(raw));
+        }
+
+        final long tnGain = PlayerExpLevelManager.computeNroHitTiemNang(p, m, dmg);
+        if (m.templateId == 95) {
+            // Punching machine / Cọc gỗ (#95) measures damage AND grants NRO per-hit Tiềm năng ON IMPACT without dying!
+            m.hp = m.maxHp;
+            if (impactDropDelayMs > 0) {
+                schedule(() -> {
+                    if (p.conn != null && p.conn.isConnected()) PlayerExpLevelManager.addPlayerExp(p, tnGain);
+                }, impactDropDelayMs);
+            } else {
+                PlayerExpLevelManager.addPlayerExp(p, tnGain);
+            }
+            return dmg;
+        }
+
+        // Provoke normal mob so it counter-attacks this attacker!
+        m.aggroPlayerId = p.playerId;
+        m.aggroUntilMs = now + 20_000L;
+
+        long actualDealtToMob = Math.min(m.hp, dmg);
+        m.hp = Math.max(0L, m.hp - dmg);
+        applyPlayerLeechOnHit(p, actualDealtToMob);
+
+        // Credit +Tiềm năng STRICTLY when the skill explodes/hits the target, NEVER while charging!
+        if (impactDropDelayMs > 0) {
+            schedule(() -> {
+                if (p.conn != null && p.conn.isConnected()) PlayerExpLevelManager.addPlayerExp(p, tnGain);
+            }, impactDropDelayMs);
+        } else {
+            PlayerExpLevelManager.addPlayerExp(p, tnGain);
+        }
+
+        if (m.hp <= 0L) {
+            m.aggroPlayerId = -1;
+            m.aggroUntilMs = 0L;
+            m.bindUntilMs = 0L;
+            releaseTroiOnTarget(z, (byte) 0, m.mobId);
+            long extraWait = Math.max(0, impactDropDelayMs);
+            m.respawnAtMs = now + extraWait + (m.templateId == 20 ? 3000L : 5000L);
+            if (impactDropDelayMs > 0) {
+                schedule(() -> MobDropPickupManager.onMobKilled(z, p, m), impactDropDelayMs);
+            } else {
+                MobDropPickupManager.onMobKilled(z, p, m);
+            }
+        }
+        return dmg;
+    }
+}

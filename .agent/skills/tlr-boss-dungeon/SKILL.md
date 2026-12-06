@@ -28,6 +28,6 @@ description: >-
    - Phase transition (`N-Phase`): drops items immediately on ground (`cmd=20 sub=0`) + advances quest (`QuestManager.onBossPhaseDefeated`), talks `3s` in `pkType = 0`, then refills `100%` HP for next phase.
    - World notice: broadcast **once** per spawn; auto-reset after `15m` without player damage; respawn `15m` after final death.
 
-## Build & Verify
-- Server compile: `python scripts/build_server.py`
-- Client compile (if client classes touched): `python scripts/build_client.py`
+## Build, Verify & New-Feature Rule
+- **New Boss / Dungeon Rule (`tlr-new-feature`)**: Any new dungeon, raid, or world event MUST be created in its own dedicated `<DungeonOrEvent>Manager.java` (`<= 400` lines) under a `FeatureFlags.java` toggle — NEVER append into `GameWorld.java` or bloat `BossAiManager.java` further.
+- Always run `python scripts/verify_game.py` (`VERIFY_GAME_ALL_GREEN`) after any edit (and `python scripts/build_client.py` if Client classes touched).

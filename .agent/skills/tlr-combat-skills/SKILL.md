@@ -8,8 +8,10 @@ description: >-
 
 # TLR Combat, Stats & 28 Player Skills (`Reviewed: 2026-12-06`)
 
-## Primary Files (Read ONLY what you touch)
-- **Server Combat & Skill Execution**: [GameWorld.java](../../../Server/src/tlr/server/GameWorld.java), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java), [WorldConfig.java](../../../Server/src/tlr/server/WorldConfig.java) (`canonicalSkillsForClass`)
+## Primary Files (Read ONLY the single small file you touch!)
+- **5-Stat Allocation (`86` lines)**: [StatPointManager.java](../../../Server/src/tlr/server/StatPointManager.java), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java)
+- **Skill Learning (`76` lines) & EXP/Level (`100` lines)**: [SkillLearnManager.java](../../../Server/src/tlr/server/SkillLearnManager.java), [PlayerExpLevelManager.java](../../../Server/src/tlr/server/PlayerExpLevelManager.java)
+- **Skill Execution by Planet (`176–490` lines each)**: [SkillCastDispatcher.java](../../../Server/src/tlr/server/SkillCastDispatcher.java), [BasicAttackBeamSkills.java](../../../Server/src/tlr/server/BasicAttackBeamSkills.java), [EarthSkillExecutor.java](../../../Server/src/tlr/server/EarthSkillExecutor.java), [NamekSkillExecutor.java](../../../Server/src/tlr/server/NamekSkillExecutor.java), [XaydaSkillExecutor.java](../../../Server/src/tlr/server/XaydaSkillExecutor.java), [CombatDamageEngine.java](../../../Server/src/tlr/server/CombatDamageEngine.java)
 - **Client Skill VFX & Input**: [V2SkillEngine.java](../../../Client/patch_src/V2SkillEngine.java), [abj.java](../../../Client/patch_src/abj.java), [yk.java](../../../Client/patch_src/yk.java), [MoveThenAttackAbh.java](../../../Client/patch_src/MoveThenAttackAbh.java), [ann.java](../../../Client/patch_src/ann.java), [zm.java](../../../Client/patch_src/zm.java)
 - **Binary Skill Table**: `Server/data/versions/version_skill` (parsed/edited via `Studio/lib/binaryParser.mjs` & `:18888`)
 
@@ -29,6 +31,6 @@ description: >-
    - **`#16 Khiên NL`**: Takes `-1` damage (not `0`), breaks immediately if incoming hit `> 1.5 × MaxHP`.
    - **`#43 Đẻ trứng (MobMe)`**: Sends auxiliary bolts on **`cmd=92 sub=96`** (NEVER `cmd=18`, which overwrites `abh.u.c` and freezes Namek melee/beams).
 
-## Build & Verify
-- If Server modified: `python scripts/build_server.py`
-- If Client modified: **Activate `tlr-client-ui-build` skill** and run `python scripts/build_client.py` (includes mandatory `-Xverify:all`).
+## Build, Verify & New-Feature Rule
+- **New Skill / Mechanic Rule (`tlr-new-feature`)**: NEVER bloat existing executors past `~450` lines or dump new mechanics into `GameWorld.java` / `PlayerAccount.java`. Any new combat subsystem MUST be created in its own dedicated `*Manager.java` / `*Executor.java` (`<= 400` lines) gated by `FeatureFlags.java`.
+- Always run `python scripts/verify_game.py` (`VERIFY_GAME_ALL_GREEN`) after any edit; if Client modified, run `python scripts/build_client.py` first (`-Xverify:all`).

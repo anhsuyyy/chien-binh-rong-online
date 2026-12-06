@@ -20,11 +20,12 @@ if not os.path.isfile(PROTO_JAR):
     os.makedirs(os.path.dirname(PROTO_JAR), exist_ok=True)
     shutil.copy2(client_jar, PROTO_JAR)
 
-SRC_GLOB = os.path.join(ROOT, "Server", "src", "tlr", "server", "*.java")
+SRC_GLOB = os.path.join(ROOT, "Server", "src", "**", "*.java")
 OUT_DIR = os.path.join(ROOT, "Server", "classes")
 
+shutil.rmtree(OUT_DIR, ignore_errors=True)
 os.makedirs(OUT_DIR, exist_ok=True)
-java_files = sorted(glob.glob(SRC_GLOB))
+java_files = sorted(glob.glob(SRC_GLOB, recursive=True))
 print(f"Compiling {len(java_files)} Server Java files (--release 11)...")
 subprocess.check_call([JAVAC, "--release", "11", "-encoding", "UTF-8", "-cp", PROTO_JAR, "-d", OUT_DIR] + java_files)
 print("SERVER_BUILD_SUCCESS")

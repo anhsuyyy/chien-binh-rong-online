@@ -1,28 +1,42 @@
-# AGENTS.md — Quy Tắc Định Tuyến Nhanh & Chống Lỗi Chéo (`Chiến Binh Rồng Online`)
+# AGENTS.md — Quy Tắc Định Tuyến Từng File Nhỏ & Chống Lỗi Chéo (`Chiến Binh Rồng Online`)
 
-Để làm việc chính xác, **chống hỏng chéo tính năng cũ** và **KHÔNG tốn token đọc lại toàn bộ dự án**, mọi AI Agent làm việc tại `D:\VibeCode\TLR` **BẮT BUỘC** tuân thủ quy tắc sau:
+Để làm việc chính xác, **chống hỏng chéo tính năng cũ** và **KHÔNG tốn token đọc lại toàn bộ dự án**, mọi AI Agent làm việc tại `D:\VibeCode\TLR` **BẮT BUỘC** tuân thủ quy tắc **1 Việc = Mở Đúng 1 File Nhỏ** dưới đây:
 
-## 1. Quy Tắc Đọc Đúng Chỗ (Progressive Disclosure)
-- **Đọc [docs/feature-status.md](docs/feature-status.md) trước khi sửa tính năng** để biết mục nào đang **`[ĐÃ KHÓA CHUẨN TRONG MAIN]`** (cấm tự ý sửa lan man) và mục nào điều khiển qua [FeatureFlags.java](Server/src/tlr/server/FeatureFlags.java).
-- **KHÔNG** tự ý quét toàn bộ thư mục `Tham_Khao/`, `Assets_Game/` hoặc đọc cả file `GDD.md` từ đầu đến cuối nếu chỉ sửa 1 mảng hẹp.
-- Trước khi sửa code hoặc tài nguyên, **chỉ kích hoạt đúng Skill tương ứng trong `.agent/skills/`**:
+## 1. Bảng Định Tuyến Từng File Đơn Nhiệm (`76 → 490` dòng/file)
+- **Đọc [docs/feature-status.md](docs/feature-status.md) trước khi sửa tính năng** để biết mục nào đang **`[ĐÃ KHÓA CHUẨN TRONG MAIN]`** (cấm tự ý sửa lan man) và mục nào bật qua [FeatureFlags.java](Server/src/tlr/server/FeatureFlags.java).
+- **KHÔNG** quét `Tham_Khao/`, `Assets_Game/` hoặc đọc cả `GDD.md` từ đầu đến cuối; **chỉ mở đúng file bé tương ứng với việc đang làm**:
 
-| Công việc đang làm | Skill BẮT BUỘC đọc trước | Thư mục / File chính (Đã tách nhỏ — chỉ đọc đúng file!) | Lệnh Build / Kiểm chứng BẮT BUỘC |
-| :--- | :--- | :--- | :--- |
-| Kỹ năng nhân vật (`28` chiêu), Sát thương, Cộng điểm **5 chỉ số** (`HP/KI/SD/Giáp/CM`), VFX | `tlr-combat-skills` | `PlayerSkillCombatManager.java`, `PlayerAccount.java`, `aop.java`, `V2SkillEngine.java` | `python scripts/build_client.py` + **`python scripts/verify_game.py`** |
-| Rơi đồ quái, Nhặt đồ, Hành trang/Rương, Mặc **4 món** (`Áo/Quần/Găng/Giày`), Ăn Đậu thần | `tlr-forge-items` | `InventoryDropManager.java` (`646` dòng), `aog.java`, `amc.java` | `python scripts/build_client.py` + **`python scripts/verify_game.py`** |
-| Hội thoại Menu NPC, Mở giới hạn Level (`50-60-70-80`), Tàu vũ trụ & Capsule | `tlr-map-quest` | `NpcTravelManager.java` (`706` dòng) | **`python scripts/verify_game.py`** |
-| Cửa hàng NPC (`2` tab cơ bản) & Lệnh Chat hỗ trợ | `tlr-forge-items` | `ShopManager.java` (`376` dòng) | **`python scripts/verify_game.py`** |
-| Bản đồ (`71` map `#1..#71`), Cổng Waypoint, Khu vực & Vòng lặp Quái, Nhiệm vụ | `tlr-map-quest` | `GameWorld.java` (`1,443` dòng), `WorldConfig.java`, `WorldRegions.java`, `QuestManager.java` | **`python scripts/verify_game.py`** |
-| Giao diện Client, 4 ô Trang bị (`aog`), HUD, Auto, Class `tlr103`, Build APK | `tlr-client-ui-build` | `Client/patch_src/*.java`, `Client/game.jar.bak_tlr103` | **`python scripts/build_client.py`** + **`python scripts/verify_game.py`** |
-| Đập đồ Bà Hạt Mít `#10` & Linh Hồn Quốc Vương `#8` *(khi mở `ENABLE_FORGE`)* | `tlr-forge-items` | `ForgeSystem.java`, `agh/all/amc.java`, `asi..asz.java` | `python scripts/build_client.py` + **`python scripts/verify_game.py`** |
-| Boss Thế giới, AI Boss, `19` chiêu Boss, N-Phase, Doanh Trại *(khi mở cờ Boss/Phó bản)* | `tlr-boss-dungeon` | `BossAiManager.java`, `WorldConfig.java`, `DoanhTraiDungeon.java` | **`python scripts/verify_game.py`** |
-| Đệ tử thường & Ưu tú, AI Đệ tử, Hợp thể *(khi mở `ENABLE_PETS`)* | `tlr-pet-fusion` | `PetManager.java`, `PlayerAccount.java`, `aod/aoi/aps/apt.java` | `python scripts/build_client.py` + **`python scripts/verify_game.py`** |
-| Thêm/sửa Hình ảnh, Âm thanh, Map nền, Tra ID 6 chữ số, Web Studio | `tlr-assets-pipeline` | `Assets_Game/` *(nguồn duy nhất)*, `Studio/` (`:18888`) | **`python scripts/sync_assets.py`** + **`python scripts/verify_game.py`** |
-| Cấu trúc tổng thể kho mã, phân vùng dữ liệu & vùng cấm đụng | *(Đọc trực tiếp)* | [docs/architecture/repo-map.md](docs/architecture/repo-map.md) | — |
+| Việc đang sửa (1 Việc = 1 File riêng) | Skill đọc trước | File Server đơn nhiệm (`Server/src/tlr/server/`) | File Client (nếu chạm UI/VFX) | Kiểm chứng bắt buộc |
+| :--- | :--- | :--- | :--- | :--- |
+| **Điểm 5 chỉ số** (`HP/KI/SĐ/Giáp/CM`) | `tlr-combat-skills` | `StatPointManager.java` (`86` dòng), `PlayerAccount.java` | `aop.java`, `aga.java` | `verify_game.py` (+ `build_client.py`) |
+| **Học & Nâng cấp kỹ năng** (`#207`) | `tlr-combat-skills` | `SkillLearnManager.java` (`76` dòng) | `aop.java` | `verify_game.py` |
+| **EXP, Tiềm năng (`ΔLv ±5`) & Lên cấp** | `tlr-combat-skills` | `PlayerExpLevelManager.java` (`100` dòng) | — | `verify_game.py` |
+| **Mở giới hạn Level** (`50-60-70-80` `#8`) | `tlr-map-quest` | `LevelCapManager.java` (`119` dòng) | — | `verify_game.py` |
+| **Đấm cận chiến & 3 Chưởng V2** (`#33..35`) | `tlr-combat-skills` | `BasicAttackBeamSkills.java` (`304` dòng) | `V2SkillEngine.java` | `verify_game.py` |
+| **Chiêu hệ Trái Đất** (`TDHS, Kaioken, QCKK, DCTT, Thôi miên`) | `tlr-combat-skills` | `EarthSkillExecutor.java` (`477` dòng) | `V2SkillEngine.java` | `verify_game.py` |
+| **Chiêu hệ Namếc** (`Trị thương, Laze, Đẻ trứng, Liên hoàn, Sôcôla`) | `tlr-combat-skills` | `NamekSkillExecutor.java` (`245` dòng) | `V2SkillEngine.java` | `verify_game.py` |
+| **Chiêu hệ Xayda & Chung** (`Khỉ, Bom, Khiên, TTNL, Huýt sáo, Trói, Biến hình`) | `tlr-combat-skills` | `XaydaSkillExecutor.java` (`373` dòng) | `V2SkillEngine.java`, `zm.java` | `verify_game.py` |
+| **Hồi chiêu/KI/Thể lực & Tầm đánh/Trừ máu** | `tlr-combat-skills` | `SkillCastDispatcher.java` (`176` dòng), `CombatDamageEngine.java` (`490` dòng) | `abj.java`, `yk.java` | `verify_game.py` |
+| **Rơi đồ quái/Boss & Nhặt đồ dưới đất** | `tlr-forge-items` | `MobDropPickupManager.java` (`220` dòng) | — | `verify_game.py` |
+| **Hành trang, Rương & Mặc 4 món** (`Áo/Quần/Găng/Giày`) | `tlr-forge-items` | `BagEquipManager.java` (`227` dòng) | `aog.java`, `amc.java` | `verify_game.py` (+ `build_client.py`) |
+| **Ăn Đậu thần, Dùng vật phẩm, Mở hộp quà** | `tlr-forge-items` | `ItemUseManager.java` (`234` dòng) | — | `verify_game.py` |
+| **Cửa hàng NPC (`2` tab) & Mua bán** | `tlr-forge-items` | `ShopManager.java` (`197` dòng) | — | `verify_game.py` |
+| **Hội thoại Menu NPC & Cây Đậu thần** | `tlr-map-quest` | `NpcDialogueManager.java` (`434` dòng) | `ant.java` | `verify_game.py` |
+| **Tàu vũ trụ liên hành tinh & Capsule** | `tlr-map-quest` | `SpaceportCapsuleManager.java` (`187` dòng) | — | `verify_game.py` |
+| **Vào game, Cổng Waypoint & Đổi Khu** | `tlr-map-quest` | `MapTransferManager.java` (`381` dòng), `WorldConfig.java`, `WorldRegions.java` | — | `verify_game.py` |
+| **Vòng lặp AI Quái & Hồi phục khu vực** | `tlr-map-quest` | `MobZoneAiLoop.java` (`492` dòng), `GameWorld.java` (`640` dòng) | `aav.java`, `aqt.java` | `verify_game.py` |
+| **Lệnh Chat hỗ trợ/kiểm thử (`/hs, /lv...`)** | — | `AdminChatCommandManager.java` (`197` dòng) | — | `verify_game.py` |
+| **Đập đồ / Boss / Phó bản / Đệ tử / Nhiệm vụ** *(khi mở cờ)* | Skill tương ứng | `ForgeSystem.java` / `BossAiManager.java` / `DoanhTraiDungeon.java` / `PetManager.java` / `QuestManager.java` | `asi..asz.java`, `aod.java` | `verify_game.py` |
+| **Hình ảnh, Âm thanh, Map nền, Web Studio** | `tlr-assets-pipeline` | `Assets_Game/` *(nguồn duy nhất)*, `Studio/` (`:18888`) | `acx.java`, `auy.java` | `sync_assets.py` + `verify_game.py` |
 
-## 2. Sáu Bất Biến Cứng CẤM Vi Phạm
-1. **Chốt chặn chống lỗi chéo (`Zero-Regression`)**: Sau MỌI chỉnh sửa code/dữ liệu, bắt buộc chạy **`python scripts/verify_game.py`** đạt `VERIFY_GAME_ALL_GREEN`. Làm tính năng mới phải tạo nhánh `feature/<ten>` riêng từ `main`, không sửa trực tiếp trên `main`.
+## 2. Quy Tắc Bắt Buộc Khi Làm Chức Năng Mới (`1 Chức Năng Mới = 1 File Riêng <= 400 Dòng`)
+Khi thêm **bất kỳ chức năng mới nào** (Giao dịch, Ngọc Rồng, Bang hội, Sự kiện...) hoặc mở lại các hệ thống đang khóa cờ, **BẮT BUỘC** đọc skill `tlr-new-feature` (`.agent/skills/tlr-new-feature/SKILL.md`) và tuân thủ:
+1. **Tự động tách file riêng (`<= 400` dòng/file)**: Tạo class mới độc lập trong `Server/src/tlr/server/<TenChucNang>Manager.java` (và helper riêng trong `Client/patch_src/` nếu có UI/VFX mới). Nếu tính năng lớn hơn `400` dòng, chia tiếp thành từng file con đơn nhiệm.
+2. **CẤM nhồi logic mới vào file cũ**: Tuyệt đối không viết thêm hàng chục/trăm dòng xử lý vào `GameWorld.java`, `TlrServerMain.java`, `PlayerAccount.java`, `NpcDialogueManager.java`, `ItemUseManager.java` hay `BagEquipManager.java` — chỉ được đặt **1–3 dòng hook** kèm công tắc `FeatureFlags.ENABLE_...` gọi sang file mới. (Khi mở lại file cũ đang dài >500 dòng như `ForgeSystem`, `BossAiManager`, `PetManager`, `QuestManager` cũng tách nhỏ dần theo chuẩn `<= 400` dòng).
+3. **Cô lập nhánh & khóa bài test**: Tạo nhánh `feature/<ten>` từ `main` -> gắn cờ `FeatureFlags.java` -> thêm bài test vào `RegressionSmokeVerifier.java` -> chạy `python scripts/verify_game.py` đạt `VERIFY_GAME_ALL_GREEN` -> thêm 1 dòng vào Bảng Định Tuyến mục 1 ở trên trước khi xin duyệt gộp vào `main`.
+
+## 3. Sáu Bất Biến Cứng CẤM Vi Phạm
+1. **Chốt chặn chống lỗi chéo (`Zero-Regression`)**: Sau MỌI chỉnh sửa code/dữ liệu, bắt buộc chạy **`python scripts/verify_game.py`** đạt `VERIFY_GAME_ALL_GREEN`. Làm tính năng mới hoặc tái cấu trúc bắt buộc tạo nhánh riêng từ `main`, không sửa trực tiếp trên `main`.
 2. **Build Client bắt buộc qua `python scripts/build_client.py`** (`--release 8` trên `Client/game.jar.bak_tlr103` + `patch_ady_v2.py` + `package_client_v2.py` + **`-Xverify:all`** đạt 0 lỗi).
 3. **Quản lý Asset chuẩn**: Chỉ sửa/thêm ảnh đang dùng trong **`Assets_Game/`** rồi chạy `python scripts/sync_assets.py` (không tái tạo `Server/resources/` hay `Client/resources/`). **Tuyệt đối không tự ý đưa ảnh/vật phẩm chưa yêu cầu từ `Tham_Khao/` vào game.**
 4. **Bảo vệ dữ liệu & bảo mật**: Cấm xóa/ghi đè `Server/data/players/*.json`, `Client/game.jar.bak_tlr103`, keystore ký APK và các file secret/token. Không in giá trị secret ra tài liệu hoặc log.

@@ -8,8 +8,12 @@ description: >-
 
 # TLR Equipment & Forging System (`Reviewed: 2026-12-06`)
 
-## Primary Files
-- **Server Forging & Stat Calculation**: [ForgeSystem.java](../../../Server/src/tlr/server/ForgeSystem.java), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java) (`accumulateEquippedItem`, `createStandardEquipItem`), [GameWorld.java](../../../Server/src/tlr/server/GameWorld.java) (`openBabaForgeShop`)
+## Primary Files (Read ONLY the single small file you touch!)
+- **Mob Drops & Ground Pickup (`220` lines)**: [MobDropPickupManager.java](../../../Server/src/tlr/server/MobDropPickupManager.java)
+- **Bag, Storage Box & 4-Slot Equip (`227` lines)**: [BagEquipManager.java](../../../Server/src/tlr/server/BagEquipManager.java)
+- **Consumables, Senzu Beans & Gift Boxes (`234` lines)**: [ItemUseManager.java](../../../Server/src/tlr/server/ItemUseManager.java)
+- **NPC Shops (`197` lines)**: [ShopManager.java](../../../Server/src/tlr/server/ShopManager.java)
+- **Server Forging & Stat Calculation**: [ForgeSystem.java](../../../Server/src/tlr/server/ForgeSystem.java), [PlayerAccount.java](../../../Server/src/tlr/server/PlayerAccount.java) (`accumulateEquippedItem`, `createStandardEquipItem`)
 - **Client Item & 6 Forge Panels/Tabs (`tlr103` names)**:
   - Core Item / Slot / Bag: [agh.java](../../../Client/patch_src/agh.java) (`Item`), [all.java](../../../Client/patch_src/all.java) (`SlotItem`), [amc.java](../../../Client/patch_src/amc.java) (`BagTable`)
   - `cmd=46` Cường hóa (`+1→+7`): [asi.java](../../../Client/patch_src/asi.java) / [asz.java](../../../Client/patch_src/asz.java)
@@ -30,6 +34,7 @@ description: >-
    - **5-Color Stones (`cmd=11`)**: 5 independent built-in slots (NEVER inject fake `opt 3 = 10` stars!); max 1 stone per color (`Đỏ #145..151/#368`, `Xanh dương #124..130/#366`, `Vàng #131..137/#365`, `Cam #138..144/#371`, `Xanh lá #117..123/#370`); removable via `#448 Bùa gỡ đá khảm`.
 3. **Zero Deprecated Stones Rule**: Never re-introduce `#110..116`, `#163..169`, `#214..215`, `#364`, `#367`, `#369`, `#437`, `#457` into shops, drops, chests, or quests.
 
-## Build & Verify
+## Build, Verify & New-Feature Rule
+- **New Item / Forge Mechanic Rule (`tlr-new-feature`)**: NEVER dump new item systems (e.g. Dragon Ball wish, Trade, Lucky Wheel, new NPC craft) into `ItemUseManager.java`, `BagEquipManager.java`, or `GameWorld.java`. Create a dedicated `<Feature>Manager.java` (`<= 400` lines) with a 1-line hook + `FeatureFlags.java` flag; when unlocking `ForgeSystem.java`, split sub-modes (`Upgrade`, `SoulAwaken`, `DragonSoul`, `ColorStone`) into `<= 400`-line files if expanded.
 - Note Java name-shadowing trap in Client dialogs: always resolve inner enums `alv$d`, `atq$e`, `atq$b` via `aod.resolveObfEnum(...)`.
-- Server: `python scripts/build_server.py` | Client: `python scripts/build_client.py`
+- Always run `python scripts/verify_game.py` (`VERIFY_GAME_ALL_GREEN`) after any edit (and `python scripts/build_client.py` if Client modified).

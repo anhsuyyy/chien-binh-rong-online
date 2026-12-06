@@ -147,6 +147,31 @@ public final class RegressionSmokeVerifier {
         check(QuestManager.checkMapGateReason(p, 28) == null && QuestManager.checkMapGateReason(p, 54) == null,
             "Bản main phải mở thông cổng di chuyển giữa các bản đồ");
 
+        // 7. Kiểm tra cầu nối KryoNet NetBridge sẵn sàng cho VPS mới tinh
+        Class<?> bridgeCls = Class.forName("NetBridge");
+        check(bridgeCls.getMethod("createPacket", int.class, byte[].class) != null,
+            "Thiếu NetBridge.createPacket trong Server/classes");
+
+        // 8. Chốt chặn chống phình file (ép buộc mọi chức năng mới phải tách file riêng <= 400-550 dòng)
+        Path srvPkgDir = serverDir.resolve("src").resolve("tlr").resolve("server");
+        try (java.util.stream.Stream<Path> paths = Files.list(srvPkgDir)) {
+            for (Path jf : paths.filter(f -> f.toString().endsWith(".java")).toArray(Path[]::new)) {
+                String fn = jf.getFileName().toString();
+                long lines = Files.readAllLines(jf, java.nio.charset.StandardCharsets.UTF_8).size();
+                long maxAllowed = 550;
+                if ("BossAiManager.java".equals(fn)) maxAllowed = 3000;
+                else if ("PetManager.java".equals(fn)) maxAllowed = 2400;
+                else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
+                else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
+                else if ("WorldConfig.java".equals(fn)) maxAllowed = 1200;
+                else if ("QuestManager.java".equals(fn) || "ForgeSystem.java".equals(fn) || "DataMain.java".equals(fn)) maxAllowed = 1100;
+                else if ("GameWorld.java".equals(fn)) maxAllowed = 700;
+                else if ("PacketWriter.java".equals(fn)) maxAllowed = 600;
+                check(lines <= maxAllowed,
+                    "File " + fn + " dài " + lines + " dòng (vượt trần " + maxAllowed + ") — BẮT BUỘC tách chức năng mới ra file riêng theo skill tlr-new-feature!");
+            }
+        }
+
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 }
