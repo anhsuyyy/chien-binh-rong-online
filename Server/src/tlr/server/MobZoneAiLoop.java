@@ -239,6 +239,8 @@ public final class MobZoneAiLoop {
                                 m.aggroUntilMs = 0L;
                                 boolean hadSsj = victim.ssjLevel > 0;
                                 victim.ssjLevel = 0;
+                                victim.hp = 0L;
+                                XaydaSkillExecutor.clearMonkeyOnDeathIfActive(victim);
                                 clearMonkeyAndMobMeOnDeath(z, victim);
                                 victim.recalcStats(false);
                                 victim.hp = 0L;

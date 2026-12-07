@@ -1,6 +1,7 @@
 import com.badlogic.gdx.math.Vector2;
 
 public class abr extends xv<abh> {
+    private static final int[] FLY_WIND_FRAMES = {11717, 11718, 11719};
     private static final int[] i = {77, 78, 79};
     private static final int[] j = {77, 78, 79};
     private static final int[] k = {19, 20, 21, 22};
@@ -65,6 +66,9 @@ public class abr extends xv<abh> {
     private int z;
     private long aa;
     private int ab = 50;
+    private int regenSwirlIdx;
+    private int flyWindIdx;
+    private long flyWindTick;
     private final Vector2 tmpBodyCenter = new Vector2();
 
     public abr(abh player) {
@@ -74,6 +78,13 @@ public class abr extends xv<abh> {
     @Override
     protected void b(float dt) {
         abh pl = (abh) this.b;
+        if (pl.h() == xp.q && avc.b(this.flyWindTick, 50)) {
+            this.flyWindTick = System.currentTimeMillis();
+            this.flyWindIdx++;
+            if (this.flyWindIdx > FLY_WIND_FRAMES.length - 1) {
+                this.flyWindIdx = 0;
+            }
+        }
         if (pl.v.ag && avc.b(this.o, this.p)) {
             this.o = System.currentTimeMillis();
             this.n++;
@@ -129,8 +140,31 @@ public class abr extends xv<abh> {
     @Override
     protected void c(acw g) {
         abh pl = (abh) this.b;
-        if (pl.s || pl.v == null) {
+        if (pl.s || pl.v == null || pl.q()) {
             return;
+        }
+        if (pl.h() == xp.q && avc.b(pl.y, 500)) {
+            acx img = acx.a(FLY_WIND_FRAMES[this.flyWindIdx]);
+            if (img != null && img.d() != null) {
+                float sc = avc.c(pl.v.aa, pl.v.ab) * 25.0f;
+                float maxSc = pl.aa ? 1.5f : (pl.z ? 1.4f : 1.0f);
+                if (sc > maxSc) {
+                    sc = maxSc;
+                }
+                if (sc > 0.01f) {
+                    float ratio = sc / maxSc;
+                    float fwdBase = pl.aa ? 0.26f : (pl.z ? 0.22f : 0.16f);
+                    float yCenterOff = pl.aa ? 0.16f : (pl.z ? 0.36f : 0.18f);
+                    float dir = pl.i ? -1.0f : 1.0f;
+                    float drawX = pl.e().x + dir * fwdBase * ratio;
+                    float drawY = pl.e().y + yCenterOff;
+                    float w = img.b() * sc;
+                    float h = img.c() * sc;
+                    img.a(pl.i);
+                    g.a(img, drawX, drawY, w, h, 0.0f, acv.e);
+                    img.e();
+                }
+            }
         }
         // Z4: Tái Tạo Năng Lượng golden aura (129..140) & Ki streaks (45..48) behind character
         if (pl.v.al) {
@@ -194,11 +228,13 @@ public class abr extends xv<abh> {
         if (pl.v.x) {
             acx img = acx.a(l[this.w]);
             if (pl.h() == xp.q) {
+                float xPush = pl.aa ? 0.35f : 0.0f;
+                float yFly = pl.z ? 0.40f : 0.20f;
                 if (pl.i) {
-                    g.a(img, pl.e().x - pl.g().width * 2.0f + 0.3f, pl.e().y + 0.2f, 270.0f, acv.h);
+                    g.a(img, pl.e().x - pl.g().width * 2.0f + 0.3f - xPush, pl.e().y + yFly, 270.0f, acv.h);
                 } else {
                     img.a(true);
-                    g.a(img, pl.e().x + pl.g().width * 2.0f - 0.3f, pl.e().y + 0.2f, 90.0f, acv.h);
+                    g.a(img, pl.e().x + pl.g().width * 2.0f - 0.3f + xPush, pl.e().y + yFly, 90.0f, acv.h);
                     img.e();
                 }
             } else {
@@ -214,18 +250,19 @@ public class abr extends xv<abh> {
                 if (sc <= 0.05f || sc > maxSc) {
                     sc = maxSc;
                 }
+                boolean giant = pl.aa || pl.z;
                 float xOff;
                 if (pl.ab == 5) {
-                    xOff = pl.aa ? 0.4f : -0.15f;
+                    xOff = giant ? 0.35f : -0.15f;
                 } else {
-                    xOff = pl.aa ? 0.2f : -0.3f;
+                    xOff = giant ? 0.20f : -0.30f;
                 }
-                float yFly = pl.aa ? 0.6f : 0.2f;
+                float yFly = pl.z ? 0.40f : 0.20f;
                 float yFoot;
                 if (pl.ab == 5) {
-                    yFoot = (pl.aa || pl.z) ? 0.6f : 0.3f;
+                    yFoot = giant ? 0.6f : 0.3f;
                 } else {
-                    yFoot = (pl.aa || pl.z) ? 0.45f : 0.3f;
+                    yFoot = giant ? 0.45f : 0.3f;
                 }
                 float w = img.b() * sc;
                 float h = img.c() * sc;
