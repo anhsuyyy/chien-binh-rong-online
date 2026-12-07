@@ -300,7 +300,7 @@ public class akl extends aki {
                 aei.k = aei.i;
                 aei.l = 0L;
                 if (finalTotal > 0L) {
-                    akl.this.c.a("T\u1ea3i d\u1eef li\u1ec7u (" + avc.a(finalTotal) + ")\nNh\u1ea5n X\u00e1c nh\u1eadn \u0111\u1ec3 t\u1ea3i tr\u1ecdn b\u1ed9 h\u00ecnh \u1ea3nh & \u00e2m thanh!");
+                    akl.this.c.a("T\u1ea3i d\u1eef li\u1ec7u (" + avc.a(finalTotal) + ")\nNh\u1ea5n X\u00e1c nh\u1eadn \u0111\u1ec3 t\u1ea3i tr\u1ecdn b\u1ed9 h\u00ecnh \u1ea3nh v\u00e0 \u00e2m thanh!");
                 } else if (auy.hasCoreResources()) {
                     akl.this.b.c();
                 } else {

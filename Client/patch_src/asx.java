@@ -2,7 +2,6 @@ import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.github.tommyettinger.textra.TextraLabel;
 
 /**
  * KhamPhaLeTab -> Redesigned as KHẢM & THÁO 5 LOẠI ĐÁ NGŨ SẮC (asx in tlr103, cmd=11):
@@ -39,7 +38,6 @@ public class asx extends aly {
         private acx b = acx.a("mainimg/bgstar");
         private all c;
         private all[] d;
-        private TextraLabel guideLabel;
 
         public a(acw acw2) {
             super(acw2);
@@ -84,7 +82,7 @@ public class asx extends aly {
                             atq.a removeStoneAct = new atq.a(amc.ATQ_BTN_ORANGE, "Tháo đá"){
                                 @Override
                                 public void a(agh chosen) {
-                                    ato.a().a("Xác nhận dùng 1 Bùa gỡ đá khảm (#448) để tháo viên đá này về hành trang?", null, new ato.c(){
+                                    ato.a().a("Xác nhận dùng 1 Bùa gỡ đá khảm để tháo viên đá này về hành trang?", null, new ato.c(){
                                         @Override
                                         public void a(Object o) {
                                             adz.a().bs(slotIdx);
@@ -94,21 +92,13 @@ public class asx extends aly {
                             };
                             atq.a().a(removeStoneAct, (Actor) a.this.d[slotIdx], stone, amc.ATQ_MODE_C, removeStoneAct);
                         } else if (a.this.c.a() == null || a.this.c.a().b()) {
-                            atx.a().a("Hãy chọn 1 trong 4 món chính (Áo, Quần, Găng, Giày) bên phải đặt vào giữa trước!", null);
+                            atx.a().a("Hãy chọn trang bị đặt vào giữa trước!", null);
                         } else {
-                            atx.a().a("Ô Đá " + (slotIdx + 1) + " mở sẵn miễn phí! Hãy bấm vào viên Đá khảm bên phải để khảm (tối đa 1 viên mỗi màu).", null);
+                            atx.a().a("Ô Đá " + (slotIdx + 1) + " đã mở! Hãy bấm vào Đá khảm bên phải để khảm.", null);
                         }
                     }
                 });
             }
-
-            this.guideLabel = new TextraLabel(
-                "[#85FF4D]5 ô mở sẵn không cần đục lỗ[#FFFFFF] · Tối đa [#FFF600]1 viên/màu[#FFFFFF] · Bấm vào đá đã khảm để [#FFF600]Tháo (#448)",
-                aeh.a(aeh.g, 20));
-            this.guideLabel.setAlignment(2);
-            this.guideLabel.setSize(620.0f, 28.0f);
-            this.guideLabel.setPosition(21.0f, 14.0f);
-            this.addActor(this.guideLabel);
         }
 
         @Override

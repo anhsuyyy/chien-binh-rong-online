@@ -36,9 +36,7 @@ public final class SpaceportCapsuleManager {
 
         for (WorldRegions.Planet pl : WorldRegions.PLANETS) {
             if (!pl.starterPlanet && pl.id != WorldRegions.COLD) continue;
-            DataMain.MapDef entryMd = DataMain.MAPS.get(pl.entryMapId);
-            String destName = entryMd != null ? entryMd.name : ("Map " + pl.entryMapId);
-            String label = "Hành tinh " + pl.name + " (" + destName + ")";
+            String label = "Hành tinh " + pl.name;
             if (here != null && here.id == pl.id) label += " (đang ở đây)";
             if (QuestManager.checkMapGateReason(p, pl.entryMapId) != null) label = "[Khóa] " + label;
             rows.add(new int[]{1, pl.entryMapId, Math.round(pl.entryX), 0});
@@ -61,17 +59,17 @@ public final class SpaceportCapsuleManager {
         {13, 2500}  // Làng Kakarot (Xayda — Bardock/Vua Vegeta)
     };
     private static final String[] CAPSULE_HUB_LABELS = new String[]{
-        "Làng Aru · Trái Đất",
-        "Đảo Kame · Trái Đất",
-        "Thành phố phía tây · Trái Đất",
-        "Thị trấn Manta · Sa mạc Manta",
-        "Thánh địa Karin · Trái Đất",
-        "Rừng Karin · Trái Đất (Phó bản Trại Độc Nhãn)",
-        "Thần điện Thượng đế · Trái Đất",
-        "Đại hội võ thuật · Trái Đất",
-        "Làng Neiru · Namếc (Đi Chiến trường Fide)",
-        "Đảo Guru · Namếc",
-        "Làng Kakarot · Xayda (Bardock / Vua Vegeta)"
+        "Làng Aru - Trái Đất",
+        "Đảo Kame - Trái Đất",
+        "TP phía tây - Trái Đất",
+        "Thị trấn Manta",
+        "Thánh địa Karin",
+        "Rừng Karin",
+        "Thần điện Thượng đế",
+        "Đại hội võ thuật",
+        "Làng Neiru - Namếc",
+        "Đảo Guru - Namếc",
+        "Làng Kakarot - Xayda"
     };
 
     /**

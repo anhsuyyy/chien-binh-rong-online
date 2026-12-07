@@ -78,7 +78,7 @@ public final class PlayerExpLevelManager {
                 if (p.levelCapUnlockUntilMs > nowMs) {
                     PacketWriter.sendToast(p.conn, "Đang khai phá giới hạn Lv." + p.getNextLevelCap() + " (" + LevelCapManager.formatRemainDuration(p.levelCapUnlockUntilMs - nowMs) + " online)!");
                 } else {
-                    PacketWriter.sendToast(p.conn, "Đã chạm giới hạn Lv." + effectiveCap + "! Hãy đến Đảo Guru (#4) gặp Quốc Vương Namek để mở giới hạn!");
+                    PacketWriter.sendToast(p.conn, "Đã chạm giới hạn Lv." + effectiveCap + "! Hãy đến Đảo Guru gặp Quốc Vương Namek để mở giới hạn!");
                 }
             }
         }

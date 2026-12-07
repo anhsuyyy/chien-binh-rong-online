@@ -248,11 +248,11 @@ public final class TlrServerMain {
                 String user = jv != null ? jv.getString("username", "").trim() : "";
                 String pass = jv != null ? jv.getString("password", "") : "";
                 if (!user.matches("^[a-zA-Z0-9_]{3,20}$")) {
-                    sendJson(ex, 400, "{\"ok\":false,\"error\":\"Tên tài khoản phải từ 3–20 ký tự (chỉ chữ không dấu, số hoặc dấu _).\"}");
+                    sendJson(ex, 400, "{\"ok\":false,\"error\":\"Tên tài khoản phải từ 3-20 ký tự (chỉ chữ không dấu, số hoặc dấu _).\"}");
                     return;
                 }
                 if (pass == null || pass.length() < 4 || pass.length() > 32) {
-                    sendJson(ex, 400, "{\"ok\":false,\"error\":\"Mật khẩu phải từ 4–32 ký tự!\"}");
+                    sendJson(ex, 400, "{\"ok\":false,\"error\":\"Mật khẩu phải từ 4-32 ký tự!\"}");
                     return;
                 }
                 String key = user.toLowerCase(Locale.ROOT);
@@ -289,7 +289,7 @@ public final class TlrServerMain {
                 String oldP = jv != null ? jv.getString("oldPassword", "") : "";
                 String newP = jv != null ? jv.getString("newPassword", "") : "";
                 if (newP == null || newP.length() < 4 || newP.length() > 32) {
-                    sendJson(ex, 400, "{\"ok\":false,\"error\":\"Mật khẩu mới phải từ 4–32 ký tự!\"}");
+                    sendJson(ex, 400, "{\"ok\":false,\"error\":\"Mật khẩu mới phải từ 4-32 ký tự!\"}");
                     return;
                 }
                 synchronized (PlayerAccount.ACCOUNTS) {
@@ -316,7 +316,7 @@ public final class TlrServerMain {
             addCors(ex);
             if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) { ex.sendResponseHeaders(204, -1); ex.close(); return; }
             try {
-                reloadServerResourcesAndData("Đã đồng bộ thiết lập & Resource từ Server!");
+                reloadServerResourcesAndData("Đã đồng bộ thiết lập và Resource từ Server!");
                 sendJson(ex, 200, "{\"ok\":true,\"reloadedOnline\":" + CONN_PLAYERS.size() + ",\"resourceCount\":" + ResourceSyncService.getAssetCount() + ",\"resourceHash\":\"" + ResourceSyncService.getGlobalHash() + "\"}");
             } catch (Exception e) {
                 sendJson(ex, 500, "{\"ok\":false,\"error\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}");
@@ -411,7 +411,7 @@ public final class TlrServerMain {
                         PacketWriter.sendCurrencies(pl.conn, pl);
                         PacketWriter.sendBagItems(pl.conn, pl);
                         PetManager.sendPetFullInfo(pl.conn, pl);
-                        PacketWriter.sendToast(pl.conn, "Admin Studio vừa cập nhật & buff tài khoản của bạn!");
+                        PacketWriter.sendToast(pl.conn, "Admin Studio vừa cập nhật và buff tài khoản của bạn!");
                     }
                 }
                 sendJson(ex, 200, "{\"ok\":true,\"onlineUpdated\":" + updatedOnline + "}");
@@ -925,7 +925,7 @@ public final class TlrServerMain {
                         out.writeByte(1);
                         out.writeInt(p.playerId);
                     });
-                    PacketWriter.sendToast(conn, "Đã quay về nhà! Hãy ăn Đậu thần hoặc gặp Trưởng lão để hồi phục 100% HP & KI.");
+                    PacketWriter.sendToast(conn, "Đã quay về nhà! Hãy ăn Đậu thần hoặc gặp Trưởng lão để hồi phục 100% HP và KI.");
                     p.save();
                 } else if (sub == 3) {
                     p.pkType = (byte) in.readInt();

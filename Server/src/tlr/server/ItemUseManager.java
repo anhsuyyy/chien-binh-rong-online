@@ -25,7 +25,7 @@ public final class ItemUseManager {
             return;
         }
         if (!FeatureFlags.ENABLE_PETS && (tpl.id == 337 || tpl.id == 338 || tpl.id == 373 || tpl.id == 374)) {
-            PacketWriter.sendToast(p.conn, "Tính năng Đệ tử & Hợp thể hiện chưa mở!");
+            PacketWriter.sendToast(p.conn, "Tính năng Đệ tử và Hợp thể hiện chưa mở!");
             return;
         }
 
@@ -50,7 +50,7 @@ public final class ItemUseManager {
                     out.writeByte(1);
                     out.writeInt(p.playerId);
                 });
-                PacketWriter.sendToast(p.conn, "Đã dùng Đậu thần hồi sinh đầy HP & KI!");
+                PacketWriter.sendToast(p.conn, "Đã dùng Đậu thần hồi sinh đầy HP và KI!");
             } else {
                 zBean.broadcast(17, out -> {
                     out.writeByte(0);
@@ -66,7 +66,7 @@ public final class ItemUseManager {
             }
             p.save();
         } else if (tpl.id == 207) { // Sách kỹ năng (type=18, counted in afv.be for learning/upgrading skills!)
-            PacketWriter.sendToast(p.conn, "Hãy mở mục Kỹ Năng để dùng Sách kỹ năng học & nâng cấp chiêu thức!");
+            PacketWriter.sendToast(p.conn, "Hãy mở mục Kỹ Năng để dùng Sách kỹ năng học và nâng cấp chiêu thức!");
         } else if (tpl.id == 428) { // Sách tiềm năng
             it.quantity -= 1;
             if (it.quantity <= 0) p.bagItems[bagIdx] = null;
@@ -102,9 +102,9 @@ public final class ItemUseManager {
                 if (tpl.id == 205 && ThreadLocalRandom.current().nextInt(100) < 35) {
                     int soulId = 103 + ThreadLocalRandom.current().nextInt(7); // #103..#109 Linh Hồn Rồng
                     p.addItemToBag(new PlayerAccount.ItemInst(soulId, 1));
-                    PacketWriter.sendToast(p.conn, "Mở " + tpl.name + ": +" + stoneCnt + " Đá cực quang xanh, +1 Đá khảm & +1 Linh Hồn Rồng!");
+                    PacketWriter.sendToast(p.conn, "Mở " + tpl.name + ": +" + stoneCnt + " Đá cực quang xanh, +1 Đá khảm và +1 Linh Hồn Rồng!");
                 } else {
-                    PacketWriter.sendToast(p.conn, "Mở " + tpl.name + ": +" + stoneCnt + " Đá cực quang xanh & +1 Đá khảm ngũ sắc!");
+                    PacketWriter.sendToast(p.conn, "Mở " + tpl.name + ": +" + stoneCnt + " Đá cực quang xanh và +1 Đá khảm ngũ sắc!");
                 }
             }
             PacketWriter.sendCurrencies(p.conn, p);

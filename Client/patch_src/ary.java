@@ -9,6 +9,6 @@ public class ary extends alv {
 
     @Override
     protected void i() {
-        this.a("GHÉP ĐÁ NGŨ SẮC (2 ĐÁ 50% / 3 ĐÁ 100%)", new asp(this.a.m));
+        this.a("GHÉP ĐÁ NGŨ SẮC", new asp(this.a.m));
     }
 }

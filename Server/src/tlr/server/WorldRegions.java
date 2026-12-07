@@ -80,7 +80,7 @@ public final class WorldRegions {
         new Planet(NAMEC,             "Namếc",                 true,  false, false, 3,  3100f, "Trạm tàu Làng Neiru"),
         new Planet(XAYDA,             "Xayda",                 true,  false, false, 13, 2500f, "Trạm tàu Làng Kakarot"),
         new Planet(CHIEN_TRUONG_FIDE, "Chiến trường Fide",     false, false, false, 23, 620f,  "Cổng Đông Thị trấn Neiru (#2)"),
-        new Planet(TUONG_LAI,         "Đấu trường & Vùng phụ", false, false, false, 35, 700f,  "Đại hội võ thuật (#35)"),
+        new Planet(TUONG_LAI,         "Đấu trường và Vùng phụ", false, false, false, 35, 700f,  "Đại hội võ thuật (#35)"),
         new Planet(COLD,              "Hành tinh Cold",        false, false, true,  54, 1400f, "Trạm tàu vũ trụ (#8 / #3 / #13)"),
         new Planet(KANASSA,           "Hành tinh Kanassa",     false, false, false, 49, 620f,  "Bardock tại Làng Kakarot (#13)"),
         new Planet(VAMPA,             "Hành tinh Vampa",       false, false, false, 60, 620f,  "Vua Vegeta tại Làng Kakarot (#13)"),

@@ -675,7 +675,7 @@ public final class PetManager {
             } else {
                 syncPetHpMpToZone(z, p);
             }
-            PacketWriter.sendToast(p.conn, "Đệ tử đã ăn Táo xanh: hồi 100% Thể lực, HP & KI!");
+            PacketWriter.sendToast(p.conn, "Đệ tử đã ăn Táo xanh: hồi 100% Thể lực, HP và KI!");
             p.save();
             return true;
         }

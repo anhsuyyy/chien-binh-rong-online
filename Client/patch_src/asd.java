@@ -9,6 +9,6 @@ public class asd extends alv {
 
     @Override
     protected void i() {
-        this.a("LINH HỒN HÓA TRANG BỊ (TỐI ĐA 5 SAO)", new asu(this.a.m));
+        this.a("LINH HỒN HÓA", new asu(this.a.m));
     }
 }

@@ -84,7 +84,7 @@ public final class ShopManager {
 
             writeShopTab(out, "Trang bị", tabClassGear, 170);
             writeShopTab(out, "Cải trang", tabCostumes, 174);
-            writeShopTab(out, "Thú cưỡi & Phụ kiện", tabMountsAcc, 174);
+            writeShopTab(out, "Thú cưỡi, Phụ kiện", tabMountsAcc, 174);
             writeShopTab(out, "Vật phẩm", tabSupport, 170);
         });
     }
@@ -142,7 +142,7 @@ public final class ShopManager {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
             out.writeByte(1);
-            writeShopTab(out, "Bảo vệ & Gỡ đá", tabForgeMats, 170);
+            writeShopTab(out, "Bảo vệ và Gỡ đá", tabForgeMats, 170);
         });
     }
 
@@ -190,7 +190,7 @@ public final class ShopManager {
                 || itemTemplateId == ForgeConfig.ITEM_AURORA_STONE
                 || ForgeConfig.getStoneColor(itemTemplateId) >= 0
                 || (itemTemplateId >= 103 && itemTemplateId <= 109)) {
-            PacketWriter.sendToast(p.conn, "Vật phẩm này không bán trong cửa hàng — hãy săn Quái hoặc Boss để thu thập!");
+            PacketWriter.sendToast(p.conn, "Vật phẩm này không bán trong cửa hàng - hãy săn Quái hoặc Boss để thu thập!");
             return;
         }
         boolean isTrainingArmor = TrainingArmorManager.isTrainingArmorId(itemTemplateId);

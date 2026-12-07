@@ -40,7 +40,7 @@ public final class AdminChatCommandManager {
                 }
                 case "reload":
                 case "res":
-                    TlrServerMain.reloadServerResourcesAndData("Đã quét lại Server/resources [" + ResourceSyncService.getGlobalHash().substring(0, 6) + "] & dữ liệu kỹ năng!");
+                    TlrServerMain.reloadServerResourcesAndData("Đã quét lại Server/resources [" + ResourceSyncService.getGlobalHash().substring(0, 6) + "] và dữ liệu kỹ năng!");
                     return true;
                 case "lvskill":
                 case "skilllv": {
@@ -72,7 +72,7 @@ public final class AdminChatCommandManager {
                     p.recalcStats(true);
                     PacketWriter.sendForceSkillListRebuild(p.conn, p);
                     PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
-                    PacketWriter.sendToast(p.conn, "Đã chuyển toàn bộ kỹ năng sang Cấp " + targetLv + " & xóa hồi chiêu!");
+                    PacketWriter.sendToast(p.conn, "Đã chuyển toàn bộ kỹ năng sang Cấp " + targetLv + " và xóa hồi chiêu!");
                     p.save();
                     return true;
                 }
@@ -83,7 +83,7 @@ public final class AdminChatCommandManager {
                     p.mp = p.maxMp;
                     PacketWriter.sendForceSkillListRebuild(p.conn, p);
                     PacketWriter.sendHpMpUpdate(p.conn, p);
-                    PacketWriter.sendToast(p.conn, "Đã xóa toàn bộ thời gian hồi chiêu & hồi đầy HP/KI!");
+                    PacketWriter.sendToast(p.conn, "Đã xóa toàn bộ thời gian hồi chiêu và hồi đầy HP, KI!");
                     return true;
                 }
                 case "hs":
@@ -101,7 +101,7 @@ public final class AdminChatCommandManager {
                             out.writeInt(p.playerId);
                         });
                     }
-                    PacketWriter.sendToast(p.conn, "Đã hồi sinh đầy HP & KI!");
+                    PacketWriter.sendToast(p.conn, "Đã hồi sinh đầy HP và KI!");
                     return true;
                 }
                 case "nv":

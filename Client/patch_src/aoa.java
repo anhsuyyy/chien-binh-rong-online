@@ -252,10 +252,10 @@ public class aoa extends Table {
             if (task == null) {
                 return;
             }
-            this.a.setText(qInfo.c != null ? "[#FFF600]" + qInfo.c : "");
+            this.a.setText((qInfo.c != null && !qInfo.c.isEmpty()) ? "[#FFF600]" + qInfo.c : "");
             String progress = task.d > 1 ? " [#FFF600](" + task.e + "/" + task.d + ")" : "";
             this.b.setText((task.b != null ? task.b : "") + progress);
-            this.c.setText("[#85ff4d]Gợi ý:" + (task.c != null ? task.c : ""));
+            this.c.setText((task.c != null && !task.c.trim().isEmpty()) ? "[#85ff4d]Gợi ý: " + task.c : "");
         }
 
         @Override

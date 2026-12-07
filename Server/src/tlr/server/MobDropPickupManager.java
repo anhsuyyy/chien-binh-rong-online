@@ -24,15 +24,11 @@ public final class MobDropPickupManager {
     }
 
     static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) {
-        // Bonus kill EXP for Tinh Anh / Thủ Lĩnh / World Boss
+        // CombatDamageEngine already awards full EXP (with Elite/Leader multiplier) on the killing hit.
+        // Only send the World Boss kill announcement here; never double-award EXP on kill!
         if (m.isWorldBoss) {
-            PlayerExpLevelManager.addPlayerExp(killer, m.level * 15_000L);
             DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
             PacketWriter.sendToast(killer.conn, "Chiến công hiển hách! Bạn đã hạ gục Boss " + (m.bossDisplayName != null ? m.bossDisplayName : "") + " tại " + (md != null ? md.name : "") + "!");
-        } else if (m.variantId == 2) {
-            PlayerExpLevelManager.addPlayerExp(killer, m.level * 1_800L);
-        } else if (m.variantId == 1) {
-            PlayerExpLevelManager.addPlayerExp(killer, m.level * 900L);
         }
 
         if (FeatureFlags.ENABLE_STORY_QUESTS) {

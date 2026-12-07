@@ -122,10 +122,10 @@ public final class ForgeUpgradeManager {
                 s.upInsIdx = bagIdx;
                 s.upUserRemovedProtect = false;
             } else if (TrainingArmorManager.isTrainingArmorId(it.templateId)) {
-                PacketWriter.sendToast(p.conn, "Giáp luyện tập không đập cấp! Hãy sang Quốc Vương Namek để Linh Hồn Hóa & Ép Linh Hồn.");
+                PacketWriter.sendToast(p.conn, "Giáp luyện tập không đập cấp! Hãy sang Quốc Vương Namek để Linh Hồn Hóa và Ép Linh Hồn.");
                 return;
             } else {
-                PacketWriter.sendToast(p.conn, "Chỉ chọn 4 món chính (Áo/Quần/Găng/Giày), Đá cực quang xanh (#102) hoặc Đá bảo vệ (#239)!");
+                PacketWriter.sendToast(p.conn, "Chỉ chọn 4 món chính (Áo/Quần/Găng/Giày), Đá cực quang xanh hoặc Đá bảo vệ!");
             }
             sendUpgradePreview(p);
         } else if (sub == 1) {
@@ -165,7 +165,7 @@ public final class ForgeUpgradeManager {
                 return;
             }
             if (countItem(p, ITEM_AURORA_STONE) < stones) {
-                PacketWriter.sendToast(p.conn, "Cần đủ " + stones + " viên Đá cực quang xanh (#102)!");
+                PacketWriter.sendToast(p.conn, "Cần đủ " + stones + " viên Đá cực quang xanh!");
                 return;
             }
             p.gold -= gold;
@@ -183,7 +183,7 @@ public final class ForgeUpgradeManager {
                 if (curLv >= 4) {
                     if (useProtect && consumeItem(p, ITEM_PROTECT_STONE, 1)) {
                         s.upInsIdx = findFirstBagIndex(p, ITEM_PROTECT_STONE);
-                        PacketWriter.sendToast(p.conn, "Cường hóa thất bại! Đã dùng 1 Đá bảo vệ (#239).");
+                        PacketWriter.sendToast(p.conn, "Cường hóa thất bại! Đã dùng 1 Đá bảo vệ.");
                     } else {
                         int dropLv = calcUpgradeFailCheckpointLevel(curLv);
                         ForgeSystem.setOptParam(eq, OPT_UPGRADE_LEVEL, dropLv);

@@ -147,6 +147,8 @@ public final class RegressionSmokeVerifier {
             "Phải mở thông cổng di chuyển giữa các bản đồ");
 
         verifyForgeAndTrainingArmor();
+        verifySingleMobKillExpNoDuplicate();
+        verifyNpcMenuAndElderOnlyHeal();
         verifyWorldChatManager();
         check(FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM, "Bạn bè, Chat riêng và Xem thông tin phải được bật");
         check(FriendSocialManager.verifySmokeCase(), "FriendSocialManager smoke test (thêm/đồng ý/huỷ bạn & JSON) phải đạt");
@@ -302,6 +304,93 @@ public final class RegressionSmokeVerifier {
         // 7) Kiểm tra chặn trần tối đa 1000 phút
         TrainingArmorManager.setMinutes(armor30, 1500);
         check(TrainingArmorManager.getMinutes(armor30) == 1000, "Giáp LT phải khóa trần tối đa 1000 phút");
+    }
+
+    private static void verifySingleMobKillExpNoDuplicate() {
+        GameWorld.ZoneInstance z = new GameWorld.ZoneInstance(3, (byte) 0);
+        PlayerAccount k = new PlayerAccount();
+        k.username = "__smoke_mob_exp__";
+        k.initCharacter("TesterExp", 1);
+        k.playerId = 9997;
+        k.mapId = 3;
+        k.zoneId = 0;
+        k.level = 20;
+        k.exp = 0L;
+        k.recalcStats(true);
+        k.attack = 50_000L;
+
+        for (byte vid : new byte[]{1, 2}) {
+            k.level = 20;
+            k.exp = 0L;
+            GameWorld.LiveMob m = new GameWorld.LiveMob();
+            m.mobId = 9000 + vid;
+            m.templateId = 1;
+            m.variantId = vid;
+            m.level = 20;
+            m.baseMaxHp = 100L;
+            m.maxHp = 100L;
+            m.hp = 100L;
+            long dealt = CombatDamageEngine.applyMobDamage(z, k, m, 100, false, 0);
+            long expected = Math.max(1L, Math.round(PlayerExpLevelManager.computeNroHitTiemNangPublic(k, m, dealt) * DataMain.studioExpMultiplier));
+            check(m.hp == 0L, "Quái variantId=" + vid + " phải chết sau đòn kết liễu");
+            check(k.exp == expected,
+                "Kết liễu quái variantId=" + vid + " chỉ được cộng đúng 1 lần EXP (expected=" + expected + ", actual=" + k.exp + ")");
+        }
+    }
+
+    private static void verifyNpcMenuAndElderOnlyHeal() {
+        PlayerAccount np = new PlayerAccount();
+        np.initCharacter("TesterNpc", 1);
+        np.playerId = 9996;
+        np.mapId = 8;
+        np.recalcStats(true);
+
+        for (int elderId : new int[]{1, 2, 3}) {
+            np.hp = 1L;
+            np.mp = 1L;
+            np.stamina = 1;
+            NpcDialogueManager.handleNpcTalk(np, elderId);
+            check(np.lastNpcMenuOpts != null && java.util.Arrays.asList(np.lastNpcMenuOpts).contains("Hồi phục"),
+                "Trưởng lão #" + elderId + " phải có nút 'Hồi phục'");
+            int healIdx = java.util.Arrays.asList(np.lastNpcMenuOpts).indexOf("Hồi phục");
+            NpcDialogueManager.handleNpcMenuSelect(np, healIdx);
+            check(np.hp == np.maxHp && np.mp == np.maxMp && np.stamina == np.maxStamina,
+                "Trưởng lão #" + elderId + " phải hồi đầy HP/KI/Thể lực khi bấm 'Hồi phục'");
+        }
+
+        for (int otherNpc : new int[]{10, 8, 25, 16, 35, 9, 31, 19, 17}) {
+            np.mapId = (otherNpc == 35) ? 19 : (otherNpc == 9 || otherNpc == 31) ? 13 : 28;
+            np.hp = 5L;
+            np.mp = 5L;
+            NpcDialogueManager.handleNpcTalk(np, otherNpc);
+            check(np.lastNpcMenuOpts != null, "NPC #" + otherNpc + " phải có menu tùy chọn");
+            for (String opt : np.lastNpcMenuOpts) {
+                check(!opt.toLowerCase(java.util.Locale.ROOT).contains("hồi phục"),
+                    "Cấm NPC #" + otherNpc + " có nút Hồi phục: " + opt);
+            }
+            np.lastNpcId = otherNpc;
+            np.lastNpcMenuOpts = new String[]{"Hồi phục"};
+            NpcDialogueManager.handleNpcMenuSelect(np, 0);
+            check(np.hp == 5L && np.mp == 5L,
+                "NPC #" + otherNpc + " không được phép hồi phục HP/KI!");
+        }
+
+        NpcDialogueManager.handleNpcTalk(np, 10);
+        check(java.util.Arrays.equals(np.lastNpcMenuOpts,
+            new String[]{"Cường hóa", "Khảm tháo đá", "Ghép đá", "Ghép cực quang", "Cửa hàng", "Đóng"}),
+            "Sai nhãn nút Bà Hạt Mít (#10)");
+        NpcDialogueManager.handleNpcTalk(np, 8);
+        check(java.util.Arrays.equals(np.lastNpcMenuOpts,
+            new String[]{"Mở giới hạn", "Linh hồn hóa", "Linh hồn rồng", "Đóng"}),
+            "Sai nhãn nút Quốc Vương Namek (#8)");
+        NpcDialogueManager.handleNpcTalk(np, 25);
+        check(java.util.Arrays.equals(np.lastNpcMenuOpts,
+            new String[]{"Cửa hàng", "Đóng"}),
+            "Sai nhãn nút Mr. Satan (#25)");
+
+        QuestManager.QuestView qv = QuestManager.buildMainQuestView(np);
+        check(qv.steps != null && qv.steps.length > 0 && "Chưa có nhiệm vụ".equals(qv.steps[0][0]),
+            "Khung Nhiệm vụ khi tắt cốt truyện phải chỉ hiện 'Chưa có nhiệm vụ'");
     }
 
     private static void verifyWorldChatManager() throws Exception {

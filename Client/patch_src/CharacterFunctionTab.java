@@ -39,7 +39,7 @@ public class CharacterFunctionTab extends aly {
 
         Table row1 = new Table();
         row1.center();
-        addCard(row1, "Thông báo", "Thế giới, Chat riêng\n& Hệ thống", new Runnable() {
+        addCard(row1, "Thông báo", "Thế giới, Chat riêng,\nHệ thống", new Runnable() {
             @Override
             public void run() {
                 closeCharDialogThenRun(new Runnable() {
@@ -54,7 +54,7 @@ public class CharacterFunctionTab extends aly {
                 });
             }
         });
-        this.friendsCard = addCard(row1, "Bạn bè", "Danh sách bạn & lời mời", new Runnable() {
+        this.friendsCard = addCard(row1, "Bạn bè", "Danh sách bạn và lời mời", new Runnable() {
             @Override
             public void run() {
                 closeCharDialogThenRun(new Runnable() {
@@ -90,7 +90,7 @@ public class CharacterFunctionTab extends aly {
 
         Table row2 = new Table();
         row2.center();
-        addCard(row2, "Hòm thư", "Nhận thư hệ thống & quà", new Runnable() {
+        addCard(row2, "Hòm thư", "Nhận thư hệ thống và quà", new Runnable() {
             @Override
             public void run() {
                 closeCharDialogThenRun(new Runnable() {
@@ -112,7 +112,7 @@ public class CharacterFunctionTab extends aly {
                 });
             }
         });
-        addCard(row2, "Cài đặt", "Âm thanh, cấu hình & phím", new Runnable() {
+        addCard(row2, "Cài đặt", "Âm thanh, cấu hình và phím", new Runnable() {
             @Override
             public void run() {
                 closeCharDialogThenRun(new Runnable() {
@@ -151,7 +151,7 @@ public class CharacterFunctionTab extends aly {
             this.friendsCard.badgeCount = invites;
             this.friendsCard.subtitle = invites > 0
                 ? ("Có " + invites + " lời mời kết bạn!")
-                : "Danh sách bạn & lời mời";
+                : "Danh sách bạn và lời mời";
         }
     }
 

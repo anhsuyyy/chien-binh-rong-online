@@ -13,7 +13,7 @@ public class arx extends alv {
     @Override
     protected void i() {
         this.f = new aso(this.a.m);
-        this.a("GHÉP ĐÁ CỰC QUANG (10 MẢNH → 1 VIÊN)", this.f);
+        this.a("GHÉP ĐÁ CỰC QUANG", this.f);
     }
 
     public aso j() {

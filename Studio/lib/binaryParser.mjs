@@ -460,89 +460,39 @@ export function formatSkillLevelDescription(skillName, lvObj, nextLvObj, extraCu
     if (Number(lvObj.cooldownMs) <= 600) {
       lines.push(`- Hồi chiêu cố định [#fff600]0.5[reset] giây`);
     } else {
-      lines.push(`- Hồi chiêu [#85ff4d]ngẫu nhiên 5 – 15 giây[reset] mỗi lần thi triển`);
+      lines.push(`- Hồi chiêu [#85ff4d]ngẫu nhiên 5 - 15 giây[reset] mỗi lần thi triển`);
     }
     return lines.join('\r\n');
   }
   const isLazeKi = /Makankosappo/i.test(skillName);
   const isSelfExplode = /Tự phát nổ|Vụ Nổ Cuối Cùng|Bom Hi Sinh/i.test(skillName);
-  const isBeamFixed = /Kamejoko|Masenko|Antomic/i.test(skillName);
-
-  const lines = [`[#fff600]${skillName} Cấp ${lvObj.level}[reset]`];
+  const lines = [];
   if (isLazeKi && Number(lvObj.damagePercent) > 0) {
-    lines.push(`- Sát thương xuyên giáp bằng [#fff600]${lvObj.damagePercent}%[reset] KI hiện có`);
+    lines.push(`Sát thương: [#fff600]${lvObj.damagePercent}%[reset] KI hiện có (xuyên giáp)`);
   } else if (isSelfExplode && (Number(extraCur?.effectPercent) > 0 || Number(lvObj.damagePercent) > 0)) {
     const hpPct = Number(extraCur?.effectPercent) || Number(lvObj.damagePercent);
-    lines.push(`- Phát nổ gây sát thương bằng [#fff600]${hpPct}%[reset] HP tối đa`);
+    lines.push(`Sát thương: [#fff600]${hpPct}%[reset] HP tối đa`);
   } else if (Number(lvObj.damagePercent) > 0) {
-    lines.push(`- Gây sát thương bằng [#fff600]${lvObj.damagePercent}%[reset] Tấn công`);
+    lines.push(`Sát thương: [#fff600]${lvObj.damagePercent}%[reset] Sức đánh`);
+  } else if (extraCur && (Number(extraCur.effectPercent) > 0 || Number(extraCur.durationSec) > 0)) {
+    const parts = [];
+    if (Number(extraCur.effectPercent) > 0) parts.push(`[#fff600]+${extraCur.effectPercent}%[reset] hiệu lực`);
+    if (Number(extraCur.durationSec) > 0) parts.push(`[#fff600]${extraCur.durationSec}[reset] giây`);
+    lines.push(`Tác dụng: ${parts.join(', ')}`);
+  } else {
+    lines.push(`Tác dụng: Kích hoạt kỹ năng`);
   }
-  if (!isSelfExplode && extraCur && Number(extraCur.effectPercent) > 0) {
-    lines.push(`- Hiệu lực kỹ năng: [#fff600]${extraCur.effectPercent}%[reset]`);
-  }
-  if (extraCur && Number(extraCur.durationSec) > 0) {
-    if (skillName === 'Thái Dương Hạ San') {
-      lines.push(`- Làm choáng trong [#fff600]${extraCur.durationSec}[reset] giây`);
-    } else {
-      lines.push(`- Thời gian hiệu lực: [#fff600]${extraCur.durationSec}[reset] giây`);
-    }
-  }
-  if (Number(lvObj.attackRangeX) > 0) {
-    if (isBeamFixed || isLazeKi) {
-      lines.push(`- Tầm bắn cố định: [#fff600]${Math.round(lvObj.attackRangeX)}px[reset]`);
-    } else {
-      lines.push(`- Phạm vi tác dụng: bán kính [#fff600]${Math.round(lvObj.attackRangeX)}px[reset]`);
-    }
-  }
-  if (Number(lvObj.cooldownMs) > 0) {
-    lines.push(`- Hồi chiêu [#fff600]${fmtCdSec(lvObj.cooldownMs)}[reset] giây`);
-  }
+  lines.push(`Hồi chiêu: [#fff600]${fmtCdSec(lvObj.cooldownMs)}[reset] giây`);
   if (skillName === 'Kaioken') {
     const mpUnit = Number(lvObj.manaCostType) === 2 ? '% KI' : ' KI';
-    lines.push(`- Tiêu hao [#ff6b6b]10% HP[reset] & [#fff600]${lvObj.manaCost}[reset]${mpUnit}`);
+    lines.push(`KI tiêu hao: [#ff6b6b]10% HP[reset], [#fff600]${lvObj.manaCost}[reset]${mpUnit}`);
   } else if (Number(lvObj.manaCostType) === 3) {
-    lines.push(`- Tiêu hao [#fff600]100% KI[reset] hiện có`);
+    lines.push(`KI tiêu hao: [#fff600]100%[reset] KI hiện có`);
   } else if (Number(lvObj.manaCost) > 0) {
-    const unit = Number(lvObj.manaCostType) === 2 ? '% KI' : (Number(lvObj.manaCostType) === 4 ? ' KI/s' : ' KI');
-    lines.push(`- Tiêu hao [#fff600]${lvObj.manaCost}[reset]${unit}`);
-  }
-  if (nextLvObj) {
-    lines.push('');
-    lines.push(`[#85ff4d]Cấp ${nextLvObj.level}[reset]`);
-    if (isLazeKi && Number(nextLvObj.damagePercent) > 0) {
-      lines.push(`- Sát thương xuyên giáp bằng [#85ff4d]${nextLvObj.damagePercent}%[reset] KI hiện có`);
-    } else if (isSelfExplode && (Number(extraNext?.effectPercent) > 0 || Number(nextLvObj.damagePercent) > 0)) {
-      const hpPctNext = Number(extraNext?.effectPercent) || Number(nextLvObj.damagePercent);
-      lines.push(`- Phát nổ gây sát thương bằng [#85ff4d]${hpPctNext}%[reset] HP tối đa`);
-    } else if (Number(nextLvObj.damagePercent) > 0) {
-      lines.push(`- Gây sát thương bằng [#85ff4d]${nextLvObj.damagePercent}%[reset] Tấn công`);
-    }
-    if (!isSelfExplode && extraNext && Number(extraNext.effectPercent) > 0) {
-      lines.push(`- Hiệu lực kỹ năng: [#85ff4d]${extraNext.effectPercent}%[reset]`);
-    }
-    if (extraNext && Number(extraNext.durationSec) > 0) {
-      if (skillName === 'Thái Dương Hạ San') {
-        lines.push(`- Làm choáng trong [#85ff4d]${extraNext.durationSec}[reset] giây`);
-      } else {
-        lines.push(`- Thời gian hiệu lực: [#85ff4d]${extraNext.durationSec}[reset] giây`);
-      }
-    }
-    if (!isBeamFixed && !isLazeKi && Number(nextLvObj.attackRangeX) > 0
-        && Math.round(nextLvObj.attackRangeX) !== Math.round(lvObj.attackRangeX || 0)) {
-      lines.push(`- Phạm vi tác dụng: bán kính [#85ff4d]${Math.round(nextLvObj.attackRangeX)}px[reset]`);
-    }
-    if (Number(nextLvObj.cooldownMs) > 0) {
-      lines.push(`- Hồi chiêu [#85ff4d]${fmtCdSec(nextLvObj.cooldownMs)}[reset] giây`);
-    }
-    if (skillName === 'Kaioken') {
-      const mpUnit = Number(nextLvObj.manaCostType) === 2 ? '% KI' : ' KI';
-      lines.push(`- Tiêu hao [#ff6b6b]10% HP[reset] & [#85ff4d]${nextLvObj.manaCost}[reset]${mpUnit}`);
-    } else if (Number(nextLvObj.manaCostType) === 3) {
-      lines.push(`- Tiêu hao [#85ff4d]100% KI[reset] hiện có`);
-    } else if (Number(nextLvObj.manaCost) > 0) {
-      const unit = Number(nextLvObj.manaCostType) === 2 ? '% KI' : (Number(nextLvObj.manaCostType) === 4 ? ' KI/s' : ' KI');
-      lines.push(`- Tiêu hao [#85ff4d]${nextLvObj.manaCost}[reset]${unit}`);
-    }
+    const unit = Number(lvObj.manaCostType) === 2 ? '%' : '';
+    lines.push(`KI tiêu hao: [#fff600]${lvObj.manaCost}${unit}[reset] KI`);
+  } else {
+    lines.push(`KI tiêu hao: [#85ff4d]0[reset] KI`);
   }
   return lines.join('\r\n');
 }

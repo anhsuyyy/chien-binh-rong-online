@@ -13,7 +13,7 @@ public class asi extends alv {
     @Override
     protected void i() {
         this.f = new asz(this.a.m);
-        this.a("CƯỜNG HÓA TRANG BỊ (+1 → +10)", this.f);
+        this.a("CƯỜNG HÓA", this.f);
     }
 
     public asz j() {

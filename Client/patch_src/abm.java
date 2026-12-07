@@ -27,6 +27,7 @@ public class abm extends xz {
     private float ab = 0.18f;
     private float ac = 0.025f;
     private float ad;
+    private boolean flyBobActive = false;
     private xp watchedThrowPose = null;
     private float watchedThrowSec = 0.0f;
     private acx troiHoldGroundTex = null;
@@ -119,6 +120,12 @@ public class abm extends xz {
         if (plSync != null && this.u != plSync.w) {
             this.o();
         }
+        if (plSync != null) {
+            float expectedScale = computeDesiredScale(plSync, plSync.z || plSync.aa);
+            if (Math.abs(this.v - expectedScale) > 0.001f) {
+                this.b(plSync.z || plSync.aa);
+            }
+        }
         super.b(dt);
         if (this.p != this.v || this.q != this.v) {
             this.x += dt * 2.0f;
@@ -151,23 +158,28 @@ public class abm extends xz {
         switch (curPose) {
             case de:
             case q: {
+                if (!this.flyBobActive) {
+                    this.flyBobActive = true;
+                    this.aa = 0.0f;
+                    this.ac = 0.025f;
+                    this.ad = 0.0f;
+                }
                 this.aa += dt;
                 float tNorm = this.aa / this.ab;
                 if (tNorm >= 1.0f) {
                     this.aa = 0.0f;
                     this.ac *= -1.0f;
-                    this.ad = this.r.y;
+                    this.ad = -this.ac;
                     tNorm = 0.0f;
                 }
-                float bobY = Interpolation.sine.apply(this.ad, this.ac, tNorm);
-                // Monkey horizontal fly_move (8654.png) sits 85px higher inside the 365x365 frame than idle (8647.png):
-                if (curPose == xp.q && (pl.aa || pl.w == 1)) {
-                    bobY -= 0.68f;
-                }
-                this.r.y = bobY;
+                this.r.y = Interpolation.sine.apply(this.ad, this.ac, tNorm);
                 break;
             }
             default: {
+                this.flyBobActive = false;
+                this.aa = 0.0f;
+                this.ac = 0.025f;
+                this.ad = 0.0f;
                 this.r.set(0.0f, 0.0f);
                 break;
             }
