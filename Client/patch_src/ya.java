@@ -28,11 +28,7 @@ public class ya extends xv<xy> {
 
     @Override
     protected boolean f_() {
-        if (yj.FRONT_PASS) {
-            return true;
-        }
-        abh me = abh.aa();
-        return me != null && this.b == me;
+        return yj.FRONT_PASS;
     }
 
     @Override
@@ -112,14 +108,9 @@ public class ya extends xv<xy> {
 
     @Override
     protected void c(acw g) {
-        if (!yj.FRONT_PASS) {
-            abh me = abh.aa();
-            if (me != null && this.b == me) {
-                yb.renderCharacterTopLayerFromWorldPass(g);
-            }
+        if (!yj.FRONT_PASS || !this.s) {
             return;
         }
-        if (!this.s) return;
         g.b();
         g.b(this.r);
         this.a(g, this.l, this.r.x, this.r.y + this.d.y * xk.f);

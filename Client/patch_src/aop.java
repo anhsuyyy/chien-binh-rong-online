@@ -57,14 +57,17 @@ public class aop extends aly {
     private b l;     // Selected skill row
 
     // Modal Popups mounted on Stage when a row is clicked
-    private Table potModalBackdrop;
+    /** Z15 sub-modal backdrop marker so UiStageLayerPipeline ranks Skill/Potential sub-modals strictly above Z14 windows. */
+    public static final class SubModalBackdrop extends Table {}
+
+    private SubModalBackdrop potModalBackdrop;
     private PotPopupHeader potPopupHeader;
     private PotCostBar potCostBar;
     private a potBtn1;
     private a potBtn10;
     private a potBtn100;
 
-    private Table skillModalBackdrop;
+    private SubModalBackdrop skillModalBackdrop;
     private aje activePopupSkill;
     private b skillPopupIconBox;
     private SkillPopupHeader skillPopupHeader;
@@ -187,7 +190,8 @@ public class aop extends aly {
     }
 
     private void buildPotentialPopup() {
-        this.potModalBackdrop = new Table();
+        this.potModalBackdrop = new SubModalBackdrop();
+        this.potModalBackdrop.setName("UiLayerZ15_PotModal");
         this.potModalBackdrop.setFillParent(true);
         this.potModalBackdrop.setTouchable(Touchable.enabled);
         this.potModalBackdrop.setBackground(makeDimBackdrop());
@@ -265,7 +269,8 @@ public class aop extends aly {
     }
 
     private void buildSkillPopup() {
-        this.skillModalBackdrop = new Table();
+        this.skillModalBackdrop = new SubModalBackdrop();
+        this.skillModalBackdrop.setName("UiLayerZ15_SkillModal");
         this.skillModalBackdrop.setFillParent(true);
         this.skillModalBackdrop.setTouchable(Touchable.enabled);
         this.skillModalBackdrop.setBackground(makeDimBackdrop());
