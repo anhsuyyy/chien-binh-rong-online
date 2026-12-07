@@ -163,9 +163,12 @@ public class aci extends xv<ajx> {
                 pxClipH
             );
             if (ScissorStack.pushScissors(this.tmpScissor)) {
-                g.a(this.i, this.k, this.n, this.ab - this.y / 2.0f, acv.d, 28.0f, Color.WHITE);
-                g.h();
-                ScissorStack.popScissors();
+                try {
+                    g.a(this.i, this.k, this.n, this.ab - this.y / 2.0f, acv.d, 28.0f, Color.WHITE);
+                } finally {
+                    g.h();
+                    ScissorStack.popScissors();
+                }
             }
         }
         g.d();

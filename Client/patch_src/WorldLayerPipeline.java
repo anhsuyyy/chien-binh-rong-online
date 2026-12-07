@@ -1,8 +1,5 @@
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.Array;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 
 /**
  * Pipeline dieu phoi 11 lop hien thi The gioi 2D (Z0 -> Z10) voi 0 rac GC moi frame.
@@ -34,33 +31,9 @@ public final class WorldLayerPipeline {
     public static boolean IN_Z4_PASS = false;
     public static boolean IN_Z6_PASS = false;
 
-    private static final Object[] MAP_LAYERS;
-    private static final MethodHandle MH_DRAW_MAP_ACW;
-    private static final MethodHandle MH_DRAW_MAP;
-
-    static {
-        try {
-            Class<?> layerCls = Class.forName("aar$b");
-            MAP_LAYERS = layerCls.getEnumConstants();
-            MethodHandles.Lookup lk = MethodHandles.lookup();
-            MH_DRAW_MAP_ACW = lk.findVirtual(aar.class, "a", MethodType.methodType(void.class, acw.class, layerCls))
-                .asType(MethodType.methodType(void.class, aar.class, acw.class, Object.class));
-            MH_DRAW_MAP = lk.findVirtual(aar.class, "a", MethodType.methodType(void.class, layerCls))
-                .asType(MethodType.methodType(void.class, aar.class, Object.class));
-        } catch (Throwable ex) { throw new ExceptionInInitializerError(ex); }
-    }
+    private static final aar.b[] MAP_LAYERS = aar.b.class.getEnumConstants();
 
     private WorldLayerPipeline() {}
-
-    private static void drawMapLayer(aar t, acw f, int ordinal) {
-        try { MH_DRAW_MAP_ACW.invokeExact(t, f, MAP_LAYERS[ordinal]); }
-        catch (Throwable ex) { throw new RuntimeException(ex); }
-    }
-
-    private static void drawMapLayer(aar t, int ordinal) {
-        try { MH_DRAW_MAP.invokeExact(t, MAP_LAYERS[ordinal]); }
-        catch (Throwable ex) { throw new RuntimeException(ex); }
-    }
 
     public static void renderWorldPass(
         ajx screen, float dt, Array<abf>[] ao, Array<aas> ae, Array<aba> aa, Array<abg> z,
@@ -77,10 +50,10 @@ public final class WorldLayerPipeline {
         f.j().setBlendFunction(770, 771);
 
         // Z0 -> Z1: Sky, far parallax, terrain ground & night overlay
-        drawMapLayer(t, f, 0); drawMapLayer(t, 1); renderParticles(ao, 0, dt, f);
-        drawMapLayer(t, f, 2); drawMapLayer(t, 3); drawMapLayer(t, 4);
+        t.a(f, MAP_LAYERS[0]); t.a(MAP_LAYERS[1]); renderParticles(ao, 0, dt, f);
+        t.a(f, MAP_LAYERS[2]); t.a(MAP_LAYERS[3]); t.a(MAP_LAYERS[4]);
         if (afz.bp) { f.b(); f.a(acx.a("dark_filter")); f.a(); }
-        drawMapLayer(t, f, 5);
+        t.a(f, MAP_LAYERS[5]);
 
         // Z2: Portals, map objects, ground VFX & monkey transform dust (zm DUST_FRAMES)
         renderArray(ae, f); renderArray(z, f); renderArray(af, f);
@@ -110,10 +83,10 @@ public final class WorldLayerPipeline {
         // Z8: Map foreground particles, bushes/canopies & weather
         renderParticles(ao, 1, dt, f);
         if (afz.bp) f.a(0.09803922f, 0.09803922f, 0.09803922f, 1.0f);
-        drawMapLayer(t, 6);
+        t.a(MAP_LAYERS[6]);
         renderParticles(ao, 2, dt, f);
         f.d();
-        drawMapLayer(t, f, 7);
+        t.a(f, MAP_LAYERS[7]);
         if (al != null) al.a(f);
 
         // Z9: Dropped loot (aaj: icon aal + label yj) rendered strictly above Z8 map foreground
@@ -122,11 +95,13 @@ public final class WorldLayerPipeline {
         // Z10: Overheads (yj names/arrows + ya bubbles) in World Cam -> Floating dmg (ak: acm/acn) in UI Cam
         renderOverheadsZ10(screen, aa, x, w, me, f);
         f.b();
+        f.d();
         if (ak != null) {
             for (int i = 0; i < ak.size; i++) {
                 acl item = ak.get(i);
                 if (item instanceof xv) ((xv) item).b(f);
             }
+            f.d();
         }
         if (screen.k() != null && screen.k().bc() != null && modalDimColor != null) {
             f.a(modalDimColor, 0.0f, 0.0f, (float) ye.i, (float) ye.j);

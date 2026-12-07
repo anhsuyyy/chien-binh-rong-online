@@ -1,4 +1,7 @@
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.Stage;
@@ -39,18 +42,22 @@ public final class UiStageLayerPipeline {
 
     public static void enforceAnfZOrder(anf panel) {
         if (panel == null) return;
-        sortChildrenInPlace(panel, false);
+        sortChildrenInPlace(panel, 0);
     }
 
     public static void enforceStageZOrder(ajy rawScreen, Stage stage) {
-        if (!(rawScreen instanceof ajx) || stage == null) {
+        if (rawScreen == null || stage == null) {
             return;
         }
-        ajx screen = (ajx) rawScreen;
         Group root = stage.getRoot();
         if (root == null) {
             return;
         }
+        if (!(rawScreen instanceof ajx)) {
+            sortChildrenInPlace(root, 1);
+            return;
+        }
+        ajx screen = (ajx) rawScreen;
         MARQUEE_STAGE_ACTOR.bind(screen);
         if (MARQUEE_STAGE_ACTOR.getParent() != root) {
             root.addActor(MARQUEE_STAGE_ACTOR);
@@ -60,7 +67,7 @@ public final class UiStageLayerPipeline {
             enforceAnfZOrder(canvas.bd());
         }
         hideOrphanItemPopupIfNeeded(root);
-        sortChildrenInPlace(root, true);
+        sortChildrenInPlace(root, 2);
     }
 
     private static void hideOrphanItemPopupIfNeeded(Group root) {
@@ -81,14 +88,20 @@ public final class UiStageLayerPipeline {
         }
     }
 
-    private static void sortChildrenInPlace(Group group, boolean isStageRoot) {
+    private static int rankChild(Actor actor, int mode) {
+        if (mode == 0) return rankAnf(actor);
+        if (mode == 1) return rankNonGameStage(actor);
+        return rankStage(actor);
+    }
+
+    private static void sortChildrenInPlace(Group group, int mode) {
         SnapshotArray<Actor> ch = group.getChildren();
         int n = ch.size;
         if (n <= 1) return;
-        int prevRank = isStageRoot ? rankStage(ch.get(0)) : rankAnf(ch.get(0));
+        int prevRank = rankChild(ch.get(0), mode);
         boolean ordered = true;
         for (int i = 1; i < n; i++) {
-            int r = isStageRoot ? rankStage(ch.get(i)) : rankAnf(ch.get(i));
+            int r = rankChild(ch.get(i), mode);
             if (r < prevRank) {
                 ordered = false;
                 break;
@@ -99,10 +112,10 @@ public final class UiStageLayerPipeline {
 
         for (int i = 1; i < n; i++) {
             Actor cur = ch.get(i);
-            int curRank = isStageRoot ? rankStage(cur) : rankAnf(cur);
+            int curRank = rankChild(cur, mode);
             int insertIdx = i;
             while (insertIdx > 0) {
-                int leftRank = isStageRoot ? rankStage(ch.get(insertIdx - 1)) : rankAnf(ch.get(insertIdx - 1));
+                int leftRank = rankChild(ch.get(insertIdx - 1), mode);
                 if (leftRank <= curRank) break;
                 insertIdx--;
             }
@@ -110,6 +123,24 @@ public final class UiStageLayerPipeline {
                 cur.setZIndex(insertIdx);
             }
         }
+    }
+
+    private static int rankNonGameStage(Actor actor) {
+        if (actor instanceof NroLoginCreateUi) {
+            return Z12_FLOATING_HUD_MARQUEE;
+        }
+        if (actor instanceof atu) {
+            return Z16_CONTEXT_MENU;
+        }
+        if (actor instanceof ato || actor instanceof atr || actor instanceof atp
+            || actor instanceof att || actor instanceof atv || actor instanceof atw
+            || actor instanceof ats || actor instanceof atx || actor instanceof auh) {
+            return Z17_BLOCKING_MODALS;
+        }
+        if (actor instanceof TextraLabel) {
+            return Z18_SYSTEM_TOP_OVERLAY;
+        }
+        return Z11_BASE_COMBAT_HUD;
     }
 
     private static int rankAnf(Actor actor) {
@@ -157,6 +188,9 @@ public final class UiStageLayerPipeline {
         private ajx screen;
         private ajx cachedForScreen;
         private aci cachedMarquee;
+        private final Color savedColor = new Color(1.0f, 1.0f, 1.0f, 1.0f);
+        private final Matrix4 savedProj = new Matrix4();
+        private final Matrix4 savedTrans = new Matrix4();
 
         public MarqueeStageActor() {
             this.setTouchable(Touchable.disabled);
@@ -179,7 +213,7 @@ public final class UiStageLayerPipeline {
 
         @Override
         public void draw(Batch batch, float parentAlpha) {
-            if (this.screen == null) return;
+            if (this.screen == null || batch == null) return;
             if (this.cachedForScreen != this.screen || this.cachedMarquee == null) {
                 this.cachedForScreen = this.screen;
                 this.cachedMarquee = resolveMarquee(this.screen);
@@ -187,6 +221,15 @@ public final class UiStageLayerPipeline {
             if (this.cachedMarquee == null || !this.cachedMarquee.f()) return;
             acw g = this.screen.x();
             if (g == null) return;
+            boolean wasDrawing = batch.isDrawing();
+            this.savedColor.set(batch.getColor());
+            this.savedProj.set(batch.getProjectionMatrix());
+            this.savedTrans.set(batch.getTransformMatrix());
+            int prevSrc = batch.getBlendSrcFunc();
+            int prevDst = batch.getBlendDstFunc();
+            int prevSrcA = batch.getBlendSrcFuncAlpha();
+            int prevDstA = batch.getBlendDstFuncAlpha();
+            ShaderProgram prevShader = batch.getShader();
             Batch prevBatch = g.j();
             boolean swapped = (prevBatch != batch);
             if (swapped) {
@@ -197,6 +240,23 @@ public final class UiStageLayerPipeline {
             } finally {
                 if (swapped) {
                     g.a(prevBatch);
+                }
+                if (batch.getShader() != prevShader) {
+                    batch.setShader(prevShader);
+                }
+                if (batch.getBlendSrcFunc() != prevSrc || batch.getBlendDstFunc() != prevDst
+                    || batch.getBlendSrcFuncAlpha() != prevSrcA || batch.getBlendDstFuncAlpha() != prevDstA) {
+                    batch.setBlendFunctionSeparate(prevSrc, prevDst, prevSrcA, prevDstA);
+                }
+                if (!batch.getProjectionMatrix().equals(this.savedProj)) {
+                    batch.setProjectionMatrix(this.savedProj);
+                }
+                if (!batch.getTransformMatrix().equals(this.savedTrans)) {
+                    batch.setTransformMatrix(this.savedTrans);
+                }
+                batch.setColor(this.savedColor);
+                if (wasDrawing && !batch.isDrawing()) {
+                    batch.begin();
                 }
             }
         }
