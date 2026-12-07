@@ -81,7 +81,7 @@ public final class QuestManager {
 
         // Tier 1 maps (#7, #2, #12): require finishing Tutorial Quest 3 (mainQuestId >= 4)
         if ((toMapId == 7 || toMapId == 2 || toMapId == 12) && p.mainQuestId < 4) {
-            return "Hãy hoàn thành nhiệm vụ tân thủ của " + elderNameFor(p.classId) + " (Mặc võ phục & cộng điểm) trước khi rời sân nhà!";
+            return "Hãy hoàn thành nhiệm vụ tân thủ của " + elderNameFor(p.classId) + " (Mặc võ phục và cộng điểm) trước khi rời sân nhà!";
         }
         // Village maps (#8, #3, #13): require finishing Quest 5 (mainQuestId >= 6)
         if ((toMapId == 8 || toMapId == 3 || toMapId == 13) && p.mainQuestId < 6) {
@@ -98,7 +98,7 @@ public final class QuestManager {
         }
         // Phó bản Doanh Trại Độc Nhãn (#38, #39, #66..#70): require Quest 13 (mainQuestId >= 14)
         if (WorldRegions.isDoanhTraiMap(toMapId) && p.mainQuestId < 14) {
-            return "Hãy hoàn thành Nhiệm vụ 13 (Leo Tháp Karin & diện kiến Thượng đế) để mở Phó bản Doanh Trại Độc Nhãn!";
+            return "Hãy hoàn thành Nhiệm vụ 13 (Leo Tháp Karin và diện kiến Thượng đế) để mở Phó bản Doanh Trại Độc Nhãn!";
         }
         // Chiến trường Fide (#23..#27, #71 — đi bộ từ #2 Thị trấn Neiru): require finishing Lv.15 starter arc (mainQuestId >= 15)
         if (((toMapId >= 23 && toMapId <= 27) || toMapId == 71) && p.mainQuestId < 15) {
@@ -106,7 +106,7 @@ public final class QuestManager {
         }
         // Nhánh Thành phố (#20, #22, #21), Sa mạc Manta (#29..#33) & Vực U Linh (#44..#48): require defeating Fide 3 Phase (mainQuestId >= 25)
         if (((toMapId >= 20 && toMapId <= 22) || (toMapId >= 29 && toMapId <= 33) || (toMapId >= 44 && toMapId <= 48)) && p.mainQuestId < 25) {
-            return "Hãy đánh bại Fide Đại Đế (3 Phase) tại Chiến trường Namek (#71) để mở nhánh Thành phố, Sa mạc Manta & Vực U Linh!";
+            return "Hãy đánh bại Fide Đại Đế (3 Phase) tại Chiến trường Namek (#71) để mở nhánh Thành phố, Sa mạc Manta và Vực U Linh!";
         }
         // Vùng Tuyết / Hành tinh Cold (#52..#56): require defeating Xên Hoàn Thiện (mainQuestId >= 33)
         if ((toMapId >= 52 && toMapId <= 56) && p.mainQuestId < 33) {
@@ -114,7 +114,7 @@ public final class QuestManager {
         }
         // Khu Farm Endgame Kanassa (#49..#51) & Vampa (#60..#65): require defeating Cooler at Cold (mainQuestId >= 36)
         if (((toMapId >= 49 && toMapId <= 51) || (toMapId >= 60 && toMapId <= 65)) && p.mainQuestId < 36) {
-            return "Hãy hoàn thành chuỗi nhiệm vụ Hành tinh Cold (hạ Boss Cooler) để mở khóa Kanassa & Vampa!";
+            return "Hãy hoàn thành chuỗi nhiệm vụ Hành tinh Cold (hạ Boss Cooler) để mở khóa Kanassa và Vampa!";
         }
         return null;
     }
@@ -127,10 +127,10 @@ public final class QuestManager {
         if (!FeatureFlags.ENABLE_STORY_QUESTS) {
             v.qId = 1;
             v.stepId = 1;
-            v.title = "Chiến Binh Rồng Online";
-            v.desc = "Tự do khám phá 71 bản đồ, tu luyện 28 kỹ năng, phân bổ 5 chỉ số (HP, KI, Sức đánh, Giáp, Chí mạng) và mở giới hạn cấp độ tới Lv.80 MAX tại Quốc Vương Namek (#4 Đảo Guru)!";
+            v.title = "";
+            v.desc = "Chưa có nhiệm vụ";
             v.steps = new String[][]{
-                {"Tự do tu luyện & khám phá (Lv.1–80)", "Di chuyển qua cổng bản đồ, Trạm tàu vũ trụ hoặc dùng Đậu thần & Phi thuyền"}
+                {"Chưa có nhiệm vụ", ""}
             };
             v.curStepIdx = 0;
             v.targetCount = 1;
@@ -286,7 +286,7 @@ public final class QuestManager {
                 String rMap = WorldConfig.isXaydaClass(p.classId) ? "Đồng bằng Zita (#15)" : WorldConfig.isNamekClass(p.classId) ? "Nam Guru (#5)" : "Sông Naoki / Núi đá (#10, #40)";
                 setupKillOrCollect(v, p, "Chinh Phục Hành Tinh",
                     "Tiến sâu vào " + rMap + " tiêu diệt 25 quái vật rồi đến Đảo Kame (#28) gặp Quy lão Kame.",
-                    "Tiêu diệt 25 quái vùng sâu", "Luyện cấp Lv.10–15 tại " + rMap,
+                    "Tiêu diệt 25 quái vùng sâu", "Luyện cấp Lv.10-15 tại " + rMap,
                     25, 7, 28, "Quy lão Kame (Đảo Kame)", 1_200_000, 90_000, 102, 3);
                 break;
             }
@@ -298,7 +298,7 @@ public final class QuestManager {
                 break;
             }
             case 13: {
-                v.title = "Leo Tháp Karin & Thần Điện";
+                v.title = "Leo Tháp Karin và Thần Điện";
                 v.desc = "Từ Thác nước Naoki (#9) qua Núi đá (#40..#43) vào Thánh địa Karin (#16), leo lên Tháp Karin (#17) gặp Thần mèo Karin rồi lên Thần Điện (#18) diện kiến Thượng đế!";
                 v.steps = new String[][]{
                     {"Gặp Bora tại Thánh địa Karin (#16)", "Tiến vào Thánh địa Karin (#16) nói chuyện với Bora"},
@@ -370,7 +370,7 @@ public final class QuestManager {
                 break;
             }
             case 21: {
-                setupDualMobFarmQuest(v, p, "Tiến Quân Núi Maima & Thung Lũng Namek",
+                setupDualMobFarmQuest(v, p, "Tiến Quân Núi Maima và Thung Lũng Namek",
                     "Quét sạch 180 Nabana / Beeta tại Núi Maima (#26) và 180 Yuno / Muno tại Thung lũng Namek (#27).",
                     "Tiêu diệt 180 Nabana / Beeta (#26)", "Đánh 180 quái tại Núi Maima (#26)", 180,
                     "Tiêu diệt 180 Yuno / Muno (#27)", "Đánh 180 Yuno hoặc Muno tại Thung lũng Namek (#27)", 180,
@@ -394,7 +394,7 @@ public final class QuestManager {
             }
             case 24: {
                 setupSequentialPhaseQuest(v, p, "Quyết Chiến Fide Đại Đế",
-                    "Tiến vào Chiến trường Namek (#71) đánh bại lần lượt Fide Cấp 1 → Fide Cấp 2 → Fide Cấp 3 để mở khóa nhánh Thành phố, Sa mạc Manta & Vực U Linh!",
+                    "Tiến vào Chiến trường Namek (#71) đánh bại lần lượt Fide Cấp 1 → Fide Cấp 2 → Fide Cấp 3 để mở khóa nhánh Thành phố, Sa mạc Manta và Vực U Linh!",
                     new String[][]{
                         {"Tiêu diệt Fide Cấp 1", "Đến Chiến trường Namek (#71) hạ gục Fide Cấp 1"},
                         {"Tiêu diệt Fide Cấp 2", "Tiếp tục hạ gục Fide Cấp 2 tại Chiến trường Namek (#71)"},
@@ -413,23 +413,23 @@ public final class QuestManager {
                 break;
             }
             case 26: {
-                setupKillOrCollect(v, p, "Cặp Android APK 19 & 20",
+                setupKillOrCollect(v, p, "Cặp Android APK 19 và 20",
                     "Đánh bại lần lượt APK 19 → APK 20 tại Thành phố phía tây (#20).",
-                    "Hạ Boss APK 19 & APK 20", "Hạ lần lượt APK 19 -> APK 20 tại #20 Thành phố phía tây",
+                    "Hạ Boss APK 19 và APK 20", "Hạ lần lượt APK 19 -> APK 20 tại #20 Thành phố phía tây",
                     1, 41, 20, "Trunks Tương Lai (TP Phía Tây)", 22_000_000, 4_200_000, 207, 2);
                 break;
             }
             case 27: {
-                setupKillOrCollect(v, p, "Dọn Sạch TP Satan & Phía Đông",
+                setupKillOrCollect(v, p, "Dọn Sạch TP Satan và Phía Đông",
                     "Tiến qua Thành phố Satan (#22) sang Thành phố phía đông (#21), tiêu diệt 200 Du côn / Đầu gấu.",
                     "Tiêu diệt 200 quái (#22 / #21)", "Đánh 200 Kẻ cướp / Du côn / Đầu gấu tại #22 hoặc #21",
                     200, 41, 20, "Trunks Tương Lai (TP Phía Tây)", 25_000_000, 4_900_000, 102, 7);
                 break;
             }
             case 28: {
-                setupKillOrCollect(v, p, "Bộ Ba Pic, Poc & King Kong",
+                setupKillOrCollect(v, p, "Bộ Ba Pic, Poc và King Kong",
                     "Đánh bại lần lượt Pic → Poc → King Kong tại Thành phố phía đông (#21).",
-                    "Hạ Boss Pic, Poc & King Kong", "Hạ lần lượt Pic -> Poc -> King Kong tại #21 Thành phố phía đông",
+                    "Hạ Boss Pic, Poc và King Kong", "Hạ lần lượt Pic -> Poc -> King Kong tại #21 Thành phố phía đông",
                     1, 41, 20, "Trunks Tương Lai (TP Phía Tây)", 29_000_000, 5_800_000, 205, 1);
                 break;
             }
@@ -462,7 +462,7 @@ public final class QuestManager {
                 break;
             }
             case 32: {
-                setupKillOrCollect(v, p, "Xên Hoàn Thiện & 7 Xên Con",
+                setupKillOrCollect(v, p, "Xên Hoàn Thiện và 7 Xên Con",
                     "Tiến sang Dòng sông chết (#48) đánh bại Xên Hoàn Thiện (và 7 Xên Con nếu bị triệu hồi) rồi báo cáo Tiến sĩ Brief (#8 Làng Aru) để mở phi thuyền tới Hành tinh Cold!",
                     "Hạ Xên Hoàn Thiện tại Dòng sông chết (#48)", "Chiến thắng tại #48 Dòng sông chết rồi về Làng Aru (#8) gặp Tiến sĩ Brief",
                     1, 11, 8, "Tiến sĩ Brief (Làng Aru)", 50_000_000, 11_000_000, 207, 2);
@@ -470,7 +470,7 @@ public final class QuestManager {
             }
             // ---- CHƯƠNG 5: VÙNG TUYẾT / HÀNH TINH COLD (Lv.55-65 · #54 -> #52 -> #53 -> #55 -> #56) ----
             case 33: {
-                setupDualMobFarmQuest(v, p, "Cơn Lạnh Làng Jingle & Núi Băng",
+                setupDualMobFarmQuest(v, p, "Cơn Lạnh Làng Jingle và Núi Băng",
                     "Bay từ Trạm tàu vũ trụ sang Làng Jingle (#54), mặc Cải trang chống lạnh, diệt 200 quái Làng Jingle (#54) và 200 quái Núi băng (#52).",
                     "Tiêu diệt 200 Cánh cụt / Cáo tuyết (#54)", "Đánh 200 quái tại Làng Jingle (#54)", 200,
                     "Tiêu diệt 200 Báo tuyết / Cú tuyết (#52)", "Đánh 200 quái tại Núi băng (#52)", 200,
@@ -478,16 +478,16 @@ public final class QuestManager {
                 break;
             }
             case 34: {
-                setupDualMobFarmQuest(v, p, "Chinh Phục Rừng Băng & Cánh Đồng Tuyết",
+                setupDualMobFarmQuest(v, p, "Chinh Phục Rừng Băng và Cánh Đồng Tuyết",
                     "Tiến sâu qua Rừng băng (#53), Cánh đồng tuyết (#55) và Dòng sông băng (#56), diệt 250 quái Rừng băng (#53) và 250 quái Tuyết (#55/#56).",
                     "Tiêu diệt 250 quái Rừng băng (#53)", "Đánh 250 Báo tuyết / Gấu tuyết / Cú tuyết tại #53", 250,
-                    "Tiêu diệt 250 quái Cánh đồng tuyết & Sông băng (#55/#56)", "Đánh 250 Gấu tuyết / Sói tuyết / Người tuyết tại #55/#56", 250,
+                    "Tiêu diệt 250 quái Cánh đồng tuyết và Sông băng (#55/#56)", "Đánh 250 Gấu tuyết / Sói tuyết / Người tuyết tại #55/#56", 250,
                     36, 54, "Suno (Làng Jingle)", 64_000_000, 16_000_000, 102, 10);
                 break;
             }
             case 35: {
                 setupSequentialPhaseQuest(v, p, "Hoàng Đế Băng Giá Cooler",
-                    "Tiến tới Dòng sông băng (#56) đánh bại lần lượt Cooler Thường (Cấp 1) → Cooler Hoàn Thiện (Cấp 2) để hoàn tất cốt truyện chính & mở khóa Kanassa / Vampa (Lv.66–80 MAX)!",
+                    "Tiến tới Dòng sông băng (#56) đánh bại lần lượt Cooler Thường (Cấp 1) → Cooler Hoàn Thiện (Cấp 2) để hoàn tất cốt truyện chính và mở khóa Kanassa / Vampa (Lv.66-80 MAX)!",
                     new String[][]{
                         {"Tiêu diệt Cooler Thường (Cấp 1)", "Đến Dòng sông băng (#56) hạ gục Cooler Cấp 1"},
                         {"Tiêu diệt Cooler Hoàn Thiện (Cấp 2)", "Tiếp tục hạ gục Cooler Hoàn Thiện (Cấp 2) tại #56"},
@@ -498,9 +498,9 @@ public final class QuestManager {
             }
             default: {
                 v.title = "Huyền Thoại Chiến Binh Rồng";
-                v.desc = "Bạn đã mở toàn bộ lộ trình tới Endgame! Hãy chinh phục Hành tinh Kanassa (#49..#51, Lv.66–72) qua Bardock (#13) & Hành tinh Vampa (#60..#65, Lv.73–80 MAX) qua Vua Vegeta (#13), đi Phó bản Doanh Trại (#19) và săn Boss toàn máy chủ!";
+                v.desc = "Bạn đã mở toàn bộ lộ trình tới Endgame! Hãy chinh phục Hành tinh Kanassa (#49..#51, Lv.66-72) qua Bardock (#13) và Hành tinh Vampa (#60..#65, Lv.73-80 MAX) qua Vua Vegeta (#13), đi Phó bản Doanh Trại (#19) và săn Boss toàn máy chủ!";
                 v.steps = new String[][]{
-                    {"Farm Endgame Kanassa / Vampa (Lv.66–80 MAX)", "Gặp Bardock / Vua Vegeta (#13) đi Kanassa & Vampa, hoặc đi Phó bản Doanh Trại (#19)"}
+                    {"Farm Endgame Kanassa / Vampa (Lv.66-80 MAX)", "Gặp Bardock / Vua Vegeta (#13) đi Kanassa và Vampa, hoặc đi Phó bản Doanh Trại (#19)"}
                 };
                 v.curStepIdx = 0;
                 v.targetCount = 1;
@@ -710,7 +710,7 @@ public final class QuestManager {
                 // Vùng Tuyết / Hành tinh Cold (#54, #52, #53, #55, #56)
                 case 33:
                     if (st == 1 && killer.mapId == 54 && tpl != 20 && tpl != 95) { advanceMultiStepKill(killer, 200, 2, "Đã đủ 200 quái Làng Jingle! Tiến sang Núi băng (#52) diệt 200 quái."); return; }
-                    if (st == 2 && killer.mapId == 52 && tpl != 20 && tpl != 95) { advanceMultiStepKill(killer, 200, 3, "Đã chinh phục Làng Jingle & Núi băng! Báo cáo Suno (#54)."); return; }
+                    if (st == 2 && killer.mapId == 52 && tpl != 20 && tpl != 95) { advanceMultiStepKill(killer, 200, 3, "Đã chinh phục Làng Jingle và Núi băng! Báo cáo Suno (#54)."); return; }
                     return;
                 case 34:
                     if (st == 1 && killer.mapId == 53 && tpl != 20 && tpl != 95) { advanceMultiStepKill(killer, 250, 2, "Đã đủ 250 quái Rừng băng! Tiến sang #55/#56 diệt 250 quái Tuyết."); return; }
@@ -763,19 +763,19 @@ public final class QuestManager {
                 break;
             case 25:
                 if (killer.mapId == 20 && tpl != 20 && tpl != 95 && !m.isWorldBoss)
-                    advanceKillCounter(killer, 200, "Đã tiêu diệt 200 quái Thành phố phía tây! Báo cáo Trunks Tương Lai (#20) để đối đầu APK 19 & 20.");
+                    advanceKillCounter(killer, 200, "Đã tiêu diệt 200 quái Thành phố phía tây! Báo cáo Trunks Tương Lai (#20) để đối đầu APK 19 và 20.");
                 break;
             case 26:
                 if (m.isWorldBoss && m.bossDisplayName != null && m.bossDisplayName.toLowerCase().contains("20"))
-                    advanceKillCounter(killer, 1, "Đã đánh bại cặp Android APK 19 & 20!");
+                    advanceKillCounter(killer, 1, "Đã đánh bại cặp Android APK 19 và 20!");
                 break;
             case 27:
                 if ((killer.mapId == 22 || killer.mapId == 21) && tpl != 20 && tpl != 95 && !m.isWorldBoss)
-                    advanceKillCounter(killer, 200, "Đã dọn sạch TP Satan & TP Phía Đông! Báo cáo Trunks Tương Lai (#20) để đối đầu Pic, Poc & King Kong.");
+                    advanceKillCounter(killer, 200, "Đã dọn sạch TP Satan và TP Phía Đông! Báo cáo Trunks Tương Lai (#20) để đối đầu Pic, Poc và King Kong.");
                 break;
             case 28:
                 if (m.isWorldBoss && m.bossDisplayName != null && m.bossDisplayName.toLowerCase().contains("king"))
-                    advanceKillCounter(killer, 1, "Đã đánh bại bộ ba Pic, Poc & King Kong!");
+                    advanceKillCounter(killer, 1, "Đã đánh bại bộ ba Pic, Poc và King Kong!");
                 break;
             case 32:
                 if ((killer.mapId == 48 || killer.mapId == 35) && m.isWorldBoss && m.bossDisplayName != null && (m.bossDisplayName.toLowerCase().contains("xên") || m.bossDisplayName.toLowerCase().contains("cell")))

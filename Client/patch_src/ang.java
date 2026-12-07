@@ -54,6 +54,10 @@ public class ang extends akz {
             }
             return true;
         }
+        if (cur instanceof aaj) {
+            MoveThenPickItem.onItemSelected((aaj) cur);
+            return true;
+        }
         if (ye.n && V2SkillEngine.isHoldingTroi(me)) {
             V2SkillEngine.dismissLocalTroi(me);
         }

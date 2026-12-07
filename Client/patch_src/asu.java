@@ -62,7 +62,7 @@ public class asu extends aly {
                 }
             });
 
-            this.d = new TextraLabel("", aeh.a(aeh.g, 23));
+            this.d = new TextraLabel("", aeh.a(aeh.g, 24));
             this.d.setAlignment(2);
             this.add(this.d).height(30.0f).expandX().fill().padTop(8.0f).row();
 

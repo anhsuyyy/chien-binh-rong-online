@@ -9,6 +9,6 @@ public class asg extends alv {
 
     @Override
     protected void i() {
-        this.a("KHẢM & THÁO ĐÁ NGŨ SẮC (5 Ô RIÊNG)", new asx(this.a.m));
+        this.a("KHẢM THÁO ĐÁ", new asx(this.a.m));
     }
 }

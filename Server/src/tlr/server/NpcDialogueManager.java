@@ -36,21 +36,21 @@ public final class NpcDialogueManager {
         String npcName = npc != null ? npc.name : "NPC";
         String portraitStr = npc != null && npc.portraitFrame > 0 ? String.valueOf(npc.portraitFrame) : "10456";
 
-        if (npcTemplateId == ForgeSystem.NPC_BABA) { // Bà Hạt Mít / Thầy bói Baba (#10 tại #28 Đảo Kame)
+        if (npcTemplateId == ForgeSystem.NPC_BABA) { // Bà Hạt Mít (#10 tại #28 Đảo Kame)
             if (!FeatureFlags.ENABLE_FORGE) {
                 openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít",
-                    "Chào chiến binh " + p.name + "! Lò rèn nâng cấp trang bị tại Đảo Kame đang chuẩn bị khai mở.",
-                    new String[]{"Hồi phục HP & MP", "Đóng"});
+                    "Chào " + p.name + ", lò rèn nâng cấp vẫn chưa khai mở.",
+                    new String[]{"Đóng"});
                 return;
             }
             openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít",
-                "Ta chuyên Cường hóa trang bị (+1 -> +10, lãi kép +10%/cấp), Khảm/Tháo 5 Đá Ngũ Sắc và Ghép Đá cho 4 món chính: Áo, Quần, Găng, Giày!",
+                "Chào " + p.name + ", ta giúp cường hóa và khảm đá nâng cấp trang bị.",
                 new String[]{
-                    "Cường hóa (+1 -> +10)",
-                    "Khảm & Tháo Đá (5 ô)",
-                    "Ghép Đá Ngũ Sắc",
-                    "Ghép Đá Cực Quang (10 -> 1)",
-                    "Cửa hàng Bảo vệ & Gỡ đá",
+                    "Cường hóa",
+                    "Khảm tháo đá",
+                    "Ghép đá",
+                    "Ghép cực quang",
+                    "Cửa hàng",
                     "Đóng"
                 });
             return;
@@ -60,51 +60,34 @@ public final class NpcDialogueManager {
             int curCap = p.getEffectiveLevelCap();
             int nextCap = p.getNextLevelCap();
             long nowMs = System.currentTimeMillis();
-            String capStatus;
-            if (curCap >= 80) {
-                capStatus = "Giới hạn cấp độ của con đã đạt tối đa Lv.80 MAX!";
-            } else if (p.levelCapUnlockUntilMs > nowMs) {
-                capStatus = "Đang khai phá giới hạn Lv." + curCap + " -> Lv." + nextCap
-                    + " (còn " + LevelCapManager.formatRemainDuration(p.levelCapUnlockUntilMs - nowMs) + " online, thoát game tạm dừng).";
-            } else {
-                capStatus = "Giới hạn hiện tại: Lv." + curCap + "/80 (Cấp của con: Lv." + p.level + ").";
-            }
+            String capNote = curCap >= 80
+                ? "Con đã đạt giới hạn tối đa Lv.80."
+                : (p.levelCapUnlockUntilMs > nowMs
+                    ? ("Đang mở Lv." + nextCap + " (còn " + LevelCapManager.formatRemainDuration(p.levelCapUnlockUntilMs - nowMs) + ").")
+                    : ("Giới hạn hiện tại: Lv." + curCap + "/80."));
             if (!FeatureFlags.ENABLE_FORGE) {
                 openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                    "Chào chiến binh " + p.name + "! " + capStatus
-                        + "\nTa nắm giữ bí thuật Khai phá giới hạn sức mạnh từ Lv.50 lên Lv.80 MAX!",
-                    withOptionalQuest(isQuest8,
-                        "Mở giới hạn Level",
-                        "Hồi phục HP & MP",
-                        "Đóng"));
+                    "Ta giữ bí thuật khai phá giới hạn sức mạnh. " + capNote,
+                    withOptionalQuest(isQuest8, "Mở giới hạn", "Đóng"));
             } else {
                 openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                    "Chào chiến binh " + p.name + "! " + capStatus
-                        + "\nTa nắm giữ bí thuật Khai phá giới hạn sức mạnh, Linh Hồn Hóa (1-5 sao) và Ép Linh Hồn Rồng (Linh Hồn Rồng rớt khi săn Boss Thế Giới)!",
-                    withOptionalQuest(isQuest8,
-                        "Mở giới hạn Level",
-                        "Linh Hồn Hóa (1-5 sao)",
-                        "Ép Linh Hồn Rồng",
-                        "Hồi phục HP & MP",
-                        "Đóng"));
+                    "Ta giữ bí thuật khai phá giới hạn và linh hồn trang bị. " + capNote,
+                    withOptionalQuest(isQuest8, "Mở giới hạn", "Linh hồn hóa", "Linh hồn rồng", "Đóng"));
             }
             return;
         }
         if (npcTemplateId == 25) { // Mr. Satan (#25 tại #28 Đảo Kame)
             boolean isQuest25 = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
-            String satanGreet = FeatureFlags.ENABLE_FORGE
-                ? "Hahaha! Ta là nhà vô địch thế giới Mr. Satan! Cửa hàng của ta tại Đảo Kame có bán 3 cấp Giáp Luyện Tập (10% / 20% / 30% tích tối đa 1.000 phút) cùng trang bị và vật phẩm!"
-                : "Hahaha! Ta là nhà vô địch thế giới Mr. Satan! Cửa hàng của ta tại Đảo Kame có đủ trang bị và vật phẩm hỗ trợ!";
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                satanGreet,
-                withOptionalQuest(isQuest25, "Cửa hàng", "Hồi phục HP & MP", "Đóng"));
+                "Haha! Ta là nhà vô địch Mr. Satan, hãy xem cửa hàng của ta.",
+                withOptionalQuest(isQuest25, "Cửa hàng", "Đóng"));
             return;
         }
-        if (npcTemplateId == 16) { // Thần mèo Karin (#16 tại #17 Tháp Karin — đã bỏ chức năng Bùa)
+        if (npcTemplateId == 16) { // Thần mèo Karin (#16 tại #17 Tháp Karin)
             boolean isQuest16 = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Meow! Leo lên được Tháp Karin là khá lắm! Hãy rèn luyện thật vững vàng trước khi bước lên Thần Điện nhé!",
-                withOptionalQuest(isQuest16, "Hồi phục HP & MP", "Đóng"));
+                "Meow! Leo được lên Tháp Karin là khá lắm, cứ chăm chỉ luyện tập nhé.",
+                withOptionalQuest(isQuest16, "Đóng"));
             return;
         }
         if (npcTemplateId == 23) { // Rương đồ
@@ -117,9 +100,9 @@ public final class NpcDialogueManager {
             PacketWriter.send(p.conn, 45, null);
             return;
         }
-        if (npcTemplateId == 20 || npcTemplateId == 21 || npcTemplateId == 22) { // Cây Đậu thần
+        if (npcTemplateId == 20 || npcTemplateId == 21 || npcIdEquals(npcTemplateId, 22)) { // Cây Đậu thần
             openNpcMenu(p, npcTemplateId, portraitStr, "Đậu thần",
-                "Cây đậu thần Senzu đang kết trái xanh tươi, giúp hồi phục sinh lực và năng lượng.",
+                "Cây đậu thần xanh tốt, sẵn sàng tiếp thêm sinh lực cho con.",
                 new String[]{"Thu hoạch", "Nâng cấp", "Đóng"});
             return;
         }
@@ -128,10 +111,10 @@ public final class NpcDialogueManager {
 
         if (npcTemplateId == 1 || npcTemplateId == 2 || npcTemplateId == 3) {
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                FeatureFlags.ENABLE_STORY_QUESTS ? buildElderGreeting(p) : ("\"Chào con " + p.name + "! Hãy kiên trì rèn luyện để trở thành chiến binh mạnh nhất nhé!\""),
+                FeatureFlags.ENABLE_STORY_QUESTS ? buildElderGreeting(p) : ("Chào con " + p.name + ", hãy kiên trì rèn luyện nhé."),
                 FeatureFlags.ENABLE_STORY_QUESTS
-                    ? new String[]{"Nói chuyện", "Hồi phục HP & MP", "Đóng"}
-                    : new String[]{"Hồi phục HP & MP", "Đóng"});
+                    ? new String[]{"Nói chuyện", "Hồi phục", "Đóng"}
+                    : new String[]{"Hồi phục", "Đóng"});
             return;
         }
 
@@ -140,27 +123,27 @@ public final class NpcDialogueManager {
             if (!FeatureFlags.ENABLE_DOANH_TRAI) {
                 openNpcMenu(p, npcTemplateId, portraitStr, npcName,
                     "Khu vực Trại Độc Nhãn phía trước đang được phong tỏa.",
-                    new String[]{"Hồi phục HP & MP", "Đóng"});
+                    new String[]{"Đóng"});
                 return;
             }
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
                 DoanhTraiDungeon.describeStatusForPlayer(p),
-                withOptionalQuest(isQuestTarget, "Vào Phó bản Trại Độc Nhãn (30 phút)", "Hồi phục HP & MP", "Đóng"));
+                withOptionalQuest(isQuestTarget, "Vào Phó bản", "Đóng"));
             return;
         }
         // Bên trong Phó bản Doanh Trại Độc Nhãn (#38 Độc nhãn #29 / Lính canh tháp #35, #70 Lính canh tháp #35)
         if ((npcTemplateId == 29 || npcTemplateId == 35) && WorldRegions.isDoanhTraiMap(p.mapId)) {
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
                 DoanhTraiDungeon.describeStatusForPlayer(p),
-                withOptionalQuest(isQuestTarget, "Rời Phó bản (Về Rừng Karin)", "Hồi phục HP & MP", "Đóng"));
+                withOptionalQuest(isQuestTarget, "Rời Phó bản", "Đóng"));
             return;
         }
 
         // 1b. Return from Hành tinh Cold (#54 Làng Jingle) -> 3 hành tinh khởi đầu (#8 / #3 / #13)
         if (npcTemplateId == 13 && p.mapId == 54) {
             openNpcMenu(p, npcTemplateId, portraitStr, "NPC Vận chuyển",
-                "Vùng Tuyết Hành tinh Cold lạnh thấu xương! Chiến binh " + p.name + " muốn bay về hành tinh nào?",
-                withOptionalQuest(isQuestTarget, "Về Làng Aru (Trái Đất)", "Về Làng Neiru (Namếc)", "Về Làng Kakarot (Xayda)", "Đóng"));
+                "Hành tinh Cold lạnh thấu xương, chiến binh muốn bay về đâu?",
+                withOptionalQuest(isQuestTarget, "Về Trái Đất", "Về Namếc", "Về Xayda", "Đóng"));
             return;
         }
 
@@ -168,7 +151,7 @@ public final class NpcDialogueManager {
         if (npcTemplateId == 11 || npcTemplateId == 12 || npcTemplateId == 13) {
             if (isQuestTarget) {
                 openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                    "Phi thuyền trạm trung chuyển sẵn sàng đưa chiến binh " + p.name + " qua lại giữa các hành tinh!",
+                    "Phi thuyền trạm trung chuyển luôn sẵn sàng đưa chiến binh khởi hành!",
                     new String[]{"Báo cáo nhiệm vụ", "Tàu vũ trụ", "Đóng"});
             } else {
                 SpaceportCapsuleManager.openStarterSpaceportMenu(p);
@@ -179,41 +162,43 @@ public final class NpcDialogueManager {
         // 3. Hành tinh Kanassa (#49..#51) — đi qua Bardock (#31) tại Làng Kakarot (#13, Xayda)
         if (npcTemplateId == 31 && p.mapId == 13) {
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Ta là Bardock! Biệt đội Saiyan từng chiến đấu ác liệt tại Hành tinh Kanassa. Chiến binh " + p.name + " muốn hành quân tới Kanassa không?",
-                withOptionalQuest(isQuestTarget, "Đến Hành tinh Kanassa", "Hồi phục HP & MP", "Đóng"));
+                "Ta là Bardock! Chiến binh muốn hành quân tới Hành tinh Kanassa chứ?",
+                withOptionalQuest(isQuestTarget, "Tới Kanassa", "Đóng"));
             return;
         }
 
         // 4. Hành tinh Vampa (#60..#65) — đi qua Vua Vegeta (#9) tại Làng Kakarot (#13, Xayda)
         if (npcTemplateId == 9 && p.mapId == 13) {
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Hừ! Hành tinh Vampa đầy quái thú hoang dã là nơi ta đã đày tên Broly ra đó. Chiến binh " + p.name + " có dám tới Vampa thử sức không?",
-                withOptionalQuest(isQuestTarget, "Đến Hành tinh Vampa", "Hồi phục HP & MP", "Đóng"));
+                "Hành tinh Vampa đầy hiểm nguy, ngươi có dám tới thử sức không?",
+                withOptionalQuest(isQuestTarget, "Tới Vampa", "Đóng"));
             return;
         }
 
         // 5. Return NPCs tại Hành tinh Kanassa (#49) & Hành tinh Vampa (#60, #63) -> Về Làng Kakarot (#13, Xayda)
         if ((npcTemplateId == 33 || npcTemplateId == 34) && (p.mapId == 49 || p.mapId == 60 || p.mapId == 63)) {
-            String planetMsg = (p.mapId == 49)
-                ? "Tàu thoát hiểm tại Hành tinh Kanassa luôn sẵn sàng, chiến binh " + p.name + "! Cậu muốn bay về Làng Kakarot không?"
-                : "Hành tinh Vampa khắc nghiệt và đầy hiểm nguy, chiến binh " + p.name + "! Cậu muốn bay về Làng Kakarot không?";
-            openNpcMenu(p, npcTemplateId, portraitStr, npcName, planetMsg,
-                withOptionalQuest(isQuestTarget, "Về Làng Kakarot (Xayda)", "Hồi phục HP & MP", "Cửa hàng", "Đóng"));
+            openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                "Tàu thoát hiểm luôn sẵn sàng, cậu muốn bay về Làng Kakarot không?",
+                withOptionalQuest(isQuestTarget, "Về Kakarot", "Cửa hàng", "Đóng"));
             return;
         }
 
         // 6. Regular Shop NPCs (Bulma #4, Dende #5, Appule #6, Launch #19)
         if (npcTemplateId == 4 || npcTemplateId == 5 || npcTemplateId == 6 || npcTemplateId == 19) {
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Xin chào " + p.name + "! Cửa hàng có đầy đủ võ phục, trang bị và vật phẩm hỗ trợ cho " + p.getClassDisplayName() + ".",
+                "Xin chào " + p.name + ", hãy chọn võ phục và vật phẩm phù hợp nhé.",
                 withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
             return;
         }
 
-        // 7. Default NPCs (Quy lão Kame, Quốc vương Namek, Bora, Thần mèo Karin, Thượng đế, Suno, Dr. Flappe...)
+        // 7. Default NPCs (Quy lão Kame, Bora, Thượng đế, Suno, Dr. Flappe...)
         openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-            "Chào chiến binh " + p.name + "! Hãy chăm chỉ tu luyện để vượt qua mọi giới hạn sức mạnh.",
-            withOptionalQuest(isQuestTarget, "Hồi phục HP & MP", "Cửa hàng", "Đóng"));
+            "Chào chiến binh " + p.name + ", hãy chăm chỉ luyện tập mỗi ngày nhé.",
+            withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
+    }
+
+    private static boolean npcIdEquals(int a, int b) {
+        return a == b;
     }
 
     private static String buildElderGreeting(PlayerAccount p) {
@@ -247,47 +232,39 @@ public final class NpcDialogueManager {
         String portraitStr = npc != null && npc.portraitFrame > 0 ? String.valueOf(npc.portraitFrame) : "10456";
 
         if (npcId == ForgeSystem.NPC_BABA) {
-            if ("Hồi phục HP & MP".equals(chosen)) {
-                healPlayerFull(p);
-                return;
-            }
             if (!FeatureFlags.ENABLE_FORGE) return;
             if (chosen.startsWith("Cường hóa")) ForgeSystem.openUpgradeUi(p);
-            else if (chosen.startsWith("Khảm & Tháo Đá") || chosen.startsWith("Khảm Đá") || chosen.startsWith("Tháo Đá")) ForgeSystem.openSocketStoneUi(p);
-            else if (chosen.startsWith("Ghép Đá Cực Quang")) ForgeSystem.openMergeAuroraUi(p);
-            else if (chosen.startsWith("Ghép Đá")) ForgeSystem.openMergeStoneUi(p);
+            else if (chosen.startsWith("Khảm tháo đá") || chosen.startsWith("Khảm Đá") || chosen.startsWith("Tháo Đá")) ForgeSystem.openSocketStoneUi(p);
+            else if (chosen.startsWith("Ghép cực quang") || chosen.startsWith("Ghép Đá Cực Quang")) ForgeSystem.openMergeAuroraUi(p);
+            else if (chosen.startsWith("Ghép đá") || chosen.startsWith("Ghép Đá")) ForgeSystem.openMergeStoneUi(p);
             else if (chosen.startsWith("Cửa hàng")) ShopManager.openBabaForgeShop(p);
             return;
         }
         if (npcId == 8) {
-            if ("Hồi phục HP & MP".equals(chosen)) {
-                healPlayerFull(p);
-                return;
-            }
             if ("Báo cáo nhiệm vụ".equals(chosen)) {
                 if (!FeatureFlags.ENABLE_STORY_QUESTS) return;
                 String reply = QuestManager.handleQuestStepOrTurnIn(p, npcId);
                 if (reply != null) openNpcMenu(p, npcId, portraitStr, npcName, reply, new String[]{"Đóng"});
                 return;
             }
-            if (chosen.startsWith("Mở giới hạn Level")) {
+            if (chosen.startsWith("Mở giới hạn")) {
                 LevelCapManager.openGuruLevelCapMenu(p, portraitStr, npcName);
                 return;
             }
-            if (chosen.startsWith("Mở thường (Miễn phí")) {
+            if (chosen.startsWith("Mở thường")) {
                 LevelCapManager.handleGuruNormalUnlock(p, portraitStr, npcName);
                 return;
             }
-            if (chosen.startsWith("Mở nhanh (")) {
+            if (chosen.startsWith("Mở nhanh")) {
                 LevelCapManager.handleGuruInstantUnlock(p, portraitStr, npcName);
                 return;
             }
             if (!FeatureFlags.ENABLE_FORGE) return;
-            if (chosen.startsWith("Linh Hồn Hóa")) {
+            if (chosen.equalsIgnoreCase("Linh hồn hóa") || chosen.startsWith("Linh Hồn Hóa")) {
                 ForgeSystem.openSoulAwakenUi(p);
                 return;
             }
-            if (chosen.startsWith("Ép Linh Hồn") || chosen.startsWith("Khảm Linh Hồn")) {
+            if (chosen.equalsIgnoreCase("Linh hồn rồng") || chosen.startsWith("Ép Linh Hồn") || chosen.startsWith("Khảm Linh Hồn")) {
                 ForgeSystem.openSocketSoulUi(p);
                 return;
             }
@@ -322,10 +299,10 @@ public final class NpcDialogueManager {
                 } else {
                     QuestManager.QuestView qv = QuestManager.buildMainQuestView(p);
                     openNpcMenu(p, npcId, portraitStr, npcName,
-                        "\"Nhiệm vụ hiện tại: " + qv.title + " — " + qv.steps[qv.curStepIdx][0] + ". Hãy hoàn thành rồi quay lại gặp ta nhé!\"",
+                        "\"Nhiệm vụ hiện tại: " + qv.title + " - " + qv.steps[qv.curStepIdx][0] + ". Hãy hoàn thành rồi quay lại gặp ta nhé!\"",
                         new String[]{"Đóng"});
                 }
-            } else if ("Hồi phục HP & MP".equals(chosen)) {
+            } else if ("Hồi phục".equals(chosen)) {
                 healPlayerFull(p);
             }
             return;
@@ -343,32 +320,31 @@ public final class NpcDialogueManager {
             case "Tàu vũ trụ (3 hành tinh)":
                 SpaceportCapsuleManager.openStarterSpaceportMenu(p);
                 return;
-            case "Vào Phó bản Trại Độc Nhãn (30 phút)":
+            case "Vào Phó bản":
                 DoanhTraiDungeon.openOrEnter(p);
                 return;
-            case "Rời Phó bản (Về Rừng Karin)":
+            case "Rời Phó bản":
                 DoanhTraiDungeon.leaveDungeon(p, "Bạn đã rời Phó bản Trại Độc Nhãn về Rừng Karin.");
                 return;
             case "Đến Hành tinh Cold":
                 travelViaNpc(p, 54, 1400f);
                 return;
-            case "Về Làng Aru (Trái Đất)":
+            case "Về Trái Đất":
                 travelViaNpc(p, 8, 2790f);
                 return;
-            case "Về Làng Neiru (Namếc)":
+            case "Về Namếc":
                 travelViaNpc(p, 3, 3100f);
                 return;
-            case "Đến Hành tinh Kanassa":
+            case "Tới Kanassa":
                 travelViaNpc(p, 49, 620f);
                 return;
-            case "Đến Hành tinh Vampa":
+            case "Tới Vampa":
                 travelViaNpc(p, 60, 620f);
                 return;
+            case "Về Xayda":
+            case "Về Kakarot":
             case "Về Làng Kakarot (Xayda)":
                 travelViaNpc(p, 13, 2500f);
-                return;
-            case "Hồi phục HP & MP":
-                healPlayerFull(p);
                 return;
             case "Cửa hàng":
                 if (npcId == 25 && FeatureFlags.ENABLE_FORGE) {

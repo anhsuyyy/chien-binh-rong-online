@@ -702,10 +702,14 @@ public class abx extends xv<abh> {
         if (this.p.epsilonEquals(-1.0f, -1.0f) || this.b == null || pl.k() == null) {
             return;
         }
-        if (this.p.x != pl.e().x) {
+        float flyStopTolX = Math.max(0.06f, this.s * dt * 1.5f);
+        if (Math.abs(this.p.x - pl.e().x) > flyStopTolX) {
             pl.i = this.p.x < pl.e().x;
         }
         final Vector2 target = new Vector2(this.p);
+        if (pl.equals(abh.aa())) {
+            snapTargetToGroundSurface(pl, target);
+        }
         if (this.l(12.0f / xk.f)) {
             this.x[0].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y + pl.g().height * 3.0f);
             this.x[1].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y - pl.g().height / 2.0f);
@@ -726,7 +730,10 @@ public class abx extends xv<abh> {
     private void a(float dt, Vector2 target) {
         abh pl = (abh) this.b;
         this.q.set(target).sub(pl.e());
-        if (pl.e().epsilonEquals(target, this.s * dt)) {
+        float flyStopTolX = Math.max(0.06f, this.s * dt * 1.5f);
+        float flyStopTolY = this.n() ? 0.65f : 0.16f;
+        if ((Math.abs(target.x - pl.e().x) <= flyStopTolX && Math.abs(target.y - pl.e().y) <= flyStopTolY)
+                || pl.e().epsilonEquals(target, this.s * dt)) {
             this.b(5);
             pl.k().setLinearVelocity(0.0f, 0.0f);
             return;
@@ -746,6 +753,37 @@ public class abx extends xv<abh> {
         }
     }
 
+    private void snapTargetToGroundSurface(final abh pl, final Vector2 target) {
+        if (pl == null || pl.l() == null || pl.l().f() == null) {
+            return;
+        }
+        final float origY = this.p.y;
+        final float halfH = pl.g().height * 0.5f;
+        final float[] bestFloorY = new float[]{-9999.0f};
+        this.x[0].set(this.p.x, origY + 0.90f);
+        this.x[1].set(this.p.x, origY - 0.55f);
+        pl.l().f().rayCast(new RayCastCallback() {
+            @Override
+            public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+                Object ud = fixture.getUserData();
+                if ((ud == xr.a || ud == xr.b)
+                        && (normal == null || normal.y > 0.5f)
+                        && point.y <= origY + 0.35f) {
+                    if (point.y > bestFloorY[0]) {
+                        bestFloorY[0] = point.y;
+                    }
+                }
+                return 1.0f;
+            }
+        }, this.x[0], this.x[1]);
+        if (bestFloorY[0] > -9000.0f) {
+            float liftedY = bestFloorY[0] + halfH;
+            if (liftedY > target.y) {
+                target.set(target.x, liftedY);
+            }
+        }
+    }
+
     private void j(float dt) {
         abh pl = (abh) this.b;
         if (!this.m.epsilonEquals(Vector2.Zero)) {
@@ -755,20 +793,27 @@ public class abx extends xv<abh> {
         if (this.p.epsilonEquals(-1.0f, -1.0f)) {
             return;
         }
-        if (this.p.x != pl.e().x) {
+        float stopTolX = Math.max(0.06f, this.r * dt * 1.5f);
+        if (Math.abs(this.p.x - pl.e().x) > stopTolX) {
             pl.i = this.p.x < pl.e().x;
         }
         Vector2 cur = pl.e();
         if (pl.equals(abh.aa())) {
             final Vector2 target = new Vector2(this.p);
+            snapTargetToGroundSurface(pl, target);
             if (this.l(12.0f / xk.f)) {
                 this.x[0].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y + pl.g().height * 3.0f);
                 this.x[1].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y - pl.g().height / 2.0f);
+                final float stepMaxY = this.p.y + 0.35f;
                 pl.l().f().rayCast(new RayCastCallback() {
                     @Override
                     public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                        if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() != xr.b) {
-                            target.set(target.x, point.y + ((abh) abx.this.b).g().height / 2.0f);
+                        Object ud = fixture.getUserData();
+                        if ((ud == xr.a || (ud == xr.b && point.y <= stepMaxY)) && (normal == null || normal.y > 0.5f)) {
+                            float candY = point.y + ((abh) abx.this.b).g().height / 2.0f;
+                            if (candY > target.y) {
+                                target.set(target.x, candY);
+                            }
                             return 0.0f;
                         }
                         return 1.0f;
@@ -799,9 +844,13 @@ public class abx extends xv<abh> {
         if (this.q.epsilonEquals(Vector2.Zero)) {
             return;
         }
-        if (this.q.len2() < this.r * dt) {
-            pl.k().setLinearVelocity(this.q.x / 100.0f, pl.k().getLinearVelocity().y);
-            this.b(7);
+        float dx = target.x - cur.x;
+        float dy = target.y - cur.y;
+        float stopTolX = Math.max(0.06f, this.r * dt * 1.5f);
+        float stopTolY = this.n() ? 0.65f : (pl.x ? 0.16f : 0.12f);
+        if (Math.abs(dx) <= stopTolX && Math.abs(dy) <= stopTolY) {
+            pl.k().setLinearVelocity(0.0f, this.n() ? pl.k().getLinearVelocity().y : 0.0f);
+            this.b(8);
             return;
         }
         if (cur.epsilonEquals(target, this.r * dt)) {
@@ -809,23 +858,22 @@ public class abx extends xv<abh> {
             this.b(8);
             return;
         }
-        float dx = target.x - cur.x;
-        if (Math.abs(dx) > 0.025f) {
+        if (Math.abs(dx) > stopTolX) {
             float vy = this.q.y;
-            if ((double) (target.y - cur.y) < 0.1) {
+            if ((double) dy < 0.1) {
                 vy = pl.k().getLinearVelocity().y;
             }
             pl.k().setLinearVelocity(dx > 0.0f ? this.r : -this.r, vy);
         } else {
             pl.k().setLinearVelocity(0.0f, pl.k().getLinearVelocity().y);
-            if (Math.abs(target.y - cur.y) <= 0.12f) {
+            if (Math.abs(dy) <= stopTolY) {
                 this.b(8);
                 return;
             }
         }
-        if (target.y - cur.y > 0.1f) {
+        if (dy > 0.1f) {
             pl.c(true);
-        } else if (cur.y > target.y && Math.abs(cur.y - target.y) >= pl.g().height / 2.0f) {
+        } else if (cur.y > target.y && Math.abs(dy) >= pl.g().height / 2.0f) {
             this.m();
         }
     }
@@ -902,7 +950,17 @@ public class abx extends xv<abh> {
         ((abh) this.b).b(true);
     }
 
+    public boolean hasManualMoveInput() {
+        return !this.m.epsilonEquals(Vector2.Zero);
+    }
+
     public void a(float destX, float destY, boolean allowAfterImage) {
+        if (!MoveThenPickItem.isInternalNav() && destX != -1.0f && destY != -1.0f) {
+            if (MoveThenPickItem.isTargetNear(destX, destY)) {
+                return;
+            }
+            MoveThenPickItem.cancelIfActive();
+        }
         abh pl = (abh) this.b;
         if (pl.equals(abh.aa()) && destX != -1.0f && destY != -1.0f && V2SkillEngine.isHoldingTroi(pl)) {
             V2SkillEngine.dismissLocalTroi(pl);
@@ -931,6 +989,12 @@ public class abx extends xv<abh> {
     }
 
     public void a(Vector2 dest, boolean allowAfterImage) {
+        if (!MoveThenPickItem.isInternalNav() && dest != null && dest.x != -1.0f && dest.y != -1.0f) {
+            if (MoveThenPickItem.isTargetNear(dest.x, dest.y)) {
+                return;
+            }
+            MoveThenPickItem.cancelIfActive();
+        }
         abh pl = (abh) this.b;
         if (pl.equals(abh.aa()) && dest != null && dest.x != -1.0f && dest.y != -1.0f && V2SkillEngine.isHoldingTroi(pl)) {
             V2SkillEngine.dismissLocalTroi(pl);

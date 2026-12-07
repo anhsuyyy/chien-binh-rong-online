@@ -40,21 +40,18 @@ public final class ForgeSoulManager {
         final String detail;
         if (eq == null) {
             slotLabel = "[#FFFFFF]Chưa chọn trang bị";
-            detail = "[#FFF600]LINH HỒN HÓA TRANG BỊ (1 - 5 SAO):[#FFFFFF]\n"
-                   + "• Mở tối đa [#85FF4D]5 sao[#FFFFFF] (1 sao = 1 lỗ Ép Linh Hồn Rồng).\n"
-                   + "• Áp dụng cho [#FFF600]4 món chính (Áo, Quần, Găng, Giày)[#FFFFFF] và [#85FF4D]Giáp luyện tập[#FFFFFF].";
+            detail = "[#FFFFFF]Chọn Áo, Quần, Găng, Giày hoặc Giáp luyện tập bên phải.";
         } else {
             int cur = ForgeSystem.getSoulStarCount(eq);
             if (cur >= 5) {
                 slotLabel = "[#85FF4D]Đã đạt tối đa 5/5 sao";
-                detail = "[#85FF4D]Trang bị đã đạt tối đa 5/5 sao![#FFFFFF]\n"
-                       + "• Sang mục [#FFF600]Ép Linh Hồn Rồng[#FFFFFF] để ép Linh Hồn vào trang bị.";
+                detail = "[#85FF4D]Trang bị đã đạt tối đa 5/5 sao!";
             } else {
                 int next = cur + 1;
                 slotLabel = "[#FFF600]" + cur + "/5 sao  ->  " + next + "/5 sao";
-                detail = "[#FFFFFF]Cấp sao hiện tại: [#85FF4D]" + cur + "/5 sao[#FFFFFF]  ->  Lên: [#FFF600]" + next + " sao[#FFFFFF]\n"
-                       + "Chi phí đập: [#FFF600]" + String.format("%,d", SOUL_SLOT_GOLD[next]) + " Vàng[#FFFFFF]\n"
-                       + "Tỷ lệ thành công: [#85FF4D]" + SOUL_SLOT_RATE[next] + "%[#FFFFFF]";
+                detail = "[#FFFFFF]Cấp sao: [#85FF4D]" + cur + "/5[#FFFFFF] -> [#FFF600]" + next + "/5 sao[#FFFFFF]\n"
+                       + "Chi phí: [#FFF600]" + String.format("%,d", SOUL_SLOT_GOLD[next]) + " Vàng[#FFFFFF]\n"
+                       + "Tỷ lệ: [#85FF4D]" + SOUL_SLOT_RATE[next] + "%[#FFFFFF]";
             }
         }
         PacketWriter.send(p.conn, 103, out -> {
@@ -177,7 +174,7 @@ public final class ForgeSoulManager {
                 return;
             }
             if (soul == null || soul.templateId < 103 || soul.templateId > 109) {
-                PacketWriter.sendToast(p.conn, "Chỉ được ép 7 loại Linh Hồn Rồng (#103..#109)!");
+                PacketWriter.sendToast(p.conn, "Chỉ được ép 7 loại Linh Hồn Rồng!");
                 return;
             }
             ForgeSystem.repairLegacyForgedOptions(eq);

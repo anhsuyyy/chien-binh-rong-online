@@ -338,6 +338,9 @@ public class anf extends Table {
         } else {
             this.s.a((abh) null);
             this.t.a((aat) null);
+            if (ye.n && entity instanceof aaj) {
+                MoveThenPickItem.onItemSelected((aaj) entity);
+            }
         }
     }
 

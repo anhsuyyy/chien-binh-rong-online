@@ -39,30 +39,24 @@ public final class LevelCapManager {
         long nowMs = System.currentTimeMillis();
         if (p.levelCapUnlockUntilMs > nowMs) {
             NpcDialogueManager.openNpcMenu(p, 8, portraitStr, npcName,
-                "Con đang trong quá trình khai phá giới hạn Lv." + curCap + " → Lv." + nextCap
-                    + "\n⏳ Thời gian còn lại: " + formatRemainDuration(p.levelCapUnlockUntilMs - nowMs)
-                    + " (chỉ tính khi online, thoát game tạm dừng).\nCon có muốn dùng " + gemCost + " Ngọc xanh để hoàn tất ngay lập tức không?",
+                "Đang khai phá giới hạn Lv." + nextCap + " (còn " + formatRemainDuration(p.levelCapUnlockUntilMs - nowMs) + "), mở nhanh tốn " + gemCost + " Ngọc?",
                 new String[]{
-                    "Mở nhanh (" + gemCost + " Ngọc xanh)",
+                    "Mở nhanh",
                     "Đóng"
                 });
             return;
         }
         if (p.level < curCap) {
             NpcDialogueManager.openNpcMenu(p, 8, portraitStr, npcName,
-                "Cấp độ hiện tại của con là Lv." + p.level + "/" + curCap
-                    + ".\nHãy tu luyện đạt đến mốc Lv." + curCap + " rồi quay lại gặp ta để mở khóa lên Lv." + nextCap + " nhé!"
-                    + "\n(Mốc Lv." + curCap + " → Lv." + nextCap + ": Mở thường miễn phí " + hours + " tiếng online hoặc Mở nhanh " + gemCost + " Ngọc xanh)",
+                "Hãy đạt Lv." + curCap + " trước khi khai phá giới hạn Lv." + nextCap + ".",
                 new String[]{"Đóng"});
             return;
         }
         NpcDialogueManager.openNpcMenu(p, 8, portraitStr, npcName,
-            "Con đã đạt mốc giới hạn Lv." + curCap + "! Hãy chọn cách khai phá lên mốc Lv." + nextCap + ":\n"
-                + "• Mở thường: Miễn phí (đếm ngược " + hours + " tiếng online, thoát game không tính giờ)\n"
-                + "• Mở nhanh: Hoàn tất tức thì với " + gemCost + " Ngọc xanh (Đang có: " + p.gem + " Ngọc)",
+            "Mở lên Lv." + nextCap + ": miễn phí " + hours + "h online hoặc mở nhanh " + gemCost + " Ngọc.",
             new String[]{
-                "Mở thường (Miễn phí - " + hours + " giờ)",
-                "Mở nhanh (" + gemCost + " Ngọc xanh)",
+                "Mở thường",
+                "Mở nhanh",
                 "Đóng"
             });
     }

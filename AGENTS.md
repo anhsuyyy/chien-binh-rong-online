@@ -15,9 +15,9 @@
 | **Đấm cận chiến & 3 Chưởng V2** (`#33..35`) | `tlr-combat-skills` | `BasicAttackBeamSkills.java` (`304` dòng) | `V2SkillEngine.java` | `verify_game.py` |
 | **Chiêu hệ Trái Đất** (`TDHS, Kaioken, QCKK, DCTT, Thôi miên`) | `tlr-combat-skills` | `EarthSkillExecutor.java` (`477` dòng) | `V2SkillEngine.java` | `verify_game.py` |
 | **Chiêu hệ Namếc** (`Trị thương, Laze, Đẻ trứng, Liên hoàn, Sôcôla`) | `tlr-combat-skills` | `NamekSkillExecutor.java` (`245` dòng) | `V2SkillEngine.java` | `verify_game.py` |
-| **Chiêu hệ Xayda & Chung** (`Khỉ, Bom, Khiên, TTNL, Huýt sáo, Trói, Biến hình`) | `tlr-combat-skills` | `XaydaSkillExecutor.java` (`373` dòng) | `V2SkillEngine.java`, `zm.java` | `verify_game.py` |
+| **Chiêu hệ Xayda & Chung** (`Khỉ, Bom, Khiên, TTNL, Huýt sáo, Trói, Biến hình`) | `tlr-combat-skills` | `XaydaSkillExecutor.java` (`373` dòng) | `V2SkillEngine.java`, `zm.java`, `abm.java` | `verify_game.py` (+ `build_client.py`) |
 | **Hồi chiêu/KI/Thể lực & Tầm đánh/Trừ máu** | `tlr-combat-skills` | `SkillCastDispatcher.java` (`176` dòng), `CombatDamageEngine.java` (`490` dòng) | `abj.java`, `yk.java` | `verify_game.py` |
-| **Rơi đồ quái/Boss & Nhặt đồ dưới đất** | `tlr-forge-items` | `MobDropPickupManager.java` (`241` dòng) | — | `verify_game.py` |
+| **Rơi đồ quái/Boss & Nhặt đồ dưới đất** | `tlr-forge-items` | `MobDropPickupManager.java` (`237` dòng) | `MoveThenPickItem.java`, `abx.java`, `anf.java`, `ang.java` | `verify_game.py` (+ `build_client.py`) |
 | **Hành trang, Rương, Không khóa đồ & Mặc 8 ô (`4×2`)** | `tlr-forge-items` | `BagEquipManager.java` (`240` dòng) | `aog.java`, `amc.java` | `verify_game.py` (+ `build_client.py`) |
 | **Ăn Đậu thần, Dùng vật phẩm, Mở hộp quà** | `tlr-forge-items` | `ItemUseManager.java` (`234` dòng) | — | `verify_game.py` |
 | **Cửa hàng NPC & Giáp luyện tập Satan (`#25`)** | `tlr-forge-items` | `ShopManager.java` (`245` dòng) | — | `verify_game.py` |

@@ -70,7 +70,7 @@ public class aso extends aly {
         private void c() {
             this.c = new all(this.h);
             this.c.e(true);
-            this.c.a("[#FFFFFF]Mảnh đá\n(#101)");
+            this.c.a("[#FFFFFF]Mảnh đá");
             this.c.setSize(115.0f, 115.0f);
             this.c.setPosition(83.0f, 369.0f);
             this.addActor(this.c);
@@ -82,7 +82,7 @@ public class aso extends aly {
             });
 
             this.d = new all(this.h);
-            this.d.a("[#FFFFFF]Đá cực\nquang (#102)");
+            this.d.a("[#FFFFFF]Đá cực\nquang");
             this.d.setSize(115.0f, 115.0f);
             this.d.setPosition(464.0f, 369.0f);
             this.addActor(this.d);
@@ -93,13 +93,13 @@ public class aso extends aly {
                 }
             });
 
-            this.e = new TextraLabel("", aeh.a(aeh.g, 23));
+            this.e = new TextraLabel("", aeh.a(aeh.g, 24));
             this.e.align = 2;
             this.e.setSize(135.0f, 26.0f);
             this.e.setPosition(73.0f, 332.0f);
             this.addActor(this.e);
 
-            this.f = new TextraLabel("", aeh.a(aeh.g, 23));
+            this.f = new TextraLabel("", aeh.a(aeh.g, 24));
             this.f.align = 2;
             this.f.setSize(135.0f, 26.0f);
             this.f.setPosition(454.0f, 332.0f);
@@ -113,7 +113,7 @@ public class aso extends aly {
                 @Override
                 public void clicked(InputEvent inputEvent, float f2, float f3) {
                     if (b.this.g.isDisabled()) return;
-                    ato.a().a("Xác nhận ghép 10 Mảnh đá (#101) thành 1 Đá cực quang xanh (#102)?", null, new ato.c(){
+                    ato.a().a("Xác nhận ghép 10 Mảnh đá cực quang thành 1 Đá cực quang xanh?", null, new ato.c(){
                         @Override
                         public void a(Object o) {
                             adz.a().ay(0);
@@ -130,7 +130,7 @@ public class aso extends aly {
                 @Override
                 public void clicked(InputEvent inputEvent, float f2, float f3) {
                     if (b.this.i.isDisabled()) return;
-                    ato.a().a("Xác nhận ghép toàn bộ Mảnh đá (#101) đang có thành Đá cực quang xanh (#102)?", null, new ato.c(){
+                    ato.a().a("Xác nhận ghép toàn bộ Mảnh đá cực quang thành Đá cực quang xanh?", null, new ato.c(){
                         @Override
                         public void a(Object o) {
                             adz.a().az(0);
@@ -139,7 +139,7 @@ public class aso extends aly {
                 }
             });
 
-            this.infoLabel = new TextraLabel("", aeh.a(aeh.g, 22, 2.0f));
+            this.infoLabel = new TextraLabel("", aeh.a(aeh.g, 24, 2.0f));
             this.infoLabel.setWrap(true);
             this.infoLabel.setAlignment(2);
             this.infoLabel.setSize(590.0f, 110.0f);
@@ -189,9 +189,7 @@ public class aso extends aly {
                 this.i.setDisabled(true);
                 this.n.setText("");
                 this.rateLabel.setText("");
-                this.infoLabel.setText("[#FFF600]CÔNG THỨC GHÉP ĐÁ CỰC QUANG:[#FFFFFF]\n"
-                        + "10 x Mảnh đá cực quang xanh (#101) + [#FFF600]200.000 Vàng[#FFFFFF]\n"
-                        + "-> 1 x Đá cực quang xanh (#102) dùng để Cường hóa trang bị (+1 -> +10).");
+                this.infoLabel.setText("[#FFFFFF]Chọn Mảnh đá cực quang xanh bên phải để ghép.");
             } else {
                 this.infoLabel.setText("");
                 boolean enoughQty = data.a.e >= data.c;

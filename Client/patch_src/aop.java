@@ -216,7 +216,7 @@ public class aop extends aly {
 
         Table topRow = new Table();
         this.potPopupHeader = new PotPopupHeader(this.h);
-        a closeBtn = new a(this.h, "Đóng", 23.5f);
+        a closeBtn = new a(this.h, "Đóng", 24.0f);
         closeBtn.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -301,7 +301,7 @@ public class aop extends aly {
 
         this.skillPopupHeader = new SkillPopupHeader(this.h);
 
-        a closeBtn = new a(this.h, "Đóng", 23.5f);
+        a closeBtn = new a(this.h, "Đóng", 24.0f);
         closeBtn.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -626,7 +626,7 @@ public class aop extends aly {
         if (learned) {
             statDesc = sk.au.n != null ? sk.au.n : "";
         } else if (sk.at.f != null && sk.at.f.size > 0 && sk.at.f.get(0) != null) {
-            statDesc = "[#85FF4D]Thông số Cấp 1:\n[reset]" + sk.at.f.get(0).n;
+            statDesc = sk.at.f.get(0).n != null ? sk.at.f.get(0).n : "";
         }
         this.skillPopupDesc.setText("[#E6D5A8]" + baseDesc + "[reset]" + statDesc);
         this.skillPopupDesc.invalidateHierarchy();
@@ -937,10 +937,10 @@ public class aop extends aly {
             } else {
                 float y1 = this.getY() + this.getHeight() * 0.74f + 2.0f;
                 float y2 = this.getY() + this.getHeight() * 0.25f + 2.0f;
-                GlyphLayout g1 = this.a.a(aeh.g, this.l1Key, x, y1, acv.d, 22.5f, COL_GOLD);
-                this.a.a(aeh.g, this.l1Val, x + (g1 != null ? g1.width : 0f), y1, acv.d, 22.5f, this.l1Col);
-                GlyphLayout g2 = this.a.a(aeh.g, this.l2Key, x, y2, acv.d, 22.5f, COL_GOLD);
-                this.a.a(aeh.g, this.l2Val, x + (g2 != null ? g2.width : 0f), y2, acv.d, 22.5f, this.l2Col);
+                GlyphLayout g1 = this.a.a(aeh.g, this.l1Key, x, y1, acv.d, 24.0f, COL_GOLD);
+                this.a.a(aeh.g, this.l1Val, x + (g1 != null ? g1.width : 0f), y1, acv.d, 24.0f, this.l1Col);
+                GlyphLayout g2 = this.a.a(aeh.g, this.l2Key, x, y2, acv.d, 24.0f, COL_GOLD);
+                this.a.a(aeh.g, this.l2Val, x + (g2 != null ? g2.width : 0f), y2, acv.d, 24.0f, this.l2Col);
             }
             this.a.d();
         }
@@ -953,7 +953,7 @@ public class aop extends aly {
         private final float fontSize;
 
         public a(acw g, String text) {
-            this(g, text, 23.5f);
+            this(g, text, 24.0f);
         }
 
         public a(acw g, String text, float fontSize) {

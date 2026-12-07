@@ -56,7 +56,7 @@ public class asp extends aly {
         private void a() {
             this.c = new all(this.h);
             this.c.e(true);
-            this.c.a("[#FFFFFF]Đá khảm\n(Cấp 1–6)");
+            this.c.a("[#FFFFFF]Đá khảm\n(Cấp 1-6)");
             this.c.setSize(115.0f, 115.0f);
             this.c.setPosition(83.0f, 369.0f);
             this.addActor(this.c);
@@ -68,7 +68,7 @@ public class asp extends aly {
             });
 
             this.d = new all(this.h);
-            this.d.a("[#FFFFFF]Tạo thành\n(Cấp kế)");
+            this.d.a("[#FFFFFF]Đá cấp\nkế");
             this.d.setSize(115.0f, 115.0f);
             this.d.setPosition(464.0f, 369.0f);
             this.addActor(this.d);
@@ -79,19 +79,19 @@ public class asp extends aly {
                 }
             });
 
-            this.f = new TextraLabel("", aeh.a(aeh.g, 23));
+            this.f = new TextraLabel("", aeh.a(aeh.g, 24));
             this.f.align = 2;
             this.f.setSize(135.0f, 26.0f);
             this.f.setPosition(73.0f, 332.0f);
             this.addActor(this.f);
 
-            this.i = new TextraLabel("", aeh.a(aeh.g, 23));
+            this.i = new TextraLabel("", aeh.a(aeh.g, 24));
             this.i.align = 2;
             this.i.setSize(135.0f, 26.0f);
             this.i.setPosition(454.0f, 332.0f);
             this.addActor(this.i);
 
-            this.j = new ale(this.h, aeh.g, 23, "Ghép 2 đá (50%)");
+            this.j = new ale(this.h, aeh.g, 24, "Ghép 2 đá (50%)");
             this.j.setSize(215.0f, 74.0f);
             this.j.setPosition(96.0f, 205.0f);
             this.addActor(this.j);
@@ -108,7 +108,7 @@ public class asp extends aly {
                 }
             });
 
-            this.k = new ale(this.h, aeh.g, 23, "Ghép 3 đá (100%)");
+            this.k = new ale(this.h, aeh.g, 24, "Ghép 3 đá (100%)");
             this.k.setSize(215.0f, 74.0f);
             this.k.setPosition(350.0f, 205.0f);
             this.addActor(this.k);
@@ -125,7 +125,7 @@ public class asp extends aly {
                 }
             });
 
-            this.infoLabel = new TextraLabel("", aeh.a(aeh.g, 21, 2.0f));
+            this.infoLabel = new TextraLabel("", aeh.a(aeh.g, 24, 2.0f));
             this.infoLabel.setWrap(true);
             this.infoLabel.setAlignment(2);
             this.infoLabel.setSize(590.0f, 114.0f);
@@ -175,9 +175,7 @@ public class asp extends aly {
                 this.k.setDisabled(true);
                 this.m.setText("");
                 this.n.setText("");
-                this.infoLabel.setText("[#FFF600]GHÉP ĐÁ NGŨ SẮC (CẤP 1 -> 7):[#FFFFFF]\n"
-                        + "• [#FFD166]Ghép 2 đá (50%)[#FFFFFF]: Xịt mất cả 2 viên  |  [#85FF4D]Ghép 3 đá (100%)[#FFFFFF]: Lên cấp kế\n"
-                        + "• Phí Vàng: [#FFF600]100k -> 250k -> 500k -> 1M -> 2.5M -> 5M[#FFFFFF].");
+                this.infoLabel.setText("[#FFFFFF]Chọn Đá khảm (Cấp 1-6) bên phải để ghép.");
             } else {
                 this.infoLabel.setText("");
                 boolean enough2 = data.a.e >= 2;

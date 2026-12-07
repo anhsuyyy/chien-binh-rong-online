@@ -89,7 +89,7 @@ public final class ForgeStoneManager {
             }
             for (PlayerAccount.ItemInst ex : stones) {
                 if (getStoneColor(ex.templateId) == color) {
-                    PacketWriter.sendToast(p.conn, "Đã có đá màu " + getColorName(color) + "! Mỗi màu chỉ khảm tối đa 1 viên.");
+                    PacketWriter.sendToast(p.conn, "Đã có đá màu " + getColorName(color) + "! Mỗi màu chỉ khảm 1 viên.");
                     return;
                 }
             }
@@ -108,7 +108,7 @@ public final class ForgeStoneManager {
             List<PlayerAccount.ItemInst> stones = ensureStones(eq);
             if (slotIdx < 0 || slotIdx >= stones.size()) return;
             if (countItem(p, ITEM_REMOVE_CHARM) < 1) {
-                PacketWriter.sendToast(p.conn, "Cần 1 Bùa gỡ đá khảm (#448) trong hành trang để tháo đá!");
+                PacketWriter.sendToast(p.conn, "Cần 1 Bùa gỡ đá khảm trong hành trang để tháo đá!");
                 return;
             }
             if (!p.canFitInBag(stones.get(slotIdx).templateId)) {
@@ -267,7 +267,7 @@ public final class ForgeStoneManager {
             int bagIdx = in.readInt();
             PlayerAccount.ItemInst it = getBagItem(p, bagIdx);
             if (it == null || it.templateId != ITEM_AURORA_SHARD) {
-                PacketWriter.sendToast(p.conn, "Hãy chọn Mảnh đá cực quang xanh (#101)!");
+                PacketWriter.sendToast(p.conn, "Hãy chọn Mảnh đá cực quang xanh!");
                 return;
             }
             s.mergeAuroraIdx = bagIdx;
@@ -279,7 +279,7 @@ public final class ForgeStoneManager {
             in.readInt();
             int maxTimes = (sub == 3) ? Math.min(countItem(p, ITEM_AURORA_SHARD) / 10, (int) Math.min(Integer.MAX_VALUE, p.gold / 200_000L)) : 1;
             if (maxTimes <= 0 || countItem(p, ITEM_AURORA_SHARD) < 10 || p.gold < 200_000L) {
-                PacketWriter.sendToast(p.conn, "Cần ít nhất 10 Mảnh đá cực quang (#101) và 200,000 Vàng!");
+                PacketWriter.sendToast(p.conn, "Cần ít nhất 10 Mảnh đá cực quang và 200,000 Vàng!");
                 return;
             }
             int remainShards = countItem(p, ITEM_AURORA_SHARD) - 10 * maxTimes;
@@ -292,7 +292,7 @@ public final class ForgeStoneManager {
             p.addItemToBag(new PlayerAccount.ItemInst(ITEM_AURORA_STONE, maxTimes));
             s.mergeAuroraIdx = findFirstBagIndex(p, ITEM_AURORA_SHARD);
             PacketWriter.send(p.conn, 68, out -> out.writeByte(2));
-            PacketWriter.sendToast(p.conn, "Ghép THÀNH CÔNG " + maxTimes + " viên Đá cực quang xanh (#102)!");
+            PacketWriter.sendToast(p.conn, "Ghép THÀNH CÔNG " + maxTimes + " viên Đá cực quang xanh!");
             syncPlayerAfterForge(p);
             sendMergeAuroraPreview(p);
         }

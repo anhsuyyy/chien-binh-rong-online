@@ -568,7 +568,7 @@ public final class BossAiManager {
             spawnBossIntoWorldAt(member, chosenMapId, memberX, sharedZone, now, false, member.spec.squadOrder > 0);
         }
         if (announceWorld && md != null) {
-            TlrServerMain.broadcastWorldNotice("Tiểu đội Boss (" + leader.actor.name + " & đồng đội) vừa xuất hiện tại " + md.name + "!");
+            TlrServerMain.broadcastWorldNotice("Tiểu đội Boss (" + leader.actor.name + " và đồng đội) vừa xuất hiện tại " + md.name + "!");
         }
     }
 

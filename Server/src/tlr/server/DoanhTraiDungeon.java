@@ -143,7 +143,7 @@ public final class DoanhTraiDungeon {
         p.doanhTraiInstanceId = free.id;
 
         enterRoom0(p, free.id);
-        PacketWriter.sendToast(p.conn, "Đã mở Phó bản Trại Độc Nhãn (30 phút)! Diệt sạch lính gác & 5 Boss giữ tầng để phá đảo Hầm Buyon!");
+        PacketWriter.sendToast(p.conn, "Đã mở Phó bản Trại Độc Nhãn (30 phút)! Diệt sạch lính gác và 5 Boss giữ tầng để phá đảo Hầm Buyon!");
     }
 
     private static void enterRoom0(PlayerAccount p, int instanceId) {
@@ -237,7 +237,7 @@ public final class DoanhTraiDungeon {
             }
             pl.save();
         }
-        broadcastInstanceToast(inst.id, "CHIẾN THẮNG! Đã phá đảo Phó bản Trại Độc Nhãn (+15.000.000 Vàng, +3.000.000 EXP & Ngọc Rồng)! Phó bản đóng sau 60 giây.");
+        broadcastInstanceToast(inst.id, "CHIẾN THẮNG! Đã phá đảo Phó bản Trại Độc Nhãn (+15.000.000 Vàng, +3.000.000 EXP và Ngọc Rồng)! Phó bản đóng sau 60 giây.");
     }
 
     /** Leaves the dungeon cleanly back to Rừng Karin (#19). Frees the instance if it is now empty. */
@@ -262,14 +262,14 @@ public final class DoanhTraiDungeon {
     public static String describeStatusForPlayer(PlayerAccount p) {
         Instance inst = findActiveForPlayer(p);
         if (inst == null || !inst.active) {
-            return "Phó bản Doanh Trại Độc Nhãn gồm 7 phòng (Trại Độc Nhãn → Tháp Canh → Tháp Cơ Bắp Tầng 1..4 → Hầm quái vật), giới hạn 30 phút. Diệt sạch quái & 5 Boss giữ tầng (Silver, Blue, Murasaki, Violet, Buyon) để nhận Ngọc Rồng!";
+            return "Phó bản Doanh Trại Độc Nhãn gồm 7 phòng, giới hạn 30 phút. Diệt sạch quái và 5 Boss giữ tầng để nhận Ngọc Rồng.";
         }
         long now = System.currentTimeMillis();
         long remMin = Math.max(1L, (inst.expiresAtMs - now + 59_999L) / 60_000L);
         if (WorldRegions.isDoanhTraiMap(p.mapId)) {
             int alive = countAliveMobs(GameWorld.getZone(p.mapId, p.zoneId));
             int roomNo = WorldRegions.doanhTraiRoomIndex(p.mapId) + 1;
-            return "Phó bản Trại Độc Nhãn — Phòng " + roomNo + "/7 | Còn lại: " + remMin + " phút | Kẻ địch trong phòng: " + alive + ".";
+            return "Phó bản Trại Độc Nhãn - Phòng " + roomNo + "/7 | Còn lại: " + remMin + " phút | Kẻ địch: " + alive + ".";
         }
         return "Bạn đang có phiên Phó bản Trại Độc Nhãn mở (còn " + remMin + " phút). Muốn quay vào chiến đấu tiếp không?";
     }

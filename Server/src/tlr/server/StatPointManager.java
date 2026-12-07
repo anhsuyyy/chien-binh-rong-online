@@ -33,7 +33,7 @@ public final class StatPointManager {
 
         int free = p.getFreeStatPoints();
         if (free <= 0) {
-            PacketWriter.sendToast(p.conn, "Bạn đã phân bổ hết điểm tự do! Hãy lên thêm cấp độ (+10 điểm/cấp) hoặc dùng Vé tẩy điểm (#235).");
+            PacketWriter.sendToast(p.conn, "Bạn đã phân bổ hết điểm tự do! Hãy lên thêm cấp độ (+10 điểm/cấp) hoặc dùng Vé tẩy điểm.");
             return;
         }
         int spend = Math.min(free, reqPts);

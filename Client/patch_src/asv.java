@@ -2,7 +2,6 @@ import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.github.tommyettinger.textra.TextraLabel;
 
 /**
  * KhamLinhHonRongThiengTab (asv in tlr103, cmd=1):
@@ -37,7 +36,6 @@ public class asv extends aly {
         private acx b = acx.a("mainimg/bgstar");
         private all c;
         private all[] d;
-        private TextraLabel guideLabel;
 
         public a(acw acw2) {
             super(acw2);
@@ -82,21 +80,13 @@ public class asv extends aly {
                             // Linh Hồn Rồng là cố định vĩnh viễn -> chỉ mở xem thông tin
                             atq.a().a((Actor) a.this.d[slotIdx], soul, amc.ATQ_MODE_C, atq.m);
                         } else if (a.this.d[slotIdx].b()) {
-                            atx.a().a("Ô Linh Hồn thứ " + (slotIdx + 1) + " mở khóa khi trang bị đạt " + (slotIdx + 1) + " sao (Linh Hồn Hóa tại Quốc Vương Namek)!", null);
+                            atx.a().a("Ô Linh Hồn " + (slotIdx + 1) + " mở khi đạt " + (slotIdx + 1) + " sao!", null);
                         } else {
-                            atx.a().a("Ô Linh Hồn thứ " + (slotIdx + 1) + " đã mở! Hãy bấm vào viên Linh Hồn Rồng (#103..#109) bên phải để ép (được ép trùng dòng).", null);
+                            atx.a().a("Ô Linh Hồn " + (slotIdx + 1) + " đã mở! Bấm vào Linh Hồn Rồng bên phải để ép.", null);
                         }
                     }
                 });
             }
-
-            this.guideLabel = new TextraLabel(
-                "[#FFF600]1 sao = 1 lỗ[#FFFFFF] · Tỉ lệ [#85FF4D]100%[#FFFFFF] · [#85FF4D]Được ép trùng loại[#FFFFFF] (Giáp LT chỉ tính Linh Hồn khi đang mặc)",
-                aeh.a(aeh.g, 19));
-            this.guideLabel.setAlignment(2);
-            this.guideLabel.setSize(620.0f, 28.0f);
-            this.guideLabel.setPosition(21.0f, 14.0f);
-            this.addActor(this.guideLabel);
         }
 
         @Override

@@ -146,10 +146,10 @@ public class aku extends aki {
             });
             editorBox.add(this.customInput).width(760.0f).height(68.0f).colspan(4).padBottom(14.0f).row();
 
-            Button webBtn = new alh(this.h, aeh.g, 22, "Trang chủ ĐK");
-            Button autoBtn = new alh(this.h, aeh.g, 22, "Tự động");
-            Button pasteBtn = new alh(this.h, aeh.g, 22, "Dán link");
-            Button saveBtn = new ale(this.h, aeh.g, 23, "Kết nối ngay");
+            Button webBtn = new alh(this.h, aeh.g, 24, "Trang chủ ĐK");
+            Button autoBtn = new alh(this.h, aeh.g, 24, "Tự động");
+            Button pasteBtn = new alh(this.h, aeh.g, 24, "Dán link");
+            Button saveBtn = new ale(this.h, aeh.g, 24, "Kết nối ngay");
 
             webBtn.addListener(new ClickListener() {
                 @Override

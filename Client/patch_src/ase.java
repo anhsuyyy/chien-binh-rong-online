@@ -10,6 +10,6 @@ public class ase extends alv {
 
     @Override
     protected void i() {
-        this.a("KHẢM LINH HỒN RỒNG (1 → 5 SAO CỐ ĐỊNH)", new asv(this.a.m));
+        this.a("LINH HỒN RỒNG", new asv(this.a.m));
     }
 }

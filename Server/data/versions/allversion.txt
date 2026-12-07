@@ -1,6 +1,6 @@
 version_character=103
 version_mob=84
-version_item=159
+version_item=161
 version_map=117
-version_skill=191
+version_skill=192
 version_resources=172
