@@ -12,6 +12,8 @@ Server/data/players/
 # Heavy reference vaults & generated build outputs
 Tham_Khao/
 Releases/
+.tlr_cache/
+server-list
 Client/resources/
 Client/jre/
 Client/game.jar

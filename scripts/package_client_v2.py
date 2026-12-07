@@ -33,7 +33,23 @@ for arc_name, src_ver in initial_tables.items():
     if os.path.isfile(src_ver):
         patches[arc_name] = src_ver
 
-print(f"Packaging {len(patches)} patched .class files into {out_jar}...")
+nro_ui_dir = os.path.join(ROOT, "Assets_Game", "07_Giao_Dien_He_Thong", "04_Giao_Dien_NRO")
+nro_asset_count = 0
+if os.path.isdir(nro_ui_dir):
+    for fn in sorted(os.listdir(nro_ui_dir)):
+        if fn.lower().endswith(".png") and fn[:-4].isdigit():
+            patches[f"resources/icon/{fn}"] = os.path.join(nro_ui_dir, fn)
+            nro_asset_count += 1
+    nro_x4_dir = os.path.join(nro_ui_dir, "nro_x4")
+    if os.path.isdir(nro_x4_dir):
+        for dp, _, fns in os.walk(nro_x4_dir):
+            for fn in sorted(fns):
+                full = os.path.join(dp, fn)
+                rel = os.path.relpath(full, nro_x4_dir).replace("\\", "/")
+                patches[f"nro_x4/{rel}"] = full
+                nro_asset_count += 1
+
+print(f"Packaging {len(patches)} entries ({nro_asset_count} Login UI assets) into {out_jar}...")
 with zipfile.ZipFile(src_jar, "r") as zin, zipfile.ZipFile(tmp_jar, "w", zipfile.ZIP_DEFLATED) as zout:
     for item in zin.infolist():
         if item.filename in patches:

@@ -20,19 +20,21 @@
 | **Rơi đồ quái/Boss & Nhặt đồ dưới đất** | `tlr-forge-items` | `MobDropPickupManager.java` (`241` dòng) | — | `verify_game.py` |
 | **Hành trang, Rương, Không khóa đồ & Mặc 8 ô (`4×2`)** | `tlr-forge-items` | `BagEquipManager.java` (`240` dòng) | `aog.java`, `amc.java` | `verify_game.py` (+ `build_client.py`) |
 | **Ăn Đậu thần, Dùng vật phẩm, Mở hộp quà** | `tlr-forge-items` | `ItemUseManager.java` (`234` dòng) | — | `verify_game.py` |
-| **Cửa hàng NPC & Giáp luyện tập Satan (`#25`)** | `tlr-forge-items` | `ShopManager.java` (`228` dòng) | — | `verify_game.py` |
+| **Cửa hàng NPC & Giáp luyện tập Satan (`#25`)** | `tlr-forge-items` | `ShopManager.java` (`245` dòng) | — | `verify_game.py` |
 | **Cường hóa Lãi kép `+10%` (`+1..+10` `#10`)** | `tlr-forge-items` | `ForgeUpgradeManager.java` (`203` dòng), `ForgeConfig.java` (`281` dòng) | `asi.java`, `asz.java`, `all.java`, `amc.java` | `verify_game.py` (+ `build_client.py`) |
 | **Khảm & Ghép Đá Ngũ Sắc (`2 đá 50% / 3 đá 100%`)** | `tlr-forge-items` | `ForgeStoneManager.java` (`300` dòng), `ForgeSystem.java` (`211` dòng) | `asx.java`, `ary.java`, `asp.java`, `aso.java` | `verify_game.py` (+ `build_client.py`) |
 | **Linh Hồn Hóa (`1..5 sao`) & 7 Linh Hồn Rồng (`#8`)** | `tlr-forge-items` | `ForgeSoulManager.java` (`207` dòng) | `asu.java`, `asv.java` | `verify_game.py` (+ `build_client.py`) |
-| **Giáp Luyện Tập NRO (`1,000 phút`, `10/20/30%`)** | `tlr-forge-items` | `TrainingArmorManager.java` (`220` dòng) | `aog.java`, `amc.java` | `verify_game.py` (+ `build_client.py`) |
-| **Hội thoại Menu NPC & Cây Đậu thần** | `tlr-map-quest` | `NpcDialogueManager.java` (`437` dòng) | `ant.java` | `verify_game.py` |
+| **Giáp Luyện Tập NRO (`1,000 phút`, `10/20/30%`)** | `tlr-forge-items` | `TrainingArmorManager.java` (`293` dòng) | `aog.java`, `amc.java` | `verify_game.py` (+ `build_client.py`) |
+| **Hội thoại Menu NPC & Cây Đậu thần** | `tlr-map-quest` | `NpcDialogueManager.java` (`437` dòng) | `ant.java` *(nhánh NPC `aba` ẩn HUD đỉnh)* | `verify_game.py` |
 | **Tàu vũ trụ liên hành tinh & Capsule** | `tlr-map-quest` | `SpaceportCapsuleManager.java` (`187` dòng) | — | `verify_game.py` |
 | **Vào game, Cổng Waypoint & Đổi Khu** | `tlr-map-quest` | `MapTransferManager.java` (`381` dòng), `WorldConfig.java`, `WorldRegions.java` | — | `verify_game.py` |
 | **Vòng lặp AI Quái & Hồi phục khu vực** | `tlr-map-quest` | `MobZoneAiLoop.java` (`495` dòng), `GameWorld.java` (`640` dòng) | `aav.java`, `aqt.java` | `verify_game.py` |
 | **Lệnh Chat hỗ trợ/kiểm thử (`/hs, /lv...`)** | — | `AdminChatCommandManager.java` (`197` dòng) | — | `verify_game.py` |
+| **Bảng xếp hạng Sức mạnh nhân vật (Website)** | — | `PlayerPowerRankingManager.java` (`186` dòng), hook `TlrServerMain.java`, cờ `FeatureFlags.ENABLE_PLAYER_POWER_RANKING` | `WebPortal/index.html` | `verify_game.py` |
 | **Boss / Phó bản / Đệ tử / Nhiệm vụ** *(khi mở cờ)* | Skill tương ứng | `BossAiManager.java` / `DoanhTraiDungeon.java` / `PetManager.java` / `QuestManager.java` | `aod.java` | `verify_game.py` |
 | **Hình ảnh, Âm thanh, Map nền, Web Studio** | `tlr-assets-pipeline` | `Assets_Game/` *(nguồn duy nhất)*, `ResourceSyncService.java`, `Studio/` (`:18888`) | `acx.java`, `auy.java` | `sync_assets.py` + `verify_game.py` |
 | **Đóng gói Client PC (`.exe`), APK & Gói Tải Lần Đầu** | `tlr-client-ui-build` | `ClientResourcePackService.java` (`210` dòng) | `auy.java`, `akv.java`, `akl.java`, `DesktopLauncher.java` | `build_pc_client.py` + `build_tlr_apk.py` + `verify_game.py` |
+| **Màn Đăng nhập NRO, HUD gốc `tlr103` & Chân dung NPC** | `tlr-client-ui-build` | — | `ake.java`, `NroLoginCreateUi.java`, `NroLoginModalHelper.java`, `NroMFont.java`, `NroMGraphics.java`, `NroPaintPopUp.java`, `ant.java`, `anr.java`, `abn.java` *(dùng `ans.class`/`abd.class` gốc `tlr103`)* | `build_client.py` + `verify_game.py` |
 
 ## 2. Quy Tắc Bắt Buộc Khi Làm Chức Năng Mới (`1 Chức Năng Mới = 1 File Riêng <= 400 Dòng`)
 Khi thêm **bất kỳ chức năng mới nào** (Giao dịch, Ngọc Rồng, Bang hội, Sự kiện...) hoặc mở lại các hệ thống đang khóa cờ, **BẮT BUỘC** đọc skill `tlr-new-feature` (`.agent/skills/tlr-new-feature/SKILL.md`) và tuân thủ:

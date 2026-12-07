@@ -32,6 +32,7 @@ public class PlayerAccount {
         public List<ItemOpt> baseOpts = new ArrayList<>();      // Chỉ số gốc hiện tại của trang bị (khi bị phạt -10%)
         public List<ItemInst> socketStones = new ArrayList<>(); // agd.i: 5-color stones
         public List<ItemInst> socketSouls = new ArrayList<>();  // agd.k: 7 Dragon Souls
+        public boolean activeTrainingArmor = false;             // Đánh dấu chiếc Giáp LT cuối cùng được cởi ra
 
         public ItemInst() {}
         public ItemInst(int templateId, int quantity) {
@@ -1530,6 +1531,7 @@ public class PlayerAccount {
                     }
                     sb.append("]");
                 }
+                if (it.activeTrainingArmor) sb.append(",\"taActive\":true");
                 sb.append("}");
             }
         }
@@ -1615,6 +1617,7 @@ public class PlayerAccount {
             readItemsJson(r.get("bodyItems"), a.bodyItems);
             readItemsJson(r.get("bagItems"), a.bagItems);
             readItemsJson(r.get("boxItems"), a.boxItems);
+            TrainingArmorManager.sanitizePlayerTrainingArmors(a);
 
             JsonValue stNode = r.get("settings");
             if (stNode != null) {
@@ -1752,6 +1755,7 @@ public class PlayerAccount {
                         if (slId > 0) it.socketSouls.add(new ItemInst(slId, 1));
                     }
                 }
+                it.activeTrainingArmor = v.getBoolean("taActive", false) && TrainingArmorManager.isTrainingArmorId(it.templateId);
                 ForgeSystem.repairLegacyForgedOptions(it);
                 if (it.templateId > 0) into[i] = it;
             }

@@ -225,4 +225,21 @@ public final class ShopManager {
         QuestManager.incrementDaily(p, 3, 1);
         p.save();
     }
+
+    public static void handleShopSell(PlayerAccount p, int slotIdx, byte container) {
+        if (p == null || container != 1 || p.bagItems == null || slotIdx < 0 || slotIdx >= p.bagItems.length) return;
+        PlayerAccount.ItemInst soldItem = p.bagItems[slotIdx];
+        if (soldItem == null) return;
+        int soldTplId = soldItem.templateId;
+        int soldQty = Math.max(1, soldItem.quantity);
+        long sellGold = (soldTplId == 337 || soldTplId == 466) ? 5_000_000L * soldQty
+            : (soldTplId == 338 ? 1_000_000L * soldQty : 500L * soldQty);
+        p.bagItems[slotIdx] = null;
+        p.gold += sellGold;
+        TrainingArmorManager.onRemoveFromActiveBag(p, soldItem);
+        PacketWriter.sendCurrencies(p.conn, p);
+        PacketWriter.sendBagItems(p.conn, p);
+        PacketWriter.sendToast(p.conn, "Đã bán vật phẩm (+" + sellGold + " Vàng)");
+        p.save();
+    }
 }

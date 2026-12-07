@@ -24,7 +24,7 @@ description: >-
    - **NRO Training Armor (`type=27`, `bodyPart=7`: `#219` `10%`, `#221` `20%`, `#220` `30%`)**: Sold at `#25 Mr. Satan` (`#28 Đảo Kame`). **CANNOT** Upgrade `+1→+10` or Socket 5-Color Stones; **CAN** Soul Awaken (`1→5 sao`) & Socket duplicate Dragon Souls at `#8 Quốc Vương Namek`.
    - Accumulates `+1 min/online min` up to **`1,000` mins** (`opt 38` in Bag tooltip, NO HUD icon, frozen offline):
      - **While WEARING (`bodyItems[7]`)**: `-10%/-20%/-30%` Atk + activates all socketed Dragon Souls (e.g. `-30% + 15% = -15%` Atk).
-     - **While IN BAG (`bodyItems[7] == null`, `mins > 0`)**: `+10%/+20%/+30%` Atk (`-1 min/online min`), **socketed Dragon Souls are INACTIVE**.
+     - **While IN BAG (`bodyItems[7] == null`, `mins > 0`)**: ONLY the **last unequipped** Training Armor (`activeTrainingArmor=true`) gives `+10%/+20%/+30%` Atk (`-1 min/online min`); other armors in bag with remaining mins stay inactive and do NOT lose mins until equipped & unequipped again. **Socketed Dragon Souls are INACTIVE**.
 2. **Compound `+10%` Half-Up Upgrade (`+1 → +10`, `cmd=46` at `#10 Bà Hạt Mít`)**:
    - Formula: `next = (prev * 11L + 5L) / 10L` (`1000 → 1100 → ... → 2593` at `+10`; `1005 → 1106`).
    - Slot visuals (`all.java`): NO `+N` text on slot icon; ONLY upgrade level (`1..10`) changes slot border (`2` levels per color `b[(upLv-1)/2]`) & `10` aura rows `c[upLv-1]`. Star icons (`atq$d.class` patched in `patch_ady_v2.py`) step `1..5 sao` across `5` colors (`1 sao` Gold → `5 sao` Purple).

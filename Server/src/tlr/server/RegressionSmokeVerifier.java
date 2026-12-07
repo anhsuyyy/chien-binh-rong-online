@@ -147,6 +147,8 @@ public final class RegressionSmokeVerifier {
             "Phải mở thông cổng di chuyển giữa các bản đồ");
 
         verifyForgeAndTrainingArmor();
+        check(FeatureFlags.ENABLE_PLAYER_POWER_RANKING, "Bảng xếp hạng sức mạnh phải được bật");
+        check(PlayerPowerRankingManager.verifySmokeCase(), "Bảng xếp hạng phải xếp theo tổng Sức mạnh, bỏ acc chưa có nhân vật và ẩn username/password");
 
         // 7. Kiểm tra cầu nối KryoNet NetBridge sẵn sàng cho VPS mới tinh
         Class<?> bridgeCls = Class.forName("NetBridge");
@@ -160,7 +162,7 @@ public final class RegressionSmokeVerifier {
                 String fn = jf.getFileName().toString();
                 long lines = Files.readAllLines(jf, java.nio.charset.StandardCharsets.UTF_8).size();
                 long maxAllowed = 550;
-                if (fn.startsWith("Forge") || "TrainingArmorManager.java".equals(fn)) maxAllowed = 400;
+                if (fn.startsWith("Forge") || "TrainingArmorManager.java".equals(fn) || "PlayerPowerRankingManager.java".equals(fn)) maxAllowed = 400;
                 else if ("BossAiManager.java".equals(fn)) maxAllowed = 3000;
                 else if ("PetManager.java".equals(fn)) maxAllowed = 2400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
@@ -241,21 +243,59 @@ public final class RegressionSmokeVerifier {
 
         // 1) Đang MẶC trên người (bodyItems[7]): -30% SĐ giáp + 15% SĐ Linh Hồn = -15% SĐ -> 1000 * 0.85 = 850!
         tp.bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR] = armor30;
+        TrainingArmorManager.onEquipTrainingArmor(tp);
         tp.recalcStats(true);
         check(tp.attack == 850L, "Mặc Giáp LT 30% có ép +15% SĐ Linh Hồn phải còn 850 SĐ (-15%), thực tế: " + tp.attack);
 
-        // 2) THÁO cất Hành trang khi còn 120 phút: chỉ tính +30% SĐ của giáp (KHÔNG tính +15% Linh Hồn!) -> 1000 * 1.30 = 1300!
+        // 2) Cởi armor30 ra Hành trang khi còn 120 phút: chỉ tính +30% SĐ của giáp (KHÔNG tính +15% Linh Hồn!) -> 1000 * 1.30 = 1300!
         tp.bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR] = null;
         tp.bagItems[0] = armor30;
+        TrainingArmorManager.onUnequipTrainingArmor(tp, armor30);
         tp.recalcStats(true);
         check(tp.attack == 1300L, "Tháo Giáp LT 30% (còn phút) ra túi chỉ được tính +30% SĐ (=1300), thực tế: " + tp.attack);
 
-        // 3) Hết thời gian (0 phút) trong Hành trang -> ngắt hoàn toàn +% SĐ -> về 1000!
-        TrainingArmorManager.setMinutes(armor30, 0);
+        // 3) Có sẵn armor30 (120 phút) trong túi, mặc armor10 (50 phút) rồi cởi armor10 ra -> chỉ tính +10% (armor10)!
+        PlayerAccount.ItemInst armor10 = TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER1_10PCT, 50);
+        tp.bagItems[1] = null;
+        tp.bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR] = armor10;
+        TrainingArmorManager.onEquipTrainingArmor(tp);
         tp.recalcStats(true);
-        check(tp.attack == 1000L, "Giáp LT 0 phút trong túi phải ngắt cộng SĐ (=1000), thực tế: " + tp.attack);
+        check(tp.attack == 900L, "Mặc Giáp LT 10% phải còn 900 SĐ (-10%), thực tế: " + tp.attack);
 
-        // 4) Kiểm tra chặn trần tối đa 1000 phút
+        tp.bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR] = null;
+        tp.bagItems[1] = armor10;
+        TrainingArmorManager.onUnequipTrainingArmor(tp, armor10);
+        tp.recalcStats(true);
+        check(TrainingArmorManager.findActiveBagArmorIndex(tp) == 1,
+            "Chiếc Giáp LT cuối cùng cởi ra phải là armor10 ở bag[1]");
+        check(tp.attack == 1100L,
+            "Sau khi mặc & cởi armor10, dù túi còn armor30 (120p) vẫn chỉ được tính +10% (=1100), thực tế: " + tp.attack);
+
+        // 4) armor10 về 0 phút trong túi -> ngắt hoàn toàn, KHÔNG tự nhảy sang armor30 (vẫn giữ 120p ở bag[0])!
+        TrainingArmorManager.setMinutes(armor10, 0);
+        tp.recalcStats(true);
+        check(TrainingArmorManager.findActiveBagArmorIndex(tp) == -1 && TrainingArmorManager.getMinutes(armor30) == 120,
+            "Khi armor10 hết phút, armor30 vẫn còn 120p nhưng không được tự kích hoạt");
+        check(tp.attack == 1000L, "Giáp LT cuối cùng hết 0 phút phải về 1000 SĐ (không nhảy sang armor30), thực tế: " + tp.attack);
+
+        // 5) Mặc lại armor30 rồi cởi armor30 ra -> mới tính lại +30% (=1300)!
+        tp.bagItems[0] = null;
+        tp.bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR] = armor30;
+        TrainingArmorManager.onEquipTrainingArmor(tp);
+        tp.bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR] = null;
+        tp.bagItems[0] = armor30;
+        TrainingArmorManager.onUnequipTrainingArmor(tp, armor30);
+        tp.recalcStats(true);
+        check(tp.attack == 1300L, "Sau khi mặc lại & cởi armor30 ra phải tính lại +30% (=1300), thực tế: " + tp.attack);
+
+        // 6) Bán Giáp LT đang active (armor30 ở bag[0]) vào Shop NPC -> xóa active, recalcStats ngay về 1000 SĐ (không kẹt buff ảo)!
+        long goldBeforeSell = tp.gold;
+        ShopManager.handleShopSell(tp, 0, (byte) 1);
+        check(tp.bagItems[0] == null && !armor30.activeTrainingArmor && tp.gold > goldBeforeSell
+            && TrainingArmorManager.findActiveBagArmorIndex(tp) == -1 && tp.attack == 1000L,
+            "Bán Giáp LT đang active vào Shop phải xóa active và trả SĐ về 1000, thực tế: " + tp.attack);
+
+        // 7) Kiểm tra chặn trần tối đa 1000 phút
         TrainingArmorManager.setMinutes(armor30, 1500);
         check(TrainingArmorManager.getMinutes(armor30) == 1000, "Giáp LT phải khóa trần tối đa 1000 phút");
     }

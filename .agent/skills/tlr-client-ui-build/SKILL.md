@@ -16,7 +16,8 @@ description: >-
 | Role | `v1.0.2` | **`tlr103` (Actual)** | Notes |
 | :--- | :---: | :---: | :--- |
 | `GameScreen` / `GamePanel` | `ajo` / `amw` | **`ajx`** / **`anf`** | `ajx.k()` = UI stage `ye` |
-| `MyPlayerHud` / `PlayerTargetHud` / `MobTargetHud` | `anj` / `ank` / `ani` | **`ans`** / **`ant`** / **`anr`** | Overhead HP bar `yf` MUST stay disabled |
+| `MyPlayerHud` / `PlayerTargetHud` / `MobTargetHud` | `anj` / `ank` / `ani` | **`ans`** / **`ant`** / **`anr`** | `ans.class` & `abd.class` run 100% original `tlr103` (delete any `ans.java`/`abd.java` patch); `abn`/`ant`/`anr` sync `tlr103` layout & fonts (`aeh.g`/`aeh.e`), `ant` hides on NPC (`aba`) click, routes Boss to `anr`, keeps Disciple (`<0`) portrait & Tab 3 / `cmd=53` inspect; overhead HP bar `yf` stays disabled |
+| `MainScreen` (Login & Char Create) / NPC Dialogue | `ake` / `ant` | **`ake`** / **`ant(aba)`** | NRO Login (`750042` + 4 orange buttons over `mainimg/113`) via `NroLoginCreateUi`/`NroLoginModalHelper`/`NroMFont`/`NroMGraphics`/`NroPaintPopUp`; 35 NPC dialogue portraits |
 | `ButtonSkill` / `ButtonAttack` / `Input` | `ane` / `amx` / `aeq` | **`ann`** / **`ang`** / **`aeq`** | Blocks keys `1..7` walking to NPC / `pkType=0` |
 | `Dialog` / `SkillTab` / `TuDongTable` | `alm` / `aog` / `aqh` | **`alv`** / **`aop`** / **`aqt`** | |
 | `GenericPanel` / `PetDialog` / `InfoPlayer` | `anu` / `ant` / `apg+aph` | **`aod`** / **`aoe`** / **`aps+apt`** | |
