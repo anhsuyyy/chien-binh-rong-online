@@ -238,9 +238,10 @@ Toàn bộ các hệ thống nâng cao dưới đây được mở tuần tự t
 
 1. **`feature/forge-system`** *(Đã hoàn thiện & gộp vào main)*: Hệ thống Đập đồ Lãi kép `+10%`, Đá Ngũ Sắc `2/3` viên, Linh Hồn Rồng & Giáp Luyện Tập NRO `1,000` phút (`ENABLE_FORGE = true`).
 2. **UI Tinh Linh Gốc 60 FPS, Đăng nhập NRO, Chân dung NPC & Bảng Xếp Hạng Sức Mạnh Website** *(Đã hoàn thiện & gộp vào main)*: Giao diện `60 FPS`, màn Đăng nhập Logo `750042` + 4 nút cam trên nền `mainimg/113`, `35` chân dung ô thoại NPC, HUD/font/tương tác click `tlr103` gốc (`ans`/`abd`/`abn`/`ant`/`anr`) và Bảng Xếp Hạng Sức Mạnh trên Website (`ENABLE_PLAYER_POWER_RANKING = true`).
-3. **`feature/world-bosses`**: Hệ thống Boss Thế Giới đa Phase, biến hình nối tiếp, Tiểu đội Sát thủ / Ginyu & săn Linh Hồn Rồng (`ENABLE_WORLD_BOSSES`).
-4. **`feature/doanh-trai`**: Phó bản Doanh Trại Độc Nhãn `7` phòng liên hoàn giới hạn `30` phút (`ENABLE_DOANH_TRAI`).
-5. **`feature/pet-fusion`**: Hệ thống Đệ tử chiến đấu (`Thường` / `Ưu Tú`), tự động cộng `5` chỉ số & Hợp thể Lưỡng Long Nhất Thể / Bông tai Potara (`ENABLE_PETS`).
-6. **`feature/extended-equips`**: Cải trang chống lạnh Hành tinh Cold (trần chỉ số `+20% → +30%`), Ván bay, Thú cưỡi & Danh hiệu (`STRICT_4_EQUIP_SLOTS = false`).
-7. **`feature/story-quests`**: Chuỗi Nhiệm vụ chính tuyến dẫn dắt tân thủ & `5` Nhiệm vụ hàng ngày (`ENABLE_STORY_QUESTS`).
-8. **`feature/shenron` & `feature/clan`**: Triệu hồi Rồng Thần ước Ngọc Rồng `1–7` sao, Giao dịch người chơi & Bang hội.
+3. **`feature/hud-worldchat-functions`** *(Đã hoàn thiện & gộp vào main)*: Góc phải trên thay bằng **Thẻ Trắng Chat Thế Giới 15s** (wall-clock luôn chạy khi mở tab khác, `ENABLE_WORLD_CHAT_CARD = true`, thu `5 Ngọc`/lần) + **Nút tròn cam Chat** (phím `R` bật khung Chat cam NRO `anq`); Cửa sổ Tin nhắn `3` kênh (`Thế giới`, `Chat riêng`, `Hệ thống`); Tab `Chức năng` gồm `7` thẻ NinePatch HD (`Thông báo, Bạn bè, Nhiệm vụ, BXH, Hòm thư, Phúc lợi, Cài đặt`) + `[Đổi tài khoản]`; hoàn chỉnh **Bạn bè (`cmd=67`), Chat riêng (`sub=1/9`), Kết bạn & Xem thông tin liên khu (`cmd=53`)** ở Chat & HUD (`ant`), chuẩn hóa toàn bộ font UI mới `>= 24pt` + viền bo góc NinePatch HD / SDF anti-aliased & căn pixel vật lý sắc nét ở `1280x720` và `1920x1080`.
+4. **`feature/world-bosses`**: Hệ thống Boss Thế Giới đa Phase, biến hình nối tiếp, Tiểu đội Sát thủ / Ginyu & săn Linh Hồn Rồng (`ENABLE_WORLD_BOSSES`).
+5. **`feature/doanh-trai`**: Phó bản Doanh Trại Độc Nhãn `7` phòng liên hoàn giới hạn `30` phút (`ENABLE_DOANH_TRAI`).
+6. **`feature/pet-fusion`**: Hệ thống Đệ tử chiến đấu (`Thường` / `Ưu Tú`), tự động cộng `5` chỉ số & Hợp thể Lưỡng Long Nhất Thể / Bông tai Potara (`ENABLE_PETS`).
+7. **`feature/extended-equips`**: Cải trang chống lạnh Hành tinh Cold (trần chỉ số `+20% → +30%`), Ván bay, Thú cưỡi & Danh hiệu (`STRICT_4_EQUIP_SLOTS = false`).
+8. **`feature/story-quests`**: Chuỗi Nhiệm vụ chính tuyến dẫn dắt tân thủ & `5` Nhiệm vụ hàng ngày (`ENABLE_STORY_QUESTS`).
+9. **`feature/shenron` & `feature/clan`**: Triệu hồi Rồng Thần ước Ngọc Rồng `1–7` sao, Giao dịch người chơi & Bang hội.

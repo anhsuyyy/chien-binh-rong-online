@@ -15,6 +15,7 @@ public class DesktopLauncher {
         config.setHdpiMode(HdpiMode.Pixels);
         config.useVsync(true);
         config.setForegroundFPS(60);
+        config.setIdleFPS(60);
         config.setBackBufferConfig(8, 8, 8, 8, 16, 1, 13);
         config.setWindowIcon(Files.FileType.Internal, new String[]{"icon.png"});
         try {

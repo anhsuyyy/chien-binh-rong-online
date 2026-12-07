@@ -5,12 +5,10 @@ import com.badlogic.gdx.utils.Array;
 
 /**
  * Cleaned PointCharacterTable (aok):
- * Removes all obsolete TLR stats (Tấn công lên quái cộng thêm, Chính xác, Xuyên giáp,
- * Sát thương suy yếu, Sát thương choáng váng, Biến hình cà rốt, Điểm năng động,
- * Tăng ST lên Goku..Trunks, Giảm ST từ Goku..Trunks) and displays only active NRO/DBZ stats.
+ * Displays complete active NRO/DBZ character identity, level cap, power, EXP, combat & forging stats.
  */
 public class aok extends aly {
-    private static final int ROW_COUNT = 13;
+    private static final int ROW_COUNT = 16;
 
     private abh a;
     private aga b;
@@ -30,17 +28,49 @@ public class aok extends aly {
         Table list = new Table();
         list.top().left();
         this.e = avb.c(list, true);
-        this.add(this.e).grow().pad(15.0f).padRight(0.0f);
+        this.add(this.e).grow().pad(12.0f).padRight(0.0f);
         this.d = new Array<aoh>();
         for (int idx = 0; idx < ROW_COUNT; idx++) {
             aoh row = new aoh(this.h);
             this.d.add(row);
-            list.add(row).height(45.0f).expandX().fill().padBottom(0.0f).row();
+            list.add(row).height(39.0f).expandX().fill().padBottom(0.0f).row();
         }
     }
 
     private static String fmt(long v) {
         return aop.fmt(v);
+    }
+
+    void forceRefresh() {
+        this.f = 0L;
+        this.b(0.0f);
+    }
+
+    private static String resolveCharacterLabel(aga src) {
+        if (src != null && src.h != null) {
+            String trimmed = src.h.trim();
+            if (!trimmed.isEmpty()) {
+                return trimmed;
+            }
+        }
+        int cls = src != null ? src.s : 1;
+        switch (cls) {
+            case 1: return "Son Goku (Trái Đất)";
+            case 2: return "Vegeta (Xayda)";
+            case 3: return "Piccolo (Namếc)";
+            case 4: return "Son Gohan (Trái Đất)";
+            case 5: return "Trunks (Trái Đất)";
+            default: return "Chiến binh";
+        }
+    }
+
+    private static int inferLevelCap(int lv, int rawBc3) {
+        int cap = rawBc3 & 0xFFFF;
+        if (cap >= 50) return cap;
+        if (lv > 70) return 80;
+        if (lv > 60) return 70;
+        if (lv > 50) return 60;
+        return 50;
     }
 
     @Override
@@ -59,16 +89,16 @@ public class aok extends aly {
 
     @Override
     public void b(float delta) {
-        if (!avc.b(this.f, 100)) return;
+        if (this.f != 0L && !avc.b(this.f, 100)) return;
         this.f = System.currentTimeMillis();
 
         aga src = this.b;
         if (this.b != null) {
-            // Pet mode (aon passes afz.d): preserve authoritative Pet stats (Tiềm năng, Sức đánh, Giáp, Chí mạng, Tốc độ...)
-            // from afz.d and ONLY overlay live HP/KI from abh.ab() if non-zero!
+            this.liveCopy.f = this.b.f;
             this.liveCopy.h = this.b.h;
             this.liveCopy.t = this.b.t;
             this.liveCopy.u = this.b.u;
+            this.liveCopy.v = this.b.v;
             this.liveCopy.s = this.b.s;
             this.liveCopy.ae = this.b.ae;
             this.liveCopy.ag = this.b.ag;
@@ -82,7 +112,13 @@ public class aok extends aly {
             this.liveCopy.ap = this.b.ap;
             this.liveCopy.aq = this.b.aq;
             this.liveCopy.ar = this.b.ar;
+            this.liveCopy.av = this.b.av;
             this.liveCopy.ax = this.b.ax;
+            if (this.b.bc != null) {
+                for (int i = 0; i < this.liveCopy.bc.length && i < this.b.bc.length; i++) {
+                    this.liveCopy.bc[i] = this.b.bc[i];
+                }
+            }
             if (this.a != null && this.a.t != null) {
                 aih t = this.a.t;
                 if (t.o > 0L) {
@@ -99,13 +135,18 @@ public class aok extends aly {
                 if (t.ae > 0L) {
                     this.liveCopy.ax = t.ae;
                 }
+                if (t.ac > 0L) {
+                    this.liveCopy.av = t.ac;
+                }
             }
             src = this.liveCopy;
         } else if (this.a != null && this.a.t != null) {
             aih t = this.a.t;
+            this.liveCopy.f = (this.a.a != 0) ? this.a.a : 1;
             this.liveCopy.h = t.b;
             this.liveCopy.t = t.g;
             this.liveCopy.u = t.h;
+            this.liveCopy.v = t.i;
             if (t.f != null) {
                 this.liveCopy.s = (byte) t.f.a;
             }
@@ -121,34 +162,58 @@ public class aok extends aly {
             this.liveCopy.ap = t.w;
             this.liveCopy.aq = t.x;
             this.liveCopy.ar = t.y;
+            this.liveCopy.av = t.ac;
             this.liveCopy.ax = t.ae;
+            if (t.aj != null) {
+                for (int i = 0; i < this.liveCopy.bc.length && i < t.aj.length; i++) {
+                    this.liveCopy.bc[i] = t.aj[i];
+                }
+            }
             src = this.liveCopy;
         }
 
         if (src == null) return;
 
-        long totalPower = 0L;
+        long clientTotalPower = 0L;
         if (agq.a != null) {
             for (int idx = 0; idx < agq.a.size; idx++) {
                 agq lv = agq.a.get(idx);
                 if (lv != null && lv.b >= src.t) break;
-                if (lv != null) totalPower += lv.c;
+                if (lv != null) clientTotalPower += lv.c;
             }
         }
-        totalPower += src.u;
+        clientTotalPower += Math.max(0L, src.u);
+        long totalPower = (src.av > 0L) ? src.av : clientTotalPower;
 
-        this.d.get(0).a("- Nhân vật", src.h != null ? src.h : "");
-        this.d.get(1).a("- Sức mạnh", fmt(totalPower));
-        this.d.get(2).a("- Điểm tự do", fmt(Math.max(0L, src.ax)));
-        this.d.get(3).a("- HP", fmt(src.ae) + " / " + fmt(src.ag));
-        this.d.get(4).a("- KI", fmt(src.af) + " / " + fmt(src.ah));
-        this.d.get(5).a("- Sức đánh", fmt(src.ai));
-        this.d.get(6).a("- Giáp", fmt(src.ak));
-        this.d.get(7).a("- Chí mạng", aop.fmtTenthsPct(src.al));
-        this.d.get(8).a("- Sát thương chí mạng", aop.fmtTenthsPct(src.ao));
-        this.d.get(9).a("- Né tránh", fmt(src.am));
-        this.d.get(10).a("- Tốc độ di chuyển", String.valueOf(src.ap));
-        this.d.get(11).a("- Tốc độ bay", String.valueOf(src.aq));
-        this.d.get(12).a("- Hồi phục", fmt(src.ar) + " HP/5s");
+        int rawBc3 = (src.bc != null && src.bc.length > 3) ? src.bc[3] : 0;
+        int rawBc4 = (src.bc != null && src.bc.length > 4) ? src.bc[4] : 0;
+        int rawBc5 = (src.bc != null && src.bc.length > 5) ? src.bc[5] : 0;
+        int levelCap = inferLevelCap(src.t, rawBc3);
+        int expGoldPct = (rawBc3 >>> 16) & 0xFFFF;
+        int leechPct = rawBc4 & 0xFFFF;
+        int reflectPct = (rawBc4 >>> 16) & 0xFFFF;
+        int dodgePct = rawBc5 & 0xFFFF;
+
+        String lvText = (src.f < 0) ? ("Lv." + Math.max(1, src.t) + " / 80") : ("Lv." + Math.max(1, src.t) + " / " + levelCap);
+        String expText = (src.t >= 80) ? "Tối đa" : (fmt(Math.max(0L, src.u)) + " / " + fmt(Math.max(1L, src.v)));
+        String dodgeText = dodgePct > 0 ? (fmt(src.am) + " (+" + dodgePct + "%)") : fmt(src.am);
+        String regenText = expGoldPct > 0 ? (fmt(src.ar) + " HP/5s (+" + expGoldPct + "% TN)") : (fmt(src.ar) + " HP/5s");
+
+        this.d.get(0).a("- Nhân vật", resolveCharacterLabel(src));
+        this.d.get(1).a("- Cấp độ", lvText);
+        this.d.get(2).a("- Sức mạnh", fmt(totalPower));
+        this.d.get(3).a("- Kinh nghiệm", expText);
+        this.d.get(4).a("- Điểm tự do", fmt(Math.max(0L, src.ax)));
+        this.d.get(5).a("- HP", fmt(src.ae) + " / " + fmt(src.ag));
+        this.d.get(6).a("- KI", fmt(src.af) + " / " + fmt(src.ah));
+        this.d.get(7).a("- Sức đánh", fmt(src.ai));
+        this.d.get(8).a("- Giáp", fmt(src.ak));
+        this.d.get(9).a("- Chí mạng", aop.fmtTenthsPct(src.al));
+        this.d.get(10).a("- Sát thương chí mạng", aop.fmtTenthsPct(src.ao));
+        this.d.get(11).a("- Né tránh", dodgeText);
+        this.d.get(12).a("- Hút HP, KI", leechPct + "%");
+        this.d.get(13).a("- Phản sát thương", reflectPct + "%");
+        this.d.get(14).a("- Tốc độ chạy / bay", src.ap + " / " + src.aq);
+        this.d.get(15).a("- Hồi phục", regenText);
     }
 }

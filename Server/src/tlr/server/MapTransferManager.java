@@ -63,6 +63,9 @@ public final class MapTransferManager {
         }
 
         joinZoneAndSendMap(p, p.mapId, p.zoneId, p.x, p.y, isCapsuleLanding);
+        if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) {
+            FriendSocialManager.onPlayerOnline(p);
+        }
     }
 
     /** Authentic NRO MapService.getMapCanJoin: join the FIRST zone that is not full (instead of keeping the current zone number). */

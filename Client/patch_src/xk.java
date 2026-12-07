@@ -115,6 +115,7 @@ public class xk extends Game {
 
     @Override
     public void render() {
+        WorldChatTopHudHelper.syncWallClock();
         this.b();
         adv.a().b();
         ScreenUtils.clear(p);

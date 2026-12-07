@@ -25,6 +25,16 @@ public final class TlrServerMain {
     private static final Map<Integer, PlayerAccount> CONN_PLAYERS = new ConcurrentHashMap<>();
     private static final Map<Integer, String> CONN_CAPTCHA = new ConcurrentHashMap<>();
 
+    static Collection<PlayerAccount> getOnlinePlayers() {
+        return CONN_PLAYERS.values();
+    }
+
+    static Path resolveDataFile(String fileName) {
+        if (baseDir != null) return baseDir.resolve("data").resolve(fileName);
+        if (Files.isDirectory(Paths.get("data/versions"))) return Paths.get("data").resolve(fileName).toAbsolutePath().normalize();
+        return Paths.get("Server/data").resolve(fileName).toAbsolutePath().normalize();
+    }
+
     public static void main(String[] args) throws Exception {
         System.setOut(new PrintStream(System.out, true, StandardCharsets.UTF_8));
         System.setErr(new PrintStream(System.err, true, StandardCharsets.UTF_8));
@@ -588,6 +598,7 @@ public final class TlrServerMain {
                     p.recalcStats(false);
                     p.conn = null;
                     p.save();
+                    if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) FriendSocialManager.onPlayerOffline(p);
                     System.out.println("[KryoNet] Player disconnected: " + p.name + " (" + p.username + ")");
                 }
             }
@@ -751,6 +762,10 @@ public final class TlrServerMain {
             byte classId = in.readByte();
             if (charName.length() < 2 || charName.length() > 16) {
                 PacketWriter.sendToast(conn, "Tên nhân vật phải từ 2 đến 16 ký tự!");
+                return;
+            }
+            if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM && FriendSocialManager.isCharacterNameTaken(charName, p.playerId)) {
+                PacketWriter.sendToast(conn, "Tên nhân vật này đã tồn tại, hãy chọn tên khác!");
                 return;
             }
             p.initCharacter(charName, classId);
@@ -1079,19 +1094,31 @@ public final class TlrServerMain {
                             PetManager.tryHandlePetChatCommand(p, text);
                         }
                     }
+                } else if (sub == 1 && FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) {
+                    PrivateChatInspectManager.handleSendPrivateChat(p, in);
                 } else if (sub == 2) {
                     String text = in.readUTF();
                     if (!GameWorld.handleChatCommand(p, text)) {
-                        for (PlayerAccount online : CONN_PLAYERS.values()) {
-                            PacketWriter.send(online.conn, 5, out -> {
-                                out.writeByte(2);
-                                out.writeInt(p.playerId);
-                                out.writeUTF(p.name);
-                                out.writeUTF(text);
-                            });
+                        if (FeatureFlags.ENABLE_WORLD_CHAT_CARD) {
+                            WorldChatManager.tryHandleWorldChat(p, text, CONN_PLAYERS.values());
+                        } else {
+                            for (PlayerAccount online : CONN_PLAYERS.values()) {
+                                PacketWriter.send(online.conn, 5, out -> {
+                                    out.writeByte(2);
+                                    out.writeInt(p.playerId);
+                                    out.writeUTF(p.name);
+                                    out.writeUTF(text);
+                                });
+                            }
                         }
                     }
+                } else if (sub == 9 && FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) {
+                    PrivateChatInspectManager.handleOpenPrivateChat(p, in);
                 }
+                break;
+            }
+            case 67: {
+                if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) FriendSocialManager.handleCmd67(p, in);
                 break;
             }
             case 56: {
@@ -1151,8 +1178,9 @@ public final class TlrServerMain {
                             PacketWriter.writeItem(out, it);
                         }
                     });
+                } else if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) {
+                    PrivateChatInspectManager.handleInspectPlayer(conn, p, z, targetId);
                 } else {
-                    // Inspecting another real Player -> send Player's full stats & body equipment!
                     PlayerAccount targetPl = null;
                     for (PlayerAccount pl : z.players) {
                         if (pl.playerId == targetId) {

@@ -12,6 +12,8 @@ import com.badlogic.gdx.utils.Array;
  * through NroLoginCreateUi, and delegates Splash/Download/Loading/CreateChar (5 classes) to native panels.
  */
 public class ake extends ajy {
+    public static volatile boolean suppressNextDisconnectToMenu = false;
+
     public enum d {
         a, b, c, d, e, f, g, h, i, j, k, l, m
     }
@@ -169,6 +171,11 @@ public class ake extends ajy {
     }
 
     public void g() {
+        if (suppressNextDisconnectToMenu) {
+            suppressNextDisconnectToMenu = false;
+            this.c();
+            return;
+        }
         if (this.t == null) this.t = new akm(this);
         showPanel(this.t);
         if (this.nroUi != null) this.nroUi.openModal(NroLoginCreateUi.Mode.DISCONNECT);

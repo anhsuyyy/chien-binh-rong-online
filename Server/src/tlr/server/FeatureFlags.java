@@ -31,6 +31,12 @@ public final class FeatureFlags {
     /** Public read-only leaderboard for display name, class, level and tổng Sức mạnh theo EXP tích lũy. */
     public static final boolean ENABLE_PLAYER_POWER_RANKING = true;
 
+    /** Thẻ Trắng Chat Thế Giới góc phải trên (5 Ngọc/lần) & tách riêng dải đen Thông báo hệ thống. */
+    public static final boolean ENABLE_WORLD_CHAT_CARD = true;
+
+    /** Hệ thống Bạn bè (cmd=67), Chat riêng (cmd=5, sub=1/9) & Xem thông tin nhân vật liên khu (cmd=53). */
+    public static final boolean ENABLE_SOCIAL_FRIENDS_PM = true;
+
     /** Hệ thống Boss Thế Giới & Tiểu đội (BossAiManager). */
     public static final boolean ENABLE_WORLD_BOSSES = false;
 

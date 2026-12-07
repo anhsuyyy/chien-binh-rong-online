@@ -30,6 +30,22 @@ description: >-
 ## New Client UI / VFX Modular Rule (`tlr-new-feature`)
 - When adding a new UI panel, HUD widget, or VFX engine on the Client, **create a standalone helper class** in `Client/patch_src/<FeatureName>Helper.java` (`<= 400` lines) and place only a **1–3 line call hook** inside the obfuscated class (`ajx.java`, `aod.java`, `ant.java`, etc.). Never inject hundreds of lines directly into obfuscated classes.
 
+## Crisp Typography & UI Frame Rule (`1920x1080` Virtual -> `1280x720` Window)
+Because `ye` uses a virtual `1920x1080` Stage running inside the default `1280x720` window (`0.6667x` scale) and `aeh.java` bakes TTF fonts at `32px` with `genMipMaps = false` and `Linear` filtering, all UI patches MUST follow these invariants:
+1. **Strict Minimum Font Size (`fontSize >= 24.0f`)**:
+   - **NEVER use `fontSize < 24.0f`** on Stage `1920x1080` so total texture minification stays `<= 2.0x` against the `32px` atlas (`aeh.java`).
+   - Standard ranges:
+     - Secondary labels / compact action buttons: **`24.0f – 25.0f`**
+     - Body text / card titles / primary buttons: **`26.0f – 29.0f`**
+     - Top tabs / main headers: **`29.0f – 34.0f`**
+2. **High-Contrast Outlined Font (`aeh.g` / `aeh.f`) on Dark/Brown/Colored Backgrounds**:
+   - On brown panels, dark backgrounds, or colored buttons/sub-tabs (`mainimg/46`, `mainimg/50`, `mainimg/53`, `mainimg/19..30`), **ALWAYS use light text (`Color.WHITE` or bright gold `akx.a.h`) with outlined `aeh.g` / `aeh.f`**.
+   - **FORBIDDEN**: drawing dark un-outlined text (`aeh.e` with brown `akx.a.d`) onto brown NinePatch backgrounds. Reserve dark un-outlined `aeh.e` strictly for bright cream/white cards (`mainimg/52`, white WorldChat card).
+3. **Anti-Aliased Rounded Frames & Physical-Pixel Snapping (`UiCrispUtil`)**:
+   - **FORBIDDEN**: drawing rounded boxes with raw `Pixmap.fillCircle` (causes jagged stair-stepped corners at `1280x720`).
+   - Always use native `tlr103` HD NinePatches (`acy.a("mainimg/...")`, e.g., `mainimg/52`, `mainimg/46`, `mainimg/50`, `mainimg/53`) OR generate SDF anti-aliased rounded regions via `UiCrispUtil.buildSdfRoundedRegion(...)` (`radial alpha = clamp(r - dist + 0.5f, 0, 1)`).
+   - Snap custom actor & text draw coordinates to physical pixels via `UiCrispUtil.snap(v, physScale)` (`Math.round(v * physScale) / physScale`) so static and scrolling labels never blur on sub-pixel boundaries at `1280x720` or `1920x1080`.
+
 ## Standardized Build & Bytecode Verification Commands (`Original Lightweight Architecture`)
 1. **Desktop Dev Jar (`--release 8` + `patch_ady_v2` + `package_client_v2` + `-Xverify:all`)**:
    ```powershell

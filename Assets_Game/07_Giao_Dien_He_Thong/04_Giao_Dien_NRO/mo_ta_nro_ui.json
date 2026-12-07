@@ -1,4 +1,12 @@
 {
+  "750032": {
+    "source": "nro_chat_btn_orange.png",
+    "usage": "Nut tron cam Icon Mess/Chat (phim R) o goc phai tren HUD"
+  },
+  "750033": {
+    "source": "nro_chat_btn_green.png",
+    "usage": "Trang thai nhan nut tron Icon Mess/Chat (phim R)"
+  },
   "750042": {
     "source": "chien-binh-rong-logo.png",
     "usage": "Logo Chien Binh Rong Online tren man hinh Login NRO"

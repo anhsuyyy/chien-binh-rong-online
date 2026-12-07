@@ -47,6 +47,9 @@ public class aek {
     public static final a s = new a();
     public static final a t = new a();
     public static final a u = new a();
+    static {
+        u.a = com.badlogic.gdx.Input.Keys.R;
+    }
     public static boolean v;
     public static boolean w;
     public static boolean x;
@@ -66,6 +69,9 @@ public class aek {
         aj = auy.a("account");
         e = ah.getFloat("vol_music", 0.0f);
         f = ah.getFloat("vol_sound", 1.0f);
+        if (u.a <= 0) {
+            u.a = com.badlogic.gdx.Input.Keys.R;
+        }
         targetFps = 60;
         applyTargetFps();
         refreshFromHubAsync();
