@@ -319,3 +319,210 @@ with open(star_out_path, "wb") as f:
     f.write(star_raw)
 print(f"Patched {star_out_path} ({len(star_raw)} bytes)")
 
+
+def patch_ajx():
+    """Hook ajx.e(float) -> WorldLayerPipeline.renderWorldPass(...) cleanly from Client/game.jar.bak_tlr103."""
+    with zipfile.ZipFile(jar_path, "r") as zf:
+        ajx_raw = bytearray(zf.read("ajx.class"))
+
+    pos_a = 8
+    cp_cnt = struct.unpack_from(">H", ajx_raw, pos_a)[0]
+    pos_a += 2
+    jcp = [None]
+    idx_a = 1
+    while idx_a < cp_cnt:
+        t = ajx_raw[pos_a]
+        pos_a += 1
+        if t == 1:
+            ln_a = struct.unpack_from(">H", ajx_raw, pos_a)[0]
+            pos_a += 2
+            s_a = ajx_raw[pos_a : pos_a + ln_a].decode("utf-8", errors="surrogatepass")
+            pos_a += ln_a
+            jcp.append((t, s_a))
+        elif t in (3, 4):
+            jcp.append((t, ajx_raw[pos_a : pos_a + 4]))
+            pos_a += 4
+        elif t in (5, 6):
+            jcp.append((t, ajx_raw[pos_a : pos_a + 8]))
+            pos_a += 8
+            jcp.append(None)
+            idx_a += 1
+        elif t in (7, 8, 16, 19, 20):
+            jcp.append((t, struct.unpack_from(">H", ajx_raw, pos_a)[0]))
+            pos_a += 2
+        elif t in (9, 10, 11, 12, 17, 18):
+            a1, a2 = struct.unpack_from(">HH", ajx_raw, pos_a)
+            pos_a += 4
+            jcp.append((t, a1, a2))
+        elif t == 15:
+            a1, a2 = struct.unpack_from(">BH", ajx_raw, pos_a)
+            pos_a += 3
+            jcp.append((t, a1, a2))
+        else:
+            raise RuntimeError(f"Unknown ajx CP tag {t}")
+        idx_a += 1
+
+    jcp_end = pos_a
+    ext_cp = bytearray()
+    ext_next = [cp_cnt]
+
+    def x_utf8(val):
+        b = val.encode("utf-8")
+        ext_cp.append(1)
+        ext_cp.extend(struct.pack(">H", len(b)))
+        ext_cp.extend(b)
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    def x_class(u):
+        ext_cp.append(7)
+        ext_cp.extend(struct.pack(">H", u))
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    def x_nat(ni_u, di_u):
+        ext_cp.append(12)
+        ext_cp.extend(struct.pack(">HH", ni_u, di_u))
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    def x_mref(ci, nati):
+        ext_cp.append(10)
+        ext_cp.extend(struct.pack(">HH", ci, nati))
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    def x_fref(ci, nati):
+        ext_cp.append(9)
+        ext_cp.extend(struct.pack(">HH", ci, nati))
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    ajx_cls_idx = None
+    existing_frefs = {}
+    for k_i, k_e in enumerate(jcp):
+        if k_e and k_e[0] == 7 and jcp[k_e[1]][1] == "ajx":
+            ajx_cls_idx = k_i
+        elif k_e and k_e[0] == 9:
+            c_name = jcp[jcp[k_e[1]][1]][1]
+            if c_name == "ajx":
+                k_nt = jcp[k_e[2]]
+                existing_frefs[(jcp[k_nt[1]][1], jcp[k_nt[2]][1])] = k_i
+    assert ajx_cls_idx is not None
+
+    req_fields = [
+        ("ao", "[Lcom/badlogic/gdx/utils/Array;"),
+        ("ae", "Lcom/badlogic/gdx/utils/Array;"),
+        ("aa", "Lcom/badlogic/gdx/utils/Array;"),
+        ("z", "Lcom/badlogic/gdx/utils/Array;"),
+        ("af", "Lcom/badlogic/gdx/utils/Array;"),
+        ("x", "Lcom/badlogic/gdx/utils/Array;"),
+        ("ac", "Lcom/badlogic/gdx/utils/Array;"),
+        ("y", "Lcom/badlogic/gdx/utils/Array;"),
+        ("ad", "Lcom/badlogic/gdx/utils/Array;"),
+        ("ag", "Lcom/badlogic/gdx/utils/Array;"),
+        ("ak", "Lcom/badlogic/gdx/utils/Array;"),
+        ("m", "Lcom/badlogic/gdx/graphics/Color;"),
+    ]
+    fref_indices = []
+    for fname, fdesc in req_fields:
+        f_idx = existing_frefs.get((fname, fdesc))
+        if f_idx is None:
+            f_idx = x_fref(ajx_cls_idx, x_nat(x_utf8(fname), x_utf8(fdesc)))
+        fref_indices.append(f_idx)
+
+    render_desc = (
+        "(Lajx;F[Lcom/badlogic/gdx/utils/Array;Lcom/badlogic/gdx/utils/Array;"
+        "Lcom/badlogic/gdx/utils/Array;Lcom/badlogic/gdx/utils/Array;"
+        "Lcom/badlogic/gdx/utils/Array;Lcom/badlogic/gdx/utils/Array;"
+        "Lcom/badlogic/gdx/utils/Array;Lcom/badlogic/gdx/utils/Array;"
+        "Lcom/badlogic/gdx/utils/Array;Lcom/badlogic/gdx/utils/Array;"
+        "Lcom/badlogic/gdx/utils/Array;Lcom/badlogic/gdx/graphics/Color;)V"
+    )
+    mref_world_pipe = x_mref(
+        x_class(x_utf8("WorldLayerPipeline")),
+        x_nat(x_utf8("renderWorldPass"), x_utf8(render_desc)),
+    )
+
+    ap = jcp_end + 6
+    a_icnt = struct.unpack_from(">H", ajx_raw, ap)[0]
+    ap += 2 + 2 * a_icnt
+    a_fcnt = struct.unpack_from(">H", ajx_raw, ap)[0]
+    ap += 2
+    for _ in range(a_fcnt):
+        ap += 6
+        f_ac = struct.unpack_from(">H", ajx_raw, ap)[0]
+        ap += 2
+        for _ in range(f_ac):
+            ap += 2
+            f_alen = struct.unpack_from(">I", ajx_raw, ap)[0]
+            ap += 4 + f_alen
+
+    a_mcnt = struct.unpack_from(">H", ajx_raw, ap)[0]
+    ap += 2
+    ajx_m_start = ap
+    ajx_out_methods = bytearray()
+    patched_e = False
+
+    new_code = bytearray([0x2A, 0x23])  # aload_0, fload_1
+    for f_idx in fref_indices:
+        new_code.extend([0x2A, 0xB4, (f_idx >> 8) & 0xFF, f_idx & 0xFF])
+    new_code.extend([0xB8, (mref_world_pipe >> 8) & 0xFF, mref_world_pipe & 0xFF, 0xB1])
+
+    for _ in range(a_mcnt):
+        m0_a = ap
+        _, m_ni, m_di, m_ac = struct.unpack_from(">HHHH", ajx_raw, ap)
+        ap += 8
+        m_name = jcp[m_ni][1]
+        m_desc = jcp[m_di][1]
+        if not (m_name == "e" and m_desc == "(F)V"):
+            for _ in range(m_ac):
+                ap += 2
+                m_alen = struct.unpack_from(">I", ajx_raw, ap)[0]
+                ap += 4 + m_alen
+            ajx_out_methods.extend(ajx_raw[m0_a:ap])
+            continue
+
+        ajx_out_methods.extend(ajx_raw[m0_a:ap])
+        for _ in range(m_ac):
+            c_ani = struct.unpack_from(">H", ajx_raw, ap)[0]
+            ap += 2
+            c_alen = struct.unpack_from(">I", ajx_raw, ap)[0]
+            ap += 4
+            c_body = ajx_raw[ap : ap + c_alen]
+            ap += c_alen
+            if jcp[c_ani][1] != "Code":
+                ajx_out_methods.extend(struct.pack(">HI", c_ani, c_alen))
+                ajx_out_methods.extend(c_body)
+                continue
+            new_attr = bytearray()
+            new_attr.extend(struct.pack(">HHI", 16, 2, len(new_code)))
+            new_attr.extend(new_code)
+            new_attr.extend(struct.pack(">HH", 0, 0))
+            ajx_out_methods.extend(struct.pack(">HI", c_ani, len(new_attr)))
+            ajx_out_methods.extend(new_attr)
+            patched_e = True
+
+    assert patched_e, "Could not locate ajx.e(float) Code attribute!"
+    ajx_final = (
+        bytearray(ajx_raw[:8])
+        + struct.pack(">H", ext_next[0])
+        + ajx_raw[10:jcp_end]
+        + ext_cp
+        + ajx_raw[jcp_end:ajx_m_start]
+        + ajx_out_methods
+        + ajx_raw[ap:]
+    )
+    ajx_out_path = os.path.join(ROOT, "Client", "patch_classes", "ajx.class")
+    with open(ajx_out_path, "wb") as f:
+        f.write(ajx_final)
+    print(f"Patched {ajx_out_path} ({len(ajx_final)} bytes)")
+
+
+patch_ajx()
+

@@ -1088,6 +1088,11 @@ public final class V2SkillEngine {
 
         @Override
         protected void c(acw g) {
+            // Drawn in Z4 EffectBehind pass (abr.java) via renderBehind(g) so aura never covers character face/body.
+        }
+
+        /** Z4: Called by abr.java during EffectBehind pass before character body (Z5) is drawn. */
+        public void renderBehind(acw g) {
             if (finished || caster == null || caster.s) return;
             Vector2 pos = caster.e();
             Rectangle bounds = caster.g();
@@ -2139,13 +2144,17 @@ public final class V2SkillEngine {
                 headY = footY + hh * 1.95f;
             }
 
-            // 1. NRO Sôcôla Polymorph (#4133 -> 35334): replaces target sprite cleanly with bobbing Chocolate Bar!
-            if (now < socolaUntilMs) {
-                float bob = MathUtils.sinDeg((now % 1200L) * 0.30f) * 0.06f;
-                float tilt = MathUtils.sinDeg((now % 900L) * 0.40f) * 5.0f;
-                drawIconScaled(g, SOCOLA_BAR_ICON, cx, footY + 0.04f + bob, 0.72f, tilt, false, acv.h);
+            // Z3/Z5 Body pass (!IN_Z6_PASS): Socola Polymorph replaces target sprite cleanly with bobbing Chocolate Bar!
+            if (!WorldLayerPipeline.IN_Z6_PASS) {
+                if (now < socolaUntilMs) {
+                    float bob = MathUtils.sinDeg((now % 1200L) * 0.30f) * 0.06f;
+                    float tilt = MathUtils.sinDeg((now % 900L) * 0.40f) * 5.0f;
+                    drawIconScaled(g, SOCOLA_BAR_ICON, cx, footY + 0.04f + bob, 0.72f, tilt, false, acv.h);
+                }
+                return;
             }
 
+            // Z6 Front Status/CC pass (IN_Z6_PASS): renders above characters/mobs & Z4 auras!
             // 2. NRO Trói Glowing Energy Web (eff_32 -> 35338 <-> 35339):
             if (now < troiUntilMs) {
                 int webIcon = TROI_WEB_ICONS[animStep % TROI_WEB_ICONS.length];

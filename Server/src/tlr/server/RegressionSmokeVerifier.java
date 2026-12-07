@@ -182,6 +182,9 @@ public final class RegressionSmokeVerifier {
             }
         }
 
+        // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
+        verifyClientLayerPipelines(root);
+
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 
@@ -456,6 +459,73 @@ public final class RegressionSmokeVerifier {
             check(dis.readInt() == 0, "System Notice (broadcastWorldNotice) phải giữ senderId == 0 để tách biệt khỏi Thẻ Trắng");
             check("THÔNG BÁO".equals(dis.readUTF()), "Sai nhãn System Notice");
             check("BOSS Broly vừa xuất hiện!".equals(dis.readUTF()), "Sai nội dung System Notice");
+        }
+    }
+
+    private static void verifyClientLayerPipelines(Path rootDir) throws Exception {
+        Path patchSrc = rootDir.resolve("Client").resolve("patch_src");
+        Path worldPipeFile = patchSrc.resolve("WorldLayerPipeline.java");
+        Path stagePipeFile = patchSrc.resolve("UiStageLayerPipeline.java");
+        check(Files.isRegularFile(worldPipeFile) && Files.isRegularFile(stagePipeFile),
+            "Thiếu WorldLayerPipeline.java hoặc UiStageLayerPipeline.java trong Client/patch_src");
+
+        String worldPipe = Files.readString(worldPipeFile, java.nio.charset.StandardCharsets.UTF_8);
+        String stagePipe = Files.readString(stagePipeFile, java.nio.charset.StandardCharsets.UTF_8);
+        long worldLines = Files.readAllLines(worldPipeFile, java.nio.charset.StandardCharsets.UTF_8).size();
+        long stageLines = Files.readAllLines(stagePipeFile, java.nio.charset.StandardCharsets.UTF_8).size();
+        check(worldLines <= 300 && stageLines <= 300,
+            "File điều phối lớp hiển thị vượt trần 300 dòng (World=" + worldLines + ", Stage=" + stageLines + ")");
+
+        check(worldPipe.contains("Z0_PARALLAX_FAR = 0") && worldPipe.contains("Z10_WORLD_OVERLAYS = 10")
+            && worldPipe.contains("LAYER_NAMES") && worldPipe.contains("IN_Z4_PASS") && worldPipe.contains("IN_Z6_PASS")
+            && worldPipe.contains("renderWorldPass("),
+            "WorldLayerPipeline thiếu hằng số Z0..Z10, LAYER_NAMES hoặc renderWorldPass");
+        check(stagePipe.contains("Z11_BASE_COMBAT_HUD = 11") && stagePipe.contains("Z18_SYSTEM_TOP_OVERLAY = 18")
+            && stagePipe.contains("enforceAnfZOrder(") && stagePipe.contains("enforceStageZOrder(")
+            && stagePipe.contains("MarqueeStageActor") && stagePipe.contains("aop.SubModalBackdrop")
+            && stagePipe.contains("atr") && stagePipe.contains("atz") && stagePipe.contains("aua"),
+            "UiStageLayerPipeline thiếu hằng số Z11..Z18 hoặc thứ tự khóa lớp Stage/HUD");
+
+        String ajySrc = Files.readString(patchSrc.resolve("ajy.java"), java.nio.charset.StandardCharsets.UTF_8);
+        String anfSrc = Files.readString(patchSrc.resolve("anf.java"), java.nio.charset.StandardCharsets.UTF_8);
+        String abrSrc = Files.readString(patchSrc.resolve("abr.java"), java.nio.charset.StandardCharsets.UTF_8);
+        String absSrc = Files.readString(patchSrc.resolve("abs.java"), java.nio.charset.StandardCharsets.UTF_8);
+        String v2Src = Files.readString(patchSrc.resolve("V2SkillEngine.java"), java.nio.charset.StandardCharsets.UTF_8);
+        String zmSrc = Files.readString(patchSrc.resolve("zm.java"), java.nio.charset.StandardCharsets.UTF_8);
+        String yaSrc = Files.readString(patchSrc.resolve("ya.java"), java.nio.charset.StandardCharsets.UTF_8);
+        String aciSrc = Files.readString(patchSrc.resolve("aci.java"), java.nio.charset.StandardCharsets.UTF_8);
+        String aopSrc = Files.readString(patchSrc.resolve("aop.java"), java.nio.charset.StandardCharsets.UTF_8);
+        String patchPy = Files.readString(rootDir.resolve("scripts").resolve("patch_ady_v2.py"), java.nio.charset.StandardCharsets.UTF_8);
+
+        check(ajySrc.contains("UiStageLayerPipeline.enforceStageZOrder(this, this.k);"), "ajy.render() phải gọi enforceStageZOrder");
+        check(anfSrc.contains("UiStageLayerPipeline.enforceAnfZOrder(this);"), "anf.m() phải gọi enforceAnfZOrder");
+        check(abrSrc.contains("WorldLayerPipeline.IN_Z4_PASS") && abrSrc.contains("V2BehindAuraEffect"),
+            "abr phải gác IN_Z4_PASS và vẽ V2BehindAuraEffect sau lưng nhân vật");
+        check(!absSrc.contains("REGEN_AURA_129_140") && absSrc.contains("REGEN_SWIRL"),
+            "abs chỉ giữ hiệu ứng xoáy Z6 của TTNL (hào quang nền Z4 phải ở abr)");
+        check(v2Src.contains("public void renderBehind(acw g)") && v2Src.contains("WorldLayerPipeline.IN_Z6_PASS"),
+            "V2SkillEngine phải tách V2BehindAuraEffect sang Z4 và tách Socola/CC theo IN_Z6_PASS");
+        check(zmSrc.contains("public void renderGroundDust(acw g)"), "zm phải tách DUST_FRAMES sang renderGroundDust Z2");
+        check(!yaSrc.contains("renderCharacterTopLayerFromWorldPass"), "ya.java phải bỏ flush sớm renderCharacterTopLayerFromWorldPass");
+        check(aciSrc.contains("isMarqueeHostedOnStage()") && aciSrc.contains("public void renderOnStage(acw g)"),
+            "aci phải render dải thông báo qua Stage Z12 (renderOnStage)");
+        check(aopSrc.contains("public static final class SubModalBackdrop extends Table"),
+            "aop phải bọc pot/skill modal backdrop bằng SubModalBackdrop Z15");
+        check(patchPy.contains("def patch_ajx():") && patchPy.contains("WorldLayerPipeline") && patchPy.contains("renderWorldPass"),
+            "patch_ady_v2.py phải nối ajx.e(float) -> WorldLayerPipeline.renderWorldPass");
+
+        Path gameJar = rootDir.resolve("Client").resolve("game.jar");
+        if (Files.isRegularFile(gameJar)) {
+            try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(gameJar.toFile())) {
+                check(zf.getEntry("WorldLayerPipeline.class") != null && zf.getEntry("UiStageLayerPipeline.class") != null,
+                    "Client/game.jar thiếu WorldLayerPipeline.class hoặc UiStageLayerPipeline.class");
+                java.util.zip.ZipEntry ajxEntry = zf.getEntry("ajx.class");
+                check(ajxEntry != null, "Client/game.jar thiếu ajx.class");
+                byte[] ajxBytes = zf.getInputStream(ajxEntry).readAllBytes();
+                String ajxCp = new String(ajxBytes, java.nio.charset.StandardCharsets.ISO_8859_1);
+                check(ajxCp.contains("WorldLayerPipeline") && ajxCp.contains("renderWorldPass"),
+                    "ajx.class trong Client/game.jar chưa hook WorldLayerPipeline.renderWorldPass");
+            }
         }
     }
 }

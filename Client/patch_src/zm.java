@@ -102,6 +102,18 @@ public class zm extends yn {
                 dynScale, 0.0f, pl.i, acv.e
             );
         }
+    }
+
+    /** Z2: Ground dust ring when transforming into Giant Ape (rendered under feet/shadow). */
+    public void renderGroundDust(acw g) {
+        if (this.q == null) return;
+        if (this.q.k == xq.a && ((abh) this.q).s) {
+            return;
+        }
+        if (this.q instanceof abh) {
+            abh pl = (abh) this.q;
+            if (pl.aa || pl.w == 1) return;
+        }
         acx dust = acx.a(DUST_FRAMES[this.dustIdx % DUST_FRAMES.length]);
         if (dust != null) {
             dust.a(this.q.i);

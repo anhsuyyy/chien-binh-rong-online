@@ -6,7 +6,6 @@ public class abs extends xv<abh> {
     private static final int[] m = {15, 16, 17, 18};
     private static final int[] n = {45, 46, 47, 48};
     private static final int[] REGEN_SWIRL = {168, 169, 170, 171, 172, 173};
-    private static final int[] REGEN_AURA_129_140 = {129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140};
     private static final int[] o = {45, 46, 47, 48};
     private static final int[] p = {77, 78, 79};
     private static final int[][][] q = {
@@ -214,24 +213,8 @@ public class abs extends xv<abh> {
         }
         if (pl.v.al) {
             V2SkillEngine.getBodyCenterWorld(pl, this.tmpBodyCenter);
-            float bodyRatio = V2SkillEngine.bodyScaleRatio(pl);
-            float dynRatio = bodyRatio * V2SkillEngine.silhouetteBulkFactor(pl);
-            // Layer 0: Full 129..140 golden-lightning SSJ aura rising from feet during Tái Tạo Năng Lượng!
-            int aura129Id = REGEN_AURA_129_140[(int) ((System.currentTimeMillis() / 55L) % REGEN_AURA_129_140.length)];
-            float halfH = (pl.g() != null && pl.g().height > 0f) ? (pl.g().height * 0.5f) : 0.675f;
-            float footY = pl.e().y - halfH - ((pl.aa || pl.z) ? 0.46f : 0.30f);
-            V2SkillEngine.drawIconScaled(
-                g, aura129Id,
-                pl.e().x, footY,
-                1.05f * dynRatio, 0.0f, pl.i, acv.h
-            );
-            // Layer 1: Rising golden Ki streaks (45..48) around body center
-            V2SkillEngine.drawIconScaled(
-                g, n[this.ah % n.length],
-                this.tmpBodyCenter.x, this.tmpBodyCenter.y,
-                1.0f * dynRatio, 0.0f, pl.i, acv.e
-            );
-            // Layer 2: Green healing '+' swirl (168..173) around body center
+            float dynRatio = V2SkillEngine.bodyScaleRatio(pl) * V2SkillEngine.silhouetteBulkFactor(pl);
+            // Z6: Green healing '+' swirl (168..173) around body center (Z4 golden aura + Ki streaks moved to abr.java)
             V2SkillEngine.drawIconScaled(
                 g, REGEN_SWIRL[this.regenSwirlIdx % REGEN_SWIRL.length],
                 this.tmpBodyCenter.x, this.tmpBodyCenter.y,

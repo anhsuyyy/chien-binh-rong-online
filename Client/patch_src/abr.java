@@ -5,6 +5,8 @@ public class abr extends xv<abh> {
     private static final int[] j = {77, 78, 79};
     private static final int[] k = {19, 20, 21, 22};
     private static final int[] l = {175, 176, 177, 178, 179};
+    private static final int[] REGEN_AURA_129_140 = {129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140};
+    private static final int[] REGEN_KI_STREAKS = {45, 46, 47, 48};
     private static final int[][][] m = {
         {
             {0},
@@ -120,10 +122,45 @@ public class abr extends xv<abh> {
     }
 
     @Override
+    protected boolean f_() {
+        return WorldLayerPipeline.IN_Z4_PASS;
+    }
+
+    @Override
     protected void c(acw g) {
         abh pl = (abh) this.b;
         if (pl.s || pl.v == null) {
             return;
+        }
+        // Z4: Tái Tạo Năng Lượng golden aura (129..140) & Ki streaks (45..48) behind character
+        if (pl.v.al) {
+            V2SkillEngine.getBodyCenterWorld(pl, this.tmpBodyCenter);
+            float dynRatio = V2SkillEngine.bodyScaleRatio(pl) * V2SkillEngine.silhouetteBulkFactor(pl);
+            long nowMs = System.currentTimeMillis();
+            int aura129Id = REGEN_AURA_129_140[(int) ((nowMs / 55L) % REGEN_AURA_129_140.length)];
+            int streakId = REGEN_KI_STREAKS[(int) ((nowMs / 50L) % REGEN_KI_STREAKS.length)];
+            float halfH = (pl.g() != null && pl.g().height > 0f) ? (pl.g().height * 0.5f) : 0.675f;
+            float footY = pl.e().y - halfH - ((pl.aa || pl.z) ? 0.46f : 0.30f);
+            V2SkillEngine.drawIconScaled(
+                g, aura129Id,
+                pl.e().x, footY,
+                1.05f * dynRatio, 0.0f, pl.i, acv.h
+            );
+            V2SkillEngine.drawIconScaled(
+                g, streakId,
+                this.tmpBodyCenter.x, this.tmpBodyCenter.y,
+                1.0f * dynRatio, 0.0f, pl.i, acv.e
+            );
+        }
+        // Z4: V2BehindAuraEffect (Kame/Masenko/Galick/Kaioken) always behind body/face (zero iterator GC)
+        com.badlogic.gdx.utils.Array<xv> kids = pl.d();
+        if (kids != null) {
+            for (int idx = 0, nKids = kids.size; idx < nKids; idx++) {
+                xv child = kids.get(idx);
+                if (child instanceof V2SkillEngine.V2BehindAuraEffect) {
+                    ((V2SkillEngine.V2BehindAuraEffect) child).renderBehind(g);
+                }
+            }
         }
         if (pl.v.ag) {
             acx img = acx.a(i[this.n]);

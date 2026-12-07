@@ -66,6 +66,7 @@ public class anf extends Table {
         this.s();
         this.r();
         this.q();
+        UiStageLayerPipeline.enforceAnfZOrder(this);
     }
 
     private void n() {
