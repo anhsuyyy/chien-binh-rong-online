@@ -188,6 +188,8 @@ public final class XaydaSkillExecutor {
                         }
                     }
                     final long selfSacrifice = Math.max(1L, p.hp + p.maxHp);
+                    p.hp = 0L;
+                    clearMonkeyOnDeathIfActive(p);
                     clearMonkeyAndMobMeOnDeath(z, p);
                     p.hp = 0L;
                     z.broadcast(18, out -> {
@@ -367,6 +369,26 @@ public final class XaydaSkillExecutor {
 
             default:
                 return false;
+        }
+        return true;
+    }
+
+    /** Hủy ngay trạng thái Biến khỉ khi nhân vật bị hạ gục (hp <= 0) và đồng bộ về dáng gốc. */
+    public static boolean clearMonkeyOnDeathIfActive(PlayerAccount p) {
+        if (p == null || (!p.isMonkey && p.monkeyUntilMs <= 0L)) return false;
+        final long savedHp = p.hp;
+        p.isMonkey = false;
+        p.monkeyUntilMs = 0L;
+        p.recalcStats(false);
+        p.hp = (savedHp <= 0L) ? 0L : Math.min(savedHp, p.maxHp);
+        ZoneInstance z = (GameWorld.ZONES != null && p.mapId > 0) ? GameWorld.getZone(p.mapId, p.zoneId) : null;
+        if (z != null) {
+            z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(7); out.writeByte(2); });
+            GameWorld.broadcastAppearance(z, p);
+        }
+        if (p.conn != null) {
+            PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+            PacketWriter.sendHudBuffTimers(p);
         }
         return true;
     }

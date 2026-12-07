@@ -114,6 +114,7 @@ public final class CombatDamageEngine {
         victim.hp = Math.max(0L, victim.hp - dealt);
         final boolean died = (victim.hp <= 0L);
         if (died) {
+            XaydaSkillExecutor.clearMonkeyOnDeathIfActive(victim);
             clearMonkeyAndMobMeOnDeath(z, victim);
         }
         PacketWriter.syncPlayerHpMpToZone(victim);

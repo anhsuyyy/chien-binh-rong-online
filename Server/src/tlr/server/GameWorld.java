@@ -414,6 +414,7 @@ public final class GameWorld {
                 });
             }
         }
+        final boolean hadMonkey = p.isMonkey || p.monkeyUntilMs > 0L;
         if (p.isMonkey) {
             p.isMonkey = false;
             p.monkeyUntilMs = 0L;
@@ -436,7 +437,7 @@ public final class GameWorld {
                 });
             }
         }
-        if (z != null && (hadSsj || p.isMonkey || hadHuge)) {
+        if (z != null && (hadSsj || hadMonkey || hadHuge)) {
             broadcastAppearance(z, p);
         }
         p.recalcStats(false);

@@ -55,10 +55,16 @@ public class yj extends xv {
         if (owner instanceof abh) {
             abh pl = (abh) owner;
             abm model = pl.ac();
+            boolean dead = pl.q() || pl.h() == xp.h;
             int cid = pl.w;
             float headPx = (cid >= 1 && cid < CHAR_HEAD_PX.length) ? (float) CHAR_HEAD_PX[cid] : 272.0f;
-            float scale = (model != null) ? model.p() : ((pl.aa || pl.z) ? 1.0f : 0.7f);
-            float dy = (model != null) ? model.d.y : ((pl.aa || pl.z) ? -0.755f : -0.525f);
+            if (dead) {
+                headPx = Math.max(175.0f, headPx - 48.0f);
+            }
+            float fallbackScale = dead ? (pl.ai() ? 0.6f : 0.7f) : ((pl.aa || pl.z) ? 1.0f : (pl.ai() ? 0.6f : 0.7f));
+            float scale = (!dead && model != null) ? model.p() : (model != null ? Math.min(model.p(), fallbackScale) : fallbackScale);
+            float fallbackDy = dead ? (pl.ai() ? -0.448f : -0.519f) : ((pl.aa || pl.z) ? -0.755f : (pl.ai() ? -0.469f : -0.5435f));
+            float dy = (!dead && model != null) ? model.d.y : (model != null ? Math.max(model.d.y, fallbackDy) : fallbackDy);
             float feetWorldY = pl.e().y - rect.height / 2.0f + dy;
             return feetWorldY + (headPx * scale) / xk.f + 0.06f;
         }
@@ -74,6 +80,10 @@ public class yj extends xv {
                 }
             }
             return baseTop + 0.08f;
+        }
+
+        if (owner instanceof aaj) {
+            return aal.getVisualTopY((aaj) owner) + 0.06f;
         }
 
         return baseTop + 0.05f;

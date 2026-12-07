@@ -1624,6 +1624,7 @@ public final class BossAiManager {
             if (rt.targetPlayerId == victim.playerId) {
                 rt.targetPlayerId = 0;
             }
+            XaydaSkillExecutor.clearMonkeyOnDeathIfActive(victim);
             GameWorld.clearMonkeyAndMobMeOnDeath(z, victim);
         } else {
             PetManager.onMasterAttackedByActor(z, victim, rt.actor.playerId, rt.actor.name, System.currentTimeMillis());

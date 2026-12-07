@@ -36,8 +36,9 @@ public class abm extends xz {
     public abm(xy entity) {
         super(entity);
         abh pl = (abh) entity;
-        float initScale = computeDesiredScale(pl, pl.z || pl.aa);
-        float initDy = computeFootOffsetY(pl.w, initScale);
+        boolean dead = isDeadOrTomb(pl);
+        float initScale = computeDesiredScale(pl, !dead && (pl.z || pl.aa), dead);
+        float initDy = computeFootOffsetY(pl.w, initScale, dead);
         this.w = initScale;
         this.v = initScale;
         this.a(this.w, this.w);
@@ -48,8 +49,16 @@ public class abm extends xz {
         this.y = initDy;
     }
 
-    private float computeDesiredScale(abh pl, boolean hugeOrMonkey) {
+    private static boolean isDeadOrTomb(abh pl) {
+        return pl != null && (pl.q() || pl.h() == xp.h);
+    }
+
+    private float computeDesiredScale(abh pl, boolean hugeOrMonkey, boolean dead) {
         int cid = pl != null ? pl.w : -1;
+        if (dead) {
+            boolean disc = pl != null && pl.ai();
+            return disc ? 0.6f : 0.7f;
+        }
         boolean monkey = (pl != null && pl.aa) || cid == 1;
         float base;
         if (monkey) {
@@ -71,9 +80,11 @@ public class abm extends xz {
      * across standard 365x365 sheets (eb=74.5), Grand Priest chibi (cid=241, eb=93), Buyon (cid=193, eb=67),
      * 1500x1500 Trunks (cid=237, eb=307), Monkey (cid=1, eb=74), and Disciples (scale=0.6)!
      */
-    private static float computeFootOffsetY(int cid, float scale) {
+    private static float computeFootOffsetY(int cid, float scale, boolean dead) {
         float emptyBelowPx;
-        if (cid == 241) {
+        if (dead) {
+            emptyBelowPx = 71.0f;
+        } else if (cid == 241) {
             emptyBelowPx = 93.0f;
         } else if (cid == 193) {
             emptyBelowPx = 67.0f;
@@ -121,20 +132,29 @@ public class abm extends xz {
             this.o();
         }
         if (plSync != null) {
-            float expectedScale = computeDesiredScale(plSync, plSync.z || plSync.aa);
-            if (Math.abs(this.v - expectedScale) > 0.001f) {
+            boolean dead = isDeadOrTomb(plSync);
+            float expectedScale = computeDesiredScale(plSync, !dead && (plSync.z || plSync.aa), dead);
+            float expectedDy = computeFootOffsetY(plSync.w, expectedScale, dead);
+            if (dead) {
+                if (Math.abs(this.v - expectedScale) > 0.001f
+                        || Math.abs(this.p - expectedScale) > 0.001f
+                        || Math.abs(this.d.y - expectedDy) > 0.001f
+                        || this.x < 1.0f) {
+                    this.b(false);
+                }
+            } else if (Math.abs(this.v - expectedScale) > 0.001f || Math.abs(this.y - expectedDy) > 0.001f) {
                 this.b(plSync.z || plSync.aa);
             }
         }
         super.b(dt);
-        if (this.p != this.v || this.q != this.v) {
+        if (this.p != this.v || this.q != this.v || Math.abs(this.d.y - this.y) > 0.0005f) {
             this.x += dt * 2.0f;
             if (this.x > 1.0f) {
                 this.x = 1.0f;
             }
             float scl = Interpolation.sineOut.apply(this.w, this.v, this.x);
             this.a(scl, scl);
-            this.d.y = Interpolation.sineOut.apply(this.z, this.y, this.x);
+            this.d.y = (this.x >= 1.0f) ? this.y : Interpolation.sineOut.apply(this.z, this.y, this.x);
         }
         abh pl = (abh) this.b;
         xp curPose = pl.h();
@@ -155,33 +175,41 @@ public class abm extends xz {
             this.watchedThrowSec = 0.0f;
         }
 
-        switch (curPose) {
-            case de:
-            case q: {
-                if (!this.flyBobActive) {
-                    this.flyBobActive = true;
+        if (isDeadOrTomb(pl)) {
+            this.flyBobActive = false;
+            this.aa = 0.0f;
+            this.ac = 0.025f;
+            this.ad = 0.0f;
+            this.r.set(0.0f, 0.0f);
+        } else {
+            switch (curPose) {
+                case de:
+                case q: {
+                    if (!this.flyBobActive) {
+                        this.flyBobActive = true;
+                        this.aa = 0.0f;
+                        this.ac = 0.025f;
+                        this.ad = 0.0f;
+                    }
+                    this.aa += dt;
+                    float tNorm = this.aa / this.ab;
+                    if (tNorm >= 1.0f) {
+                        this.aa = 0.0f;
+                        this.ac *= -1.0f;
+                        this.ad = -this.ac;
+                        tNorm = 0.0f;
+                    }
+                    this.r.y = Interpolation.sine.apply(this.ad, this.ac, tNorm);
+                    break;
+                }
+                default: {
+                    this.flyBobActive = false;
                     this.aa = 0.0f;
                     this.ac = 0.025f;
                     this.ad = 0.0f;
+                    this.r.set(0.0f, 0.0f);
+                    break;
                 }
-                this.aa += dt;
-                float tNorm = this.aa / this.ab;
-                if (tNorm >= 1.0f) {
-                    this.aa = 0.0f;
-                    this.ac *= -1.0f;
-                    this.ad = -this.ac;
-                    tNorm = 0.0f;
-                }
-                this.r.y = Interpolation.sine.apply(this.ad, this.ac, tNorm);
-                break;
-            }
-            default: {
-                this.flyBobActive = false;
-                this.aa = 0.0f;
-                this.ac = 0.025f;
-                this.ad = 0.0f;
-                this.r.set(0.0f, 0.0f);
-                break;
             }
         }
     }
@@ -189,12 +217,25 @@ public class abm extends xz {
     public void b(boolean huge) {
         abh pl = (abh) this.b;
         this.s = pl != null && pl.ai();
-        float target = computeDesiredScale(pl, huge || (pl != null && (pl.z || pl.aa)));
+        boolean dead = isDeadOrTomb(pl);
+        float target = computeDesiredScale(pl, !dead && (huge || (pl != null && (pl.z || pl.aa))), dead);
+        float targetDy = computeFootOffsetY(pl != null ? pl.w : -1, target, dead);
         this.v = target;
+        if (dead) {
+            this.w = target;
+            this.p = target;
+            this.q = target;
+            this.a(target, target);
+            this.y = targetDy;
+            this.z = targetDy;
+            this.d.y = targetDy;
+            this.x = 1.0f;
+            return;
+        }
         this.w = this.p;
         this.z = this.d.y;
         this.x = 0.0f;
-        this.y = computeFootOffsetY(pl != null ? pl.w : -1, target);
+        this.y = targetDy;
     }
 
     private add a(Array<acx> array, aif charData, String clipName, int fps, xp state, Animation.PlayMode playMode) {
@@ -230,8 +271,9 @@ public class abm extends xz {
         }
         this.u = cid;
         this.s = ownerPl.ai();
-        float desiredScale = computeDesiredScale(ownerPl, ownerPl.z || ownerPl.aa);
-        float desiredDy = computeFootOffsetY(cid, desiredScale);
+        boolean dead = isDeadOrTomb(ownerPl);
+        float desiredScale = computeDesiredScale(ownerPl, !dead && (ownerPl.z || ownerPl.aa), dead);
+        float desiredDy = computeFootOffsetY(cid, desiredScale, dead);
         this.v = desiredScale;
         this.w = desiredScale;
         this.a(desiredScale, desiredScale);

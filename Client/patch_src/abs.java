@@ -175,32 +175,7 @@ public class abs extends xv<abh> {
     @Override
     protected void c(acw g) {
         abh pl = (abh) this.b;
-        if (pl.s) {
-            return;
-        }
-        if (pl.h() == xp.q && avc.b(pl.y, 500)) {
-            acx img = acx.a(i[this.t]);
-            float sc = avc.c(pl.v.aa, pl.v.ab) * 25.0f;
-            float maxSc = pl.aa ? 1.5f : (pl.z ? 1.4f : 1.0f);
-            if (sc > maxSc) {
-                sc = maxSc;
-            }
-            float xOff = pl.aa ? -0.55f : (pl.z ? -0.55f : -0.6f);
-            float yOff = pl.aa ? -0.55f : (pl.z ? -0.75f : -0.65f);
-            float w = img.b() * sc;
-            float h = img.c() * sc;
-            if (pl.h() == xp.q) {
-                if (pl.i) {
-                    img.a(true);
-                    g.a(img, pl.e().x - pl.g().width * 0.6f - xOff, pl.e().y + yOff, w, h, 0.0f, acv.h);
-                } else {
-                    img.a(false);
-                    g.a(img, pl.e().x + pl.g().width * 0.6f + xOff, pl.e().y + yOff, w, h, 0.0f, acv.h);
-                }
-            }
-            img.e();
-        }
-        if (pl.v == null) {
+        if (pl.s || pl.v == null || pl.q()) {
             return;
         }
         if (pl.v.ag) {
@@ -249,10 +224,12 @@ public class abs extends xv<abh> {
         if (pl.v.n) {
             acx img = acx.a(m[this.ae]);
             if (pl.h() == xp.q) {
+                float xPush = pl.aa ? 0.35f : 0.0f;
+                float yFly = pl.z ? 0.40f : 0.20f;
                 if (pl.i) {
-                    g.a(img, pl.e().x - pl.g().width * 2.0f + 0.3f, pl.e().y + 0.2f, 270.0f, acv.h);
+                    g.a(img, pl.e().x - pl.g().width * 2.0f + 0.3f - xPush, pl.e().y + yFly, 270.0f, acv.h);
                 } else {
-                    g.a(img, pl.e().x + pl.g().width * 2.0f - 0.3f, pl.e().y + 0.2f, 90.0f, acv.h);
+                    g.a(img, pl.e().x + pl.g().width * 2.0f - 0.3f + xPush, pl.e().y + yFly, 90.0f, acv.h);
                 }
             } else {
                 g.a(img, pl.e().x, pl.e().y - pl.g().height / 2.0f - 0.25f, 0.0f, acv.h);
@@ -292,8 +269,9 @@ public class abs extends xv<abh> {
             if (sc <= 0.05f || sc > maxSc) {
                 sc = maxSc;
             }
-            float xOff = pl.aa ? 0.2f : -0.3f;
-            float yOff = pl.aa ? 0.6f : 0.2f;
+            boolean giant = pl.aa || pl.z;
+            float xOff = giant ? 0.20f : -0.30f;
+            float yOff = pl.z ? 0.40f : 0.20f;
             float w = img.b() * sc;
             float h = img.c() * sc;
             if (pl.h() == xp.q) {

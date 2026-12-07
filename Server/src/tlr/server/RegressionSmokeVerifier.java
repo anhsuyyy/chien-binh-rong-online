@@ -184,6 +184,7 @@ public final class RegressionSmokeVerifier {
 
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
+        verifyMonkeyDeathAndClientPatches(root);
 
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
@@ -527,5 +528,21 @@ public final class RegressionSmokeVerifier {
                     "ajx.class trong Client/game.jar chưa hook WorldLayerPipeline.renderWorldPass");
             }
         }
+    }
+
+    private static void verifyMonkeyDeathAndClientPatches(Path rootDir) throws Exception {
+        PlayerAccount mp = new PlayerAccount(); mp.initCharacter("TestKhiDot", 1); mp.level = 30; mp.recalcStats(true);
+        int baseCid = mp.getCharDataId(); long baseHp = mp.maxHp, baseCrit = mp.crit;
+        mp.isMonkey = true; mp.monkeyUntilMs = System.currentTimeMillis() + 60_000L; mp.recalcStats(true);
+        check(mp.getCharDataId() == 1 && mp.maxHp > baseHp && mp.crit == 1000L, "Biến khỉ phải tăng HP/chí mạng & cid=1");
+        mp.hp = 0L;
+        check(XaydaSkillExecutor.clearMonkeyOnDeathIfActive(mp) && !mp.isMonkey && mp.monkeyUntilMs == 0L
+            && mp.getCharDataId() == baseCid && mp.maxHp == baseHp && mp.crit == baseCrit && mp.hp == 0L
+            && !XaydaSkillExecutor.clearMonkeyOnDeathIfActive(mp), "Chết trong Biến khỉ phải hủy Khỉ & trả chỉ số gốc, giữ hp=0");
+        Path srv = rootDir.resolve("Server").resolve("src").resolve("tlr").resolve("server"), cli = rootDir.resolve("Client").resolve("patch_src");
+        for (String f : new String[]{"MobZoneAiLoop.java", "CombatDamageEngine.java", "BossAiManager.java", "XaydaSkillExecutor.java"}) check(Files.readString(srv.resolve(f)).contains("clearMonkeyOnDeathIfActive"), f + " thiếu hook clearMonkeyOnDeathIfActive");
+        List<String> aalLines = Files.readAllLines(cli.resolve("aal.java"), java.nio.charset.StandardCharsets.UTF_8);
+        String aalSrc = String.join("\n", aalLines), abmSrc = Files.readString(cli.resolve("abm.java")), yjSrc = Files.readString(cli.resolve("yj.java"));
+        check(aalLines.size() <= 160 && aalSrc.contains("0.022f") && aalSrc.contains("getVisualTopY") && aalSrc.contains("getTextureData") && aalSrc.contains("disposePixmap") && abmSrc.contains("isDeadOrTomb") && abmSrc.contains("xp.h") && abmSrc.contains("this.d.y - this.y") && yjSrc.contains("aal.getVisualTopY"), "Thiếu fix aal/abm/yj");
     }
 }
