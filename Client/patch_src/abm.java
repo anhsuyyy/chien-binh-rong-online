@@ -147,14 +147,14 @@ public class abm extends xz {
             }
         }
         super.b(dt);
-        if (this.p != this.v || this.q != this.v) {
+        if (this.p != this.v || this.q != this.v || Math.abs(this.d.y - this.y) > 0.0005f) {
             this.x += dt * 2.0f;
             if (this.x > 1.0f) {
                 this.x = 1.0f;
             }
             float scl = Interpolation.sineOut.apply(this.w, this.v, this.x);
             this.a(scl, scl);
-            this.d.y = Interpolation.sineOut.apply(this.z, this.y, this.x);
+            this.d.y = (this.x >= 1.0f) ? this.y : Interpolation.sineOut.apply(this.z, this.y, this.x);
         }
         abh pl = (abh) this.b;
         xp curPose = pl.h();
@@ -175,33 +175,41 @@ public class abm extends xz {
             this.watchedThrowSec = 0.0f;
         }
 
-        switch (curPose) {
-            case de:
-            case q: {
-                if (!this.flyBobActive) {
-                    this.flyBobActive = true;
+        if (isDeadOrTomb(pl)) {
+            this.flyBobActive = false;
+            this.aa = 0.0f;
+            this.ac = 0.025f;
+            this.ad = 0.0f;
+            this.r.set(0.0f, 0.0f);
+        } else {
+            switch (curPose) {
+                case de:
+                case q: {
+                    if (!this.flyBobActive) {
+                        this.flyBobActive = true;
+                        this.aa = 0.0f;
+                        this.ac = 0.025f;
+                        this.ad = 0.0f;
+                    }
+                    this.aa += dt;
+                    float tNorm = this.aa / this.ab;
+                    if (tNorm >= 1.0f) {
+                        this.aa = 0.0f;
+                        this.ac *= -1.0f;
+                        this.ad = -this.ac;
+                        tNorm = 0.0f;
+                    }
+                    this.r.y = Interpolation.sine.apply(this.ad, this.ac, tNorm);
+                    break;
+                }
+                default: {
+                    this.flyBobActive = false;
                     this.aa = 0.0f;
                     this.ac = 0.025f;
                     this.ad = 0.0f;
+                    this.r.set(0.0f, 0.0f);
+                    break;
                 }
-                this.aa += dt;
-                float tNorm = this.aa / this.ab;
-                if (tNorm >= 1.0f) {
-                    this.aa = 0.0f;
-                    this.ac *= -1.0f;
-                    this.ad = -this.ac;
-                    tNorm = 0.0f;
-                }
-                this.r.y = Interpolation.sine.apply(this.ad, this.ac, tNorm);
-                break;
-            }
-            default: {
-                this.flyBobActive = false;
-                this.aa = 0.0f;
-                this.ac = 0.025f;
-                this.ad = 0.0f;
-                this.r.set(0.0f, 0.0f);
-                break;
             }
         }
     }

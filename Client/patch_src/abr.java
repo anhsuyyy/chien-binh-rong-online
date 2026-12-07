@@ -198,20 +198,20 @@ public class abr extends xv<abh> {
         }
         if (pl.v.ag) {
             acx img = acx.a(i[this.n]);
-            float sc = pl.z ? 1.5f : 1.0f;
-            float w = img.b() * sc;
-            float h = img.c() * sc;
-            g.a(img, pl.e().x, pl.e().y, w, h, 0.0f, acv.e);
-            img.e();
+            if (img != null && img.d() != null) {
+                float sc = pl.z ? 1.5f : 1.0f;
+                g.a(img, pl.e().x, pl.e().y, img.b() * sc, img.c() * sc, 0.0f, acv.e);
+                img.e();
+            }
         }
         // Skip native demon_wave circle (77..79) when V2CastEffect is active so only Gold Aura renders!
         if ((pl.h() == xp.ch || pl.h() == xp.ci) && pl.b(V2SkillEngine.V2CastEffect.class) == null) {
             acx img = acx.a(j[this.q]);
-            float sc = pl.z ? 1.5f : 1.0f;
-            float w = img.b() * sc;
-            float h = img.c() * sc;
-            g.a(img, pl.e().x, pl.e().y, w, h, 0.0f, acv.e);
-            img.e();
+            if (img != null && img.d() != null) {
+                float sc = pl.z ? 1.5f : 1.0f;
+                g.a(img, pl.e().x, pl.e().y, img.b() * sc, img.c() * sc, 0.0f, acv.e);
+                img.e();
+            }
         }
         // Biến khỉ (#7) tụ lực: vẽ dải hào quang tia vàng 19-22 sau lưng căn chuẩn tâm thân nhân vật!
         boolean monkeyCharging = !(pl.aa || pl.w == 1) && (pl.h() == xp.dk || pl.h() == xp.dl
@@ -227,53 +227,48 @@ public class abr extends xv<abh> {
         }
         if (pl.v.x) {
             acx img = acx.a(l[this.w]);
-            if (pl.h() == xp.q) {
-                float xPush = pl.aa ? 0.35f : 0.0f;
-                float yFly = pl.z ? 0.40f : 0.20f;
-                if (pl.i) {
-                    g.a(img, pl.e().x - pl.g().width * 2.0f + 0.3f - xPush, pl.e().y + yFly, 270.0f, acv.h);
+            if (img != null && img.d() != null) {
+                if (pl.h() == xp.q) {
+                    float xPush = pl.aa ? 0.35f : 0.0f;
+                    float yFly = pl.z ? 0.40f : 0.20f;
+                    if (pl.i) {
+                        g.a(img, pl.e().x - pl.g().width * 2.0f + 0.3f - xPush, pl.e().y + yFly, 270.0f, acv.h);
+                    } else {
+                        img.a(true);
+                        g.a(img, pl.e().x + pl.g().width * 2.0f - 0.3f + xPush, pl.e().y + yFly, 90.0f, acv.h);
+                    }
                 } else {
-                    img.a(true);
-                    g.a(img, pl.e().x + pl.g().width * 2.0f - 0.3f + xPush, pl.e().y + yFly, 90.0f, acv.h);
-                    img.e();
+                    g.a(img, pl.e().x, pl.e().y - pl.g().height / 2.0f - 0.2f, 0.0f, acv.h);
                 }
-            } else {
-                g.a(img, pl.e().x, pl.e().y - pl.g().height / 2.0f - 0.2f, 0.0f, acv.h);
+                img.e();
             }
         }
         if (pl.ab > 0 && pl.ac().f()) {
             int frameId = m[pl.t.f.a - 1][pl.ab - 1][this.z];
             if (frameId > 0) {
                 acx img = acx.a(frameId);
-                float sc = avc.c(pl.v.aa, pl.v.ab) * 25.0f;
-                float maxSc = (pl.aa || pl.z) ? 1.5f : 1.0f;
-                if (sc <= 0.05f || sc > maxSc) {
-                    sc = maxSc;
-                }
-                boolean giant = pl.aa || pl.z;
-                float xOff;
-                if (pl.ab == 5) {
-                    xOff = giant ? 0.35f : -0.15f;
-                } else {
-                    xOff = giant ? 0.20f : -0.30f;
-                }
-                float yFly = pl.z ? 0.40f : 0.20f;
-                float yFoot;
-                if (pl.ab == 5) {
-                    yFoot = giant ? 0.6f : 0.3f;
-                } else {
-                    yFoot = giant ? 0.45f : 0.3f;
-                }
-                float w = img.b() * sc;
-                float h = img.c() * sc;
-                if (pl.h() == xp.q) {
-                    if (pl.i) {
-                        g.a(img, pl.e().x - pl.g().width * 2.0f - xOff, pl.e().y + yFly, w, h, 270.0f, acv.h);
-                    } else {
-                        g.a(img, pl.e().x + pl.g().width * 2.0f + xOff, pl.e().y + yFly, w, h, 90.0f, acv.h);
+                if (img != null && img.d() != null) {
+                    float sc = avc.c(pl.v.aa, pl.v.ab) * 25.0f;
+                    float maxSc = (pl.aa || pl.z) ? 1.5f : 1.0f;
+                    if (sc <= 0.05f || sc > maxSc) {
+                        sc = maxSc;
                     }
-                } else {
-                    g.a(img, pl.e().x, pl.e().y - pl.g().height / 2.0f - yFoot, w, h, 0.0f, acv.h);
+                    boolean giant = pl.aa || pl.z;
+                    float xOff = (pl.ab == 5) ? (giant ? 0.35f : -0.15f) : (giant ? 0.20f : -0.30f);
+                    float yFly = pl.z ? 0.40f : 0.20f;
+                    float yFoot = (pl.ab == 5) ? (giant ? 0.6f : 0.3f) : (giant ? 0.45f : 0.3f);
+                    float w = img.b() * sc;
+                    float h = img.c() * sc;
+                    if (pl.h() == xp.q) {
+                        if (pl.i) {
+                            g.a(img, pl.e().x - pl.g().width * 2.0f - xOff, pl.e().y + yFly, w, h, 270.0f, acv.h);
+                        } else {
+                            g.a(img, pl.e().x + pl.g().width * 2.0f + xOff, pl.e().y + yFly, w, h, 90.0f, acv.h);
+                        }
+                    } else {
+                        g.a(img, pl.e().x, pl.e().y - pl.g().height / 2.0f - yFoot, w, h, 0.0f, acv.h);
+                    }
+                    img.e();
                 }
             }
         }

@@ -543,6 +543,6 @@ public final class RegressionSmokeVerifier {
         for (String f : new String[]{"MobZoneAiLoop.java", "CombatDamageEngine.java", "BossAiManager.java", "XaydaSkillExecutor.java"}) check(Files.readString(srv.resolve(f)).contains("clearMonkeyOnDeathIfActive"), f + " thiếu hook clearMonkeyOnDeathIfActive");
         List<String> aalLines = Files.readAllLines(cli.resolve("aal.java"), java.nio.charset.StandardCharsets.UTF_8);
         String aalSrc = String.join("\n", aalLines), abmSrc = Files.readString(cli.resolve("abm.java")), yjSrc = Files.readString(cli.resolve("yj.java"));
-        check(aalLines.size() <= 160 && aalSrc.contains("0.022f") && aalSrc.contains("getVisualTopY") && abmSrc.contains("isDeadOrTomb") && abmSrc.contains("xp.h") && yjSrc.contains("aal.getVisualTopY"), "Thiếu fix aal/abm/yj");
+        check(aalLines.size() <= 160 && aalSrc.contains("0.022f") && aalSrc.contains("getVisualTopY") && aalSrc.contains("getTextureData") && aalSrc.contains("disposePixmap") && abmSrc.contains("isDeadOrTomb") && abmSrc.contains("xp.h") && abmSrc.contains("this.d.y - this.y") && yjSrc.contains("aal.getVisualTopY"), "Thiếu fix aal/abm/yj");
     }
 }
