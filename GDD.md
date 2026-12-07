@@ -209,7 +209,8 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
      - Chịu phạt `-10% / -20% / -30%` Sức đánh, cứ mỗi `1 phút` online cộng `+1 phút` tích lũy (trần tối đa **`1,000 phút`**).
      - **Kích hoạt đầy đủ các dòng Linh Hồn Rồng đã ép trên Giáp luyện tập** (ví dụ: mặc Giáp `#220` `-30% SĐ` có ép `5` viên `#109` `+3% SĐ` = `+15% SĐ` → thực tế chỉ bị giảm `-15% SĐ`; hoặc ép `5` viên `#103` để nhận `+25% TNSM/Vàng` khi treo máy tích phút).
    - **Khi THÁO RA CẤT TRONG HÀNH TRANG (`bodyItems[7] == null`)**:
-     - Hệ thống tự chọn `1` chiếc Giáp luyện tập cấp cao nhất trong Hành trang đang có `phút > 0` để cộng **`+10% / +20% / +30%` Sức đánh**, cứ mỗi `1 phút` online trừ `-1 phút`; khi về `0 phút` tự ngắt cộng `% Sức đánh`.
+     - Hệ thống **chỉ tính duy nhất chiếc Giáp luyện tập cuối cùng vừa được cởi ra** (nếu còn `phút > 0`) để cộng **`+10% / +20% / +30%` Sức đánh**, cứ mỗi `1 phút` online trừ `-1 phút`; khi về `0 phút` tự ngắt cộng `% Sức đánh`. Nếu đem bán chiếc giáp đang kích hoạt vào Shop NPC, hệ thống lập tức hủy trạng thái active và cập nhật lại Sức đánh thực cho nhân vật.
+     - Các chiếc Giáp luyện tập khác đang nằm sẵn trong Hành trang dù còn hiệu lực cũng sẽ **không được tính và không bị trừ phút** cho tới khi được người chơi mặc vào rồi cởi ra lại.
      - **Tuyệt đối KHÔNG kích hoạt dòng Linh Hồn Rồng ép trên Giáp luyện tập khi đang để trong túi** (ví dụ tháo Giáp `30%` có ép `+15% SĐ` Linh Hồn cất túi thì chỉ nhận đúng `+30% SĐ` gốc của giáp).
 
 ---
@@ -236,9 +237,10 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
 Toàn bộ các hệ thống nâng cao dưới đây được mở tuần tự từng nhánh độc lập (`feature/*`) sau khi nhánh trước đã khóa chuẩn vào `main`:
 
 1. **`feature/forge-system`** *(Đã hoàn thiện & gộp vào main)*: Hệ thống Đập đồ Lãi kép `+10%`, Đá Ngũ Sắc `2/3` viên, Linh Hồn Rồng & Giáp Luyện Tập NRO `1,000` phút (`ENABLE_FORGE = true`).
-2. **`feature/world-bosses`**: Hệ thống Boss Thế Giới đa Phase, biến hình nối tiếp, Tiểu đội Sát thủ / Ginyu & săn Linh Hồn Rồng (`ENABLE_WORLD_BOSSES`).
-3. **`feature/doanh-trai`**: Phó bản Doanh Trại Độc Nhãn `7` phòng liên hoàn giới hạn `30` phút (`ENABLE_DOANH_TRAI`).
-4. **`feature/pet-fusion`**: Hệ thống Đệ tử chiến đấu (`Thường` / `Ưu Tú`), tự động cộng `5` chỉ số & Hợp thể Lưỡng Long Nhất Thể / Bông tai Potara (`ENABLE_PETS`).
-5. **`feature/extended-equips`**: Cải trang chống lạnh Hành tinh Cold (trần chỉ số `+20% → +30%`), Ván bay, Thú cưỡi & Danh hiệu (`STRICT_4_EQUIP_SLOTS = false`).
-6. **`feature/story-quests`**: Chuỗi Nhiệm vụ chính tuyến dẫn dắt tân thủ & `5` Nhiệm vụ hàng ngày (`ENABLE_STORY_QUESTS`).
-7. **`feature/shenron` & `feature/clan`**: Triệu hồi Rồng Thần ước Ngọc Rồng `1–7` sao, Giao dịch người chơi & Bang hội.
+2. **UI Tinh Linh Gốc 60 FPS, Đăng nhập NRO, Chân dung NPC & Bảng Xếp Hạng Sức Mạnh Website** *(Đã hoàn thiện & gộp vào main)*: Giao diện `60 FPS`, màn Đăng nhập Logo `750042` + 4 nút cam trên nền `mainimg/113`, `35` chân dung ô thoại NPC, HUD/font/tương tác click `tlr103` gốc (`ans`/`abd`/`abn`/`ant`/`anr`) và Bảng Xếp Hạng Sức Mạnh trên Website (`ENABLE_PLAYER_POWER_RANKING = true`).
+3. **`feature/world-bosses`**: Hệ thống Boss Thế Giới đa Phase, biến hình nối tiếp, Tiểu đội Sát thủ / Ginyu & săn Linh Hồn Rồng (`ENABLE_WORLD_BOSSES`).
+4. **`feature/doanh-trai`**: Phó bản Doanh Trại Độc Nhãn `7` phòng liên hoàn giới hạn `30` phút (`ENABLE_DOANH_TRAI`).
+5. **`feature/pet-fusion`**: Hệ thống Đệ tử chiến đấu (`Thường` / `Ưu Tú`), tự động cộng `5` chỉ số & Hợp thể Lưỡng Long Nhất Thể / Bông tai Potara (`ENABLE_PETS`).
+6. **`feature/extended-equips`**: Cải trang chống lạnh Hành tinh Cold (trần chỉ số `+20% → +30%`), Ván bay, Thú cưỡi & Danh hiệu (`STRICT_4_EQUIP_SLOTS = false`).
+7. **`feature/story-quests`**: Chuỗi Nhiệm vụ chính tuyến dẫn dắt tân thủ & `5` Nhiệm vụ hàng ngày (`ENABLE_STORY_QUESTS`).
+8. **`feature/shenron` & `feature/clan`**: Triệu hồi Rồng Thần ước Ngọc Rồng `1–7` sao, Giao dịch người chơi & Bang hội.

@@ -1,0 +1,48 @@
+{
+  "750042": {
+    "source": "chien-binh-rong-logo.png",
+    "usage": "Logo Chien Binh Rong Online tren man hinh Login NRO"
+  },
+  "nro_x4/fontsys/barmeneb.ttf": {
+    "usage": "Font dam chuan NRO cho nut cam va tieu de Login"
+  },
+  "nro_x4/fontsys/chelthm.ttf": {
+    "usage": "Font thuong chuan NRO cho hop thoai va mo ta Login"
+  },
+  "nro_x4/mainImage/btn0left.png": {
+    "usage": "Nut cam NRO rong 160px - nap trai"
+  },
+  "nro_x4/mainImage/btn0mid.png": {
+    "usage": "Nut cam NRO rong 160px - than giua"
+  },
+  "nro_x4/mainImage/btn0right.png": {
+    "usage": "Nut cam NRO rong 160px - nap phai"
+  },
+  "nro_x4/mainImage/btn1left.png": {
+    "usage": "Nut xanh NRO khi nhan - nap trai"
+  },
+  "nro_x4/mainImage/btn1mid.png": {
+    "usage": "Nut xanh NRO khi nhan - than giua"
+  },
+  "nro_x4/mainImage/btn1right.png": {
+    "usage": "Nut xanh NRO khi nhan - nap phai"
+  },
+  "nro_x4/mainImage/myTexture2dbtnl.png": {
+    "usage": "Nut cam bo tron thuong cho hop thoai Login/Server"
+  },
+  "nro_x4/mainImage/myTexture2dbtnlf.png": {
+    "usage": "Nut cam bo tron khi nhan cho hop thoai Login/Server"
+  },
+  "nro_x4/mainImage/myTexture2dtf.png": {
+    "usage": "O nhap lieu 2 trang thai cho Login/Dang ky/Quen MK/Server"
+  },
+  "nro_x4/mainImage/myTexture2dbd2.png": {
+    "usage": "Hoa van goc khung kem Paint.paintFrame"
+  },
+  "nro_x4/mainImage/myTexture2dbd3.png": {
+    "usage": "Bo goc hop thoai thong bao Mat ket noi / Xoa du lieu"
+  },
+  "nro_x4/mainImage/myTexture2dstat.png": {
+    "usage": "Cham trang thai ket noi tren nut May chu"
+  }
+}

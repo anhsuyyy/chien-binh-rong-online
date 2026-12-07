@@ -498,8 +498,30 @@ with zipfile.ZipFile(BAK_APK, "r") as zin, zipfile.ZipFile(unsigned_apk, "w") as
             zout.writestr(zi, open(vp, "rb").read())
 
     bundled_res = 0
+    NO_COMPRESS_EXT = (".png", ".jpg", ".jpeg", ".mp3", ".ogg", ".wav", ".mp4")
+    nro_ui_dir = os.path.join(ASSETS_GAME_DIR, "07_Giao_Dien_He_Thong", "04_Giao_Dien_NRO")
+    bundled_entries = set()
+    if os.path.isdir(nro_ui_dir):
+        for fn in sorted(os.listdir(nro_ui_dir)):
+            if fn.lower().endswith(".png") and fn[:-4].isdigit():
+                arc_name = f"assets/resources/icon/{fn}"
+                zout.write(os.path.join(nro_ui_dir, fn), arcname=arc_name, compress_type=zipfile.ZIP_STORED)
+                bundled_entries.add(arc_name)
+                bundled_res += 1
+        nro_x4_dir = os.path.join(nro_ui_dir, "nro_x4")
+        if os.path.isdir(nro_x4_dir):
+            for dp, _, fns in os.walk(nro_x4_dir):
+                for fn in sorted(fns):
+                    full_p = os.path.join(dp, fn)
+                    rel = os.path.relpath(full_p, nro_x4_dir).replace("\\", "/")
+                    arc_name = f"assets/nro_x4/{rel}"
+                    if arc_name in bundled_entries:
+                        continue
+                    ctype = zipfile.ZIP_STORED if fn.lower().endswith(NO_COMPRESS_EXT + (".ttf",)) else zipfile.ZIP_DEFLATED
+                    zout.write(full_p, arcname=arc_name, compress_type=ctype)
+                    bundled_entries.add(arc_name)
+                    bundled_res += 1
     if BUNDLE_FULL_OFFLINE:
-        NO_COMPRESS_EXT = (".png", ".jpg", ".jpeg", ".mp3", ".ogg", ".wav", ".mp4")
         for r, _, fs in os.walk(ASSETS_GAME_DIR):
             for f in sorted(fs):
                 low = f.lower()
@@ -522,8 +544,11 @@ with zipfile.ZipFile(BAK_APK, "r") as zin, zipfile.ZipFile(unsigned_apk, "w") as
                 else:
                     continue
                 arc_name = f"assets/resources/{vrel}"
+                if arc_name in bundled_entries:
+                    continue
                 ctype = zipfile.ZIP_STORED if low.endswith(NO_COMPRESS_EXT) else zipfile.ZIP_DEFLATED
                 zout.write(full_p, arcname=arc_name, compress_type=ctype)
+                bundled_entries.add(arc_name)
                 bundled_res += 1
 
 mode_str = "FULL-OFFLINE" if BUNDLE_FULL_OFFLINE else "ORIGINAL-SLIM"

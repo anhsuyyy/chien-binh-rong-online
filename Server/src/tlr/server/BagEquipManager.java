@@ -46,6 +46,9 @@ public final class BagEquipManager {
                 PlayerAccount.ItemInst old = p.bodyItems[bodySlot];
                 p.bodyItems[bodySlot] = item;
                 p.bagItems[idx1] = old;
+                if (bodySlot == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR) {
+                    TrainingArmorManager.onEquipTrainingArmor(p);
+                }
                 p.recalcStats(false);
                 PacketWriter.sendBodyItems(p.conn, p);
                 PacketWriter.sendBagItems(p.conn, p);
@@ -68,12 +71,16 @@ public final class BagEquipManager {
             }
             case 1: { // Unequip from Body[idx1]
                 if (idx1 < 0 || idx1 >= p.bodyItems.length || p.bodyItems[idx1] == null) return;
-                int free = p.addItemToBag(p.bodyItems[idx1]);
+                PlayerAccount.ItemInst unequipped = p.bodyItems[idx1];
+                int free = p.addItemToBag(unequipped);
                 if (free < 0) {
                     PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
                     return;
                 }
                 p.bodyItems[idx1] = null;
+                if (idx1 == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR) {
+                    TrainingArmorManager.onUnequipTrainingArmor(p, unequipped);
+                }
                 p.recalcStats(false);
                 PacketWriter.sendBodyItems(p.conn, p);
                 PacketWriter.sendBagItems(p.conn, p);
@@ -95,6 +102,7 @@ public final class BagEquipManager {
             case 3: {
                 if (idx1 >= 0 && idx1 < p.bagItems.length) {
                     boolean wasArmor = p.bagItems[idx1] != null && TrainingArmorManager.isTrainingArmorId(p.bagItems[idx1].templateId);
+                    TrainingArmorManager.onRemoveFromActiveBag(p.bagItems[idx1]);
                     p.bagItems[idx1] = null;
                     if (wasArmor) {
                         p.recalcStats(false);
@@ -123,6 +131,7 @@ public final class BagEquipManager {
                 for (int i = 0; i < p.boxItems.length; i++) {
                     if (p.boxItems[i] == null) {
                         boolean wasArmor = TrainingArmorManager.isTrainingArmorId(p.bagItems[idx1].templateId);
+                        TrainingArmorManager.onRemoveFromActiveBag(p.bagItems[idx1]);
                         p.boxItems[i] = p.bagItems[idx1];
                         p.bagItems[idx1] = null;
                         if (wasArmor) {
@@ -141,6 +150,7 @@ public final class BagEquipManager {
             case 7: { // Box -> Bag
                 if (idx1 < 0 || idx1 >= p.boxItems.length || p.boxItems[idx1] == null) return;
                 boolean wasArmor = TrainingArmorManager.isTrainingArmorId(p.boxItems[idx1].templateId);
+                TrainingArmorManager.onRemoveFromActiveBag(p.boxItems[idx1]);
                 if (p.addItemToBag(p.boxItems[idx1]) >= 0) {
                     p.boxItems[idx1] = null;
                     if (wasArmor) {

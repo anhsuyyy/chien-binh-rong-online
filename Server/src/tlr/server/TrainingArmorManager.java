@@ -12,8 +12,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *  - Tích thời gian tối đa 1,000 phút (hiển thị qua opt 38 trong Hành trang, KHÔNG hiện dưới HUD):
  *      + ĐANG MẶC online (bodyItems[7]): trừ -10%/-20%/-30% SĐ, mỗi phút online +1 phút (max 1,000),
  *        kích hoạt đầy đủ dòng Linh Hồn Rồng đã ép trên giáp (VD: -30% + 15% = -15% SĐ).
- *      + THÁO ĐỂ HÀNH TRANG: nếu còn phút > 0 thì cộng +10%/+20%/+30% SĐ (chọn 1 chiếc cao nhất,
- *        KHÔNG tính dòng Linh Hồn Rồng), mỗi phút online trừ -1 phút, về 0 tự ngắt cộng % SĐ.
+ *      + THÁO ĐỂ HÀNH TRANG: CHỈ tính duy nhất chiếc Giáp LT cuối cùng vừa được cởi ra nếu còn phút > 0
+ *        (+10%/+20%/+30% SĐ, KHÔNG tính dòng Linh Hồn Rồng), mỗi phút online trừ -1 phút, về 0 tự ngắt.
+ *        Các chiếc khác trong hành trang dù còn phút vẫn không được tính/trừ cho tới khi được mặc rồi cởi ra.
  */
 public final class TrainingArmorManager {
     private TrainingArmorManager() {}
@@ -105,31 +106,97 @@ public final class TrainingArmorManager {
         // Dòng "Linh hồn rồng đã ép:" & chỉ số % hiển thị gọn ở dưới popup qua agh.d()!
     }
 
-    /** Tìm chỉ mục chiếc Giáp luyện tập tốt nhất đang còn phút (> 0) trong Hành trang khi không mặc trên người. */
-    public static int findBestActiveBagArmorIndex(PlayerAccount p) {
-        if (p == null || p.bagItems == null) return -1;
-        int bestIdx = -1;
-        int bestPct = 0;
-        int bestMins = 0;
-        for (int i = 0; i < p.bagItems.length; i++) {
-            PlayerAccount.ItemInst it = p.bagItems[i];
-            if (it == null || !isTrainingArmorId(it.templateId)) continue;
-            int mins = getMinutes(it);
-            if (mins <= 0) continue;
-            int pct = getFixedPercent(it.templateId);
-            if (pct > bestPct || (pct == bestPct && mins > bestMins)) {
-                bestPct = pct;
-                bestMins = mins;
-                bestIdx = i;
+    private static void clearFlagOnArray(PlayerAccount.ItemInst[] arr) {
+        if (arr == null) return;
+        for (PlayerAccount.ItemInst it : arr) {
+            if (it != null) it.activeTrainingArmor = false;
+        }
+    }
+
+    /** Xóa cờ kích hoạt trên toàn bộ trang bị của nhân vật (túi, người, rương, đệ tử). */
+    public static void clearAllActiveArmors(PlayerAccount p) {
+        if (p == null) return;
+        clearFlagOnArray(p.bodyItems);
+        clearFlagOnArray(p.bagItems);
+        clearFlagOnArray(p.boxItems);
+        if (p.pet != null) clearFlagOnArray(p.pet.bodyItems);
+    }
+
+    /** Khi mặc Giáp luyện tập vào ô 7: tắt hiệu lực chiếc cũ trong túi & reset bộ đếm lẻ phút. */
+    public static void onEquipTrainingArmor(PlayerAccount p) {
+        clearAllActiveArmors(p);
+        if (p != null) ACCUM_ONLINE_MS.put(p.playerId, 0L);
+    }
+
+    /** Khi cởi Giáp luyện tập từ ô 7 ra túi: chỉ đánh dấu duy nhất chiếc vừa cởi ra này được tính. */
+    public static void onUnequipTrainingArmor(PlayerAccount p, PlayerAccount.ItemInst unequipped) {
+        clearAllActiveArmors(p);
+        if (unequipped != null && isTrainingArmorId(unequipped.templateId)) {
+            unequipped.activeTrainingArmor = true;
+        }
+        if (p != null) ACCUM_ONLINE_MS.put(p.playerId, 0L);
+    }
+
+    /** Tắt cờ kích hoạt khi vật phẩm rời Hành trang (cất Rương, lấy từ Rương ra, hoặc vứt bỏ). */
+    public static void onRemoveFromActiveBag(PlayerAccount.ItemInst it) {
+        if (it != null) it.activeTrainingArmor = false;
+    }
+
+    /** Tắt cờ kích hoạt khi bán/xóa vật phẩm khỏi Hành trang; tự recalcStats & gửi refresh nếu món đó đang active. */
+    public static boolean onRemoveFromActiveBag(PlayerAccount p, PlayerAccount.ItemInst it) {
+        if (it == null) return false;
+        boolean wasActive = it.activeTrainingArmor;
+        it.activeTrainingArmor = false;
+        if (p != null && wasActive) {
+            p.recalcStats(false);
+            if (p.conn != null && p.conn.isConnected()) {
+                PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Chuẩn hóa trạng thái cờ sau khi đọc JSON: tối đa 1 chiếc active trong Hành trang khi không mặc trên người. */
+    public static void sanitizePlayerTrainingArmors(PlayerAccount p) {
+        if (p == null) return;
+        clearFlagOnArray(p.bodyItems);
+        clearFlagOnArray(p.boxItems);
+        if (p.pet != null) clearFlagOnArray(p.pet.bodyItems);
+        PlayerAccount.ItemInst worn = (p.bodyItems != null && BODY_SLOT_TRAINING_ARMOR < p.bodyItems.length)
+            ? p.bodyItems[BODY_SLOT_TRAINING_ARMOR] : null;
+        if (worn != null && isTrainingArmorId(worn.templateId)) {
+            clearFlagOnArray(p.bagItems);
+            return;
+        }
+        boolean found = false;
+        if (p.bagItems != null) {
+            for (PlayerAccount.ItemInst it : p.bagItems) {
+                if (it == null) continue;
+                if (!found && isTrainingArmorId(it.templateId) && it.activeTrainingArmor) {
+                    found = true;
+                } else {
+                    it.activeTrainingArmor = false;
+                }
             }
         }
-        return bestIdx;
+    }
+
+    /** Chỉ tìm chiếc Giáp luyện tập cuối cùng được cởi ra trong Hành trang nếu vẫn còn phút (> 0). */
+    public static int findActiveBagArmorIndex(PlayerAccount p) {
+        if (p == null || p.bagItems == null) return -1;
+        for (int i = 0; i < p.bagItems.length; i++) {
+            PlayerAccount.ItemInst it = p.bagItems[i];
+            if (it == null || !isTrainingArmorId(it.templateId) || !it.activeTrainingArmor) continue;
+            return getMinutes(it) > 0 ? i : -1;
+        }
+        return -1;
     }
 
     /**
      * Tính chỉ số Giáp luyện tập vào nhân vật:
      *  - ĐANG MẶC (bodyItems[7] != null): trừ -pct% SĐ + cộng toàn bộ dòng Linh Hồn Rồng đang ép trên giáp!
-     *  - THÁO ĐỂ TÚI (bodyItems[7] == null): cộng +pct% SĐ từ chiếc giáp còn phút cao nhất trong túi (KHÔNG tính Linh Hồn)!
+     *  - THÁO ĐỂ TÚI (bodyItems[7] == null): chỉ cộng +pct% SĐ của chiếc giáp cuối cùng được cởi ra nếu còn phút (KHÔNG tính Linh Hồn)!
      */
     public static void applyToPlayerStats(PlayerAccount p, PlayerAccount.EquipBonus eb) {
         if (p == null || eb == null || p.bodyItems == null) return;
@@ -154,14 +221,15 @@ public final class TrainingArmorManager {
             }
             return;
         }
-        int bagIdx = findBestActiveBagArmorIndex(p);
-        if (bagIdx >= 0) {
-            PlayerAccount.ItemInst bagArmor = p.bagItems[bagIdx];
+        int bagIdx = findActiveBagArmorIndex(p);
+        PlayerAccount.ItemInst bagArmor = (bagIdx >= 0 && p.bagItems != null && bagIdx < p.bagItems.length)
+            ? p.bagItems[bagIdx] : null;
+        if (bagArmor != null) {
             eb.pctAtk += getFixedPercent(bagArmor.templateId);
         }
     }
 
-    /** Tick mỗi nhịp trên người chơi đang online: tích +1p/phút khi mặc (max 1000p), trừ -1p/phút khi tháo để túi. */
+    /** Tick mỗi nhịp trên người chơi đang online: tích +1p/phút khi mặc (max 1000p), trừ -1p/phút chiếc vừa cởi ra. */
     public static void tickOnlinePlayer(PlayerAccount p, long now) {
         if (p == null || p.isBoss || p.conn == null || !p.conn.isConnected()) return;
         Long prev = LAST_TICK_MS.put(p.playerId, now);
@@ -169,10 +237,10 @@ public final class TrainingArmorManager {
         long delta = now - prev;
         if (delta <= 0L || delta > 15_000L) return; // Bỏ qua khoảng nghỉ khi vừa đăng nhập lại (đóng băng khi offline!)
 
-        PlayerAccount.ItemInst worn = (BODY_SLOT_TRAINING_ARMOR < p.bodyItems.length)
+        PlayerAccount.ItemInst worn = (p.bodyItems != null && BODY_SLOT_TRAINING_ARMOR < p.bodyItems.length)
             ? p.bodyItems[BODY_SLOT_TRAINING_ARMOR] : null;
         boolean wearing = (worn != null && isTrainingArmorId(worn.templateId));
-        int activeBagIdx = wearing ? -1 : findBestActiveBagArmorIndex(p);
+        int activeBagIdx = wearing ? -1 : findActiveBagArmorIndex(p);
 
         if (!wearing && activeBagIdx < 0) {
             ACCUM_ONLINE_MS.remove(p.playerId);
@@ -200,7 +268,12 @@ public final class TrainingArmorManager {
                 PacketWriter.sendBodyItems(p.conn, p);
             }
         } else {
-            PlayerAccount.ItemInst bagArmor = p.bagItems[activeBagIdx];
+            PlayerAccount.ItemInst bagArmor = (activeBagIdx >= 0 && p.bagItems != null && activeBagIdx < p.bagItems.length)
+                ? p.bagItems[activeBagIdx] : null;
+            if (bagArmor == null || !isTrainingArmorId(bagArmor.templateId) || !bagArmor.activeTrainingArmor) {
+                ACCUM_ONLINE_MS.remove(p.playerId);
+                return;
+            }
             int oldM = getMinutes(bagArmor);
             int newM = Math.max(0, oldM - elapsedMins);
             setMinutes(bagArmor, newM);

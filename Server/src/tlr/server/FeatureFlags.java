@@ -28,6 +28,9 @@ public final class FeatureFlags {
     /** Hệ thống Đập đồ tại Bà Hạt Mít (#10), Linh Hồn tại Quốc Vương Namek (#8) & Giáp Luyện Tập NRO tại Mr. Satan (#25). */
     public static final boolean ENABLE_FORGE = true;
 
+    /** Public read-only leaderboard for display name, class, level and tổng Sức mạnh theo EXP tích lũy. */
+    public static final boolean ENABLE_PLAYER_POWER_RANKING = true;
+
     /** Hệ thống Boss Thế Giới & Tiểu đội (BossAiManager). */
     public static final boolean ENABLE_WORLD_BOSSES = false;
 

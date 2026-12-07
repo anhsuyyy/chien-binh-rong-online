@@ -60,6 +60,7 @@ def run_validate_and_manifest() -> None:
         ("05_Ky_Nang_VFX", "skill_vfx"),
         ("07_Giao_Dien_He_Thong/02_Bang_Tiem_Nang_HUD", "ui_stat_banner"),
         ("07_Giao_Dien_He_Thong/03_Icon_Va_Hieu_Ung_Goc_Engine", "engine_internal_icon"),
+        ("07_Giao_Dien_He_Thong/04_Giao_Dien_NRO", "ui_nro_kit"),
     ]
 
     for rel_root, atype in icon_cat_roots:
@@ -109,6 +110,7 @@ def run_validate_and_manifest() -> None:
 
     extra_map = [
         ("07_Giao_Dien_He_Thong/01_Khung_Giao_Dien_MainImg", "images", "ui_internal_image"),
+        ("07_Giao_Dien_He_Thong/04_Giao_Dien_NRO/nro_x4", "nro_x4", "ui_nro_x4"),
         ("08_Am_Thanh_Va_Hat/01_Hieu_Ung_Hat_Particles", "particles", "particle"),
         ("08_Am_Thanh_Va_Hat/02_Am_Thanh_Hieu_Ung_SFX", "sounds", "sound_sfx"),
         ("08_Am_Thanh_Va_Hat/03_Nhac_Nen_BGM", "musics", "music_bgm"),

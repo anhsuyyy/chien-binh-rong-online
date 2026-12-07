@@ -177,6 +177,7 @@ public final class TlrServerMain {
         http.setExecutor(Executors.newFixedThreadPool(6));
         ResourceSyncService.registerHttpRoutes(http);
         ClientResourcePackService.registerHttpRoutes(http, baseDir);
+        if (FeatureFlags.ENABLE_PLAYER_POWER_RANKING) PlayerPowerRankingManager.registerHttpRoutes(http);
 
         http.createContext("/resources/", ex -> {
             String rel = ex.getRequestURI().getPath().substring("/resources/".length());
@@ -1053,18 +1054,7 @@ public final class TlrServerMain {
                 } else if (sub == 1) {
                     int slotIdx = in.readInt();
                     byte container = in.readByte();
-                    if (container == 1 && slotIdx >= 0 && slotIdx < p.bagItems.length && p.bagItems[slotIdx] != null) {
-                        int soldTplId = p.bagItems[slotIdx].templateId;
-                        int soldQty = Math.max(1, p.bagItems[slotIdx].quantity);
-                        long sellGold = (soldTplId == 337 || soldTplId == 466) ? 5_000_000L * soldQty
-                            : (soldTplId == 338 ? 1_000_000L * soldQty : 500L * soldQty);
-                        p.bagItems[slotIdx] = null;
-                        p.gold += sellGold;
-                        PacketWriter.sendCurrencies(conn, p);
-                        PacketWriter.sendBagItems(conn, p);
-                        PacketWriter.sendToast(conn, "Đã bán vật phẩm (+" + sellGold + " Vàng)");
-                        p.save();
-                    }
+                    ShopManager.handleShopSell(p, slotIdx, container);
                 }
                 break;
             }
