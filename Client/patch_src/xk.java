@@ -77,9 +77,6 @@ public class xk extends Game {
         aei.a();
         syncResourceUrls();
         aej.a().a(ake.d.h);
-        if (Gdx.app.getType() == Application.ApplicationType.Desktop && aek.b()) {
-            Gdx.graphics.setWindowedMode(640, 360);
-        }
         avc.c();
     }
 
@@ -118,6 +115,7 @@ public class xk extends Game {
 
     @Override
     public void render() {
+        WorldChatTopHudHelper.syncWallClock();
         this.b();
         adv.a().b();
         ScreenUtils.clear(p);

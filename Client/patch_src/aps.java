@@ -1,11 +1,13 @@
 /**
  * Patched InfoPlayerPanel (aps):
  *  - Separate clean tabs for "Thông tin đệ tử" (when afz.bh.f < 0) and "Thông tin nhân vật" (when afz.bh.f > 0)
- *    by toggling visibility on the two tab buttons via alv.a(idx, visible) & alv.a(idx)!
+ *    by toggling visibility on the two tab buttons via alv.a(idx, visible) & alv.a(idx).
+ *  - Uses re-entrancy guard + setVisible(true) so alv.a(int) never recurses into b() while hidden!
  */
 public class aps extends alv {
     private apt playerTab;
     private apt petTab;
+    private boolean syncingTab = false;
 
     public aps(ye canvas) {
         super(canvas, alz.a, aod.resolveObfEnum("alv$d", "o"), true);
@@ -22,15 +24,32 @@ public class aps extends alv {
     }
 
     private void syncActiveInspectorTab() {
-        boolean isPet = (afz.bh != null && afz.bh.f < 0);
-        this.a(0, !isPet);
-        this.a(1, isPet);
-        this.a(isPet ? 1 : 0);
+        if (this.syncingTab) {
+            return;
+        }
+        this.syncingTab = true;
+        try {
+            boolean isPet = (afz.bh != null && afz.bh.f < 0);
+            int targetIdx = isPet ? 1 : 0;
+            this.a(0, !isPet);
+            this.a(1, isPet);
+            if (this.isVisible() && this.g() != targetIdx) {
+                this.a(targetIdx);
+            }
+        } finally {
+            this.syncingTab = false;
+        }
     }
 
     @Override
-    public void b() {
-        syncActiveInspectorTab();
-        super.b();
+    public void setVisible(boolean visible) {
+        if (visible) {
+            syncActiveInspectorTab();
+        }
+        super.setVisible(visible);
+        if (visible) {
+            syncActiveInspectorTab();
+            this.b(com.badlogic.gdx.Gdx.graphics.getDeltaTime());
+        }
     }
 }

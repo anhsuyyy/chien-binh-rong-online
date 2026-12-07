@@ -30,6 +30,7 @@ public class apt extends aly {
     private aok b;
     private ReadOnlyPetSkillPane skillPane;
     private int lastTargetId = 0;
+    private aga lastDataRef = null;
 
     public apt(acw graphics) {
         super(graphics);
@@ -113,7 +114,9 @@ public class apt extends aly {
         aga data = afz.bh;
         boolean isPet = (data != null && data.f < 0);
         int curId = (data != null) ? data.f : 0;
-        if (curId != this.lastTargetId) {
+        boolean idChanged = (curId != this.lastTargetId);
+        boolean dataChanged = (data != this.lastDataRef);
+        if (idChanged) {
             boolean prevPet = (this.lastTargetId < 0);
             if (this.lastTargetId == 0 || isPet != prevPet) {
                 rebuildRightMode(isPet);
@@ -123,7 +126,6 @@ public class apt extends aly {
                 this.skillPane.setVisible(false);
             }
             this.lastTargetId = curId;
-            // Force equipment grid rebuild if slot count changed between 6-slot Pet & 14-slot Player
             if (this.a != null && this.a.a() != null) {
                 this.a.a().clearChildren();
             }
@@ -133,6 +135,10 @@ public class apt extends aly {
         this.a.a(dt);
         this.b.a((abh) null);
         this.b.a(data);
+        if (idChanged || dataChanged) {
+            this.lastDataRef = data;
+            this.b.forceRefresh();
+        }
         if (isPet) {
             this.skillPane.refreshFrom(data);
         }
@@ -140,6 +146,7 @@ public class apt extends aly {
 
     @Override
     public void b(float dt) {
+        this.a(dt);
         this.a.b(dt);
         if (this.b.isVisible()) {
             this.b.b(dt);

@@ -147,6 +147,10 @@ public final class RegressionSmokeVerifier {
             "Phải mở thông cổng di chuyển giữa các bản đồ");
 
         verifyForgeAndTrainingArmor();
+        verifyWorldChatManager();
+        check(FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM, "Bạn bè, Chat riêng và Xem thông tin phải được bật");
+        check(FriendSocialManager.verifySmokeCase(), "FriendSocialManager smoke test (thêm/đồng ý/huỷ bạn & JSON) phải đạt");
+        check(PrivateChatInspectManager.verifySmokeCase(), "PrivateChatInspectManager smoke test (PM gói sub=1 & xem thông tin liên khu/offline) phải đạt");
         check(FeatureFlags.ENABLE_PLAYER_POWER_RANKING, "Bảng xếp hạng sức mạnh phải được bật");
         check(PlayerPowerRankingManager.verifySmokeCase(), "Bảng xếp hạng phải xếp theo tổng Sức mạnh, bỏ acc chưa có nhân vật và ẩn username/password");
 
@@ -162,7 +166,7 @@ public final class RegressionSmokeVerifier {
                 String fn = jf.getFileName().toString();
                 long lines = Files.readAllLines(jf, java.nio.charset.StandardCharsets.UTF_8).size();
                 long maxAllowed = 550;
-                if (fn.startsWith("Forge") || "TrainingArmorManager.java".equals(fn) || "PlayerPowerRankingManager.java".equals(fn)) maxAllowed = 400;
+                if (fn.startsWith("Forge") || "TrainingArmorManager.java".equals(fn) || "PlayerPowerRankingManager.java".equals(fn) || "WorldChatManager.java".equals(fn) || "FriendSocialManager.java".equals(fn) || "FriendSocialStore.java".equals(fn) || "PrivateChatInspectManager.java".equals(fn)) maxAllowed = 400;
                 else if ("BossAiManager.java".equals(fn)) maxAllowed = 3000;
                 else if ("PetManager.java".equals(fn)) maxAllowed = 2400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
@@ -298,5 +302,50 @@ public final class RegressionSmokeVerifier {
         // 7) Kiểm tra chặn trần tối đa 1000 phút
         TrainingArmorManager.setMinutes(armor30, 1500);
         check(TrainingArmorManager.getMinutes(armor30) == 1000, "Giáp LT phải khóa trần tối đa 1000 phút");
+    }
+
+    private static void verifyWorldChatManager() throws Exception {
+        check(FeatureFlags.ENABLE_WORLD_CHAT_CARD, "FeatureFlags.ENABLE_WORLD_CHAT_CARD phải được bật");
+        check(WorldChatManager.WORLD_CHAT_GEM_COST == 5, "Phí Chat Thế Giới phải là 5 Ngọc");
+
+        PlayerAccount wc = new PlayerAccount();
+        wc.username = "__smoke_world_chat__";
+        wc.initCharacter("ChienBinhChat", 1);
+        wc.playerId = 8888;
+
+        // 1) Dưới 5 Ngọc -> bị chặn, không trừ Ngọc, không phát tin
+        wc.gem = 4L;
+        WorldChatManager.ChatResult failRes = WorldChatManager.tryHandleWorldChat(wc, "Alo cả server!", List.of());
+        check(failRes.handled && !failRes.broadcastSent && wc.gem == 4L
+            && WorldChatManager.INSUFFICIENT_GEM_MSG.equals(failRes.notice),
+            "Khi < 5 Ngọc phải chặn Chat Thế Giới và giữ nguyên 4 Ngọc");
+
+        // 2) Lệnh /... -> bỏ qua (không trừ Ngọc)
+        wc.gem = 10L;
+        WorldChatManager.ChatResult cmdRes = WorldChatManager.tryHandleWorldChat(wc, "/hs", List.of());
+        check(!cmdRes.handled && !cmdRes.broadcastSent && wc.gem == 10L,
+            "Lệnh chat bắt đầu bằng '/' không được trừ 5 Ngọc ở WorldChatManager");
+
+        // 3) Đủ >= 5 Ngọc -> trừ đúng 5 Ngọc & phát gói tin kèm charDataId > 0
+        WorldChatManager.ChatResult okRes = WorldChatManager.tryHandleWorldChat(wc, "Chào anh em Chiến Binh Rồng!", List.of());
+        check(okRes.handled && okRes.broadcastSent && wc.gem == 5L,
+            "Đủ Ngọc gửi Chat Thế Giới phải trừ đúng 5 Ngọc (còn 5 Ngọc), thực tế: " + wc.gem);
+
+        // 4) Kiểm tra tách biệt tuyệt đối packet Player World Chat (playerId > 0) vs System Notice (playerId == 0)
+        byte[] playerBytes = WorldChatManager.buildWorldChatPacketBytes(wc.playerId, wc.name, "Hello", wc.getCharDataId());
+        try (DataInputStream dis = new DataInputStream(new ByteArrayInputStream(playerBytes))) {
+            check(dis.readByte() == 2, "Sub packet Chat Thế Giới phải là 2");
+            check(dis.readInt() == 8888, "Player World Chat phải có senderId > 0");
+            check("ChienBinhChat".equals(dis.readUTF()), "Sai tên người gửi Chat Thế Giới");
+            check("Hello".equals(dis.readUTF()), "Sai nội dung Chat Thế Giới");
+            check(dis.readInt() == wc.getCharDataId() && wc.getCharDataId() > 0, "Phải đính kèm charDataId > 0 để vẽ nhân vật");
+        }
+        byte[] sysBytes = WorldChatManager.buildSystemNoticePacketBytes("BOSS Broly vừa xuất hiện!");
+        try (DataInputStream dis = new DataInputStream(new ByteArrayInputStream(sysBytes))) {
+            check(dis.readByte() == 2, "Sub packet System Notice phải là 2");
+            check(dis.readInt() == 0, "System Notice (broadcastWorldNotice) phải giữ senderId == 0 để tách biệt khỏi Thẻ Trắng");
+            check("THÔNG BÁO".equals(dis.readUTF()), "Sai nhãn System Notice");
+            check("BOSS Broly vừa xuất hiện!".equals(dis.readUTF()), "Sai nội dung System Notice");
+        }
     }
 }

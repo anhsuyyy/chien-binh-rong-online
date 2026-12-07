@@ -103,6 +103,7 @@ def add_methodref(cls_idx, nat_idx):
 
 mref_v2 = add_methodref(add_class(add_utf8("V2SkillEngine")), add_nat(add_utf8("handleCmd18"), add_utf8("(Lajx;Labh;IZLaee;)V")))
 mref_boss = add_methodref(add_class(add_utf8("BossEngine")), add_nat(add_utf8("handleCmd92"), add_utf8("(Lajx;ILaee;)V")))
+mref_wchat = add_methodref(add_class(add_utf8("WorldChatTopHudHelper")), add_nat(add_utf8("handleCmd5Sub2"), add_utf8("(Lajx;Laee;)V")))
 
 
 def parse_last_stackmap_offset(s_data):
@@ -177,6 +178,7 @@ mcnt = struct.unpack_from(">H", raw, p)[0]
 p += 2
 patched_bd = False
 patched_x = False
+patched_r = False
 out_methods = bytearray()
 m_start_pos = p
 
@@ -186,7 +188,7 @@ for _ in range(mcnt):
     p += 8
     mname = cp[ni][1]
     mdesc = cp[di][1]
-    if not (mdesc == "(Laee;)V" and mname in ("bd", "x")):
+    if not (mdesc == "(Laee;)V" and mname in ("bd", "x", "r")):
         for _ in range(ac):
             p += 2
             alen = struct.unpack_from(">I", raw, p)[0]
@@ -226,7 +228,7 @@ for _ in range(mcnt):
             expected_last = 7439
             ff = bytearray([255]) + struct.pack(">HH", 0, 6) + struct.pack(">BH", 7, 46) + struct.pack(">BH", 7, 86) + bytearray([0]) + struct.pack(">BH", 7, 28) + bytearray([1, 1]) + struct.pack(">H", 0)
             patched_bd = True
-        else:
+        elif mname == "x":
             assert code_len == 877 and code[876] == 0xB1 and code[6] == 0xAA
             ts_pad_end = (6 + 4) & ~3
             struct.pack_into(">i", code, ts_pad_end, 877 - 6)
@@ -235,6 +237,25 @@ for _ in range(mcnt):
             expected_last = 876
             ff = bytearray([255]) + struct.pack(">HH", 0, 3) + struct.pack(">BH", 7, 46) + struct.pack(">BH", 7, 86) + bytearray([1]) + struct.pack(">H", 0)
             patched_x = True
+        else:
+            assert code_len == 540 and code[539] == 0xB1 and code[352] == 0x2B and code[470] == 0xA7 and code[473] == 0x2B
+            # Đặt 110 byte nop ở 352..461 rồi mới chèn invoke + goto 539 ở 462..472
+            # để KHÔNG tạo dead-code sau goto trước StackMapFrame @473!
+            patch_r = bytearray([
+                0x2A,
+                0xB4, (field_b_idx >> 8) & 0xFF, field_b_idx & 0xFF,
+                0x2B,
+                0xB8, (mref_wchat >> 8) & 0xFF, mref_wchat & 0xFF,
+                0xA7, 0x00, 0x45,
+            ])
+            start_r = 473 - len(patch_r)
+            for zi in range(352, start_r):
+                code[zi] = 0x00
+            code[start_r:473] = patch_r
+            new_max_stack = max(max_stack, 3)
+            expected_last = None
+            ff = None
+            patched_r = True
 
         new_sub_attrs = bytearray()
         for _ in range(sub_ac):
@@ -245,7 +266,7 @@ for _ in range(mcnt):
             s_name = cp[s_ani][1]
             s_data = bytearray(abody[rest_pos : rest_pos + s_alen])
             rest_pos += s_alen
-            if s_name == "StackMapTable":
+            if s_name == "StackMapTable" and ff is not None:
                 num_entries, cur_off = parse_last_stackmap_offset(s_data)
                 assert cur_off == expected_last
                 struct.pack_into(">H", s_data, 0, num_entries + 1)
@@ -262,7 +283,7 @@ for _ in range(mcnt):
         out_methods.extend(struct.pack(">HI", ani, len(new_code_attr)))
         out_methods.extend(new_code_attr)
 
-assert patched_bd and patched_x
+assert patched_bd and patched_x and patched_r
 final_cls = bytearray(raw[:8]) + struct.pack(">H", next_cp) + raw[10:cp_end_pos] + new_cp_bytes + raw[cp_end_pos:m_start_pos] + out_methods + raw[p:]
 
 out_path = os.path.join(ROOT, "Client", "patch_classes", "ady.class")

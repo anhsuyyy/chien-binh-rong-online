@@ -2,6 +2,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Array;
 
@@ -44,6 +45,7 @@ public class ant extends akz {
         this.k = new a(this.a, this);
         this.k.setSize(219.0f, 30.0f);
         this.k.setPosition(180.0f, 23.0f);
+        this.k.setTouchable(Touchable.disabled);
         this.addActor(this.k);
 
         this.addListener(new ClickListener() {
@@ -84,25 +86,15 @@ public class ant extends akz {
             }
             return;
         }
-        Array<atu.a> menu = new Array<atu.a>();
-        menu.add(atu.b.a(Integer.valueOf(this.l.a)));
-        if (afz.k != null) {
-            ajn myMember = afz.k.a(abh.aa().a);
-            if (myMember != null && myMember.c == 0) {
-                menu.add(atu.a.a(Integer.valueOf(this.l.a)));
-            }
-        }
-        if (afz.cm != null) {
-            afg pt = afz.cm.a(abh.aa().a);
-            if (pt != null && pt.a == 0 && this.l.aq != null && this.l.aq.i == -1) {
-                menu.add(atu.q.a(Integer.valueOf(this.l.a)));
-            }
-        }
-        menu.add(atu.e.a(Integer.valueOf(this.l.a)));
-        menu.add(atu.f.a(Integer.valueOf(this.l.a)));
-        menu.add(atu.g.a(Integer.valueOf(this.l.a)));
-        menu.add(atu.h.a(Integer.valueOf(this.l.a)));
-        atu.a().a(this, x, y, menu);
+        SocialActionPopupHelper.openPlayerPopup(
+            this,
+            x,
+            y - 150.0f,
+            this.l.a,
+            this.l.r(),
+            false,
+            false
+        );
     }
 
     private void a(float dt) {

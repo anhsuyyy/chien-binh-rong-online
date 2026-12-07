@@ -176,7 +176,7 @@ public final class aga {
         p.t.v = this.ao;
         p.t.y = this.ar;
         p.t.z = 0L;
-        p.t.ac = 0L;
+        p.t.ac = this.av;
         p.t.ad = 0L;
         p.t.ae = this.ax;
         p.t.af = this.ay;

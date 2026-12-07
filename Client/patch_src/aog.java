@@ -134,10 +134,7 @@ public class aog extends amg {
         boolean isPetMode = (this.c != null && this.c.ordinal() == 1);
         int[] activeIndices = isPetMode ? PET_4_SLOT_INDICES : MASTER_8_SLOT_INDICES;
         String[] activeLabels = isPetMode ? BASIC_4_SLOT_LABELS : MASTER_8_SLOT_LABELS;
-        int slotCount = 0;
-        for (int sIdx : activeIndices) {
-            if (sIdx >= 0 && sIdx < this.i.size) slotCount++;
-        }
+        int slotCount = activeIndices.length;
         if (this.e.getChildren().size != slotCount) {
             for (Actor actor : this.e.getChildren()) {
                 if (actor instanceof all) {
@@ -163,7 +160,8 @@ public class aog extends amg {
         for (int idx = 0; idx < slotCount; idx++) {
             int srcIdx = activeIndices[idx];
             all slot = (all) this.e.getChildren().get(idx);
-            slot.a(srcIdx < this.i.size ? this.i.get(srcIdx) : agh.a);
+            agh item = (this.i != null && srcIdx >= 0 && srcIdx < this.i.size) ? this.i.get(srcIdx) : null;
+            slot.a(item != null ? item : agh.a);
         }
     }
 
@@ -328,7 +326,8 @@ public class aog extends amg {
                     }
                     acx frameTex = acx.a(frames[this.e]);
                     if (frameTex != null) {
-                        float previewScale = (this.b != null) ? 0.92f : 1.25f;
+                        boolean isPetPreview = (this.b != null && this.b.f < 0);
+                        float previewScale = isPetPreview ? 0.92f : 1.25f;
                         this.h.b(
                             frameTex,
                             this.getX() + this.getWidth() / 2.0f,

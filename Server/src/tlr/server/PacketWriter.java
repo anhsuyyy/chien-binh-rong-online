@@ -106,7 +106,7 @@ public final class PacketWriter {
             out.writeLong(p.critDmgPct);     // Sát thương chí mạng %
             out.writeLong(p.hpRegen);        // Hồi máu HP/5s
             out.writeLong(p.hpRegen);        // 2nd read
-            out.writeLong(0L);               // unused wire slot
+            out.writeLong(PrivateChatInspectManager.computeWireTotalPower(p)); // aga.av: Total Power (Sức mạnh)
             out.writeLong(0L);               // unused wire slot
             out.writeLong(Math.max(0L, p.tiemNang)); // aih.ae: Free Stat Points (0..800)
             out.writeLong(Math.max(400L, p.nroHpg)); // aih.af: Base HP (auto + allocated)
@@ -119,7 +119,7 @@ public final class PacketWriter {
             out.writeInt(Math.max(0, p.allocCritPts)); // aih.ai[5]: allocated Crit points
             out.writeInt(Math.max(2, p.nroDefg));      // aih.aj[1]: Base Giáp (auto + allocated, +2 Giáp/điểm)
             out.writeInt(Math.max(0, p.allocDefPts));  // aih.aj[2]: allocated Giáp points
-            for (int i = 3; i <= 5; i++) out.writeInt(0);
+            PrivateChatInspectManager.writeExtendedIntSlots(out, p);
         }
         out.writeBoolean(p.isFlying);
         out.writeBoolean(p.isHuge);

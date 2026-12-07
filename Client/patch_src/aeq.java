@@ -18,6 +18,7 @@ public class aeq extends InputAdapter {
     private final Vector3 f = new Vector3();
     private final Array<Integer> g = new Array<Integer>();
     private final Array<Integer> h = new Array<Integer>();
+    private boolean typingOnKeyDown = false;
 
     public static aeq a() {
         return c;
@@ -64,8 +65,35 @@ public class aeq extends InputAdapter {
         return super.keyUp(keycode);
     }
 
+    private static boolean isTextInputActive(ajx screen) {
+        if (NroPaintPopUp.activeField != null) {
+            return true;
+        }
+        if (screen != null) {
+            com.badlogic.gdx.scenes.scene2d.Stage stage = screen.w();
+            if (stage != null && stage.getKeyboardFocus() instanceof com.badlogic.gdx.scenes.scene2d.ui.TextField) {
+                return true;
+            }
+            if (screen.k() != null && screen.k().bd() != null && !screen.k().bd().b()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void e(int keycode) {
         if (!(xk.a.getScreen() instanceof ajx)) {
+            this.typingOnKeyDown = false;
+            return;
+        }
+        ajx screen = xk.a.a();
+        this.typingOnKeyDown = isTextInputActive(screen);
+        if (this.typingOnKeyDown) {
+            this.a[0] = false;
+            this.a[1] = false;
+            this.a[2] = false;
+            this.a[3] = false;
+            this.c();
             return;
         }
         if (keycode == aek.l.a) {
@@ -108,22 +136,27 @@ public class aeq extends InputAdapter {
             this.c();
         }
         if (ye.n) {
-            if (keycode == aek.q.a) {
-                if (!ang.handleAttackAction()) {
-                    screen.c();
+            boolean typingInField = this.typingOnKeyDown || isTextInputActive(screen);
+            this.typingOnKeyDown = false;
+            if (!typingInField) {
+                if (keycode == aek.q.a) {
+                    if (!ang.handleAttackAction()) {
+                        screen.c();
+                    }
                 }
-            }
-            if (keycode == aek.r.a) {
-                screen.e();
-            }
-            if (keycode == aek.s.a) {
-                adz.a().q();
-            }
-            if (keycode == aek.t.a) {
-                abh.aa().b(abj.class).k();
-            }
-            if (keycode == aek.u.a) {
-                xk.a.a().k().bd().c();
+                if (keycode == aek.r.a) {
+                    screen.e();
+                }
+                if (keycode == aek.s.a) {
+                    adz.a().q();
+                }
+                if (keycode == aek.t.a) {
+                    abh.aa().b(abj.class).k();
+                }
+                int chatKey = (aek.u.a > 0) ? aek.u.a : com.badlogic.gdx.Input.Keys.R;
+                if (keycode == chatKey && screen.k() != null && screen.k().bd() != null) {
+                    screen.k().bd().c();
+                }
             }
         }
     }
