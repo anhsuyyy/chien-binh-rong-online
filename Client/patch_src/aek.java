@@ -189,12 +189,14 @@ public class aek {
     }
 
     public static boolean b() {
-        return ag != null && ag.getBoolean("small_windows", false);
+        return false;
     }
 
     public static void c() {
-        ag.putBoolean("small_windows", !aek.b());
-        ag.flush();
+        if (ag != null) {
+            ag.putBoolean("small_windows", false);
+            ag.flush();
+        }
     }
 
     public static String getTestEndpoint() {

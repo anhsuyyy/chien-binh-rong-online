@@ -77,9 +77,6 @@ public class xk extends Game {
         aei.a();
         syncResourceUrls();
         aej.a().a(ake.d.h);
-        if (Gdx.app.getType() == Application.ApplicationType.Desktop && aek.b()) {
-            Gdx.graphics.setWindowedMode(640, 360);
-        }
         avc.c();
     }
 

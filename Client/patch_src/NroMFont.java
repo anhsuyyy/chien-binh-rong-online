@@ -149,10 +149,13 @@ public class NroMFont {
                     FreeTypeFontGenerator.FreeTypeFontParameter p = new FreeTypeFontGenerator.FreeTypeFontParameter();
                     p.size = sizePx;
                     p.hinting = FreeTypeFontGenerator.Hinting.Slight;
-                    p.gamma = 1.5f;
+                    p.gamma = 1.15f;
+                    p.borderGamma = 1.15f;
+                    p.renderCount = 1;
                     p.kerning = true;
                     p.color = Color.WHITE;
                     p.characters = aeh.a;
+                    p.genMipMaps = false;
                     p.minFilter = Texture.TextureFilter.Linear;
                     p.magFilter = Texture.TextureFilter.Linear;
                     BitmapFont bf = gen.generateFont(p);
