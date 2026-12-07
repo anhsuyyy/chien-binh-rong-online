@@ -163,7 +163,7 @@ public final class TlrServerMain {
     private static void notifyOnlineResourceUpdate(String newHash) {
         for (PlayerAccount p : CONN_PLAYERS.values()) {
             if (p.hasCharacter && p.conn != null && p.conn.isConnected()) {
-                PacketWriter.sendToast(p.conn, "Server vừa cập nhật Resource mới [" + newHash.substring(0, 6) + "] — đang tự động đồng bộ!");
+                PacketWriter.sendToast(p.conn, "Server vừa cập nhật Resource mới [" + newHash.substring(0, 6) + "] - đang tự động đồng bộ!");
             }
         }
     }

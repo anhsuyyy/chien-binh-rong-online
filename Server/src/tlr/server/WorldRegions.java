@@ -89,10 +89,10 @@ public final class WorldRegions {
 
     public static final Region[] REGIONS = new Region[]{
         // ---- A. HÀNH TINH TRÁI ĐẤT (Lv.1 -> Lv.60) ----
-        new Region(0,  TRAI_DAT,          "Trục chính Paozu & Naoki", 8,  2790f, 6, 7, 8, 9, 10, 28),
+        new Region(0,  TRAI_DAT,          "Trục chính Paozu và Naoki", 8,  2790f, 6, 7, 8, 9, 10, 28),
         new Region(1,  TRAI_DAT,          "Nhánh Thành phố",          20, 1650f, 20, 22, 21),
         new Region(2,  TRAI_DAT,          "Nhánh Sa mạc Manta",       33, 320f,  33, 29, 30, 31, 32),
-        new Region(3,  TRAI_DAT,          "Nhánh Núi đá & Karin",     40, 320f,  40, 41, 42, 43, 16, 17, 18, 19),
+        new Region(3,  TRAI_DAT,          "Nhánh Núi đá và Karin",     40, 320f,  40, 41, 42, 43, 16, 17, 18, 19),
         new Region(4,  TRAI_DAT,          "Nhánh Vực U Linh",         44, 320f,  44, 45, 46, 47, 48),
         new Region(5,  TRAI_DAT,          "Đại hội võ thuật",         35, 700f,  35),
 

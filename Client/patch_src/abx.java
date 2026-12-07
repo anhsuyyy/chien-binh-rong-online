@@ -955,7 +955,10 @@ public class abx extends xv<abh> {
     }
 
     public void a(float destX, float destY, boolean allowAfterImage) {
-        if (!MoveThenPickItem.isInternalNav() && destX != -1.0f && destY != -1.0f && !MoveThenPickItem.isTargetNear(destX, destY)) {
+        if (!MoveThenPickItem.isInternalNav() && destX != -1.0f && destY != -1.0f) {
+            if (MoveThenPickItem.isTargetNear(destX, destY)) {
+                return;
+            }
             MoveThenPickItem.cancelIfActive();
         }
         abh pl = (abh) this.b;
@@ -986,7 +989,10 @@ public class abx extends xv<abh> {
     }
 
     public void a(Vector2 dest, boolean allowAfterImage) {
-        if (!MoveThenPickItem.isInternalNav() && dest != null && dest.x != -1.0f && dest.y != -1.0f && !MoveThenPickItem.isTargetNear(dest.x, dest.y)) {
+        if (!MoveThenPickItem.isInternalNav() && dest != null && dest.x != -1.0f && dest.y != -1.0f) {
+            if (MoveThenPickItem.isTargetNear(dest.x, dest.y)) {
+                return;
+            }
             MoveThenPickItem.cancelIfActive();
         }
         abh pl = (abh) this.b;

@@ -423,9 +423,9 @@ public class amc extends aly {
         this.d.top().left();
         this.e = avb.c(this.d, false);
         this.add(this.e).expand().fill().pad(7.0f).row();
-        this.g = new aui(this.h, "Số lượng: 0/40", aeh.g, 21.0f, Color.WHITE);
+        this.g = new aui(this.h, "Số lượng: 0/40", aeh.g, 24.0f, Color.WHITE);
         this.g.center().left();
-        alg sortBtn = new alg(this.h, aeh.g, 21, "Sắp xếp");
+        alg sortBtn = new alg(this.h, aeh.g, 24, "Sắp xếp");
         sortBtn.addListener(new ClickListener(){
             @Override
             public void clicked(InputEvent inputEvent, float f2, float f3) {

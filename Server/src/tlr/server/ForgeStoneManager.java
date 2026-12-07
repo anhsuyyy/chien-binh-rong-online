@@ -89,7 +89,7 @@ public final class ForgeStoneManager {
             }
             for (PlayerAccount.ItemInst ex : stones) {
                 if (getStoneColor(ex.templateId) == color) {
-                    PacketWriter.sendToast(p.conn, "Đã có đá màu " + getColorName(color) + "! Mỗi màu chỉ khảm tối đa 1 viên.");
+                    PacketWriter.sendToast(p.conn, "Đã có đá màu " + getColorName(color) + "! Mỗi màu chỉ khảm 1 viên.");
                     return;
                 }
             }

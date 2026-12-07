@@ -42,6 +42,7 @@ public class MoveThenPickItem extends ym {
         if (!ye.n || screen == null || me == null || me.q() || item == null) return;
         if (me.v != null && me.v.c()) return;
         if (inPickupRange(me, item)) {
+            activeTask = null;
             stopHorizontal(me);
             sendPickupOnce(item.a);
             return;
@@ -88,8 +89,14 @@ public class MoveThenPickItem extends ym {
         if (activeTask != this) return true;
         ajx screen = xk.a != null ? xk.a.a() : null;
         abh me = abh.aa();
-        if (!ye.n || screen == null || me == null || me.q() || (me.v != null && me.v.c())) return true;
-        if (me.ad().hasManualMoveInput() || System.currentTimeMillis() - this.startedAtMs > 10000L) return true;
+        if (!ye.n || screen == null || me == null || me.q() || (me.v != null && me.v.c())) {
+            if (me != null) stopHorizontal(me);
+            return true;
+        }
+        if (me.ad().hasManualMoveInput() || System.currentTimeMillis() - this.startedAtMs > 10000L) {
+            if (!me.ad().hasManualMoveInput()) stopHorizontal(me);
+            return true;
+        }
         aaj cur = screen.e(this.itemId);
         if (cur == null) { stopHorizontal(me); return true; }
         this.targetX = cur.e().x;

@@ -68,7 +68,7 @@ public class asp extends aly {
             });
 
             this.d = new all(this.h);
-            this.d.a("[#FFFFFF]Tạo thành\n(Cấp kế)");
+            this.d.a("[#FFFFFF]Đá cấp\nkế");
             this.d.setSize(115.0f, 115.0f);
             this.d.setPosition(464.0f, 369.0f);
             this.addActor(this.d);

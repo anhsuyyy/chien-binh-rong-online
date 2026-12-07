@@ -341,6 +341,7 @@ public final class NpcDialogueManager {
             case "Tới Vampa":
                 travelViaNpc(p, 60, 620f);
                 return;
+            case "Về Xayda":
             case "Về Kakarot":
             case "Về Làng Kakarot (Xayda)":
                 travelViaNpc(p, 13, 2500f);

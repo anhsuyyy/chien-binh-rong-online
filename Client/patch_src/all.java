@@ -39,7 +39,7 @@ public class all extends akz {
     private boolean p;
     private boolean q = true;
     private boolean r = true;
-    private TextraLabel s = new TextraLabel("", aeh.a(aeh.e, 22, 2.5f));
+    private TextraLabel s = new TextraLabel("", aeh.a(aeh.e, 24, 2.5f));
     private alp t;
 
     public all(acw acw2) {
@@ -162,7 +162,7 @@ public class all extends akz {
             }
         }
         if (this.p && this.k != null && !this.k.b() && this.k.c != null && this.k.e > 1) {
-            this.a.a(this.l, this.m, this.getX() + this.getWidth() - 5.0f, this.getY() + 15.0f, acv.i, 20.0f, Color.WHITE);
+            this.a.a(this.l, this.m, this.getX() + this.getWidth() - 5.0f, this.getY() + 17.0f, acv.i, 24.0f, Color.WHITE);
         }
         this.s.setVisible(this.k == null || this.k.b());
         super.draw(batch, f2);

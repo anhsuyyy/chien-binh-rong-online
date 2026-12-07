@@ -391,6 +391,27 @@ public final class RegressionSmokeVerifier {
         QuestManager.QuestView qv = QuestManager.buildMainQuestView(np);
         check(qv.steps != null && qv.steps.length > 0 && "Chưa có nhiệm vụ".equals(qv.steps[0][0]),
             "Khung Nhiệm vụ khi tắt cốt truyện phải chỉ hiện 'Chưa có nhiệm vụ'");
+
+        int[][] coldReturnExpect = new int[][]{{0, 8}, {1, 3}, {2, 13}};
+        String[] coldLabels = new String[]{"Về Trái Đất", "Về Namếc", "Về Xayda"};
+        for (int ci = 0; ci < coldReturnExpect.length; ci++) {
+            np.mapId = 54;
+            np.lastMapChangeMs = 0L;
+            NpcDialogueManager.handleNpcTalk(np, 13);
+            check(java.util.Arrays.equals(np.lastNpcMenuOpts,
+                new String[]{"Về Trái Đất", "Về Namếc", "Về Xayda", "Đóng"}),
+                "Sai nhãn nút NPC #13 tại Hành tinh Cold (#54)");
+            NpcDialogueManager.handleNpcMenuSelect(np, coldReturnExpect[ci][0]);
+            check(np.mapId == coldReturnExpect[ci][1],
+                "Chọn '" + coldLabels[ci] + "' ở NPC #13 (#54) phải bay về mapId=" + coldReturnExpect[ci][1] + " (thực tế: " + np.mapId + ")");
+        }
+
+        java.util.List<int[]> shipRows = new java.util.ArrayList<>();
+        java.util.List<String> shipLabels = new java.util.ArrayList<>();
+        SpaceportCapsuleManager.buildStarterSpaceportMenu(np, shipRows, shipLabels);
+        check(shipLabels.stream().noneMatch(s -> s.contains("Hành tinh Hành tinh"))
+            && shipLabels.stream().anyMatch(s -> s.contains("Hành tinh Cold")),
+            "Menu Tàu vũ trụ không được lặp 'Hành tinh Hành tinh': " + shipLabels);
     }
 
     private static void verifyWorldChatManager() throws Exception {

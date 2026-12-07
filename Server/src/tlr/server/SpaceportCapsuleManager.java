@@ -25,24 +25,28 @@ public final class SpaceportCapsuleManager {
      * Travels between Trái Đất, Namếc, Xayda, and Vùng Tuyết / Hành tinh Cold (#54 Làng Jingle).
      */
     public static void openStarterSpaceportMenu(PlayerAccount p) {
+        List<int[]> rows = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        buildStarterSpaceportMenu(p, rows, labels);
+        sendShipMenu(p, rows, labels);
+    }
+
+    static void buildStarterSpaceportMenu(PlayerAccount p, List<int[]> rows, List<String> labels) {
         int homeMap = WorldConfig.homeMapForClass(p.classId);
         DataMain.MapDef homeMd = DataMain.MAPS.get(homeMap);
         WorldRegions.Planet here = WorldRegions.planetOfMap(p.mapId);
 
-        List<int[]> rows = new ArrayList<>();
-        List<String> labels = new ArrayList<>();
         rows.add(new int[]{0, homeMap, 0, 0});
         labels.add("Về nhà (" + (homeMd != null ? homeMd.name : ("Map " + homeMap)) + ")");
 
         for (WorldRegions.Planet pl : WorldRegions.PLANETS) {
             if (!pl.starterPlanet && pl.id != WorldRegions.COLD) continue;
-            String label = "Hành tinh " + pl.name;
+            String label = pl.name.startsWith("Hành tinh") ? pl.name : ("Hành tinh " + pl.name);
             if (here != null && here.id == pl.id) label += " (đang ở đây)";
             if (QuestManager.checkMapGateReason(p, pl.entryMapId) != null) label = "[Khóa] " + label;
             rows.add(new int[]{1, pl.entryMapId, Math.round(pl.entryX), 0});
             labels.add(label);
         }
-        sendShipMenu(p, rows, labels);
     }
 
     private static final int[][] CAPSULE_HUBS = new int[][]{

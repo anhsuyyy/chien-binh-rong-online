@@ -94,7 +94,7 @@ public class asz extends aly {
             });
 
             this.d = new all(this.h);
-            this.d.a("[#FFFFFF]Đá bảo vệ");
+            this.d.a("[#FFFFFF]Đá bảo\nvệ");
             this.d.setSize(115.0f, 115.0f);
             this.d.setPosition(498.0f, 382.0f);
             this.addActor(this.d);
