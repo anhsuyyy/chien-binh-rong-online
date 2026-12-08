@@ -40,6 +40,7 @@ public class anf extends Table {
     private aob ab;
     private Button ac;
     private Actor worldChatHud;
+    private final com.badlogic.gdx.math.Vector2 tmpTouchpadVec = new com.badlogic.gdx.math.Vector2();
 
     public anf(ye canvas) {
         this.d = canvas;
@@ -263,10 +264,11 @@ public class anf extends Table {
         this.g.setVisible(!aek.i && !chatOpen);
         if (this.g != null) {
             if (chatOpen) {
-                aeq.a().a(new com.badlogic.gdx.math.Vector2(0.0f, 0.0f));
+                this.tmpTouchpadVec.set(0.0f, 0.0f);
             } else {
-                aeq.a().a(new com.badlogic.gdx.math.Vector2(this.g.f(), this.g.g()));
+                this.tmpTouchpadVec.set(this.g.f(), this.g.g());
             }
+            aeq.a().a(this.tmpTouchpadVec);
         }
         if (this.b != null) {
             for (int idx = 0; idx < this.b.length; idx++) {
@@ -325,10 +327,18 @@ public class anf extends Table {
     }
 
     public void a(xy entity) {
-        if (entity == null || entity.k == xq.k) {
+        if (entity == null) {
+            NroTargetingHelper.onFocusCleared();
             this.t.a((aat) null);
             this.s.a((abh) null);
             return;
+        }
+        if (!NroTargetingHelper.isPassiveFocusSwitch()) {
+            abh me = abh.aa();
+            abj atk = (me != null) ? (me.at != null ? me.at : me.b(abj.class)) : null;
+            if (atk == null || !atk.n()) {
+                NroTargetingHelper.onManualFocusSelected(entity);
+            }
         }
         if (entity.k == xq.j) {
             this.t.a((aat) entity);
@@ -339,7 +349,7 @@ public class anf extends Table {
         } else {
             this.s.a((abh) null);
             this.t.a((aat) null);
-            if (ye.n && entity instanceof aaj) {
+            if (ye.n && entity instanceof aaj && !NroTargetingHelper.isSuppressAutoPick()) {
                 MoveThenPickItem.onItemSelected((aaj) entity);
             }
         }

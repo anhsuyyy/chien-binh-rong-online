@@ -35,6 +35,7 @@ public class acx {
     private static boolean serverSyncInitialized = false;
     private static volatile String currentServerHash = "";
     private static volatile boolean pollerStarted = false;
+    private static final long MISSING_COOLDOWN_MS = 60_000L;
 
     public int a;
     public String b;
@@ -42,6 +43,7 @@ public class acx {
     private byte[] g;
     private long h = System.currentTimeMillis();
     private long i = 0L;
+    private long missingCooldownUntilMs = 0L;
 
     private static FileHandle getCacheFile(String relPath) {
         String clean = relPath.replace('\\', '/');
@@ -270,11 +272,11 @@ public class acx {
                 }
                 if (file == null || !file.exists()) {
                     acx strEntry = f.get(key);
-                    if (strEntry != null) { strEntry.g(); strEntry.d(); }
+                    if (strEntry != null) { strEntry.g(); strEntry.missingCooldownUntilMs = 0L; strEntry.d(); }
                     try {
                         int intId = Integer.parseInt(key);
                         acx intEntry = e.get(Integer.valueOf(intId));
-                        if (intEntry != null) { intEntry.g(); intEntry.d(); }
+                        if (intEntry != null) { intEntry.g(); intEntry.missingCooldownUntilMs = 0L; intEntry.d(); }
                     } catch (NumberFormatException ignored) {}
                     continue;
                 }
@@ -304,11 +306,13 @@ public class acx {
         for (ObjectMap.Entry<Integer, acx> entry : e.entries()) {
             if (entry.value != null && entry.value.c == null) {
                 entry.value.i = 0L;
+                entry.value.missingCooldownUntilMs = 0L;
             }
         }
         for (ObjectMap.Entry<String, acx> entry : f.entries()) {
             if (entry.value != null && entry.value.c == null) {
                 entry.value.i = 0L;
+                entry.value.missingCooldownUntilMs = 0L;
             }
         }
         serverSyncInitialized = false;
@@ -440,12 +444,14 @@ public class acx {
                                         acx sEntry = f.get(iconKey);
                                         if (sEntry != null) {
                                             sEntry.i = 0L;
+                                            sEntry.missingCooldownUntilMs = 0L;
                                         }
                                         try {
                                             int intId = Integer.parseInt(iconKey);
                                             acx iEntry = e.get(Integer.valueOf(intId));
                                             if (iEntry != null) {
                                                 iEntry.i = 0L;
+                                                iEntry.missingCooldownUntilMs = 0L;
                                             }
                                         } catch (NumberFormatException ignored) {}
                                     }
@@ -473,9 +479,20 @@ public class acx {
     }
 
     public TextureRegion d() {
-        this.h = System.currentTimeMillis();
+        long now = System.currentTimeMillis();
+        this.h = now;
         try {
             if (this.c == null) {
+                if (this.g != null) {
+                    this.c = new TextureRegion(avc.a(this.g, this.g.length));
+                    this.c.getTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+                    this.g = null;
+                    this.missingCooldownUntilMs = 0L;
+                    return this.c;
+                }
+                if (this.missingCooldownUntilMs > now) {
+                    return null;
+                }
                 if (this.b != null) {
                     FileHandle ov = resolveServerOverride("images", this.b);
                     if (ov == null) ov = resolveServerOverride("icon", this.b);
@@ -496,10 +513,8 @@ public class acx {
                                 int n3 = (int) fileHandle.length();
                                 fileHandle.readBytes(d, 0, n3);
                                 this.c = new TextureRegion(avc.a(d, n3));
-                            } else if (this.g != null) {
-                                this.c = new TextureRegion(avc.a(this.g, this.g.length));
                             } else if (avc.b(this.i, 8000)) {
-                                this.i = System.currentTimeMillis();
+                                this.i = now;
                                 fetchMissingIconAsync(this.b);
                             }
                         }
@@ -524,10 +539,8 @@ public class acx {
                                 int n5 = (int) fileHandle.length();
                                 fileHandle.readBytes(d, 0, n5);
                                 this.c = new TextureRegion(avc.a(d, n5));
-                            } else if (this.g != null) {
-                                this.c = new TextureRegion(avc.a(this.g, this.g.length));
                             } else if (avc.b(this.i, 8000)) {
-                                this.i = System.currentTimeMillis();
+                                this.i = now;
                                 fetchMissingIconAsync(idStr);
                             }
                         }
@@ -536,9 +549,13 @@ public class acx {
                 if (this.c != null) {
                     this.c.getTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
                     this.g = null;
+                    this.missingCooldownUntilMs = 0L;
+                } else {
+                    this.missingCooldownUntilMs = now + MISSING_COOLDOWN_MS;
                 }
             }
         } catch (Exception ignored) {
+            this.missingCooldownUntilMs = now + MISSING_COOLDOWN_MS;
         }
         return this.c;
     }
@@ -548,10 +565,14 @@ public class acx {
 
     public final void a(TextureRegion textureRegion) {
         this.c = textureRegion;
+        if (textureRegion != null) {
+            this.missingCooldownUntilMs = 0L;
+        }
     }
 
     public final void b(byte[] byArray) {
         this.c = new TextureRegion(avc.a(byArray, byArray.length));
+        this.missingCooldownUntilMs = 0L;
     }
 
     public final acx a(boolean bl2) {
@@ -588,6 +609,7 @@ public class acx {
 
     public final void f() {
         this.c = null;
+        this.missingCooldownUntilMs = 0L;
     }
 
     @Override
@@ -604,6 +626,7 @@ public class acx {
             this.c = null;
         }
         this.g = null;
+        this.missingCooldownUntilMs = 0L;
     }
 
     static {

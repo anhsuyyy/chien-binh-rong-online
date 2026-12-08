@@ -51,24 +51,7 @@ public final class CombatDamageEngine {
         if (targetType != 1 || targetId <= 0 || targetId >= 100_000) return null;
         PlayerAccount victim = findPlayerInZone(z, targetId);
         if (!canPlayerAttackPlayer(p, victim, now)) return null;
-        float maxRx = computeMaxSkillRangeX(p, skillId, learnedLv);
-        float maxRy = computeMaxSkillRangeY(p, skillId, learnedLv);
-        float maxDist = computeMaxSkillDist(p, skillId, learnedLv);
-        double dist = Math.hypot(victim.x - p.x, victim.y - p.y);
-        if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) {
-            if (Math.abs(victim.x - p.x) <= maxRx && Math.abs(victim.y - p.y) <= maxRy) {
-                return victim;
-            }
-            if (dist <= MAX_PLAYER_MELEE_STEP_DIST && Math.abs(victim.y - p.y) <= 145f) {
-                DataMain.MapDef md = DataMain.MAPS.get(p.mapId);
-                float standX = victim.x + (p.x <= victim.x ? -54f : 54f);
-                p.x = Math.max(60f, Math.min((md != null ? md.pixelW : 1600) - 60f, standX));
-                p.y = victim.y;
-                return victim;
-            }
-            return null;
-        }
-        return (dist <= maxDist && Math.abs(victim.x - p.x) <= maxRx && Math.abs(victim.y - p.y) <= maxRy) ? victim : null;
+        return checkActorSkillRangeAndMeleeStep(p, victim.x, victim.y, skillId, learnedLv, true) ? victim : null;
     }
 
     /**
@@ -132,9 +115,40 @@ public final class CombatDamageEngine {
         return dealt;
     }
 
-    // On-screen combat range ceiling (aligned with Client yk / MoveThenAttackAbh & Web Studio radiusPx!)
+    // On-screen combat range ceiling & Boss/PvP movement latency allowance (aligned with Client yk / MoveThenAttackAbh)
     static final float MAX_PLAYER_RANGED_DIST = 1200.0f;
     static final float MAX_PLAYER_MELEE_STEP_DIST = 225.0f;
+    static final float BOSS_PVP_LATENCY_ALLOW_X = 90.0f;
+    static final float BOSS_PVP_LATENCY_ALLOW_Y = 65.0f;
+
+    private static boolean checkActorSkillRangeAndMeleeStep(
+            PlayerAccount p, float tx, float ty, int skillId, int learnedLv, boolean allowStep) {
+        float maxRx = computeMaxSkillRangeX(p, skillId, learnedLv);
+        float maxRy = computeMaxSkillRangeY(p, skillId, learnedLv);
+        float maxDist = computeMaxSkillDist(p, skillId, learnedLv);
+        double dx = Math.abs(tx - p.x);
+        double dy = Math.abs(ty - p.y);
+        double effDx = Math.max(0.0, dx - BOSS_PVP_LATENCY_ALLOW_X);
+        double effDy = Math.max(0.0, dy - BOSS_PVP_LATENCY_ALLOW_Y);
+        double dist = Math.hypot(dx, dy);
+        if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) {
+            if (effDx <= maxRx && effDy <= maxRy) {
+                return true;
+            }
+            if (allowStep && dist <= MAX_PLAYER_MELEE_STEP_DIST && dy <= 145f) {
+                DataMain.MapDef md = DataMain.MAPS.get(p.mapId);
+                float standX = tx + (p.x <= tx ? -54f : 54f);
+                p.x = Math.max(60f, Math.min((md != null ? md.pixelW : 1600) - 60f, standX));
+                p.y = ty;
+                return true;
+            }
+            return false;
+        }
+        return dist <= MAX_PLAYER_RANGED_DIST
+            && Math.hypot(effDx, effDy) <= maxDist
+            && effDx <= maxRx
+            && effDy <= maxRy;
+    }
 
     static float computeMaxSkillDist(PlayerAccount p, int skillId, int learnedLv) {
         float rx = computeMaxSkillRangeX(p, skillId, learnedLv);
@@ -145,28 +159,10 @@ public final class CombatDamageEngine {
     static BossAiManager.BossRuntime resolveTargetBossInRange(ZoneInstance z, PlayerAccount p, int skillId, int learnedLv, int targetType, int targetId) {
         float maxRx = computeMaxSkillRangeX(p, skillId, learnedLv);
         float maxRy = computeMaxSkillRangeY(p, skillId, learnedLv);
-        float maxDist = computeMaxSkillDist(p, skillId, learnedLv);
         if (targetType == 1 && targetId > 0) {
             BossAiManager.BossRuntime rt = BossAiManager.findAttackableBossInZone(z, targetId);
             if (rt == null) return null;
-            double dist = Math.hypot(rt.actor.x - p.x, rt.actor.y - p.y);
-            if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) {
-                if (Math.abs(rt.actor.x - p.x) <= maxRx && Math.abs(rt.actor.y - p.y) <= maxRy) {
-                    return rt;
-                }
-                if (dist <= MAX_PLAYER_MELEE_STEP_DIST && Math.abs(rt.actor.y - p.y) <= 145f) {
-                    DataMain.MapDef md = DataMain.MAPS.get(p.mapId);
-                    float standX = rt.actor.x + (p.x <= rt.actor.x ? -54f : 54f);
-                    p.x = Math.max(60f, Math.min((md != null ? md.pixelW : 1600) - 60f, standX));
-                    p.y = rt.actor.y;
-                    return rt;
-                }
-                return null;
-            }
-            if (dist <= maxDist && Math.abs(rt.actor.x - p.x) <= maxRx && Math.abs(rt.actor.y - p.y) <= maxRy) {
-                return rt;
-            }
-            return null;
+            return checkActorSkillRangeAndMeleeStep(p, rt.actor.x, rt.actor.y, skillId, learnedLv, true) ? rt : null;
         }
         return BossAiManager.findNearestAttackableBossInZone(z, p.x, p.y, maxRx, maxRy);
     }

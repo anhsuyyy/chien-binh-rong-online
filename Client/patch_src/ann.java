@@ -149,12 +149,18 @@ public final class ann extends akz {
                         adz.a().a(this.g.at.c, 47, -1, -1);
                         break;
                     }
+                    if (screen != null && !canUseOffensiveSkillOnTarget(me, cur)) {
+                        cur = NroTargetingHelper.autoFocusCombatTargetOnly(screen);
+                    }
                     // Offensive target skills: NEVER run to or interact with NPCs, white-HP Bosses, portals, or drops!
                     if (screen != null && canUseOffensiveSkillOnTarget(me, cur)) {
+                        NroTargetingHelper.markCombatAction();
                         V2SkillEngine.dismissLocalTroi(me);
                         if (cur.k == xq.a && cur instanceof abh) {
                             screen.b();
-                            screen.a(new MoveThenAttackAbh((abh) cur));
+                            if (!MoveThenAttackAbh.isTrackingTarget((abh) cur)) {
+                                screen.a(new MoveThenAttackAbh((abh) cur));
+                            }
                         } else {
                             screen.d();
                         }

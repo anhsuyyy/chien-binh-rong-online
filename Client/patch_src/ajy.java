@@ -90,9 +90,12 @@ public abstract class ajy implements Screen {
         for (int idx = 0, sz = this.n.size; idx < sz; idx++) {
             this.n.get(idx).toFront();
         }
-        dt = Math.min(dt, 0.013333334f);
+        dt = Math.min(dt, 0.033333335f);
         this.c();
         this.a(dt);
+        if (this instanceof ajx) {
+            NroTargetingHelper.tickPassiveFocus((ajx) this, dt);
+        }
         this.k.act(dt);
         this.b(dt);
         this.k.getViewport().apply();

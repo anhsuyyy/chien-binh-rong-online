@@ -34,10 +34,26 @@ public class ang extends akz {
     public static boolean handleAttackAction() {
         ajx screen = xk.a != null ? xk.a.a() : null;
         abh me = abh.aa();
-        if (screen == null || me == null || screen.c == null) {
+        if (screen == null || me == null) {
             return false;
         }
+        if (me.q()) {
+            return true;
+        }
         xy cur = screen.c;
+        if (cur == null || !cur.f() || cur.q()) {
+            cur = NroTargetingHelper.autoFocusNearestForAttack(screen);
+            if (cur == null) {
+                return true;
+            }
+        }
+        if (cur instanceof aba) {
+            return false;
+        }
+        if (cur instanceof aaj) {
+            MoveThenPickItem.onItemSelected((aaj) cur);
+            return true;
+        }
         if (cur.k == xq.a && cur instanceof abh) {
             abh targetAbh = (abh) cur;
             boolean isHealHuman = targetAbh.a < 100_000
@@ -45,18 +61,48 @@ public class ang extends akz {
                 && me.u.a.at.c == 3;
             abj atk = me.b(abj.class);
             if (!isHealHuman && (atk == null || !atk.a(targetAbh))) {
-                return true; // Blocked white-HP Boss / non-PK player
+                if (NroTargetingHelper.isManualFocusLocked()) {
+                    return true; // Blocked white-HP Boss / non-PK player
+                }
+                cur = NroTargetingHelper.autoFocusNearestForAttack(screen);
+                if (cur == null) {
+                    return true;
+                }
+                if (cur instanceof aaj) {
+                    MoveThenPickItem.onItemSelected((aaj) cur);
+                    return true;
+                }
+                if (cur instanceof aat) {
+                    NroTargetingHelper.markCombatAction();
+                    if (ye.n && V2SkillEngine.isHoldingTroi(me)) {
+                        V2SkillEngine.dismissLocalTroi(me);
+                    }
+                    return false;
+                }
+                if (cur instanceof abh) {
+                    targetAbh = (abh) cur;
+                    isHealHuman = targetAbh.a < 100_000
+                        && me.u != null && me.u.a != null && me.u.a.at != null
+                        && me.u.a.at.c == 3;
+                    if (!isHealHuman && (atk == null || !atk.a(targetAbh))) {
+                        return true;
+                    }
+                } else {
+                    return true;
+                }
             }
             if (ye.n) {
+                NroTargetingHelper.markCombatAction();
                 V2SkillEngine.dismissLocalTroi(me);
                 screen.b();
-                screen.a(new MoveThenAttackAbh(targetAbh));
+                if (!MoveThenAttackAbh.isTrackingTarget(targetAbh)) {
+                    screen.a(new MoveThenAttackAbh(targetAbh));
+                }
             }
             return true;
         }
-        if (cur instanceof aaj) {
-            MoveThenPickItem.onItemSelected((aaj) cur);
-            return true;
+        if (cur instanceof aat) {
+            NroTargetingHelper.markCombatAction();
         }
         if (ye.n && V2SkillEngine.isHoldingTroi(me)) {
             V2SkillEngine.dismissLocalTroi(me);

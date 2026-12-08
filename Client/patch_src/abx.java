@@ -3,7 +3,6 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Fixture;
 import com.badlogic.gdx.physics.box2d.RayCastCallback;
-import java.util.Objects;
 
 /**
  * Patched Movement component (abx):
@@ -38,6 +37,131 @@ public class abx extends xv<abh> {
     private float dropThroughStartY = -999.0f;
     private float dropThroughElapsed = 0.0f;
     private boolean wasStunFrozen = false;
+    private final Vector2 tmpTarget = new Vector2();
+    private final Vector2 tmpNext = new Vector2();
+    private final float[] probeYsTmp = new float[3];
+    private long autoFlyGraceUntilMs = 0L;
+    private long autoProgressMs = 0L;
+    private final Vector2 autoProgressPos = new Vector2(-999.0f, -999.0f);
+    private int blockedWallDir = 0;
+    private boolean rayHit;
+    private float rayDir;
+    private float rayBestFloat;
+    private float rayMaxY;
+
+    private final RayCastCallback cbOneWay = new RayCastCallback() {
+        @Override
+        public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+            if (fixture.getUserData() == xr.b) {
+                abx.this.rayHit = true;
+                return 0.0f;
+            }
+            return -1.0f;
+        }
+    };
+
+    private final RayCastCallback cbAnyGround = new RayCastCallback() {
+        @Override
+        public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+            if (fixture.getUserData() != null && fixture.getUserData() instanceof xr) {
+                abx.this.rayHit = true;
+                return 0.0f;
+            }
+            return -1.0f;
+        }
+    };
+
+    private final RayCastCallback cbWallStepGuard = new RayCastCallback() {
+        @Override
+        public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+            if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && fixture.getUserData() != xr.b) {
+                if (normal != null && (abx.this.rayDir * normal.x) < -0.55f) {
+                    if (Float.isNaN(abx.this.rayBestFloat)
+                            || (abx.this.rayDir > 0.0f ? point.x < abx.this.rayBestFloat : point.x > abx.this.rayBestFloat)) {
+                        abx.this.rayBestFloat = point.x;
+                    }
+                    return fraction;
+                }
+            }
+            return 1.0f;
+        }
+    };
+
+    private final RayCastCallback cbSkySolidGround = new RayCastCallback() {
+        @Override
+        public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+            if (fixture.getUserData() == xr.a && (normal == null || normal.y > 0.5f) && point.y <= abx.this.rayMaxY) {
+                if (point.y > abx.this.rayBestFloat) {
+                    abx.this.rayBestFloat = point.y;
+                }
+            }
+            return 1.0f;
+        }
+    };
+
+    private final RayCastCallback cbRescueSolidGround = new RayCastCallback() {
+        @Override
+        public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+            if (fixture.getUserData() == xr.a && (normal == null || normal.y > 0.5f)) {
+                if (abx.this.rayBestFloat < -9000.0f || point.y > abx.this.rayBestFloat) {
+                    abx.this.rayBestFloat = point.y;
+                }
+            }
+            return 1.0f;
+        }
+    };
+
+    private final RayCastCallback cbFlyWallLift = new RayCastCallback() {
+        @Override
+        public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+            if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() != xr.b) {
+                abx.this.tmpTarget.set(abx.this.tmpTarget.x, point.y + ((abh) abx.this.b).g().height / 2.0f);
+                return 0.0f;
+            }
+            return 1.0f;
+        }
+    };
+
+    private final RayCastCallback cbSnapGround = new RayCastCallback() {
+        @Override
+        public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+            Object ud = fixture.getUserData();
+            if ((ud == xr.a || ud == xr.b) && (normal == null || normal.y > 0.5f) && point.y <= abx.this.rayMaxY) {
+                if (point.y > abx.this.rayBestFloat) {
+                    abx.this.rayBestFloat = point.y;
+                }
+            }
+            return 1.0f;
+        }
+    };
+
+    private final RayCastCallback cbWalkStepLift = new RayCastCallback() {
+        @Override
+        public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+            Object ud = fixture.getUserData();
+            if ((ud == xr.a || (ud == xr.b && point.y <= abx.this.rayMaxY)) && (normal == null || normal.y > 0.5f)) {
+                float candY = point.y + ((abh) abx.this.b).g().height / 2.0f;
+                if (candY > abx.this.tmpTarget.y) {
+                    abx.this.tmpTarget.set(abx.this.tmpTarget.x, candY);
+                }
+                return 0.0f;
+            }
+            return 1.0f;
+        }
+    };
+
+    private final RayCastCallback cbWallCheck = new RayCastCallback() {
+        @Override
+        public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+            if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() != xr.b) {
+                if (normal != null && (abx.this.rayDir * normal.x) < -0.55f) {
+                    abx.this.rayHit = true;
+                    return 0.0f;
+                }
+            }
+            return -1.0f;
+        }
+    };
 
     public abx(abh player) {
         super(player);
@@ -58,32 +182,24 @@ public class abx extends xv<abh> {
     private boolean hasOneWayOverlapInBody(abh pl) {
         Rectangle bounds = pl.g();
         Vector2 pos = pl.k().getPosition();
-        final boolean[] hit = new boolean[]{false};
+        this.rayHit = false;
         float yBot = pos.y - bounds.height * 0.5f - 0.04f;
         float yTop = pos.y + bounds.height * 0.5f + 0.04f;
         for (int side = -1; side <= 1; side += 2) {
-            if (hit[0]) break;
+            if (this.rayHit) break;
             float rx = pos.x + (bounds.width * 0.45f) * side;
             this.x[0].set(rx, yTop);
             this.x[1].set(rx, yBot);
-            pl.l().f().rayCast(new RayCastCallback() {
-                @Override
-                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                    if (fixture.getUserData() == xr.b) {
-                        hit[0] = true;
-                        return 0.0f;
-                    }
-                    return -1.0f;
-                }
-            }, this.x[0], this.x[1]);
+            pl.l().f().rayCast(this.cbOneWay, this.x[0], this.x[1]);
         }
-        return hit[0];
+        return this.rayHit;
     }
 
     private boolean guardFloorAndMapLoad(abh pl, float dt) {
         if (!pl.equals(abh.aa()) || pl.k() == null) {
             return false;
         }
+        this.blockedWallDir = 0;
         // 1. Freeze physics & clear isSensor while map Box2D floor is loading (aar.s == false) or right on map switch!
         if (pl.b instanceof ajx) {
             aar mapComp = ((ajx) pl.b).h();
@@ -120,34 +236,24 @@ public class abx extends xv<abh> {
         // 2. Impenetrable Horizontal Solid-Step / Wall Ejection Guard (crucial when pl.p() isSensor==true during a running jump!):
         //    Starts rays from BEHIND center (pos.x - dir*0.35f) so Box2D RayCast ALWAYS hits even if edge entered a PolygonShape step!
         float moveDir = (Math.abs(vel.x) > 0.01f) ? (vel.x < 0.0f ? -1.0f : 1.0f) : (pl.i ? -1.0f : 1.0f);
-        float[] probeYs = new float[]{footY + 0.10f, pos.y, pos.y + halfH - 0.06f};
-        final float[] nearestWallX = new float[]{Float.NaN};
-        final float fDir = moveDir;
-        for (int pyIdx = 0; pyIdx < probeYs.length; pyIdx++) {
-            float py = probeYs[pyIdx];
-            this.x[0].set(pos.x - fDir * 0.35f, py);
-            this.x[1].set(pos.x + fDir * (halfW + 0.08f), py);
-            pl.l().f().rayCast(new RayCastCallback() {
-                @Override
-                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && fixture.getUserData() != xr.b) {
-                        if (normal != null && (fDir * normal.x) < -0.55f) {
-                            if (Float.isNaN(nearestWallX[0]) || (fDir > 0.0f ? point.x < nearestWallX[0] : point.x > nearestWallX[0])) {
-                                nearestWallX[0] = point.x;
-                            }
-                            return fraction;
-                        }
-                    }
-                    return 1.0f;
-                }
-            }, this.x[0], this.x[1]);
+        this.probeYsTmp[0] = footY + 0.10f;
+        this.probeYsTmp[1] = pos.y;
+        this.probeYsTmp[2] = pos.y + halfH - 0.06f;
+        this.rayBestFloat = Float.NaN;
+        this.rayDir = moveDir;
+        for (int pyIdx = 0; pyIdx < 3; pyIdx++) {
+            float py = this.probeYsTmp[pyIdx];
+            this.x[0].set(pos.x - moveDir * 0.35f, py);
+            this.x[1].set(pos.x + moveDir * (halfW + 0.08f), py);
+            pl.l().f().rayCast(this.cbWallStepGuard, this.x[0], this.x[1]);
         }
-        if (!Float.isNaN(nearestWallX[0])) {
-            float frontEdge = pos.x + fDir * halfW;
-            if ((fDir > 0.0f && frontEdge > nearestWallX[0] - 0.01f) || (fDir < 0.0f && frontEdge < nearestWallX[0] + 0.01f)) {
-                pos.x = nearestWallX[0] - fDir * (halfW + 0.015f);
+        if (!Float.isNaN(this.rayBestFloat)) {
+            float frontEdge = pos.x + moveDir * halfW;
+            if ((moveDir > 0.0f && frontEdge > this.rayBestFloat - 0.01f) || (moveDir < 0.0f && frontEdge < this.rayBestFloat + 0.01f)) {
+                this.blockedWallDir = (moveDir > 0.0f) ? 1 : -1;
+                pos.x = this.rayBestFloat - moveDir * (halfW + 0.015f);
                 pl.a(pos.x, pos.y, 0.0f);
-                if (fDir * vel.x > 0.0f) {
+                if (moveDir * vel.x > 0.0f) {
                     vel.x = 0.0f;
                     pl.k().setLinearVelocity(0.0f, vel.y);
                 }
@@ -156,26 +262,16 @@ public class abx extends xv<abh> {
 
         // 3. Sky-Downward Solid Ground (xr.a) Guard (starts 8.0m HIGH ABOVE in the sky so Box2D RayCast is NEVER inside a PolygonShape box!):
         if (!pl.x) {
-            final float[] solidTopY = new float[]{-9999.0f};
-            final float maxStepTop = pos.y + 0.05f; // Only ground/steps at or below waist, ignoring ceilings overhead!
+            this.rayBestFloat = -9999.0f;
+            this.rayMaxY = pos.y + 0.05f; // Only ground/steps at or below waist, ignoring ceilings overhead!
             this.x[0].set(pos.x, pos.y + 8.0f);
             this.x[1].set(pos.x, -2.0f);
-            pl.l().f().rayCast(new RayCastCallback() {
-                @Override
-                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                    if (fixture.getUserData() == xr.a && (normal == null || normal.y > 0.5f) && point.y <= maxStepTop) {
-                        if (point.y > solidTopY[0]) {
-                            solidTopY[0] = point.y;
-                        }
-                    }
-                    return 1.0f;
-                }
-            }, this.x[0], this.x[1]);
+            pl.l().f().rayCast(this.cbSkySolidGround, this.x[0], this.x[1]);
 
-            if (solidTopY[0] > -9000.0f) {
+            if (this.rayBestFloat > -9000.0f) {
                 // First lift character cleanly ABOVE solid ground BEFORE disabling sensor so Box2D NEVER depenetrates downward!
-                if (footY < solidTopY[0] - 0.015f) {
-                    pos.y = solidTopY[0] + halfH + 0.01f;
+                if (footY < this.rayBestFloat - 0.015f) {
+                    pos.y = this.rayBestFloat + halfH + 0.01f;
                     footY = pos.y - halfH;
                     pl.a(pos.x, pos.y, 0.0f);
                     if (vel.y < 0.0f) {
@@ -183,28 +279,18 @@ public class abx extends xv<abh> {
                         pl.k().setLinearVelocity(vel.x, 0.0f);
                     }
                 }
-                if (pl.p() && vel.y <= 0.05f && (footY - solidTopY[0]) <= 0.35f) {
+                if (pl.p() && vel.y <= 0.05f && (footY - this.rayBestFloat) <= 0.35f) {
                     this.l = false;
                     this.dropThroughElapsed = 0.0f;
                     pl.b(false);
                 }
             } else if (pos.y < 0.22f) {
                 // Emergency under-map rescue if player somehow reached y < 22px
-                final float[] rescueY = new float[]{-9999.0f};
+                this.rayBestFloat = -9999.0f;
                 this.x[0].set(pos.x, 25.0f);
                 this.x[1].set(pos.x, -5.0f);
-                pl.l().f().rayCast(new RayCastCallback() {
-                    @Override
-                    public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                        if (fixture.getUserData() == xr.a && (normal == null || normal.y > 0.5f)) {
-                            if (rescueY[0] < -9000.0f || point.y > rescueY[0]) {
-                                rescueY[0] = point.y;
-                            }
-                        }
-                        return 1.0f;
-                    }
-                }, this.x[0], this.x[1]);
-                float safeY = (rescueY[0] > -9000.0f) ? (rescueY[0] + halfH + 0.06f) : 3.5f;
+                pl.l().f().rayCast(this.cbRescueSolidGround, this.x[0], this.x[1]);
+                float safeY = (this.rayBestFloat > -9000.0f) ? (this.rayBestFloat + halfH + 0.06f) : 3.5f;
                 pl.a(pos.x, safeY, 0.0f);
                 pl.k().setLinearVelocity(0.0f, 0.0f);
                 this.l = false;
@@ -672,18 +758,52 @@ public class abx extends xv<abh> {
             smoothStepBoss(pl, dt);
             return;
         }
-        if (!this.p.epsilonEquals(-1.0f, -1.0f)
-                && ((!pl.ag() && avc.b(this.o, 400))
-                || (pl.equals(abh.aa()) && Objects.requireNonNull(pl.b(abj.class)).n() && avc.b(this.o, 5000)))) {
-            if (pl.e().dst(this.p) > 1.8f) {
-                aab afterImg = new aab((ajx) pl.b);
-                afterImg.a(pl.e().x, pl.e().y, 0.0f);
-                ((ajx) pl.b).a((xv) afterImg);
+        abj localAtk = pl.equals(abh.aa()) ? pl.b(abj.class) : null;
+        boolean isAuto = localAtk != null && localAtk.n();
+        long nowMs = System.currentTimeMillis();
+        if (!this.p.epsilonEquals(-1.0f, -1.0f)) {
+            if (isAuto) {
+                if (this.autoProgressMs == 0L || pl.e().dst(this.autoProgressPos) >= 0.25f) {
+                    this.autoProgressPos.set(pl.e());
+                    this.autoProgressMs = nowMs;
+                }
+            } else {
+                this.autoProgressMs = 0L;
             }
-            pl.a(this.p, 0.0f);
-            pl.k().setLinearVelocity(Vector2.Zero);
-            this.b(3);
-            return;
+            if ((!pl.ag() && avc.b(this.o, 400))
+                    || (isAuto && (avc.b(this.o, 5000) || (this.autoProgressMs > 0L && nowMs - this.autoProgressMs >= 5000L)))) {
+                if (pl.e().dst(this.p) > 0.8f) {
+                    aab afterImg = new aab((ajx) pl.b);
+                    afterImg.a(pl.e().x, pl.e().y, 0.0f);
+                    ((ajx) pl.b).a((xv) afterImg);
+                }
+                this.tmpTarget.set(this.p);
+                if (pl.equals(abh.aa())) {
+                    snapTargetToGroundSurface(pl, this.tmpTarget);
+                    if (pl.b instanceof ajx && ((ajx) pl.b).h() != null) {
+                        aar mapComp = ((ajx) pl.b).h();
+                        if (mapComp.m > 0 && mapComp.n > 0) {
+                            float mapW = ((float) mapComp.m) / xk.f;
+                            float mapH = ((float) mapComp.n) / xk.f;
+                            Rectangle b = pl.g();
+                            float halfW = (b != null && b.width > 0.05f) ? (b.width * 0.5f) : 0.30f;
+                            float halfH = (b != null && b.height > 0.1f) ? (b.height * 0.5f) : 0.675f;
+                            float minX = halfW + 0.1f;
+                            float maxX = Math.max(minX, mapW - halfW - 0.1f);
+                            float minY = halfH + 0.1f;
+                            float maxY = Math.max(minY, mapH - halfH - 0.1f);
+                            this.tmpTarget.x = Math.max(minX, Math.min(maxX, this.tmpTarget.x));
+                            this.tmpTarget.y = Math.max(minY, Math.min(maxY, this.tmpTarget.y));
+                        }
+                    }
+                }
+                pl.a(this.tmpTarget, 0.0f);
+                pl.k().setLinearVelocity(Vector2.Zero);
+                this.b(3);
+                return;
+            }
+        } else {
+            this.autoProgressMs = 0L;
         }
         if (pl.x) {
             this.i(dt);
@@ -706,23 +826,14 @@ public class abx extends xv<abh> {
         if (Math.abs(this.p.x - pl.e().x) > flyStopTolX) {
             pl.i = this.p.x < pl.e().x;
         }
-        final Vector2 target = new Vector2(this.p);
+        final Vector2 target = this.tmpTarget.set(this.p);
         if (pl.equals(abh.aa())) {
             snapTargetToGroundSurface(pl, target);
         }
-        if (this.l(12.0f / xk.f)) {
+        if (this.l(0.14f)) {
             this.x[0].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y + pl.g().height * 3.0f);
             this.x[1].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y - pl.g().height / 2.0f);
-            pl.l().f().rayCast(new RayCastCallback() {
-                @Override
-                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() != xr.b) {
-                        target.set(target.x, point.y + ((abh) abx.this.b).g().height / 2.0f);
-                        return 0.0f;
-                    }
-                    return 1.0f;
-                }
-            }, this.x[0], this.x[1]);
+            pl.l().f().rayCast(this.cbFlyWallLift, this.x[0], this.x[1]);
         }
         this.a(dt, target);
     }
@@ -738,14 +849,23 @@ public class abx extends xv<abh> {
             pl.k().setLinearVelocity(0.0f, 0.0f);
             return;
         }
-        if (pl.equals(abh.aa()) && this.l(12.0f / xk.f)) {
+        int wantDir = (target.x < pl.e().x) ? -1 : 1;
+        boolean wallAhead = pl.equals(abh.aa()) && (this.l(0.14f) || this.blockedWallDir == wantDir);
+        if (wallAhead) {
             this.q.x = 0.0f;
+            if (this.q.y < 1.2f) {
+                this.q.y = 1.2f;
+            }
         }
         pl.k().setLinearVelocity(this.q.nor().scl(this.s));
         if (!pl.p()) {
             pl.b(true);
         }
-        if (this.n() && target.y >= pl.e().y - 0.40f) {
+        long nowMs = System.currentTimeMillis();
+        if (this.n()
+                && nowMs >= this.autoFlyGraceUntilMs
+                && target.y <= pl.e().y + 0.05f
+                && !wallAhead) {
             pl.c(false);
         }
         if (!pl.equals(abh.aa()) && target.y > pl.e().y && !pl.x) {
@@ -757,27 +877,15 @@ public class abx extends xv<abh> {
         if (pl == null || pl.l() == null || pl.l().f() == null) {
             return;
         }
-        final float origY = this.p.y;
-        final float halfH = pl.g().height * 0.5f;
-        final float[] bestFloorY = new float[]{-9999.0f};
+        float origY = this.p.y;
+        float halfH = pl.g().height * 0.5f;
+        this.rayBestFloat = -9999.0f;
+        this.rayMaxY = origY + 0.35f;
         this.x[0].set(this.p.x, origY + 0.90f);
         this.x[1].set(this.p.x, origY - 0.55f);
-        pl.l().f().rayCast(new RayCastCallback() {
-            @Override
-            public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                Object ud = fixture.getUserData();
-                if ((ud == xr.a || ud == xr.b)
-                        && (normal == null || normal.y > 0.5f)
-                        && point.y <= origY + 0.35f) {
-                    if (point.y > bestFloorY[0]) {
-                        bestFloorY[0] = point.y;
-                    }
-                }
-                return 1.0f;
-            }
-        }, this.x[0], this.x[1]);
-        if (bestFloorY[0] > -9000.0f) {
-            float liftedY = bestFloorY[0] + halfH;
+        pl.l().f().rayCast(this.cbSnapGround, this.x[0], this.x[1]);
+        if (this.rayBestFloat > -9000.0f) {
+            float liftedY = this.rayBestFloat + halfH;
             if (liftedY > target.y) {
                 target.set(target.x, liftedY);
             }
@@ -799,30 +907,26 @@ public class abx extends xv<abh> {
         }
         Vector2 cur = pl.e();
         if (pl.equals(abh.aa())) {
-            final Vector2 target = new Vector2(this.p);
+            final Vector2 target = this.tmpTarget.set(this.p);
             snapTargetToGroundSurface(pl, target);
-            if (this.l(12.0f / xk.f)) {
+            boolean wallRay = this.l(0.14f);
+            if (wallRay) {
                 this.x[0].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y + pl.g().height * 3.0f);
                 this.x[1].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y - pl.g().height / 2.0f);
-                final float stepMaxY = this.p.y + 0.35f;
-                pl.l().f().rayCast(new RayCastCallback() {
-                    @Override
-                    public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                        Object ud = fixture.getUserData();
-                        if ((ud == xr.a || (ud == xr.b && point.y <= stepMaxY)) && (normal == null || normal.y > 0.5f)) {
-                            float candY = point.y + ((abh) abx.this.b).g().height / 2.0f;
-                            if (candY > target.y) {
-                                target.set(target.x, candY);
-                            }
-                            return 0.0f;
-                        }
-                        return 1.0f;
-                    }
-                }, this.x[0], this.x[1]);
+                this.rayMaxY = this.p.y + 0.35f;
+                pl.l().f().rayCast(this.cbWalkStepLift, this.x[0], this.x[1]);
+            }
+            int wantDir = (target.x < cur.x) ? -1 : 1;
+            boolean wallAhead = wallRay || (this.blockedWallDir == wantDir);
+            if (Math.abs(target.x - cur.x) > stopTolX && wallAhead) {
+                pl.c(true);
+                this.autoFlyGraceUntilMs = System.currentTimeMillis() + 350L;
+                pl.k().setLinearVelocity(0.0f, Math.max(this.s * 0.85f, 5.5f));
+                return;
             }
             this.a(dt, cur, target);
         } else {
-            Vector2 next = new Vector2(cur);
+            Vector2 next = this.tmpNext.set(cur);
             float lerpAlpha = 1.0f - (float) Math.pow(0.65, Math.min(0.05f, Math.max(0.002f, dt)) * 60.0f);
             next.lerp(this.p, lerpAlpha);
             if (next.x != cur.x) {
@@ -873,6 +977,7 @@ public class abx extends xv<abh> {
         }
         if (dy > 0.1f) {
             pl.c(true);
+            this.autoFlyGraceUntilMs = System.currentTimeMillis() + 350L;
         } else if (cur.y > target.y && Math.abs(dy) >= pl.g().height / 2.0f) {
             this.m();
         }
@@ -1023,6 +1128,8 @@ public class abx extends xv<abh> {
 
     protected void b(int reason) {
         this.p.set(-1.0f, -1.0f);
+        this.autoProgressMs = 0L;
+        this.autoProgressPos.set(-999.0f, -999.0f);
     }
 
     private boolean u() {
@@ -1142,130 +1249,67 @@ public class abx extends xv<abh> {
         abh pl = (abh) this.b;
         Rectangle bounds = pl.g();
         Vector2 pos = pl.e();
-        final boolean[] hit = new boolean[]{false};
+        this.rayHit = false;
         this.x[0].set(pos.x - bounds.width / 2.0f, pos.y);
         this.x[1].set(pos.x - bounds.width / 2.0f, pos.y + bounds.height * 2.0f);
-        pl.l().f().rayCast(new RayCastCallback() {
-            @Override
-            public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() == xr.b) {
-                    hit[0] = true;
-                    return 0.0f;
-                }
-                return -1.0f;
-            }
-        }, this.x[0], this.x[1]);
-        if (!hit[0]) {
+        pl.l().f().rayCast(this.cbOneWay, this.x[0], this.x[1]);
+        if (!this.rayHit) {
             this.x[0].set(pos.x + bounds.width / 2.0f, pos.y);
             this.x[1].set(pos.x + bounds.width / 2.0f, pos.y + bounds.height * 2.0f);
-            pl.l().f().rayCast(new RayCastCallback() {
-                @Override
-                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() == xr.b) {
-                        hit[0] = true;
-                        return 0.0f;
-                    }
-                    return -1.0f;
-                }
-            }, this.x[0], this.x[1]);
+            pl.l().f().rayCast(this.cbOneWay, this.x[0], this.x[1]);
         }
-        return hit[0];
+        return this.rayHit;
     }
 
     private boolean l(float step) {
         abh pl = (abh) this.b;
         Rectangle bounds = pl.g();
         Vector2 pos = pl.e();
-        final boolean[] hit = new boolean[]{false};
-        final float dir = pl.i ? -1.0f : 1.0f;
+        this.rayHit = false;
+        this.rayDir = pl.i ? -1.0f : 1.0f;
         float halfW = bounds.width * 0.5f;
         float halfH = bounds.height * 0.5f;
-        float[] ys = new float[]{pos.y - halfH + 0.08f, pos.y, pos.y + halfH - 0.05f};
-        for (int i = 0; i < ys.length && !hit[0]; i++) {
-            this.x[0].set(pos.x, ys[i]);
-            this.x[1].set(pos.x + (halfW + step) * dir, ys[i]);
-            pl.l().f().rayCast(new RayCastCallback() {
-                @Override
-                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() != xr.b) {
-                        if (normal != null && (dir * normal.x) < -0.55f) {
-                            hit[0] = true;
-                            return 0.0f;
-                        }
-                    }
-                    return -1.0f;
-                }
-            }, this.x[0], this.x[1]);
+        this.probeYsTmp[0] = pos.y - halfH + 0.08f;
+        this.probeYsTmp[1] = pos.y;
+        this.probeYsTmp[2] = pos.y + halfH - 0.05f;
+        for (int idx = 0; idx < 3 && !this.rayHit; idx++) {
+            this.x[0].set(pos.x, this.probeYsTmp[idx]);
+            this.x[1].set(pos.x + (halfW + step) * this.rayDir, this.probeYsTmp[idx]);
+            pl.l().f().rayCast(this.cbWallCheck, this.x[0], this.x[1]);
         }
-        return hit[0];
+        return this.rayHit;
     }
 
     public boolean n() {
         abh pl = (abh) this.b;
         float drop = pl.g().height / 2.0f * 0.05f;
         Vector2 bodyPos = pl.k().getPosition();
-        final boolean[] hit = new boolean[]{false};
+        this.rayHit = false;
         this.x[0].set(bodyPos.x - pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f);
         this.x[1].set(bodyPos.x - pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f - drop);
-        pl.l().f().rayCast(new RayCastCallback() {
-            @Override
-            public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                if (fixture.getUserData() != null && fixture.getUserData() instanceof xr) {
-                    hit[0] = true;
-                    return 0.0f;
-                }
-                return -1.0f;
-            }
-        }, this.x[0], this.x[1]);
-        if (!hit[0]) {
+        pl.l().f().rayCast(this.cbAnyGround, this.x[0], this.x[1]);
+        if (!this.rayHit) {
             this.x[0].set(bodyPos.x + pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f);
             this.x[1].set(bodyPos.x + pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f - drop);
-            pl.l().f().rayCast(new RayCastCallback() {
-                @Override
-                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr) {
-                        hit[0] = true;
-                        return 0.0f;
-                    }
-                    return -1.0f;
-                }
-            }, this.x[0], this.x[1]);
+            pl.l().f().rayCast(this.cbAnyGround, this.x[0], this.x[1]);
         }
-        return hit[0];
+        return this.rayHit;
     }
 
     private boolean w() {
         abh pl = (abh) this.b;
         float drop = pl.g().height / 2.0f * 0.05f;
         Vector2 bodyPos = pl.k().getPosition();
+        this.rayHit = false;
         this.x[0].set(bodyPos.x - pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f);
         this.x[1].set(bodyPos.x - pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f - drop);
-        final boolean[] hit = new boolean[]{false};
-        pl.l().f().rayCast(new RayCastCallback() {
-            @Override
-            public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() == xr.b) {
-                    hit[0] = true;
-                    return 0.0f;
-                }
-                return -1.0f;
-            }
-        }, this.x[0], this.x[1]);
-        if (!hit[0]) {
+        pl.l().f().rayCast(this.cbOneWay, this.x[0], this.x[1]);
+        if (!this.rayHit) {
             this.x[0].set(bodyPos.x + pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f);
             this.x[1].set(bodyPos.x + pl.g().width / 2.0f, bodyPos.y - pl.g().height / 2.0f - drop);
-            pl.l().f().rayCast(new RayCastCallback() {
-                @Override
-                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr && (xr) fixture.getUserData() == xr.b) {
-                        hit[0] = true;
-                        return 0.0f;
-                    }
-                    return -1.0f;
-                }
-            }, this.x[0], this.x[1]);
+            pl.l().f().rayCast(this.cbOneWay, this.x[0], this.x[1]);
         }
-        return hit[0];
+        return this.rayHit;
     }
 
     private void m(float dt) {

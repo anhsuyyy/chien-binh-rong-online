@@ -48,7 +48,7 @@ final class SocialFriendRowCards {
 
     private static abstract class BaseSocialRow extends akz {
         private final acy cardBg = acy.a("mainimg/53", 12);
-        private final acx avatarFrame = acx.a("ui/ingame/frame_avatar");
+        private final acx avatarFrame = acx.a("ui/ingame/Frame_Avatar");
 
         BaseSocialRow(acw graphics) {
             super(graphics);

@@ -145,7 +145,7 @@ public class aeq extends InputAdapter {
                     }
                 }
                 if (keycode == aek.r.a) {
-                    screen.e();
+                    NroTargetingHelper.switchTarget(screen);
                 }
                 if (keycode == aek.s.a) {
                     adz.a().q();

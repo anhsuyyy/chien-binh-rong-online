@@ -1,13 +1,27 @@
 /**
  * MoveThenAttackAbh (extends ym TaskGame):
- * Smoothly walks/flies the local player into skill cast range when targeting an attackable Boss or Player (abh)
- * (including smart cliff-edge & one-way platform descent via yk.navigateToCombatTarget), then stops, faces target, and casts!
+ * Walks/flies local player into true X/Y cast range for attackable Boss/Player (abh),
+ * supports 1-shot overlap edge nudge, manual 2.5s anti-stuck cancel, and deduplicated tracking.
  */
 public class MoveThenAttackAbh extends ym {
+    private static volatile MoveThenAttackAbh activeTask;
+
     private abh target;
+    private float lastProgressX;
+    private float lastProgressY;
+    private long lastProgressMs = 0L;
+    private boolean edgeAdjusted = false;
+    private long nudgeUntilMs = 0L;
 
     public MoveThenAttackAbh(abh target) {
         this.target = target;
+        activeTask = this;
+    }
+
+    public static boolean isTrackingTarget(abh candidate) {
+        MoveThenAttackAbh t = activeTask;
+        return t != null && candidate != null && t.target == candidate
+            && candidate.f() && !candidate.q() && candidate.ak != 2 && !candidate.s;
     }
 
     @Override
@@ -16,7 +30,8 @@ public class MoveThenAttackAbh extends ym {
         if (me == null || me.u == null || me.u.a == null || me.u.a.at == null) {
             return true;
         }
-        if (this.target == null || !this.target.f() || this.target.q() || this.target.j()) {
+        if (this.target == null || !this.target.f() || this.target.q() || this.target.j()
+                || this.target.ak == 2 || this.target.s) {
             return true;
         }
         abj atk = me.b(abj.class);
@@ -32,12 +47,44 @@ public class MoveThenAttackAbh extends ym {
             return true;
         }
 
-        float effRange = yk.computeEffectiveCastRangeMeters(me);
-        float maxDy = Math.max(1.05f, effRange * 0.75f);
-        if (me.d(this.target) > effRange || me.e(this.target) > maxDy) {
+        float effRangeX = yk.computeEffectiveCastRangeX(me);
+        float effRangeY = yk.computeEffectiveCastRangeY(me);
+        long now = System.currentTimeMillis();
+        if (me.d(this.target) > effRangeX || me.e(this.target) > effRangeY) {
+            this.nudgeUntilMs = 0L;
+            if (this.lastProgressMs == 0L) {
+                this.lastProgressX = me.e().x;
+                this.lastProgressY = me.e().y;
+                this.lastProgressMs = now;
+            } else if (Math.abs(me.e().x - this.lastProgressX) >= 0.08f || Math.abs(me.e().y - this.lastProgressY) >= 0.08f) {
+                this.lastProgressX = me.e().x;
+                this.lastProgressY = me.e().y;
+                this.lastProgressMs = now;
+            } else if (!atk.n() && (now - this.lastProgressMs) >= 2500L) {
+                me.ad().a(-1.0f, -1.0f, false);
+                if (me.k() != null) me.k().setLinearVelocity(0.0f, me.k().getLinearVelocity().y);
+                return true;
+            }
             float targetFootY = this.target.e().y - this.target.g().height * 0.5f;
-            yk.navigateToCombatTarget(me, this.target.e().x, this.target.g().width * 0.5f, targetFootY, effRange);
+            yk.navigateToCombatTarget(me, this.target.e().x, this.target.g().width * 0.5f, targetFootY, effRangeX);
             return false;
+        }
+
+        this.lastProgressMs = 0L;
+        float minStand = (effRangeX > 1.80f) ? 0.52f : 0.20f;
+        if (this.nudgeUntilMs > 0L) {
+            if (me.d(this.target) < minStand && now < this.nudgeUntilMs && !V2SkillEngine.isHoldingTroi(me)) {
+                return false;
+            }
+            this.nudgeUntilMs = 0L;
+        } else if (!this.edgeAdjusted && me.d(this.target) < minStand) {
+            this.edgeAdjusted = true;
+            float nudgeX = yk.resolveOverlapNudgeX(me, this.target, effRangeX);
+            if (!Float.isNaN(nudgeX)) {
+                this.nudgeUntilMs = now + 200L;
+                me.ad().a(nudgeX, me.e().y, false);
+                return false;
+            }
         }
 
         me.ad().a(-1.0f, -1.0f, false);
@@ -60,6 +107,7 @@ public class MoveThenAttackAbh extends ym {
 
     @Override
     public void b() {
+        if (activeTask == this) activeTask = null;
         this.target = null;
     }
 }
