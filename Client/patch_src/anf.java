@@ -40,6 +40,7 @@ public class anf extends Table {
     private aob ab;
     private Button ac;
     private Actor worldChatHud;
+    private final com.badlogic.gdx.math.Vector2 tmpTouchpadVec = new com.badlogic.gdx.math.Vector2();
 
     public anf(ye canvas) {
         this.d = canvas;
@@ -263,10 +264,11 @@ public class anf extends Table {
         this.g.setVisible(!aek.i && !chatOpen);
         if (this.g != null) {
             if (chatOpen) {
-                aeq.a().a(new com.badlogic.gdx.math.Vector2(0.0f, 0.0f));
+                this.tmpTouchpadVec.set(0.0f, 0.0f);
             } else {
-                aeq.a().a(new com.badlogic.gdx.math.Vector2(this.g.f(), this.g.g()));
+                this.tmpTouchpadVec.set(this.g.f(), this.g.g());
             }
+            aeq.a().a(this.tmpTouchpadVec);
         }
         if (this.b != null) {
             for (int idx = 0; idx < this.b.length; idx++) {

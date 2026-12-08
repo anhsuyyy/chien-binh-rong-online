@@ -15,8 +15,8 @@ public class DesktopLauncher {
         config.setHdpiMode(HdpiMode.Pixels);
         config.useVsync(true);
         config.setForegroundFPS(60);
-        config.setIdleFPS(60);
-        config.setBackBufferConfig(8, 8, 8, 8, 16, 1, 13);
+        config.setIdleFPS(15);
+        config.setBackBufferConfig(8, 8, 8, 8, 16, 1, 0);
         config.setWindowIcon(Files.FileType.Internal, new String[]{"icon.png"});
         try {
             Class<?> mainClass = Class.forName("xk");

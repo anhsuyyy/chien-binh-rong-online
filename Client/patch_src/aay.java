@@ -21,6 +21,17 @@ public class aay extends aax {
     private long lastObservedHp = -1L;
     private xy provokedBy = null;
     private long provokedUntilMs = 0L;
+    private boolean rayHitFlag;
+    private final RayCastCallback solidHitCallback = new RayCastCallback() {
+        @Override
+        public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
+            if (fixture.getUserData() != null && fixture.getUserData() instanceof xr) {
+                aay.this.rayHitFlag = true;
+                return 0.0f;
+            }
+            return -1.0f;
+        }
+    };
 
     public aay(aat mob) {
         super(mob);
@@ -235,37 +246,19 @@ public class aay extends aax {
         float step = 12.0f / xk.f;
         Rectangle bounds = mob.g();
         Vector2 pos = mob.e();
-        final boolean[] hitWall = new boolean[]{false};
+        this.rayHitFlag = false;
         float dir = vel.x < 0.0f ? -1.0f : 1.0f;
 
         this.o[0].set(pos.x + (bounds.width / 2.0f) * dir, pos.y + bounds.height / 2.0f);
         this.o[1].set(pos.x + (bounds.width / 2.0f + step) * dir, pos.y - bounds.height / 2.0f);
-        mob.l().f().rayCast(new RayCastCallback() {
-            @Override
-            public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                if (fixture.getUserData() != null && fixture.getUserData() instanceof xr) {
-                    hitWall[0] = true;
-                    return 0.0f;
-                }
-                return -1.0f;
-            }
-        }, this.o[0], this.o[1]);
+        mob.l().f().rayCast(this.solidHitCallback, this.o[0], this.o[1]);
 
-        if (!hitWall[0]) {
+        if (!this.rayHitFlag) {
             this.o[0].set(pos.x + (bounds.width / 2.0f) * dir, pos.y - bounds.height / 2.0f);
             this.o[1].set(pos.x + (bounds.width / 2.0f + step) * dir, pos.y + bounds.height / 2.0f);
-            mob.l().f().rayCast(new RayCastCallback() {
-                @Override
-                public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                    if (fixture.getUserData() != null && fixture.getUserData() instanceof xr) {
-                        hitWall[0] = true;
-                        return 0.0f;
-                    }
-                    return -1.0f;
-                }
-            }, this.o[0], this.o[1]);
+            mob.l().f().rayCast(this.solidHitCallback, this.o[0], this.o[1]);
         }
-        return hitWall[0];
+        return this.rayHitFlag;
     }
 
     public boolean m() {
@@ -278,17 +271,8 @@ public class aay extends aax {
             bodyPos.x + (mob.g().width / 2.0f + drop) * dir,
             bodyPos.y - mob.g().height / 2.0f - drop
         );
-        final boolean[] hasGround = new boolean[]{false};
-        mob.l().f().rayCast(new RayCastCallback() {
-            @Override
-            public float reportRayFixture(Fixture fixture, Vector2 point, Vector2 normal, float fraction) {
-                if (fixture.getUserData() != null && fixture.getUserData() instanceof xr) {
-                    hasGround[0] = true;
-                    return 0.0f;
-                }
-                return -1.0f;
-            }
-        }, this.o[0], this.o[1]);
-        return hasGround[0];
+        this.rayHitFlag = false;
+        mob.l().f().rayCast(this.solidHitCallback, this.o[0], this.o[1]);
+        return this.rayHitFlag;
     }
 }

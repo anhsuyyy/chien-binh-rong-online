@@ -97,10 +97,10 @@ public class auy {
             return;
         }
 
-        Map<String, File> next = new HashMap<String, File>(24576);
+        Map<String, File> next = new HashMap<String, File>(40960);
         File particlesDir = new File(assetsGameRoot, "08_Am_Thanh_Va_Hat/01_Hieu_Ung_Hat_Particles");
         if (particlesDir.isDirectory()) {
-            next.put("resources/particles", particlesDir);
+            putIndexed(next, "resources/particles", particlesDir);
         }
         File verDir = new File(assetsGameRoot.getParentFile(), "Server/data/versions");
         if (verDir.isDirectory()) {
@@ -115,12 +115,40 @@ public class auy {
             for (String[] vp : verPairs) {
                 File vf = new File(verDir, vp[0]);
                 if (vf.isFile()) {
-                    next.put(vp[1], vf);
+                    putIndexed(next, vp[1], vf);
                 }
             }
         }
         walkAssetsGameDir(assetsGameRoot, "", next);
         assetsGameIndex = next;
+    }
+
+    private static void putIndexed(Map<String, File> out, String key, File f) {
+        if (key == null || f == null) {
+            return;
+        }
+        out.put(key, f);
+        String lower = key.toLowerCase(Locale.ROOT);
+        if (!lower.equals(key)) {
+            out.putIfAbsent(lower, f);
+        }
+    }
+
+    public static synchronized void registerDynamicFile(String relPath, File f) {
+        if (relPath == null || f == null || !f.exists()) {
+            return;
+        }
+        String norm = normalizeResourcePath(relPath);
+        if (norm.isEmpty()) {
+            return;
+        }
+        Map<String, File> next = new HashMap<String, File>(assetsGameIndex);
+        putIndexed(next, norm, f);
+        assetsGameIndex = next;
+    }
+
+    public static synchronized void invalidateIndex() {
+        assetsGameChecked = false;
     }
 
     private static boolean isAllDigits(String s) {
@@ -164,23 +192,23 @@ public class auy {
             }
             if (rel.startsWith("07_Giao_Dien_He_Thong/01_Khung_Giao_Dien_MainImg/")) {
                 String sub = rel.substring("07_Giao_Dien_He_Thong/01_Khung_Giao_Dien_MainImg/".length());
-                out.put("resources/images/" + sub, f);
-                out.put("images/" + sub, f);
+                putIndexed(out, "resources/images/" + sub, f);
+                putIndexed(out, "images/" + sub, f);
             } else if (rel.startsWith("08_Am_Thanh_Va_Hat/01_Hieu_Ung_Hat_Particles/")) {
                 String sub = rel.substring("08_Am_Thanh_Va_Hat/01_Hieu_Ung_Hat_Particles/".length());
-                out.put("resources/particles/" + sub, f);
+                putIndexed(out, "resources/particles/" + sub, f);
             } else if (rel.startsWith("08_Am_Thanh_Va_Hat/02_Am_Thanh_Hieu_Ung_SFX/")) {
                 String sub = rel.substring("08_Am_Thanh_Va_Hat/02_Am_Thanh_Hieu_Ung_SFX/".length());
-                out.put("resources/sounds/" + sub, f);
+                putIndexed(out, "resources/sounds/" + sub, f);
             } else if (rel.startsWith("08_Am_Thanh_Va_Hat/03_Nhac_Nen_BGM/")) {
                 String sub = rel.substring("08_Am_Thanh_Va_Hat/03_Nhac_Nen_BGM/".length());
-                out.put("resources/musics/" + sub, f);
+                putIndexed(out, "resources/musics/" + sub, f);
             } else if (rel.startsWith("06_Ban_Do_Map/") && low.endsWith(".png")) {
-                out.put("resources/map/backgrounds/" + fn, f);
+                putIndexed(out, "resources/map/backgrounds/" + fn, f);
             } else if (low.endsWith(".png")) {
                 String stem = fn.substring(0, fn.length() - 4);
                 if (isAllDigits(stem)) {
-                    out.put("resources/icon/" + fn, f);
+                    putIndexed(out, "resources/icon/" + fn, f);
                 }
             }
         }
@@ -195,12 +223,15 @@ public class auy {
             return null;
         }
         String norm = normalizeResourcePath(rawPath);
-        File hit = assetsGameIndex.get(norm);
-        if (hit == null || !hit.exists()) {
-            ensureAssetsGameIndexed(true);
-            hit = assetsGameIndex.get(norm);
+        Map<String, File> idx = assetsGameIndex;
+        File hit = idx.get(norm);
+        if (hit == null) {
+            hit = idx.get(norm.toLowerCase(Locale.ROOT));
         }
-        return (hit != null && hit.exists()) ? hit : null;
+        if (hit == null || !hit.exists()) {
+            return null;
+        }
+        return hit;
     }
 
     private static FileHandle resolveLocalHandle(String rawPath) {

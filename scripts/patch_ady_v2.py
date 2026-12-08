@@ -321,7 +321,7 @@ print(f"Patched {star_out_path} ({len(star_raw)} bytes)")
 
 
 def patch_ajx():
-    """Hook ajx.e(float) -> WorldLayerPipeline.renderWorldPass(...) cleanly from Client/game.jar.bak_tlr103."""
+    """Hook ajx.e(float) -> WorldLayerPipeline, nop avc.c() in ajx.aa(), and raise ajx.a(float) dt cap to 0.033333335f."""
     with zipfile.ZipFile(jar_path, "r") as zf:
         ajx_raw = bytearray(zf.read("ajx.class"))
 
@@ -329,10 +329,12 @@ def patch_ajx():
     cp_cnt = struct.unpack_from(">H", ajx_raw, pos_a)[0]
     pos_a += 2
     jcp = [None]
+    jcp_offsets = [None]
     idx_a = 1
     while idx_a < cp_cnt:
         t = ajx_raw[pos_a]
         pos_a += 1
+        jcp_offsets.append(pos_a)
         if t == 1:
             ln_a = struct.unpack_from(">H", ajx_raw, pos_a)[0]
             pos_a += 2
@@ -346,6 +348,7 @@ def patch_ajx():
             jcp.append((t, ajx_raw[pos_a : pos_a + 8]))
             pos_a += 8
             jcp.append(None)
+            jcp_offsets.append(None)
             idx_a += 1
         elif t in (7, 8, 16, 19, 20):
             jcp.append((t, struct.unpack_from(">H", ajx_raw, pos_a)[0]))
@@ -361,6 +364,29 @@ def patch_ajx():
         else:
             raise RuntimeError(f"Unknown ajx CP tag {t}")
         idx_a += 1
+
+    old_dt_bytes = struct.pack(">f", 0.013333334)
+    new_dt_bytes = struct.pack(">f", 0.033333335)
+    assert old_dt_bytes == b"\x3c\x5a\x74\x0e" and new_dt_bytes == b"\x3d\x08\x88\x89"
+    dt_float_matches = [
+        (k_i, jcp_offsets[k_i])
+        for k_i, k_e in enumerate(jcp)
+        if k_e and k_e[0] == 4 and bytes(k_e[1]) == old_dt_bytes
+    ]
+    assert len(dt_float_matches) == 1, f"Expected single 0.013333334f float in ajx CP, got {dt_float_matches}"
+    dt_cp_idx, dt_cp_off = dt_float_matches[0]
+    assert dt_cp_idx <= 255 and bytes(ajx_raw[dt_cp_off : dt_cp_off + 4]) == old_dt_bytes
+    ajx_raw[dt_cp_off : dt_cp_off + 4] = new_dt_bytes
+
+    avc_c_mref_idx = None
+    for k_i, k_e in enumerate(jcp):
+        if k_e and k_e[0] == 10:
+            c_name = jcp[jcp[k_e[1]][1]][1]
+            k_nt = jcp[k_e[2]]
+            if c_name == "avc" and jcp[k_nt[1]][1] == "c" and jcp[k_nt[2]][1] == "()V":
+                assert avc_c_mref_idx is None, "Duplicate avc.c:()V Methodref in ajx CP"
+                avc_c_mref_idx = k_i
+    assert avc_c_mref_idx is not None, "Could not locate avc.c:()V Methodref in ajx CP"
 
     jcp_end = pos_a
     ext_cp = bytearray()
@@ -468,11 +494,16 @@ def patch_ajx():
     ajx_m_start = ap
     ajx_out_methods = bytearray()
     patched_e = False
+    patched_aa_gc = False
+    verified_a_dt = False
 
     new_code = bytearray([0x2A, 0x23])  # aload_0, fload_1
     for f_idx in fref_indices:
         new_code.extend([0x2A, 0xB4, (f_idx >> 8) & 0xFF, f_idx & 0xFF])
     new_code.extend([0xB8, (mref_world_pipe >> 8) & 0xFF, mref_world_pipe & 0xFF, 0xB1])
+
+    gc_call_bytes = bytes([0xB8, (avc_c_mref_idx >> 8) & 0xFF, avc_c_mref_idx & 0xFF])
+    dt_clamp_bytes = bytes([0x12, dt_cp_idx, 0x23, 0xB8])
 
     for _ in range(a_mcnt):
         m0_a = ap
@@ -480,7 +511,10 @@ def patch_ajx():
         ap += 8
         m_name = jcp[m_ni][1]
         m_desc = jcp[m_di][1]
-        if not (m_name == "e" and m_desc == "(F)V"):
+        is_e = m_name == "e" and m_desc == "(F)V"
+        is_aa = m_name == "aa" and m_desc == "()V"
+        is_a = m_name == "a" and m_desc == "(F)V"
+        if not (is_e or is_aa or is_a):
             for _ in range(m_ac):
                 ap += 2
                 m_alen = struct.unpack_from(">I", ajx_raw, ap)[0]
@@ -494,21 +528,43 @@ def patch_ajx():
             ap += 2
             c_alen = struct.unpack_from(">I", ajx_raw, ap)[0]
             ap += 4
-            c_body = ajx_raw[ap : ap + c_alen]
+            c_body = bytearray(ajx_raw[ap : ap + c_alen])
             ap += c_alen
             if jcp[c_ani][1] != "Code":
                 ajx_out_methods.extend(struct.pack(">HI", c_ani, c_alen))
                 ajx_out_methods.extend(c_body)
                 continue
-            new_attr = bytearray()
-            new_attr.extend(struct.pack(">HHI", 16, 2, len(new_code)))
-            new_attr.extend(new_code)
-            new_attr.extend(struct.pack(">HH", 0, 0))
-            ajx_out_methods.extend(struct.pack(">HI", c_ani, len(new_attr)))
-            ajx_out_methods.extend(new_attr)
-            patched_e = True
+            if is_e:
+                new_attr = bytearray()
+                new_attr.extend(struct.pack(">HHI", 16, 2, len(new_code)))
+                new_attr.extend(new_code)
+                new_attr.extend(struct.pack(">HH", 0, 0))
+                ajx_out_methods.extend(struct.pack(">HI", c_ani, len(new_attr)))
+                ajx_out_methods.extend(new_attr)
+                patched_e = True
+            elif is_aa:
+                code_len = struct.unpack_from(">I", c_body, 4)[0]
+                code_slice = c_body[8 : 8 + code_len]
+                assert code_slice.count(gc_call_bytes) == 1, f"Unexpected avc.c() count in ajx.aa(): {code_slice.count(gc_call_bytes)}"
+                gc_off = code_slice.index(gc_call_bytes)
+                assert gc_off + 3 < code_len and code_slice[gc_off + 3] == 0xB1, "Unexpected instruction after avc.c() in ajx.aa()"
+                c_body[8 + gc_off : 8 + gc_off + 3] = b"\x00\x00\x00"
+                ajx_out_methods.extend(struct.pack(">HI", c_ani, len(c_body)))
+                ajx_out_methods.extend(c_body)
+                patched_aa_gc = True
+            else:  # is_a
+                code_len = struct.unpack_from(">I", c_body, 4)[0]
+                code_slice = c_body[8 : 8 + code_len]
+                assert code_slice.count(dt_clamp_bytes) == 1, f"Could not verify dt clamp in ajx.a(float)"
+                dt_off = code_slice.index(dt_clamp_bytes)
+                assert code_slice[dt_off + 6 : dt_off + 10] == b"\x10\x64\x10\x64", "Expected World.step(..., 100, 100) after dt clamp in ajx.a(float)"
+                ajx_out_methods.extend(struct.pack(">HI", c_ani, len(c_body)))
+                ajx_out_methods.extend(c_body)
+                verified_a_dt = True
 
-    assert patched_e, "Could not locate ajx.e(float) Code attribute!"
+    assert patched_e and patched_aa_gc and verified_a_dt, (
+        f"ajx patch incomplete: e={patched_e}, aa={patched_aa_gc}, a={verified_a_dt}"
+    )
     ajx_final = (
         bytearray(ajx_raw[:8])
         + struct.pack(">H", ext_next[0])

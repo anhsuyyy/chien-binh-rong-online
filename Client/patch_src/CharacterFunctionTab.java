@@ -177,6 +177,9 @@ public class CharacterFunctionTab extends aly {
         private final String title;
         String subtitle;
         int badgeCount;
+        private String cachedSub;
+        private Color cachedSubColor;
+        private float cachedWidth = -1.0f;
 
         public FunctionCard(acw graphics, String title, String subtitle, final Runnable action) {
             super(graphics);
@@ -207,8 +210,17 @@ public class CharacterFunctionTab extends aly {
             this.a.d();
 
             Color subColor = this.badgeCount > 0 ? BADGE_RED : SUB_COCOA;
-            aeh.a(aeh.e, 24.0f, subColor);
-            this.subLayout.setText(aeh.e, this.subtitle, subColor, w - 26.0f, Align.center, true);
+            float targetW = w - 26.0f;
+            String subText = this.subtitle != null ? this.subtitle : "";
+            if (!subText.equals(this.cachedSub)
+                    || subColor != this.cachedSubColor
+                    || Math.abs(targetW - this.cachedWidth) > 0.01f) {
+                aeh.a(aeh.e, 24.0f, subColor);
+                this.subLayout.setText(aeh.e, subText, subColor, targetW, Align.center, true);
+                this.cachedSub = subText;
+                this.cachedSubColor = subColor;
+                this.cachedWidth = targetW;
+            }
             boolean multiLine = this.subLayout.runs.size > 1;
 
             float cx = UiCrispUtil.snap(dx + w * 0.5f, ps);
@@ -216,7 +228,6 @@ public class CharacterFunctionTab extends aly {
             this.a.a(aeh.e, this.title, cx, titleY, acv.e, 28.5f, TITLE_BROWN);
 
             aeh.a(aeh.e, 24.0f, subColor);
-            this.subLayout.setText(aeh.e, this.subtitle, subColor, w - 26.0f, Align.center, true);
             float subTopY = UiCrispUtil.snap(dy + h * (multiLine ? 0.32f : 0.34f) + this.subLayout.height * 0.5f, ps);
             aeh.e.draw(batch, this.subLayout, UiCrispUtil.snap(dx + 13.0f, ps), subTopY);
             this.a.d();

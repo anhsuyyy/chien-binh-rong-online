@@ -1,0 +1,272 @@
+package tlr.server;
+
+import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
+import java.io.File;
+import java.lang.reflect.Method;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/**
+ * Kiểm thử khóa hồi quy cho bản vá tụt FPS, giật khung hình, đốt CPU Server và nóng máy.
+ */
+public final class FpsThermalPerfSmokeTest {
+    private FpsThermalPerfSmokeTest() {}
+
+    private static void check(boolean cond, String msg) {
+        if (!cond) {
+            throw new IllegalStateException("FPS_PERF_SMOKE_FAIL: " + msg);
+        }
+    }
+
+    public static int verifyAll(Path rootDir) throws Exception {
+        int checks = 0;
+        Path cli = rootDir.resolve("Client").resolve("patch_src");
+        Path srv = rootDir.resolve("Server").resolve("src").resolve("tlr").resolve("server");
+
+        String launcherSrc = Files.readString(cli.resolve("com").resolve("girlkun").resolve("DesktopLauncher.java"), StandardCharsets.UTF_8);
+        check(launcherSrc.contains("setIdleFPS(15)") && !launcherSrc.contains("setIdleFPS(60)"), "DesktopLauncher phải đặt IdleFPS=15");
+        check(launcherSrc.contains("setBackBufferConfig(8, 8, 8, 8, 16, 1, 0)") && !launcherSrc.contains(", 13);"), "DesktopLauncher phải tắt MSAA (samples=0)");
+        checks += 2;
+
+        String ajySrc = Files.readString(cli.resolve("ajy.java"), StandardCharsets.UTF_8);
+        check(ajySrc.contains("0.033333335f") && !ajySrc.contains("0.013333334f"), "ajy.java phải nâng trần dt lên 0.033333335f");
+        checks++;
+
+        String patchPy = Files.readString(rootDir.resolve("scripts").resolve("patch_ady_v2.py"), StandardCharsets.UTF_8);
+        check(patchPy.contains("0.033333335") && patchPy.contains("avc") && patchPy.contains("0xB8"),
+            "patch_ady_v2.py thiếu logic vá ajx.aa() và dt cap ajx.a(float)");
+        checks++;
+
+        String auySrc = Files.readString(cli.resolve("auy.java"), StandardCharsets.UTF_8);
+        check(auySrc.contains("putIndexed(") && auySrc.contains("40960") && auySrc.contains("toLowerCase(Locale.ROOT)"),
+            "auy.java thiếu putIndexed / HashMap(40960) / lowercase index");
+        int resIdx = auySrc.indexOf("public static File resolveAssetsGameFile");
+        int resEnd = auySrc.indexOf("private static FileHandle resolveLocalHandle", resIdx);
+        check(resIdx > 0 && resEnd > resIdx && !auySrc.substring(resIdx, resEnd).contains("ensureAssetsGameIndexed(true)"),
+            "auy.resolveAssetsGameFile tuyệt đối không được gọi ensureAssetsGameIndexed(true) khi cache miss");
+        checks += 2;
+
+        String friendCardsSrc = Files.readString(cli.resolve("SocialFriendRowCards.java"), StandardCharsets.UTF_8);
+        check(friendCardsSrc.contains("ui/ingame/Frame_Avatar") && !friendCardsSrc.contains("ui/ingame/frame_avatar"),
+            "SocialFriendRowCards phải dùng đúng tên hoa thường ui/ingame/Frame_Avatar");
+        checks++;
+
+        String acxSrc = Files.readString(cli.resolve("acx.java"), StandardCharsets.UTF_8);
+        check(acxSrc.contains("MISSING_COOLDOWN_MS") && acxSrc.contains("missingCooldownUntilMs")
+            && acxSrc.contains("applyLiveHotReloadOnGlThread") && acxSrc.contains("reloadAfterUnzip"),
+            "acx.java thiếu cơ chế negative miss cooldown hoặc reset khi hot-reload");
+        checks++;
+
+        String tabSrc = Files.readString(cli.resolve("CharacterFunctionTab.java"), StandardCharsets.UTF_8);
+        check(tabSrc.contains("cachedSub") && tabSrc.contains("cachedSubColor") && tabSrc.contains("cachedWidth"),
+            "CharacterFunctionTab.FunctionCard thiếu cache GlyphLayout");
+        String anfSrc = Files.readString(cli.resolve("anf.java"), StandardCharsets.UTF_8);
+        int anfUpdIdx = anfSrc.indexOf("public void a(float dt)");
+        int anfUpdEnd = anfSrc.indexOf("public void a()", anfUpdIdx);
+        check(anfSrc.contains("tmpTouchpadVec") && countOcc(anfSrc, "new com.badlogic.gdx.math.Vector2(") == 1
+            && anfUpdIdx > 0 && anfUpdEnd > anfUpdIdx
+            && !anfSrc.substring(anfUpdIdx, anfUpdEnd).contains("Vector2("),
+            "anf.java phải tái sử dụng đúng 1 field tmpTouchpadVec, không cấp phát trong a(float)");
+        String aaySrc = Files.readString(cli.resolve("aay.java"), StandardCharsets.UTF_8);
+        check(aaySrc.contains("solidHitCallback") && countOcc(aaySrc, "new RayCastCallback()") == 1,
+            "aay.java phải tái sử dụng đúng 1 field RayCastCallback");
+        String abxSrc = Files.readString(cli.resolve("abx.java"), StandardCharsets.UTF_8);
+        check(abxSrc.contains("cbOneWay") && abxSrc.contains("tmpTarget") && abxSrc.contains("tmpNext")
+            && countOcc(abxSrc, "new RayCastCallback()") == 9,
+            "abx.java phải tái sử dụng đúng 9 field RayCastCallback tĩnh, không cấp phát mỗi frame");
+        String wcaSrc = Files.readString(cli.resolve("WorldChatCardActor.java"), StandardCharsets.UTF_8);
+        check(wcaSrc.contains("batch.flush()") && wcaSrc.contains("clipBegin(") && wcaSrc.contains("clipEnd()"),
+            "WorldChatCardActor phải giữ nguyên batch.flush() quanh clipBegin/clipEnd");
+        checks += 5;
+
+        String syncSrc = Files.readString(srv.resolve("ResourceSyncService.java"), StandardCharsets.UTF_8);
+        check(syncSrc.contains("WatchService") && syncSrc.contains("TLR-ResourceWatcher")
+            && syncSrc.contains("ENTRY_CREATE") && !syncSrc.contains("scheduleWithFixedDelay"),
+            "ResourceSyncService phải dùng WatchService sự kiện, cấm poll cố định 2500ms");
+        checks++;
+
+        Path gameJar = rootDir.resolve("Client").resolve("game.jar");
+        if (Files.isRegularFile(gameJar)) {
+            checks += verifyBuiltClientJar(rootDir, gameJar);
+        }
+        checks += verifyResourceWatchServiceRuntime();
+        return checks;
+    }
+
+    private static int verifyBuiltClientJar(Path rootDir, Path gameJar) throws Exception {
+        byte[] ajxBytes;
+        try (ZipFile zf = new ZipFile(gameJar.toFile())) {
+            ZipEntry e = zf.getEntry("ajx.class");
+            check(e != null, "Client/game.jar thiếu ajx.class");
+            ajxBytes = zf.getInputStream(e).readAllBytes();
+        }
+        verifyAjxBytecode(ajxBytes);
+
+        String prevProp = System.getProperty("tlr.assetsGame");
+        System.setProperty("tlr.assetsGame", rootDir.resolve("Assets_Game").toString());
+        try (URLClassLoader cl = new URLClassLoader(new URL[]{gameJar.toUri().toURL()}, null)) {
+            Class<?> auyCls = Class.forName("auy", true, cl);
+            Method resolveM = auyCls.getMethod("resolveAssetsGameFile", String.class);
+            File exactHit = (File) resolveM.invoke(null, "images/ui/ingame/Frame_Avatar.png");
+            File lowerHit = (File) resolveM.invoke(null, "images/ui/ingame/frame_avatar.png");
+            check(exactHit != null && exactHit.isFile(), "auy phải tìm thấy images/ui/ingame/Frame_Avatar.png");
+            check(lowerHit != null && lowerHit.getCanonicalPath().equals(exactHit.getCanonicalPath()),
+                "auy phải hỗ trợ tra cứu không phân biệt hoa thường cho frame_avatar.png");
+            long t0 = System.nanoTime();
+            File miss = (File) resolveM.invoke(null, "images/ui/ingame/not_exists_probe.png");
+            double missMs = (System.nanoTime() - t0) / 1_000_000.0;
+            check(miss == null && missMs < 5.0,
+                "auy miss phải trả null và < 5 ms (thực tế: " + missMs + " ms)");
+        } finally {
+            if (prevProp == null) System.clearProperty("tlr.assetsGame");
+            else System.setProperty("tlr.assetsGame", prevProp);
+        }
+        return 4;
+    }
+
+    private static void verifyAjxBytecode(byte[] raw) throws Exception {
+        DataInputStream in = new DataInputStream(new ByteArrayInputStream(raw));
+        check(in.readInt() == 0xCAFEBABE, "ajx.class sai magic");
+        in.readUnsignedShort(); // minor
+        in.readUnsignedShort(); // major
+        int cpCnt = in.readUnsignedShort();
+        int[] tags = new int[cpCnt];
+        String[] utf8 = new String[cpCnt];
+        int[] a1 = new int[cpCnt];
+        int[] a2 = new int[cpCnt];
+        boolean hasNewDt = false;
+        boolean hasOldDt = false;
+        for (int i = 1; i < cpCnt; i++) {
+            int t = in.readUnsignedByte();
+            tags[i] = t;
+            if (t == 1) utf8[i] = in.readUTF();
+            else if (t == 3) in.readInt();
+            else if (t == 4) {
+                int bits = in.readInt();
+                if (bits == 0x3D088889) hasNewDt = true;
+                if (bits == 0x3C5A740E) hasOldDt = true;
+            } else if (t == 5 || t == 6) {
+                in.readLong();
+                i++;
+            } else if (t == 7 || t == 8 || t == 16 || t == 19 || t == 20) a1[i] = in.readUnsignedShort();
+            else if (t == 9 || t == 10 || t == 11 || t == 12 || t == 17 || t == 18) {
+                a1[i] = in.readUnsignedShort();
+                a2[i] = in.readUnsignedShort();
+            } else if (t == 15) {
+                in.readUnsignedByte();
+                in.readUnsignedShort();
+            } else throw new IllegalStateException("Unknown CP tag " + t);
+        }
+        check(hasNewDt && !hasOldDt, "ajx.class phải đổi float 0.013333334f -> 0.033333335f");
+
+        int avcCMref = -1;
+        for (int i = 1; i < cpCnt; i++) {
+            if (tags[i] == 10 && "avc".equals(utf8[a1[a1[i]]])
+                    && "c".equals(utf8[a1[a2[i]]]) && "()V".equals(utf8[a2[a2[i]]])) {
+                avcCMref = i;
+            }
+        }
+        in.readUnsignedShort(); in.readUnsignedShort(); in.readUnsignedShort(); // acc, this, super
+        int ifCnt = in.readUnsignedShort();
+        in.skipBytes(ifCnt * 2);
+        int fCnt = in.readUnsignedShort();
+        for (int i = 0; i < fCnt; i++) {
+            in.skipBytes(6);
+            int ac = in.readUnsignedShort();
+            for (int j = 0; j < ac; j++) { in.readUnsignedShort(); in.skipBytes(in.readInt()); }
+        }
+        int mCnt = in.readUnsignedShort();
+        boolean checkedAa = false, checkedA = false;
+        for (int i = 0; i < mCnt; i++) {
+            in.readUnsignedShort();
+            String mName = utf8[in.readUnsignedShort()];
+            String mDesc = utf8[in.readUnsignedShort()];
+            int ac = in.readUnsignedShort();
+            for (int j = 0; j < ac; j++) {
+                String aName = utf8[in.readUnsignedShort()];
+                int aLen = in.readInt();
+                byte[] ab = in.readNBytes(aLen);
+                if ("Code".equals(aName) && ("aa".equals(mName) && "()V".equals(mDesc) || "a".equals(mName) && "(F)V".equals(mDesc))) {
+                    DataInputStream cin = new DataInputStream(new ByteArrayInputStream(ab));
+                    cin.readUnsignedShort(); cin.readUnsignedShort();
+                    int codeLen = cin.readInt();
+                    byte[] code = cin.readNBytes(codeLen);
+                    if ("aa".equals(mName)) {
+                        if (avcCMref > 0) {
+                            byte bHi = (byte) ((avcCMref >> 8) & 0xFF), bLo = (byte) (avcCMref & 0xFF);
+                            for (int k = 0; k <= code.length - 3; k++) {
+                                check(!(code[k] == (byte) 0xB8 && code[k + 1] == bHi && code[k + 2] == bLo),
+                                    "ajx.aa() vẫn còn gọi invokestatic avc.c()!");
+                            }
+                        }
+                        checkedAa = true;
+                    } else {
+                        boolean hasBox2d100 = false;
+                        for (int k = 0; k <= code.length - 4; k++) {
+                            if (code[k] == 0x10 && code[k + 1] == 0x64 && code[k + 2] == 0x10 && code[k + 3] == 0x64) {
+                                hasBox2d100 = true;
+                                break;
+                            }
+                        }
+                        check(hasBox2d100, "ajx.a(float) phải giữ nguyên World.step(..., 100, 100)");
+                        checkedA = true;
+                    }
+                }
+            }
+        }
+        check(checkedAa && checkedA, "Thiếu kiểm chứng phương thức ajx.aa() hoặc ajx.a(float)");
+    }
+
+    private static int verifyResourceWatchServiceRuntime() throws Exception {
+        Path tmpRoot = Files.createTempDirectory("tlr_watch_smoke_");
+        Path srvDir = tmpRoot.resolve("server");
+        Path resIcon = srvDir.resolve("resources").resolve("icon");
+        Path verDir = srvDir.resolve("data").resolve("versions");
+        Files.createDirectories(resIcon);
+        Files.createDirectories(verDir);
+        Files.write(verDir.resolve("version_item"), new byte[]{1, 2, 3, 4});
+
+        CountDownLatch resLatch = new CountDownLatch(1);
+        CountDownLatch verLatch = new CountDownLatch(1);
+        try {
+            ResourceSyncService.init(srvDir, verDir, h -> resLatch.countDown(), verLatch::countDown);
+            boolean watcherAlive = false;
+            for (Thread t : Thread.getAllStackTraces().keySet()) {
+                if ("TLR-ResourceWatcher".equals(t.getName()) && t.isAlive()) {
+                    watcherAlive = true;
+                    break;
+                }
+            }
+            check(watcherAlive, "Luồng TLR-ResourceWatcher phải chạy sau ResourceSyncService.init()");
+
+            Files.write(resIcon.resolve("999001.png"), new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 1});
+            Files.write(verDir.resolve("version_item"), new byte[]{1, 2, 3, 5, 6});
+            check(resLatch.await(4, TimeUnit.SECONDS), "WatchService không phát hiện file mới trong resources/icon");
+            check(verLatch.await(4, TimeUnit.SECONDS), "WatchService không phát hiện sửa đổi version_item");
+        } finally {
+            ResourceSyncService.shutdown();
+            try (var walk = Files.walk(tmpRoot)) {
+                walk.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
+            }
+        }
+        return 3;
+    }
+
+    private static int countOcc(String src, String needle) {
+        int count = 0, idx = 0;
+        while ((idx = src.indexOf(needle, idx)) >= 0) {
+            count++;
+            idx += needle.length();
+        }
+        return count;
+    }
+}

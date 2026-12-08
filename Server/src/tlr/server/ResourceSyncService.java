@@ -6,9 +6,11 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import java.util.zip.CRC32;
@@ -59,7 +61,16 @@ public final class ResourceSyncService {
     private static volatile String globalHash = "0000000000000000";
     private static volatile String cachedManifestText = "HASH=0000000000000000\n";
     private static final Map<String, Long> versionFileSig = new ConcurrentHashMap<String, Long>();
-    private static ScheduledExecutorService watcherExec;
+    private static final long WATCH_DEBOUNCE_MS = 380L;
+    private static final WatchEvent.Kind<?>[] WATCH_KINDS = new WatchEvent.Kind<?>[]{
+        StandardWatchEventKinds.ENTRY_CREATE,
+        StandardWatchEventKinds.ENTRY_MODIFY,
+        StandardWatchEventKinds.ENTRY_DELETE
+    };
+    private static final AtomicBoolean shutdownHookRegistered = new AtomicBoolean(false);
+    private static volatile WatchService watchService;
+    private static volatile Thread watcherThread;
+    private static volatile boolean watcherRunning = false;
     private static Consumer<String> onResourceChangedCallback;
     private static Runnable onVersionDataChangedCallback;
 
@@ -71,6 +82,8 @@ public final class ResourceSyncService {
         Consumer<String> onResourceChanged,
         Runnable onVersionDataChanged
     ) throws IOException {
+        shutdown();
+
         Path agCandidate = serverBaseDir.resolve("../Assets_Game").toAbsolutePath().normalize();
         if (Files.isDirectory(agCandidate)) {
             resourcesRoot = agCandidate;
@@ -89,21 +102,123 @@ public final class ResourceSyncService {
         loadVanillaBaseline(serverBaseDir.resolve("data/vanilla_baseline.idx"));
         snapshotVersionSigs();
         scanNow(false);
+        startWatcher();
+    }
 
-        if (watcherExec == null) {
-            watcherExec = Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "TLR-ResourceWatcher");
-                t.setDaemon(true);
-                return t;
-            });
-            watcherExec.scheduleWithFixedDelay(() -> {
-                try {
-                    scanNow(true);
-                    checkVersionFilesChanged();
-                } catch (Throwable t) {
-                    System.err.println("[ResourceSync] Watcher error: " + t);
+    public static synchronized void shutdown() {
+        watcherRunning = false;
+        WatchService ws = watchService;
+        watchService = null;
+        if (ws != null) {
+            try { ws.close(); } catch (IOException ignored) {}
+        }
+        Thread t = watcherThread;
+        watcherThread = null;
+        if (t != null && t != Thread.currentThread()) {
+            t.interrupt();
+            try { t.join(1500L); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+        }
+    }
+
+    private static void startWatcher() throws IOException {
+        final WatchService ws = FileSystems.getDefault().newWatchService();
+        final Set<WatchKey> keys = new HashSet<WatchKey>(256);
+        try {
+            registerAllWatches(ws, keys);
+        } catch (IOException e) {
+            try { ws.close(); } catch (IOException ignored) {}
+            throw e;
+        }
+        watchService = ws;
+        watcherRunning = true;
+        if (shutdownHookRegistered.compareAndSet(false, true)) {
+            Runtime.getRuntime().addShutdownHook(new Thread(ResourceSyncService::shutdown, "TLR-ResourceWatcher-Shutdown"));
+        }
+        Thread t = new Thread(() -> watchLoop(ws, keys), "TLR-ResourceWatcher");
+        t.setDaemon(true);
+        watcherThread = t;
+        t.start();
+    }
+
+    private static void registerAllWatches(WatchService ws, Set<WatchKey> keys) throws IOException {
+        registerWatchTree(ws, resourcesRoot, keys);
+        if (versionsDir != null && Files.isDirectory(versionsDir)) {
+            keys.add(versionsDir.register(ws, WATCH_KINDS));
+        }
+    }
+
+    private static void registerWatchTree(final WatchService ws, final Path root, final Set<WatchKey> keys) throws IOException {
+        if (root == null || !Files.isDirectory(root)) return;
+        Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                Path fn = dir.getFileName();
+                if (!dir.equals(root) && fn != null && fn.toString().startsWith(".")) {
+                    return FileVisitResult.SKIP_SUBTREE;
                 }
-            }, 2500L, 2500L, TimeUnit.MILLISECONDS);
+                keys.add(dir.register(ws, WATCH_KINDS));
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
+    private static void drainWatchKey(WatchKey key, WatchService ws, Set<WatchKey> keys, boolean[] flags) {
+        Path dir = (Path) key.watchable();
+        boolean isVerDir = versionsDir != null && dir.equals(versionsDir);
+        boolean isResDir = resourcesRoot != null && dir.startsWith(resourcesRoot);
+        for (WatchEvent<?> ev : key.pollEvents()) {
+            WatchEvent.Kind<?> kind = ev.kind();
+            if (kind == StandardWatchEventKinds.OVERFLOW) {
+                flags[0] = flags[1] = flags[2] = true;
+                continue;
+            }
+            @SuppressWarnings("unchecked")
+            Path name = ((WatchEvent<Path>) ev).context();
+            if (name == null || name.toString().startsWith(".")) continue;
+            if (isVerDir && name.toString().startsWith("version_")) flags[1] = true;
+            if (isResDir) {
+                Path child = dir.resolve(name);
+                if (kind == StandardWatchEventKinds.ENTRY_CREATE && Files.isDirectory(child)) {
+                    try { registerWatchTree(ws, child, keys); } catch (IOException ignored) {}
+                }
+                flags[0] = true;
+            }
+        }
+        if (!key.reset()) keys.remove(key);
+    }
+
+    private static void watchLoop(WatchService ws, Set<WatchKey> keys) {
+        final boolean[] flags = new boolean[3]; // [0]=resourcesDirty, [1]=versionsDirty, [2]=overflow
+        while (watcherRunning) {
+            WatchKey firstKey;
+            try { firstKey = ws.take(); }
+            catch (ClosedWatchServiceException | InterruptedException e) { break; }
+            flags[0] = flags[1] = flags[2] = false;
+            drainWatchKey(firstKey, ws, keys, flags);
+            long firstAt = System.currentTimeMillis();
+            long deadline = firstAt + WATCH_DEBOUNCE_MS, maxDeadline = firstAt + 1200L;
+            while (watcherRunning) {
+                long rem = deadline - System.currentTimeMillis();
+                if (rem <= 0L) break;
+                WatchKey nextKey;
+                try { nextKey = ws.poll(rem, TimeUnit.MILLISECONDS); }
+                catch (ClosedWatchServiceException | InterruptedException e) { watcherRunning = false; break; }
+                if (nextKey == null) break;
+                drainWatchKey(nextKey, ws, keys, flags);
+                deadline = Math.min(maxDeadline, System.currentTimeMillis() + WATCH_DEBOUNCE_MS);
+            }
+            if (!watcherRunning) break;
+            try {
+                if (flags[2]) {
+                    for (WatchKey k : keys) k.cancel();
+                    keys.clear();
+                    registerAllWatches(ws, keys);
+                }
+                if (flags[0] || flags[2]) scanNow(true);
+                if (flags[1] || flags[2]) checkVersionFilesChanged();
+            } catch (Throwable t) {
+                System.err.println("[ResourceSync] Watcher error: " + t);
+            }
         }
     }
 
@@ -219,6 +334,7 @@ public final class ResourceSyncService {
     }
 
     private static void snapshotVersionSigs() {
+        versionFileSig.clear();
         if (versionsDir == null || !Files.isDirectory(versionsDir)) return;
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(versionsDir, "version_*")) {
             for (Path p : ds) {
@@ -369,33 +485,11 @@ public final class ResourceSyncService {
     }
 
     public static void registerHttpRoutes(HttpServer http) {
-        http.createContext("/res/version", ex -> {
-            addCors(ex);
-            byte[] b = globalHash.getBytes(StandardCharsets.UTF_8);
-            ex.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
-            ex.getResponseHeaders().set("Cache-Control", "no-store");
-            ex.sendResponseHeaders(200, b.length);
-            ex.getResponseBody().write(b);
-            ex.close();
-        });
-
-        http.createContext("/res/manifest", ex -> {
-            addCors(ex);
-            byte[] b = cachedManifestText.getBytes(StandardCharsets.UTF_8);
-            ex.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
-            ex.getResponseHeaders().set("Cache-Control", "no-store");
-            ex.sendResponseHeaders(200, b.length);
-            ex.getResponseBody().write(b);
-            ex.close();
-        });
-
+        http.createContext("/res/version", ex -> { addCors(ex); sendBytes(ex, "text/plain; charset=utf-8", globalHash.getBytes(StandardCharsets.UTF_8)); });
+        http.createContext("/res/manifest", ex -> { addCors(ex); sendBytes(ex, "text/plain; charset=utf-8", cachedManifestText.getBytes(StandardCharsets.UTF_8)); });
         http.createContext("/res/bundle", ex -> {
             addCors(ex);
-            if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) {
-                ex.sendResponseHeaders(204, -1);
-                ex.close();
-                return;
-            }
+            if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) { ex.sendResponseHeaders(204, -1); ex.close(); return; }
             Map<String, AssetEntry> snap = activeDeltaEntries;
             List<AssetEntry> toSend = new ArrayList<AssetEntry>();
             if ("POST".equalsIgnoreCase(ex.getRequestMethod())) {
@@ -403,22 +497,14 @@ public final class ResourceSyncService {
                 byte[] tmp = new byte[4096];
                 int rn;
                 InputStream reqIn = ex.getRequestBody();
-                while ((rn = reqIn.read(tmp)) != -1) {
-                    reqBuf.write(tmp, 0, rn);
-                }
-                String body = new String(reqBuf.toByteArray(), StandardCharsets.UTF_8);
-                for (String rawLine : body.split("\n")) {
-                    String key = rawLine.trim();
-                    if (key.isEmpty()) continue;
-                    AssetEntry ae = snap.get(key);
-                    if (ae != null) {
-                        toSend.add(ae);
-                    }
+                while ((rn = reqIn.read(tmp)) != -1) reqBuf.write(tmp, 0, rn);
+                for (String rawLine : new String(reqBuf.toByteArray(), StandardCharsets.UTF_8).split("\n")) {
+                    AssetEntry ae = snap.get(rawLine.trim());
+                    if (ae != null) toSend.add(ae);
                 }
             } else {
                 toSend.addAll(snap.values());
             }
-
             ByteArrayOutputStream baos = new ByteArrayOutputStream(Math.max(1024, toSend.size() * 4096));
             try (DataOutputStream dos = new DataOutputStream(baos)) {
                 dos.writeUTF(globalHash);
@@ -430,39 +516,28 @@ public final class ResourceSyncService {
                     dos.write(ae.cleanBytes);
                 }
             }
-            byte[] payload = baos.toByteArray();
-            ex.getResponseHeaders().set("Content-Type", "application/octet-stream");
-            ex.getResponseHeaders().set("Cache-Control", "no-store");
-            ex.sendResponseHeaders(200, payload.length);
-            ex.getResponseBody().write(payload);
-            ex.close();
+            sendBytes(ex, "application/octet-stream", baos.toByteArray());
         });
-
         http.createContext("/res/raw/", ex -> {
             addCors(ex);
             String rel = ex.getRequestURI().getPath().substring("/res/raw/".length());
             AssetEntry ae = activeDeltaEntries.get(rel);
-            byte[] data = null;
-            if (ae != null) {
-                data = ae.cleanBytes;
-            } else {
-                Path disk = resolveVirtualPath(rel);
-                if (disk != null) {
-                    data = normalizeAssetBytes(rel, Files.readAllBytes(disk));
-                }
-            }
+            byte[] data = (ae != null) ? ae.cleanBytes : null;
             if (data == null) {
-                ex.sendResponseHeaders(404, -1);
-                ex.close();
-                return;
+                Path disk = resolveVirtualPath(rel);
+                if (disk != null) data = normalizeAssetBytes(rel, Files.readAllBytes(disk));
             }
-            String ctype = rel.toLowerCase(Locale.ROOT).endsWith(".png") ? "image/png" : "application/octet-stream";
-            ex.getResponseHeaders().set("Content-Type", ctype);
-            ex.getResponseHeaders().set("Cache-Control", "no-store");
-            ex.sendResponseHeaders(200, data.length);
-            ex.getResponseBody().write(data);
-            ex.close();
+            if (data == null) { ex.sendResponseHeaders(404, -1); ex.close(); return; }
+            sendBytes(ex, rel.toLowerCase(Locale.ROOT).endsWith(".png") ? "image/png" : "application/octet-stream", data);
         });
+    }
+
+    private static void sendBytes(HttpExchange ex, String contentType, byte[] data) throws IOException {
+        ex.getResponseHeaders().set("Content-Type", contentType);
+        ex.getResponseHeaders().set("Cache-Control", "no-store");
+        ex.sendResponseHeaders(200, data.length);
+        ex.getResponseBody().write(data);
+        ex.close();
     }
 
     private static void addCors(HttpExchange ex) {
