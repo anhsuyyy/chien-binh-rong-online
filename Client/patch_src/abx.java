@@ -3,7 +3,6 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Fixture;
 import com.badlogic.gdx.physics.box2d.RayCastCallback;
-import java.util.Objects;
 
 /**
  * Patched Movement component (abx):
@@ -41,6 +40,10 @@ public class abx extends xv<abh> {
     private final Vector2 tmpTarget = new Vector2();
     private final Vector2 tmpNext = new Vector2();
     private final float[] probeYsTmp = new float[3];
+    private long autoFlyGraceUntilMs = 0L;
+    private long autoProgressMs = 0L;
+    private final Vector2 autoProgressPos = new Vector2(-999.0f, -999.0f);
+    private int blockedWallDir = 0;
     private boolean rayHit;
     private float rayDir;
     private float rayBestFloat;
@@ -196,6 +199,7 @@ public class abx extends xv<abh> {
         if (!pl.equals(abh.aa()) || pl.k() == null) {
             return false;
         }
+        this.blockedWallDir = 0;
         // 1. Freeze physics & clear isSensor while map Box2D floor is loading (aar.s == false) or right on map switch!
         if (pl.b instanceof ajx) {
             aar mapComp = ((ajx) pl.b).h();
@@ -246,6 +250,7 @@ public class abx extends xv<abh> {
         if (!Float.isNaN(this.rayBestFloat)) {
             float frontEdge = pos.x + moveDir * halfW;
             if ((moveDir > 0.0f && frontEdge > this.rayBestFloat - 0.01f) || (moveDir < 0.0f && frontEdge < this.rayBestFloat + 0.01f)) {
+                this.blockedWallDir = (moveDir > 0.0f) ? 1 : -1;
                 pos.x = this.rayBestFloat - moveDir * (halfW + 0.015f);
                 pl.a(pos.x, pos.y, 0.0f);
                 if (moveDir * vel.x > 0.0f) {
@@ -753,18 +758,52 @@ public class abx extends xv<abh> {
             smoothStepBoss(pl, dt);
             return;
         }
-        if (!this.p.epsilonEquals(-1.0f, -1.0f)
-                && ((!pl.ag() && avc.b(this.o, 400))
-                || (pl.equals(abh.aa()) && Objects.requireNonNull(pl.b(abj.class)).n() && avc.b(this.o, 5000)))) {
-            if (pl.e().dst(this.p) > 1.8f) {
-                aab afterImg = new aab((ajx) pl.b);
-                afterImg.a(pl.e().x, pl.e().y, 0.0f);
-                ((ajx) pl.b).a((xv) afterImg);
+        abj localAtk = pl.equals(abh.aa()) ? pl.b(abj.class) : null;
+        boolean isAuto = localAtk != null && localAtk.n();
+        long nowMs = System.currentTimeMillis();
+        if (!this.p.epsilonEquals(-1.0f, -1.0f)) {
+            if (isAuto) {
+                if (this.autoProgressMs == 0L || pl.e().dst(this.autoProgressPos) >= 0.25f) {
+                    this.autoProgressPos.set(pl.e());
+                    this.autoProgressMs = nowMs;
+                }
+            } else {
+                this.autoProgressMs = 0L;
             }
-            pl.a(this.p, 0.0f);
-            pl.k().setLinearVelocity(Vector2.Zero);
-            this.b(3);
-            return;
+            if ((!pl.ag() && avc.b(this.o, 400))
+                    || (isAuto && (avc.b(this.o, 5000) || (this.autoProgressMs > 0L && nowMs - this.autoProgressMs >= 5000L)))) {
+                if (pl.e().dst(this.p) > 0.8f) {
+                    aab afterImg = new aab((ajx) pl.b);
+                    afterImg.a(pl.e().x, pl.e().y, 0.0f);
+                    ((ajx) pl.b).a((xv) afterImg);
+                }
+                this.tmpTarget.set(this.p);
+                if (pl.equals(abh.aa())) {
+                    snapTargetToGroundSurface(pl, this.tmpTarget);
+                    if (pl.b instanceof ajx && ((ajx) pl.b).h() != null) {
+                        aar mapComp = ((ajx) pl.b).h();
+                        if (mapComp.m > 0 && mapComp.n > 0) {
+                            float mapW = ((float) mapComp.m) / xk.f;
+                            float mapH = ((float) mapComp.n) / xk.f;
+                            Rectangle b = pl.g();
+                            float halfW = (b != null && b.width > 0.05f) ? (b.width * 0.5f) : 0.30f;
+                            float halfH = (b != null && b.height > 0.1f) ? (b.height * 0.5f) : 0.675f;
+                            float minX = halfW + 0.1f;
+                            float maxX = Math.max(minX, mapW - halfW - 0.1f);
+                            float minY = halfH + 0.1f;
+                            float maxY = Math.max(minY, mapH - halfH - 0.1f);
+                            this.tmpTarget.x = Math.max(minX, Math.min(maxX, this.tmpTarget.x));
+                            this.tmpTarget.y = Math.max(minY, Math.min(maxY, this.tmpTarget.y));
+                        }
+                    }
+                }
+                pl.a(this.tmpTarget, 0.0f);
+                pl.k().setLinearVelocity(Vector2.Zero);
+                this.b(3);
+                return;
+            }
+        } else {
+            this.autoProgressMs = 0L;
         }
         if (pl.x) {
             this.i(dt);
@@ -791,7 +830,7 @@ public class abx extends xv<abh> {
         if (pl.equals(abh.aa())) {
             snapTargetToGroundSurface(pl, target);
         }
-        if (this.l(12.0f / xk.f)) {
+        if (this.l(0.14f)) {
             this.x[0].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y + pl.g().height * 3.0f);
             this.x[1].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y - pl.g().height / 2.0f);
             pl.l().f().rayCast(this.cbFlyWallLift, this.x[0], this.x[1]);
@@ -810,14 +849,23 @@ public class abx extends xv<abh> {
             pl.k().setLinearVelocity(0.0f, 0.0f);
             return;
         }
-        if (pl.equals(abh.aa()) && this.l(12.0f / xk.f)) {
+        int wantDir = (target.x < pl.e().x) ? -1 : 1;
+        boolean wallAhead = pl.equals(abh.aa()) && (this.l(0.14f) || this.blockedWallDir == wantDir);
+        if (wallAhead) {
             this.q.x = 0.0f;
+            if (this.q.y < 1.2f) {
+                this.q.y = 1.2f;
+            }
         }
         pl.k().setLinearVelocity(this.q.nor().scl(this.s));
         if (!pl.p()) {
             pl.b(true);
         }
-        if (this.n() && target.y >= pl.e().y - 0.40f) {
+        long nowMs = System.currentTimeMillis();
+        if (this.n()
+                && nowMs >= this.autoFlyGraceUntilMs
+                && target.y <= pl.e().y + 0.05f
+                && !wallAhead) {
             pl.c(false);
         }
         if (!pl.equals(abh.aa()) && target.y > pl.e().y && !pl.x) {
@@ -861,11 +909,20 @@ public class abx extends xv<abh> {
         if (pl.equals(abh.aa())) {
             final Vector2 target = this.tmpTarget.set(this.p);
             snapTargetToGroundSurface(pl, target);
-            if (this.l(12.0f / xk.f)) {
+            boolean wallRay = this.l(0.14f);
+            if (wallRay) {
                 this.x[0].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y + pl.g().height * 3.0f);
                 this.x[1].set(pl.e().x + pl.g().width * (pl.i ? -1.0f : 1.0f), pl.e().y - pl.g().height / 2.0f);
                 this.rayMaxY = this.p.y + 0.35f;
                 pl.l().f().rayCast(this.cbWalkStepLift, this.x[0], this.x[1]);
+            }
+            int wantDir = (target.x < cur.x) ? -1 : 1;
+            boolean wallAhead = wallRay || (this.blockedWallDir == wantDir);
+            if (Math.abs(target.x - cur.x) > stopTolX && wallAhead) {
+                pl.c(true);
+                this.autoFlyGraceUntilMs = System.currentTimeMillis() + 350L;
+                pl.k().setLinearVelocity(0.0f, Math.max(this.s * 0.85f, 5.5f));
+                return;
             }
             this.a(dt, cur, target);
         } else {
@@ -920,6 +977,7 @@ public class abx extends xv<abh> {
         }
         if (dy > 0.1f) {
             pl.c(true);
+            this.autoFlyGraceUntilMs = System.currentTimeMillis() + 350L;
         } else if (cur.y > target.y && Math.abs(dy) >= pl.g().height / 2.0f) {
             this.m();
         }
@@ -1070,6 +1128,8 @@ public class abx extends xv<abh> {
 
     protected void b(int reason) {
         this.p.set(-1.0f, -1.0f);
+        this.autoProgressMs = 0L;
+        this.autoProgressPos.set(-999.0f, -999.0f);
     }
 
     private boolean u() {

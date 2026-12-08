@@ -327,10 +327,18 @@ public class anf extends Table {
     }
 
     public void a(xy entity) {
-        if (entity == null || entity.k == xq.k) {
+        if (entity == null) {
+            NroTargetingHelper.onFocusCleared();
             this.t.a((aat) null);
             this.s.a((abh) null);
             return;
+        }
+        if (!NroTargetingHelper.isPassiveFocusSwitch()) {
+            abh me = abh.aa();
+            abj atk = (me != null) ? (me.at != null ? me.at : me.b(abj.class)) : null;
+            if (atk == null || !atk.n()) {
+                NroTargetingHelper.onManualFocusSelected(entity);
+            }
         }
         if (entity.k == xq.j) {
             this.t.a((aat) entity);
@@ -341,7 +349,7 @@ public class anf extends Table {
         } else {
             this.s.a((abh) null);
             this.t.a((aat) null);
-            if (ye.n && entity instanceof aaj) {
+            if (ye.n && entity instanceof aaj && !NroTargetingHelper.isSuppressAutoPick()) {
                 MoveThenPickItem.onItemSelected((aaj) entity);
             }
         }

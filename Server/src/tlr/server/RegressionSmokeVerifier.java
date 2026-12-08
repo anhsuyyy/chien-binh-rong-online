@@ -174,7 +174,7 @@ public final class RegressionSmokeVerifier {
                         || java.util.Set.of("TrainingArmorManager.java", "PlayerPowerRankingManager.java", "WorldChatManager.java",
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
-                            "FpsThermalPerfSmokeTest.java").contains(fn)) maxAllowed = 400;
+                            "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java").contains(fn)) maxAllowed = 400;
                 else if ("BossAiManager.java".equals(fn)) maxAllowed = 3000;
                 else if ("PetManager.java".equals(fn)) maxAllowed = 2400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
@@ -191,7 +191,7 @@ public final class RegressionSmokeVerifier {
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
         verifyMonkeyDeathAndClientPatches(root);
-        verifyFpsThermalPerfFixes(root);
+        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root);
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 
@@ -545,6 +545,4 @@ public final class RegressionSmokeVerifier {
         String aalSrc = String.join("\n", aalLines), abmSrc = Files.readString(cli.resolve("abm.java")), yjSrc = Files.readString(cli.resolve("yj.java"));
         check(aalLines.size() <= 160 && aalSrc.contains("0.022f") && aalSrc.contains("getVisualTopY") && aalSrc.contains("getTextureData") && aalSrc.contains("disposePixmap") && abmSrc.contains("isDeadOrTomb") && abmSrc.contains("xp.h") && abmSrc.contains("this.d.y - this.y") && yjSrc.contains("aal.getVisualTopY"), "Thiếu fix aal/abm/yj");
     }
-
-    private static void verifyFpsThermalPerfFixes(Path rootDir) throws Exception { passed += FpsThermalPerfSmokeTest.verifyAll(rootDir); }
 }

@@ -154,7 +154,9 @@ public class aqt extends aly {
         this.innerRoot.add(this.g).size(this.g.getWidth(), this.g.getHeight()).expandX().uniform().padBottom(rowPad).left();
         this.innerRoot.add(this.i).size(this.i.getWidth(), this.i.getHeight()).expandX().uniform().padBottom(rowPad).left().row();
 
-        this.innerRoot.add(this.chkAttackMob).size(this.chkAttackMob.getWidth(), this.chkAttackMob.getHeight()).colspan(2).padBottom(rowPad).left().row();
+        this.innerRoot.add(this.chkAttackMob).size(this.chkAttackMob.getWidth(), this.chkAttackMob.getHeight()).expandX().uniform().padBottom(rowPad).left();
+        this.innerRoot.add(this.chkAttackBoss).size(this.chkAttackBoss.getWidth(), this.chkAttackBoss.getHeight()).expandX().uniform().padBottom(rowPad).left().row();
+        this.innerRoot.add(this.chkAvoidBoss).size(this.chkAvoidBoss.getWidth(), this.chkAvoidBoss.getHeight()).colspan(2).padBottom(rowPad).left().row();
 
         this.n();
 

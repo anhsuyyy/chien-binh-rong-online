@@ -250,7 +250,13 @@ public class abj extends xv {
                 }
                 if (activeEnabledAndReady || bestReady != null) {
                     if (cur != null && cur.k == xq.a && cur instanceof abh) {
-                        screen.a(new MoveThenAttackAbh((abh) cur));
+                        if (!MoveThenAttackAbh.isTrackingTarget((abh) cur)) {
+                            screen.a(new MoveThenAttackAbh((abh) cur));
+                        }
+                    } else if (cur instanceof aat) {
+                        if (!yk.isTrackingTarget((aat) cur)) {
+                            screen.d();
+                        }
                     } else {
                         screen.d();
                     }

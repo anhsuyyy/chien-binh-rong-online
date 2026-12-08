@@ -152,12 +152,12 @@ public class abr extends xv<abh> {
                     sc = maxSc;
                 }
                 if (sc > 0.01f) {
-                    float ratio = sc / maxSc;
-                    float fwdBase = pl.aa ? 0.26f : (pl.z ? 0.22f : 0.16f);
-                    float yCenterOff = pl.aa ? 0.16f : (pl.z ? 0.36f : 0.18f);
+                    float xOff = (pl.aa || pl.z) ? -0.55f : -0.60f;
                     float dir = pl.i ? -1.0f : 1.0f;
-                    float drawX = pl.e().x + dir * fwdBase * ratio;
-                    float drawY = pl.e().y + yCenterOff;
+                    float drawX = pl.e().x + dir * (pl.g().width * 0.6f + xOff);
+                    float bobY = (pl.ac() != null && pl.ac().r != null) ? pl.ac().r.y : 0.0f;
+                    float yCenterOff = pl.aa ? 0.18f : (pl.z ? 0.36f : 0.22f);
+                    float drawY = pl.e().y + yCenterOff + bobY;
                     float w = img.b() * sc;
                     float h = img.c() * sc;
                     img.a(pl.i);
