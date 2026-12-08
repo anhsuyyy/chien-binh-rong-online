@@ -139,11 +139,12 @@ public final class DailyQuestManager {
             p.gold += d.goldReward;
             GameWorld.addPlayerExp(p, d.expReward);
             boolean sentToBox = false;
-            if (DataMain.ITEMS.containsKey(d.rewardItemId)) {
-                PlayerAccount.ItemInst reward = new PlayerAccount.ItemInst(d.rewardItemId, d.rewardItemQty);
-                if (p.addItemToBag(reward) < 0) {
-                    sentToBox = addRewardToBox(p, reward);
-                }
+            DataMain.ItemTemplateDef rt = DataMain.ITEMS.get(d.rewardItemId);
+            if (rt != null) {
+                PlayerAccount.ItemInst reward = ((rt.type >= 1 && rt.type <= 6) || rt.type == 17 || rt.type == 27)
+                    ? PlayerAccount.createStandardEquipItem(d.rewardItemId)
+                    : new PlayerAccount.ItemInst(d.rewardItemId, Math.max(1, d.rewardItemQty));
+                if (p.addItemToBag(reward) < 0) sentToBox = addRewardToBox(p, reward);
             }
             PacketWriter.sendCurrencies(p.conn, p);
             PacketWriter.sendBagItems(p.conn, p);

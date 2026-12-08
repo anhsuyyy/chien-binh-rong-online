@@ -92,7 +92,17 @@ public class amc extends aly {
                                 if (canEquip) {
                                     atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e, atq.i);
                                 } else if (canUseConsumable) {
-                                    if (item.c.h) {
+                                    if (tplId == 162 || tplId == 275 || iType == 38) {
+                                        atq.a useOne = new atq.a(ATQ_BTN_ORANGE, "Sử dụng"){
+                                            @Override
+                                            public void a(agh chosen) {
+                                                if (chosen != null) {
+                                                    adz.a().c(chosen.b, 1);
+                                                }
+                                            }
+                                        };
+                                        atq.a().a(useOne, (Actor) slot, slot.a(), ATQ_MODE_C, useOne, atq.i);
+                                    } else if (item.c.h) {
                                         atq.a().a(atq.c, (Actor) slot, slot.a(), ATQ_MODE_C, atq.c, atq.be, atq.i);
                                     } else {
                                         atq.a().a(atq.c, (Actor) slot, slot.a(), ATQ_MODE_C, atq.c, atq.i);

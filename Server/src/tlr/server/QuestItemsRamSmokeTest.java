@@ -40,6 +40,7 @@ public final class QuestItemsRamSmokeTest {
         verifyRealGroundDropsAcross3Planets();
         verifyFullBagProtection();
         verifyQuestSupportAndBattlefieldTicket(root);
+        verifyAll5ClassesPlaythroughAndGemParity();
     }
 
     private static void verifyFlagAdaptiveRewards() {
@@ -116,15 +117,28 @@ public final class QuestItemsRamSmokeTest {
             && p12.countItemInBag(177) == 0 && p12.countItemInBag(204) == 1,
             "NV12 có đúng 15 #177 phải trừ sạch giải phóng 1 ô và nhận #204");
 
-        // 3. NV 7 đầy túi với đúng 10 #180 -> trừ hết giải phóng 1 ô nhận #224 x5
+        // 3. NV 7 đầy túi với 2 ô rời (12+3 -> không trống ô -> chặn; 6+6 -> ô đầu về null trống 1 ô -> nhận #224 x5)
         PlayerAccount p7 = new PlayerAccount();
         p7.initCharacter("BagFullQ7", 4);
         p7.mainQuestId = 7; p7.mainQuestStep = 2; p7.mainQuestProgress = 1;
-        fillBagJunk(p7, 1);
-        p7.bagItems[39] = new PlayerAccount.ItemInst(180, 10);
+        fillBagJunk(p7, 2);
+        p7.bagItems[38] = new PlayerAccount.ItemInst(180, 12);
+        p7.bagItems[39] = new PlayerAccount.ItemInst(180, 3);
+        check(QuestManager.handleQuestStepOrTurnIn(p7, 4).contains("đầy") && p7.mainQuestId == 7 && p7.countItemInBag(180) == 15,
+            "NV7 đầy túi 2 ô (12+3) không giải phóng ô phải chặn");
+        p7.bagItems[38].quantity = 6; p7.bagItems[39].quantity = 6;
         check(QuestManager.handleQuestStepOrTurnIn(p7, 4) != null && p7.mainQuestId == 8
-            && p7.countItemInBag(180) == 0 && p7.countItemInBag(224) == 5,
-            "NV7 đầy túi có đúng 10 #180 phải giải phóng 1 ô và nhận #224 x5");
+            && p7.countItemInBag(180) == 2 && p7.countItemInBag(224) == 5,
+            "NV7 đầy túi 2 ô (6+6) phải xóa ô đầu giải phóng 1 ô và nhận #224 x5");
+
+        // 3b. NV 13 bước 3 (Thượng đế #18) đầy túi -> chặn không mất #237 x2; dọn 1 ô -> nhận #237 x2 & +15 Ngọc
+        PlayerAccount p13 = new PlayerAccount();
+        p13.initCharacter("BagFullQ13", 4);
+        p13.mainQuestId = 13; p13.mainQuestStep = 3; fillBagJunk(p13, 0);
+        check(QuestManager.handleQuestStepOrTurnIn(p13, 18).contains("đầy") && p13.mainQuestId == 13, "NV13 B3 đầy túi phải chặn");
+        p13.bagItems[0] = null; long gm13 = p13.gem;
+        check(QuestManager.handleQuestStepOrTurnIn(p13, 18) != null && p13.mainQuestId == 14
+            && p13.countItemInBag(237) == 2 && p13.gem - gm13 == 15L, "NV13 B3 dọn 1 ô phải nhận #237 x2 & +15 Ngọc");
 
         // 4. NV Hàng Ngày khi đầy túi -> thưởng tự chuyển & cộng dồn vào p.boxItems
         PlayerAccount dp = new PlayerAccount();
@@ -157,24 +171,16 @@ public final class QuestItemsRamSmokeTest {
             "Dùng #162 (stack 1) phải giải phóng 1 ô, qua NV5, +15 Ngọc & +10 Đậu");
 
         // 2. #162 dọn vật phẩm thu thập dở ở NV 7, cộng 25 Ngọc ở NV 3, và không trừ tại NV 36
-        PlayerAccount p7 = new PlayerAccount();
-        p7.initCharacter("SupportQ7", 4);
-        p7.mainQuestId = 7; p7.mainQuestStep = 1;
-        p7.addItemToBag(new PlayerAccount.ItemInst(180, 6));
-        int s162 = p7.addItemToBag(new PlayerAccount.ItemInst(162, 1));
-        ItemUseManager.useConsumable(p7, s162, 1);
+        PlayerAccount p7 = new PlayerAccount(); p7.initCharacter("SupportQ7", 4);
+        p7.mainQuestId = 7; p7.mainQuestStep = 1; p7.addItemToBag(new PlayerAccount.ItemInst(180, 6));
+        ItemUseManager.useConsumable(p7, p7.addItemToBag(new PlayerAccount.ItemInst(162, 1)), 1);
         check(p7.mainQuestId == 8 && p7.countItemInBag(180) == 0 && p7.countItemInBag(224) == 5,
             "Dùng #162 tại NV7 phải dọn #180 và nhận thưởng #224");
-
-        p7.mainQuestId = 3; p7.mainQuestStep = 1;
-        long gm3 = p7.gem;
-        int s3 = p7.addItemToBag(new PlayerAccount.ItemInst(162, 1));
-        ItemUseManager.useConsumable(p7, s3, 1);
+        p7.mainQuestId = 3; p7.mainQuestStep = 1; long gm3 = p7.gem;
+        ItemUseManager.useConsumable(p7, p7.addItemToBag(new PlayerAccount.ItemInst(162, 1)), 1);
         check(p7.mainQuestId == 4 && p7.gem - gm3 == 25L, "Dùng #162 tại NV3 phải cộng 25 Ngọc");
-
         p7.mainQuestId = 36;
-        int s36 = p7.addItemToBag(new PlayerAccount.ItemInst(162, 1));
-        ItemUseManager.useConsumable(p7, s36, 1);
+        ItemUseManager.useConsumable(p7, p7.addItemToBag(new PlayerAccount.ItemInst(162, 1)), 1);
         check(p7.mainQuestId == 36 && p7.countItemInBag(162) == 1, "Tại NV36 không được tiêu tốn #162");
 
         // 3. #275 Vé chiến trường, #250 & vật phẩm thu thập #180 trong ItemUseManager
@@ -182,24 +188,56 @@ public final class QuestItemsRamSmokeTest {
         int s275 = p7.addItemToBag(new PlayerAccount.ItemInst(275, 2));
         ItemUseManager.useConsumable(p7, s275, 1);
         check(p7.mapId == 28 && p7.bagItems[s275].quantity == 2, "Dùng #275 trước NV36 phải bị chặn không mất vé");
-        p7.mainQuestId = 36; p7.hp = 0;
-        ItemUseManager.useConsumable(p7, s275, 1);
+        p7.mainQuestId = 36; p7.hp = 0; ItemUseManager.useConsumable(p7, s275, 1);
         check(p7.mapId == 28 && p7.bagItems[s275].quantity == 2, "Dùng #275 khi HP=0 phải bị chặn");
-        p7.hp = p7.maxHp;
-        ItemUseManager.useConsumable(p7, s275, 1);
+        p7.hp = p7.maxHp; ItemUseManager.useConsumable(p7, s275, 1);
         check(p7.mapId == 49 && p7.bagItems[s275].quantity == 1, "Dùng #275 ở NV36 phải trừ 1 vé và bay sang Map #49");
         GameWorld.getZone(49, p7.zoneId).players.remove(p7);
-
-        int s250 = p7.addItemToBag(new PlayerAccount.ItemInst(250, 1));
-        int s180 = p7.addItemToBag(new PlayerAccount.ItemInst(180, 1));
-        ItemUseManager.useConsumable(p7, s250, 1);
-        ItemUseManager.useConsumable(p7, s180, 1);
+        int s250 = p7.addItemToBag(new PlayerAccount.ItemInst(250, 1)), s180 = p7.addItemToBag(new PlayerAccount.ItemInst(180, 1));
+        ItemUseManager.useConsumable(p7, s250, 1); ItemUseManager.useConsumable(p7, s180, 1);
         check(p7.bagItems[s250] != null && p7.bagItems[s180] != null, "Dùng #250 (chưa mở cờ) hoặc #180 không được trừ item");
 
-        // 4. Client amc.java bật nút Sử dụng cho #162 & #275 (iType == 38)
+        // 4. Client amc.java dùng thẳng 1 cái/lần (không bật popup Số lượng / atq.be) cho #162 & #275 (iType == 38)
         String amcSrc = Files.readString(root.resolve("Client").resolve("patch_src").resolve("amc.java"));
         check(amcSrc.contains("canUseConsumable") && amcSrc.contains("tplId == 162")
-                && amcSrc.contains("tplId == 275") && amcSrc.contains("iType == 38"),
-            "Client/patch_src/amc.java chưa bật canUseConsumable cho #162 và #275 (iType==38)");
+                && amcSrc.contains("tplId == 275") && amcSrc.contains("iType == 38")
+                && amcSrc.contains("adz.a().c(chosen.b, 1)"),
+            "Client/patch_src/amc.java chưa khóa dùng 1 cái/lần cho #162 và #275 (iType==38)");
+        ItemUseManager.useConsumable(p7, -1, 5);
+        ItemUseManager.useConsumable(p7, 99, 5);
+    }
+
+    private static void kill(PlayerAccount p, int mapId, int tpl, int var, int cnt) {
+        p.mapId = mapId; GameWorld.LiveMob m = new GameWorld.LiveMob(); m.templateId = tpl; m.variantId = (byte) var;
+        for (int i = 0; i < cnt; i++) QuestManager.onMobKilled(p, m);
+    }
+
+    private static void verifyAll5ClassesPlaythroughAndGemParity() {
+        for (int cls = 1; cls <= 5; cls++) {
+            PlayerAccount pn = new PlayerAccount(); pn.initCharacter("PlayN" + cls, cls);
+            boolean xd = WorldConfig.isXaydaClass(cls), nm = WorldConfig.isNamekClass(cls);
+            int hm = WorldConfig.homeMapForClass(cls), t1 = QuestManager.tier1MapFor(cls), vm = QuestManager.villageMapFor(cls);
+            int el = QuestManager.elderNpcFor(cls), sh = QuestManager.villageShopNpcFor(cls), sp = QuestManager.villageShipNpcFor(cls), ld = QuestManager.villageLeaderNpcFor(cls);
+            QuestManager.handleQuestStepOrTurnIn(pn, el); pn.mainQuestStep = 5; QuestManager.handleQuestStepOrTurnIn(pn, el);
+            kill(pn, hm, 20, 0, 5); QuestManager.handleQuestStepOrTurnIn(pn, el);
+            pn.mainQuestStep = 6; QuestManager.handleQuestStepOrTurnIn(pn, el);
+            kill(pn, t1, xd ? 14 : nm ? 2 : 1, 0, 15); QuestManager.handleQuestStepOrTurnIn(pn, el);
+            kill(pn, t1, xd ? 25 : nm ? 19 : 17, 0, 20); QuestManager.handleQuestStepOrTurnIn(pn, el);
+            QuestManager.handleQuestStepOrTurnIn(pn, sh); QuestManager.handleQuestStepOrTurnIn(pn, sp);
+            pn.addItemToBag(new PlayerAccount.ItemInst(180, 10)); QuestManager.onQuestItemPicked(pn, 180); QuestManager.handleQuestStepOrTurnIn(pn, sh);
+            pn.addItemToBag(new PlayerAccount.ItemInst(181, 10)); QuestManager.onQuestItemPicked(pn, 181); QuestManager.handleQuestStepOrTurnIn(pn, sp);
+            kill(pn, vm, xd ? 24 : nm ? 21 : 18, 1, 1); QuestManager.handleQuestStepOrTurnIn(pn, ld);
+            kill(pn, xd ? 14 : nm ? 4 : 9, 15, 0, 25); QuestManager.handleQuestStepOrTurnIn(pn, sh);
+            kill(pn, xd ? 15 : nm ? 5 : 10, 15, 0, 30); QuestManager.handleQuestStepOrTurnIn(pn, 7);
+            pn.addItemToBag(new PlayerAccount.ItemInst(177, 15)); QuestManager.onQuestItemPicked(pn, 177); QuestManager.handleQuestStepOrTurnIn(pn, 7);
+            QuestManager.handleQuestStepOrTurnIn(pn, 14); QuestManager.handleQuestStepOrTurnIn(pn, 16); QuestManager.handleQuestStepOrTurnIn(pn, 18);
+            kill(pn, 19, 13, 0, 40); kill(pn, 19, 13, 1, 2); QuestManager.handleQuestStepOrTurnIn(pn, 35);
+            PlayerAccount ps = new PlayerAccount(); ps.initCharacter("PlayS" + cls, cls);
+            int s = ps.addItemToBag(new PlayerAccount.ItemInst(162, 36));
+            for (int q = 1; q <= 14; q++) BagEquipManager.handleInventoryAction(ps, (byte) 2, s, 5);
+            check(pn.mainQuestId == 15 && ps.mainQuestId == 15 && pn.gem == ps.gem, "Lệch Ngọc cls=" + cls + " NV1..14: " + pn.gem + " vs " + ps.gem);
+            for (int q = 15; q <= 35; q++) BagEquipManager.handleInventoryAction(ps, (byte) 2, s, 3);
+            check(ps.mainQuestId == 36 && ps.gem == 1255L && ps.bagItems[s].quantity == 1, "Sai mốc #162 NV1..36 cls=" + cls);
+        }
     }
 }
