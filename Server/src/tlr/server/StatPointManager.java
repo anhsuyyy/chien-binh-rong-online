@@ -76,7 +76,7 @@ public final class StatPointManager {
         PacketWriter.sendHpMpUpdate(p.conn, p);
         PacketWriter.sendToast(p.conn, toastMsg);
 
-        if (p.mainQuestId == 3 && p.mainQuestStep == 4) {
+        if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3 && p.mainQuestStep == 4) {
             p.mainQuestStep = 6;
             p.mainQuestProgress = 1;
             PacketWriter.sendMainQuest(p.conn, p);

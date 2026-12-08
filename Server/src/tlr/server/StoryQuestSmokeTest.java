@@ -50,6 +50,13 @@ public final class StoryQuestSmokeTest {
         return -1;
     }
 
+    private static void talkAndSelect(PlayerAccount p, int npcId, String option) {
+        NpcDialogueManager.handleNpcTalk(p, npcId);
+        int idx = p.lastNpcMenuOpts == null ? -1 : Arrays.asList(p.lastNpcMenuOpts).indexOf(option);
+        check(idx >= 0, "NPC #" + npcId + " thiếu tùy chọn '" + option + "'");
+        NpcDialogueManager.handleNpcMenuSelect(p, idx);
+    }
+
     private static void assertCollectTurnInBlocked(PlayerAccount p, int tplId, int dropQty, int expectLeft, int npcId) {
         p.consumeItemFromBag(tplId, dropQty);
         int qBefore = p.mainQuestId;
@@ -129,18 +136,40 @@ public final class StoryQuestSmokeTest {
 
         // Kiểm tra cổng khóa lúc đầu
         check(QuestManager.checkMapGateReason(p, 7) != null && QuestManager.checkMapGateReason(p, 28) != null, "NV 1 phải khóa cổng rời sân nhà");
-        // NV 1: 5 bước
-        check("".equals("") && QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestStep == 2, "NV1 B1->2");
-        p.mainQuestStep = 3; // thu hoạch đậu
-        p.mainQuestStep = 4; // gán phím tắt
-        p.mainQuestStep = 5; p.mainQuestProgress = 1; // ăn đậu
-        check(QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestId == 2, "NV1->NV2");
-        // NV 2: 5 Người rơm
+        // NV 1: Trưởng lão -> thu hoạch Cây đậu -> gán shortcut -> ăn Đậu -> báo cáo Trưởng lão
+        talkAndSelect(p, 2, "Nói chuyện");
+        check(p.mainQuestId == 1 && p.mainQuestStep == 2, "NV1 B1->2");
+        talkAndSelect(p, 20, "Thu hoạch");
+        int beanSlot = findSlot(p.bagItems, 193);
+        check(p.mainQuestStep == 3 && beanSlot >= 0, "NV1 B2->3 thu hoạch Đậu thần #193");
+        BagEquipManager.handleInventoryAction(p, (byte) 9, beanSlot, 0);
+        check(p.mainQuestStep == 4 && p.itemShortcuts[0] == beanSlot, "NV1 B3->4 gán phím tắt");
+        ItemUseManager.useConsumable(p, beanSlot, 1);
+        check(p.mainQuestStep == 5 && p.mainQuestProgress == 1, "NV1 B4->5 ăn Đậu thần");
+        talkAndSelect(p, 2, "Nói chuyện");
+        check(p.mainQuestId == 2 && p.mainQuestStep == 1, "NV1->NV2");
+        // NV 2: 5 Người rơm #20 -> báo cáo Trưởng lão
         killMany(p, 6, 20, 0, 5);
-        check(p.mainQuestStep == 2 && QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestId == 3, "NV2->NV3");
-        // NV 3: Rương -> Mặc áo -> Cộng điểm -> Báo cáo
-        p.mainQuestStep = 6; p.mainQuestProgress = 1;
-        check(QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestId == 4, "NV3->NV4");
+        check(p.mainQuestStep == 2, "NV2 B1->2");
+        talkAndSelect(p, 2, "Nói chuyện");
+        check(p.mainQuestId == 3 && p.mainQuestStep == 1, "NV2->NV3");
+        // NV 3: Rương #23 -> lấy đúng boxItems[0] (giữ boxItems[1..4] gồm Bánh mì #224!) -> mặc Áo -> +1 điểm -> báo cáo
+        NpcDialogueManager.handleNpcTalk(p, 23);
+        int shirtId = PlayerAccount.starterEquipIdsForClass(4)[0];
+        check(p.mainQuestStep == 2 && p.boxItems[0] != null && p.boxItems[0].templateId == shirtId
+            && p.boxItems[4] != null && p.boxItems[4].templateId == 224, "NV3 B1->2 mở Rương #23");
+        BagEquipManager.handleInventoryAction(p, (byte) 7, 0, 0);
+        int shirtSlot = findSlot(p.bagItems, shirtId);
+        check(p.mainQuestStep == 3 && shirtSlot >= 0 && p.boxItems[1] != null
+            && p.boxItems[4] != null && p.boxItems[4].templateId == 224,
+            "NV3 B2->3 chỉ lấy Áo tân thủ, giữ nguyên Bánh mì #224 trong rương");
+        BagEquipManager.handleInventoryAction(p, (byte) 0, shirtSlot, 0);
+        check(p.mainQuestStep == 4 && p.bodyItems[0] != null, "NV3 B3->4 mặc Áo tân thủ");
+        StatPointManager.handleUpgradePotential(p, 1);
+        check(p.mainQuestStep == 6 && p.mainQuestProgress == 1, "NV3 B4->6 cộng 1 điểm chỉ số");
+        talkAndSelect(p, 2, "Nói chuyện");
+        check(p.mainQuestId == 4 && p.mainQuestStep == 1, "NV3->NV4");
+        verifyTutorialOutOfOrderFlows();
         check(QuestManager.checkMapGateReason(p, 7) == null && QuestManager.checkMapGateReason(p, 8) != null, "NV4 mở #7, khóa #8");
 
         // NV 4 -> NV 9
@@ -323,5 +352,42 @@ public final class StoryQuestSmokeTest {
             "ars.java thiếu 'Phần thưởng', null-guard afz.cf, sync cmd=48 hoặc vượt 260 dòng");
         check(aoaSrc.contains("k().z()") && aoaSrc.contains("autoOpenedOnce") && aoaSrc.contains("hasActiveMainQuest"),
             "aoa.java thiếu click mở ye.z() hoặc tự mở hộp 1 lần khi nhận nhiệm vụ chính");
+    }
+
+    private static void verifyTutorialOutOfOrderFlows() {
+        // NV 1: ăn thẳng Đậu thần ở bước 3 (quên gán ô phím tắt) vẫn lên bước 5 sẵn sàng báo cáo
+        PlayerAccount q1 = new PlayerAccount();
+        q1.initCharacter("EatSkip", 1);
+        q1.mainQuestId = 1; q1.mainQuestStep = 3;
+        q1.addItemToBag(new PlayerAccount.ItemInst(193, 2));
+        ItemUseManager.useConsumable(q1, 0, 1);
+        check(q1.mainQuestStep == 5 && q1.mainQuestProgress == 1, "NV1 ăn thẳng Đậu ở B3 phải lên B5");
+
+        // NV 3: mặc Áo ngay ở B2 (chưa qua B3), cả trường hợp chưa cộng điểm và đã cộng điểm trước
+        PlayerAccount q3a = new PlayerAccount();
+        q3a.initCharacter("EquipAt2", 1);
+        q3a.mainQuestId = 3; q3a.mainQuestStep = 2;
+        q3a.addItemToBag(PlayerAccount.createStandardEquipItem(1));
+        BagEquipManager.handleInventoryAction(q3a, (byte) 0, 0, 0);
+        check(q3a.mainQuestStep == 4 && q3a.mainQuestProgress == 0, "NV3 mặc Áo ở B2 chưa cộng điểm phải lên B4");
+
+        PlayerAccount q3b = new PlayerAccount();
+        q3b.initCharacter("AllocFirst", 1);
+        StatPointManager.handleUpgradePotential(q3b, 1);
+        q3b.mainQuestId = 3; q3b.mainQuestStep = 2;
+        q3b.addItemToBag(PlayerAccount.createStandardEquipItem(1));
+        BagEquipManager.handleInventoryAction(q3b, (byte) 0, 0, 0);
+        check(q3b.mainQuestStep == 6 && q3b.mainQuestProgress == 1, "NV3 đã cộng điểm trước rồi mặc Áo ở B2 phải lên B6");
+
+        // NV 3: lấy nhầm Bánh mì #224 khi còn Áo trong rương giữ nguyên B2; hết Áo trong rương mới cho qua B3
+        PlayerAccount q3c = new PlayerAccount();
+        q3c.initCharacter("BreadInBox", 1);
+        q3c.mainQuestId = 3; q3c.mainQuestStep = 2;
+        BagEquipManager.handleInventoryAction(q3c, (byte) 7, 4, 0);
+        check(q3c.mainQuestStep == 2, "Lấy Bánh mì #224 khi còn Áo trong rương không được nhảy sang B3");
+        Arrays.fill(q3c.boxItems, 0, 4, null);
+        q3c.boxItems[4] = new PlayerAccount.ItemInst(224, 5);
+        BagEquipManager.handleInventoryAction(q3c, (byte) 7, 4, 0);
+        check(q3c.mainQuestStep == 3, "Lấy vật phẩm khi không còn Áo trong rương phải chuyển sang B3");
     }
 }

@@ -61,10 +61,9 @@ public final class BagEquipManager {
                     out.writeInt(mountId);
                 });
 
-                if (p.mainQuestId == 3 && p.mainQuestStep == 3 && bodySlot == 0) {
-                    p.mainQuestStep = 4;
-                    p.mainQuestProgress = 0;
-                    PacketWriter.sendMainQuest(p.conn, p);
+                if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
+                        && p.mainQuestStep >= 1 && p.mainQuestStep <= 3 && bodySlot == 0) {
+                    advanceTutorialEquipQuest(p, true);
                 }
                 p.save();
                 break;
@@ -164,15 +163,12 @@ public final class BagEquipManager {
                     }
                     PacketWriter.sendBagItems(p.conn, p);
                     PacketWriter.sendBoxItems(p.conn, p);
-                    if (p.mainQuestId == 3 && p.mainQuestStep == 2) {
-                        boolean hasAnyBoxItem = false;
-                        for (PlayerAccount.ItemInst bi : p.boxItems) {
-                            if (bi != null) { hasAnyBoxItem = true; break; }
-                        }
-                        if (!hasAnyBoxItem) {
-                            p.mainQuestStep = 3;
-                            p.mainQuestProgress = 0;
-                            PacketWriter.sendMainQuest(p.conn, p);
+                    if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
+                            && (p.mainQuestStep == 1 || p.mainQuestStep == 2)) {
+                        DataMain.ItemTemplateDef movedTpl = DataMain.ITEMS.get(movedTplId);
+                        boolean tookEquip = movedTpl != null && movedTpl.type >= 1 && movedTpl.type <= 4;
+                        if (tookEquip || !hasBoxEquipType(p.boxItems, 1)) {
+                            advanceTutorialEquipQuest(p, p.bodyItems[0] != null);
                         }
                     }
                     if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
@@ -199,7 +195,7 @@ public final class BagEquipManager {
                 if (idx2 >= 0 && idx2 < 3) {
                     p.itemShortcuts[idx2] = idx1;
                     PacketWriter.sendItemShortcuts(p.conn, p);
-                    if (p.mainQuestId == 1 && p.mainQuestStep == 3) {
+                    if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 1 && p.mainQuestStep == 3) {
                         p.mainQuestStep = 4;
                         p.mainQuestProgress = 0;
                         PacketWriter.sendMainQuest(p.conn, p);
@@ -252,5 +248,26 @@ public final class BagEquipManager {
     private static int resolveEquipSlot(int itemType) {
         int raw = resolveRawEquipSlot(itemType);
         return (raw >= 0 && raw < FeatureFlags.ACTIVE_EQUIP_SLOTS) ? raw : -1;
+    }
+
+    private static void advanceTutorialEquipQuest(PlayerAccount p, boolean wearingShirt) {
+        if (!wearingShirt) {
+            p.mainQuestStep = 3;
+            p.mainQuestProgress = 0;
+        } else {
+            boolean hasAlloc = (p.allocHpPts + p.allocKiPts + p.allocSdPts + p.allocDefPts + p.allocCritPts) > 0;
+            p.mainQuestStep = hasAlloc ? 6 : 4;
+            p.mainQuestProgress = (p.mainQuestStep == 6) ? 1 : 0;
+        }
+        PacketWriter.sendMainQuest(p.conn, p);
+    }
+
+    private static boolean hasBoxEquipType(PlayerAccount.ItemInst[] boxItems, int itemType) {
+        for (PlayerAccount.ItemInst bi : boxItems) {
+            if (bi == null) continue;
+            DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(bi.templateId);
+            if (tpl != null && tpl.type == itemType) return true;
+        }
+        return false;
     }
 }
