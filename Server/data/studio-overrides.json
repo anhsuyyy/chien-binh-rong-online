@@ -12,7 +12,6 @@
       7,
       12,
       16,
-      4,
       46,
       47,
       28
@@ -24,7 +23,6 @@
       7,
       12,
       16,
-      4,
       46,
       47,
       29
@@ -67,43 +65,43 @@
   "skillExtras": {
     "12": {
       "1": {
-        "radiusPx": 400,
+        "radiusPx": 430,
         "effectPercent": 50
       },
       "2": {
-        "radiusPx": 500,
+        "radiusPx": 460,
         "effectPercent": 50
       },
       "3": {
-        "radiusPx": 600,
+        "radiusPx": 490,
         "effectPercent": 50
       },
       "4": {
-        "radiusPx": 700,
+        "radiusPx": 520,
         "effectPercent": 50
       },
       "5": {
-        "radiusPx": 800,
+        "radiusPx": 550,
         "effectPercent": 50
       },
       "6": {
-        "radiusPx": 900,
+        "radiusPx": 580,
         "effectPercent": 50
       },
       "7": {
-        "radiusPx": 1000,
+        "radiusPx": 610,
         "effectPercent": 50
       }
     },
     "16": {
       "1": {
-        "durationSec": 25
+        "durationSec": 15
       },
       "2": {
-        "durationSec": 30
+        "durationSec": 20
       },
       "3": {
-        "durationSec": 35
+        "durationSec": 25
       },
       "4": {
         "durationSec": 30
@@ -120,25 +118,25 @@
     },
     "22": {
       "1": {
-        "radiusPx": 440
+        "radiusPx": 950
       },
       "2": {
-        "radiusPx": 440
+        "radiusPx": 950
       },
       "3": {
-        "radiusPx": 440
+        "radiusPx": 950
       },
       "4": {
-        "radiusPx": 440
+        "radiusPx": 950
       },
       "5": {
-        "radiusPx": 440
+        "radiusPx": 950
       },
       "6": {
-        "radiusPx": 440
+        "radiusPx": 950
       },
       "7": {
-        "radiusPx": 440
+        "radiusPx": 950
       }
     },
     "28": {
@@ -396,67 +394,67 @@
     "43": {
       "1": {
         "durationSec": 120,
-        "effectPercent": 50
+        "effectPercent": 30
       },
       "2": {
-        "durationSec": 130,
-        "effectPercent": 55
+        "durationSec": 140,
+        "effectPercent": 40
       },
       "3": {
-        "durationSec": 140,
-        "effectPercent": 60
+        "durationSec": 160,
+        "effectPercent": 50
       },
       "4": {
-        "durationSec": 150,
-        "effectPercent": 65
+        "durationSec": 180,
+        "effectPercent": 60
       },
       "5": {
-        "durationSec": 160,
+        "durationSec": 200,
         "effectPercent": 70
       },
       "6": {
-        "durationSec": 170,
-        "effectPercent": 75
+        "durationSec": 220,
+        "effectPercent": 80
       },
       "7": {
-        "durationSec": 180,
-        "effectPercent": 80
+        "durationSec": 240,
+        "effectPercent": 90
       }
     },
     "45": {
       "1": {
         "radiusPx": 400,
-        "durationSec": 15,
+        "durationSec": 30,
         "effectPercent": 10
       },
       "2": {
         "radiusPx": 400,
-        "durationSec": 17,
+        "durationSec": 30,
         "effectPercent": 15
       },
       "3": {
         "radiusPx": 400,
-        "durationSec": 19,
+        "durationSec": 30,
         "effectPercent": 20
       },
       "4": {
         "radiusPx": 400,
-        "durationSec": 21,
+        "durationSec": 30,
         "effectPercent": 25
       },
       "5": {
         "radiusPx": 400,
-        "durationSec": 23,
+        "durationSec": 30,
         "effectPercent": 30
       },
       "6": {
         "radiusPx": 400,
-        "durationSec": 25,
+        "durationSec": 30,
         "effectPercent": 35
       },
       "7": {
         "radiusPx": 400,
-        "durationSec": 27,
+        "durationSec": 30,
         "effectPercent": 40
       }
     }

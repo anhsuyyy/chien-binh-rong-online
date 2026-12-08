@@ -100,8 +100,8 @@ public class yk extends ym {
             return Math.max(100.0f, Math.min(135.0f, meleePx)) / xk.f;
         }
         if (sid == 41 || sid == 27) {
-            float telePx = rawPx > 0.0f ? rawPx * 0.96f : 440.0f;
-            return Math.max(320.0f, Math.min(600.0f, telePx)) / xk.f;
+            float telePx = rawPx > 0.0f ? rawPx * 0.96f : 1056.0f;
+            return Math.max(320.0f, Math.min(1100.0f, telePx)) / xk.f;
         }
         float rangedPx = rawPx > 0.0f ? rawPx * 0.93f : 310.0f;
         return Math.max(135.0f, Math.min(1100.0f, rangedPx)) / xk.f;
@@ -120,8 +120,8 @@ public class yk extends ym {
             return Math.max(95.0f, Math.min(155.0f, meleePy)) / xk.f;
         }
         if (sid == 41 || sid == 27) {
-            float telePy = rawPy > 0.0f ? rawPy * 0.92f : Math.max(140.0f, effX * xk.f * 0.72f);
-            return Math.max(120.0f, Math.min(330.0f, telePy)) / xk.f;
+            float telePy = rawPy > 0.0f ? rawPy * 0.92f : 598.0f;
+            return Math.max(120.0f, Math.min(650.0f, telePy)) / xk.f;
         }
         float rangedMeters = rawPy > 0.0f ? (rawPy * 0.93f / xk.f) : Math.max(1.05f, effX * 0.72f);
         float serverSafeMax = Math.min(7.80f, Math.max(2.10f, effX * 0.78f + 0.50f));

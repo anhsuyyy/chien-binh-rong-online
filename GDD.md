@@ -87,10 +87,10 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
 
 ---
 
-## Chương 4. Hệ Thống 28 Kỹ Năng Nhân Vật & Chiến Đấu
+## Chương 4. Hệ Thống Kỹ Năng Nhân Vật Chuẩn NRO & Chiến Đấu
 
-1. **Tách biệt tuyệt đối Kỹ năng**:
-   - **28 Kỹ năng Nhân vật**: Chia riêng cho Trái Đất (`EarthSkillExecutor`), Namếc (`NamekSkillExecutor`), Xayda & Chung (`XaydaSkillExecutor`) và Đòn đánh thường + 3 Chưởng V2 `#33, #34, #35` (`BasicAttackBeamSkills`). Học/nâng cấp bằng `#207 Sách kỹ năng`.
+1. **Tách biệt tuyệt đối Kỹ năng (`8` chiêu chuẩn/hành tinh + Biến hình)**:
+   - **27 Kỹ năng Nhân vật** (đã gỡ `#4 Thần lực` khỏi Xayda): Chia riêng cho Trái Đất (`EarthSkillExecutor`), Namếc (`NamekSkillExecutor`), Xayda & Chung (`XaydaSkillExecutor`), Đấm + 3 Chưởng V2 `#33, #34, #35` (`BasicAttackBeamSkills`) và hỗ trợ PvP dùng chung (`NroSkillPvpHelper`). Chuẩn hóa thông số & PvP theo NRO: `#16 Khiên` (`15..45s`, vỡ ở `> 1.0×` MaxHP nhưng đòn vỡ vẫn chỉ mất `1 HP`), `#41 DCTT` (`1100×650px`, `200%` + choáng `1..4s` + `100%` Crit đòn kế), `#42 Thôi miên` (`5..11s`, `0%` wake bonus), `#9 QCKK` (`450..750px`, `+10%` tổng HP quái & người chơi trong khu, nổ `380..560px`), `#18 Trị thương` (AoE `300..900px`, hồi sinh + tự hồi), `#22 Makankosappo` (`70..130%` KI hành trang, `950×550px`), `#43 Đẻ trứng` (`120..240s`, dame `30..90%`), `#45 Sôcôla` (`30s`, `+10..40%`), `#12 Bom` (`50%` HP hành trang / `HP Khỉ / 2.5`, `430..610px`), `#46 Huýt sáo` (`+40..100%` HP & giải Trói, không `+Crit`), `#47 Trói` (`5..35s` hỗ trợ PvP). Học/nâng cấp bằng `#207 Sách kỹ năng`.
    - **Biến hình (`#28..#32`, 6 bậc)**: Giới hạn tăng chỉ số gọn chống lạm phát từ **`+10% → +30%`** (`{10%, 14%, 18%, 22%, 26%, 30%}`) kèm tốc độ di chuyển và Né đòn (Saiyan) / Giáp (Piccolo).
    - **19 Kỹ năng độc quyền Boss**: Cô lập hoàn toàn trong `BossAiManager`, không bao giờ xuất hiện trong bảng kỹ năng người chơi.
 2. **Luật Chênh lệch Cấp độ (`ΔLv ±5`) khi luyện quái**:

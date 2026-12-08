@@ -228,7 +228,13 @@ public class PlayerAccount {
     public float energyRecovStartY = 0f;
     public long huytSaoUntilMs = 0L;
     public int huytSaoHpBonusPct = 0;
-    public boolean dcttNextHitDouble = false;
+    public boolean dcttNextHitCrit = false;
+
+    public boolean consumeDcttNextHitCrit() {
+        if (!dcttNextHitCrit) return false;
+        dcttNextHitCrit = false;
+        return true;
+    }
     public long skillLockUntilMs = 0L;
     public long mobMeUntilMs = 0L;
     public byte mobMeLevel = 0;
@@ -277,7 +283,7 @@ public class PlayerAccount {
         this.huytSaoHpBonusPct = 0;
         this.mobMeUntilMs = 0L;
         this.mobMeLevel = 0;
-        this.dcttNextHitDouble = false;
+        this.dcttNextHitCrit = false;
         this.skillLockUntilMs = 0L;
         this.holdingTroiUntilMs = 0L;
         this.holdingTroiTargetType = -1;
@@ -388,7 +394,7 @@ public class PlayerAccount {
     public transient int socolaBonusPct = 0;
 
     public boolean isCrowdControlled(long now) {
-        return now < blindUntilMs || now < sleepUntilMs || now < bindUntilMs || now < socolaUntilMs;
+        return now < blindUntilMs || now < sleepUntilMs || now < bindUntilMs;
     }
     public transient boolean isBoss = false;
     public transient int bossWorldId = 0;
@@ -1100,7 +1106,6 @@ public class PlayerAccount {
             critTenths = 1000L; // 100.0% Crit!
         }
         double extraHpMult = (now < huytSaoUntilMs && huytSaoHpBonusPct > 0) ? (1.0 + huytSaoHpBonusPct / 100.0) : 1.0;
-        if (now < huytSaoUntilMs && !isMonkey) critTenths += 100L; // +10.0%
 
         long masterFinalHp  = Math.round(gearHp * hpMult * extraHpMult);
         long masterFinalMp  = Math.round(gearMp * mpMult);

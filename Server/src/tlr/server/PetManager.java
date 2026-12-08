@@ -1269,18 +1269,16 @@ public final class PetManager {
             final int petId = -Math.abs(master.playerId);
             boolean shieldHeld = false;
             if (now < pet.shieldUntilMs) {
-                long breakThreshold = Math.round(pet.maxHp * 1.5);
-                if (rawDmg > breakThreshold) {
+                if (rawDmg > pet.maxHp) {
                     pet.shieldUntilMs = 0L;
                     z.broadcast(18, out -> {
                         out.writeInt(petId);
                         out.writeByte(16);
                         out.writeByte(1);
                     });
-                } else {
-                    rawDmg = 1L;
-                    shieldHeld = true;
                 }
+                rawDmg = 1L;
+                shieldHeld = true;
             }
 
             final long dealt = rawDmg;
@@ -1345,13 +1343,18 @@ public final class PetManager {
      */
     public static boolean applyBossSkillDamageToPet(GameWorld.ZoneInstance z, PlayerAccount master,
                                                     BossAiManager.BossRuntime rt, long dealt, long now) {
+        return applyBossSkillDamageToPet(z, master, rt, dealt, now, false);
+    }
+
+    public static boolean applyBossSkillDamageToPet(GameWorld.ZoneInstance z, PlayerAccount master,
+                                                    BossAiManager.BossRuntime rt, long dealt, long now, boolean shieldAbsorbed) {
         if (z == null || master == null || rt == null || dealt <= 0L) return false;
         synchronized (master) {
             if (!isPetVisibleInWorld(master)) return false;
             PlayerAccount.PetData pet = master.pet;
             if (pet == null || pet.hp <= 0L) return false;
 
-            if (dealt == 1L && pet.shieldUntilMs > now) {
+            if (shieldAbsorbed || (dealt == 1L && pet.shieldUntilMs > now)) {
                 pet.hp = Math.max(1L, pet.hp - 1L);
             } else {
                 pet.hp = Math.max(0L, pet.hp - dealt);

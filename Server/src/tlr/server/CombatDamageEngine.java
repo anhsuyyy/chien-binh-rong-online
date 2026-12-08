@@ -56,11 +56,17 @@ public final class CombatDamageEngine {
 
     /**
      * Applies PvP (Player -> Player) or Disciple Revenge (Pet -> Player) damage to a real online PlayerAccount,
-     * respecting Defense, Dodge (#107), Shield (#16), Item DR, and triggering Disciple Revenge on the victim!
+     * respecting Defense, Dodge (#107), Shield (#16), Item DR, Socola, Sleep wake-up, and Disciple Revenge!
      */
     public static long applyActorHitToPlayer(ZoneInstance z, int attackerActorId, String attackerName,
                                              PlayerAccount victim, long rawDmg, boolean isCrit, int syncDelayMs,
                                              long now, boolean notifyVictimPetRevenge) {
+        return applyActorHitToPlayer(z, attackerActorId, attackerName, victim, rawDmg, isCrit, syncDelayMs, now, notifyVictimPetRevenge, false);
+    }
+
+    public static long applyActorHitToPlayer(ZoneInstance z, int attackerActorId, String attackerName,
+                                             PlayerAccount victim, long rawDmg, boolean isCrit, int syncDelayMs,
+                                             long now, boolean notifyVictimPetRevenge, boolean fixedPiercing) {
         if (z == null || victim == null || victim.hp <= 0L) return 0L;
         if (attackerActorId > 0 && attackerActorId < 100_000 && attackerActorId != victim.playerId) {
             victim.lastPvpAttackerId = attackerActorId;
@@ -69,17 +75,33 @@ public final class CombatDamageEngine {
         if (notifyVictimPetRevenge && attackerActorId > 0 && attackerActorId != victim.playerId) {
             PetManager.onMasterAttackedByActor(z, victim, attackerActorId, attackerName, now);
         }
-        if (victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
-            return 0L;
+        if (now < victim.sleepUntilMs) {
+            victim.sleepUntilMs = 0L;
+            final int vid = victim.playerId;
+            z.broadcast(80, out -> { out.writeByte(5); out.writeByte(0); out.writeInt(vid); out.writeInt(0); });
+            z.broadcast(18, out -> {
+                out.writeInt(vid); out.writeByte(42); out.writeByte(2); out.writeByte(1); out.writeInt(vid);
+            });
+            PacketWriter.sendHudBuffTimers(victim);
         }
-        long dealt = Math.max(1L, rawDmg - Math.max(0L, victim.defense));
-        int itemDrPct = victim.getItemDamageReductionPct(now);
-        if (itemDrPct > 0) {
-            dealt = Math.max(1L, Math.round(dealt * (100 - itemDrPct) / 100.0));
+        long dealt;
+        if (fixedPiercing) {
+            dealt = Math.max(1L, rawDmg);
+        } else {
+            if (victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
+                return 0L;
+            }
+            dealt = Math.max(1L, rawDmg - Math.max(0L, victim.defense));
+            int itemDrPct = victim.getItemDamageReductionPct(now);
+            if (itemDrPct > 0) {
+                dealt = Math.max(1L, Math.round(dealt * (100 - itemDrPct) / 100.0));
+            }
+            if (now < victim.socolaUntilMs && victim.socolaBonusPct > 0) {
+                dealt = Math.max(1L, Math.round(dealt * (1.0 + victim.socolaBonusPct / 100.0)));
+            }
         }
         if (victim.shieldUntilMs > now) {
-            long breakThreshold = Math.round(victim.maxHp * 1.5);
-            if (dealt > breakThreshold) {
+            if (dealt > victim.maxHp) {
                 victim.shieldUntilMs = 0L;
                 final int vid = victim.playerId;
                 z.broadcast(18, out -> {
@@ -88,11 +110,17 @@ public final class CombatDamageEngine {
                     out.writeByte(1);
                 });
                 PacketWriter.sendHudBuffTimers(victim);
-            } else {
-                victim.hp = Math.max(1L, victim.hp - 1L);
-                PacketWriter.syncPlayerHpMpToZone(victim);
-                return 1L;
+                if (victim.conn != null) {
+                    PacketWriter.sendToast(victim.conn, "Khiên năng lượng đã vỡ vì sát thương vượt quá 100% HP tối đa!");
+                }
             }
+            victim.hp = Math.max(1L, victim.hp - 1L);
+            if (victim.conn != null && victim.conn.isConnected()) {
+                PacketWriter.sendHpMpUpdate(victim.conn, victim);
+            } else {
+                PacketWriter.syncPlayerHpMpToZone(victim);
+            }
+            return 1L;
         }
         victim.hp = Math.max(0L, victim.hp - dealt);
         final boolean died = (victim.hp <= 0L);
@@ -116,7 +144,7 @@ public final class CombatDamageEngine {
     }
 
     // On-screen combat range ceiling & Boss/PvP movement latency allowance (aligned with Client yk / MoveThenAttackAbh)
-    static final float MAX_PLAYER_RANGED_DIST = 1200.0f;
+    static final float MAX_PLAYER_RANGED_DIST = 1350.0f;
     static final float MAX_PLAYER_MELEE_STEP_DIST = 225.0f;
     static final float BOSS_PVP_LATENCY_ALLOW_X = 90.0f;
     static final float BOSS_PVP_LATENCY_ALLOW_Y = 65.0f;
@@ -180,10 +208,6 @@ public final class CombatDamageEngine {
     static long computeRawPlayerSkillDamage(PlayerAccount p, int dmgPct, boolean isCrit) {
         double raw = p.attack * (dmgPct / 100.0);
         if (isCrit) raw *= (1.0 + p.critDmgPct / 1000.0); // p.critDmgPct in 0.1% tenths (1000 = +100.0%, 1045 = +104.5%)
-        if (p.dcttNextHitDouble) {
-            raw *= 2.0;
-            p.dcttNextHitDouble = false;
-        }
         raw *= (0.95 + ThreadLocalRandom.current().nextDouble() * 0.10);
         return Math.max(1L, Math.round(raw));
     }
@@ -195,26 +219,26 @@ public final class CombatDamageEngine {
         }
         DataMain.SkillTemplateDef st = DataMain.SKILLS.get(skillId);
         DataMain.SkillLevelDef lvDef = st != null ? st.getLevel(Math.max(1, learnedLv)) : null;
-        float defaultRad = (skillId == 41) ? 460f : ((skillId == 9 || skillId == 22) ? 440f
+        float defaultRad = (skillId == 41) ? 1100f : ((skillId == 22) ? 950f
             : ((lvDef != null && lvDef.rangeX > 0f) ? lvDef.rangeX : ((WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) ? 120f : 340f)));
         float customRad = DataMain.getSkillExtraRadiusPx(skillId, Math.max(1, learnedLv), -1f);
         float baseRad = customRad > 0f ? Math.max(defaultRad, customRad) : defaultRad;
         if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) {
             return Math.min(240f, baseRad + (p.isMonkey ? 85f : 65f));
         }
-        return Math.min(1180f, baseRad + 85f);
+        return Math.min(1185f, baseRad + 85f);
     }
 
     static float computeMaxSkillRangeY(PlayerAccount p, int skillId, int learnedLv) {
+        if (skillId == 47) return 380f; // Allow airborne #47 Trói onto ground targets!
+        if (skillId == 27 || skillId == 41) return 715f; // #41 DCTT 650px (+65 latency buffer)
+        if (skillId == 22) return 615f; // #22 Makankosappo 550px (+65 latency buffer)
         DataMain.SkillTemplateDef st = DataMain.SKILLS.get(skillId);
         DataMain.SkillLevelDef lvDef = st != null ? st.getLevel(Math.max(1, learnedLv)) : null;
         float customRad = DataMain.getSkillExtraRadiusPx(skillId, Math.max(1, learnedLv), -1f);
         if (customRad > 0f) {
             return Math.min(860f, customRad * 0.80f + 75f);
         }
-        if (skillId == 47) return 380f; // Allow airborne #47 Trói onto ground targets!
-        if (skillId == 27 || skillId == 41) return 350f;
-        if (skillId == 9 || skillId == 22) return 340f;
         float base = (lvDef != null && lvDef.rangeY > 0f) ? lvDef.rangeY : ((WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) ? 105f : 230f);
         if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 44) {
             return base + (p.isMonkey ? 85f : 65f);
@@ -330,31 +354,24 @@ public final class CombatDamageEngine {
         }
     }
 
+    private static void wakeSleepingMobOnHit(ZoneInstance z, PlayerAccount p, LiveMob m, long now) {
+        if (now >= m.sleepUntilMs) return;
+        m.sleepUntilMs = 0L;
+        z.broadcast(80, out -> { out.writeByte(5); out.writeByte(1); out.writeInt(m.mobId); out.writeInt(0); });
+        z.broadcast(18, out -> {
+            out.writeInt(p.playerId); out.writeByte(42); out.writeByte(2); out.writeByte(0); out.writeInt(m.mobId);
+        });
+    }
+
     /**
      * Applies pure Equipment-based fixed damage (used by #9 Quả cầu kênh khi, #12 Tự phát nổ, #22 Makankosappo):
-     * NEVER crits, NEVER consumes dcttNextHitDouble, and NEVER multiplies by Sôcôla or Thôi miên wake bonus!
+     * NEVER crits, NEVER consumes dcttNextHitCrit, and NEVER multiplies by Sôcôla or Thôi miên wake bonus!
      */
     static long applyFixedEquipMobDamage(ZoneInstance z, PlayerAccount p, LiveMob m, long fixedDmg, int impactDropDelayMs) {
         if (m.hp <= 0) return 0L;
         long now = System.currentTimeMillis();
         long dmg = (m.templateId == 20) ? 1L : Math.max(1L, fixedDmg);
-
-        if (now < m.sleepUntilMs) {
-            m.sleepUntilMs = 0L;
-            z.broadcast(80, out -> {
-                out.writeByte(5);
-                out.writeByte(1);
-                out.writeInt(m.mobId);
-                out.writeInt(0);
-            });
-            z.broadcast(18, out -> {
-                out.writeInt(p.playerId);
-                out.writeByte(42);
-                out.writeByte(2);
-                out.writeByte(0);
-                out.writeInt(m.mobId);
-            });
-        }
+        wakeSleepingMobOnHit(z, p, m, now);
 
         final long tnGain = PlayerExpLevelManager.computeNroHitTiemNang(p, m, dmg);
         if (m.templateId == 95) {
@@ -409,31 +426,10 @@ public final class CombatDamageEngine {
         } else {
             double raw = p.attack * (dmgPct / 100.0);
             if (isCrit) raw *= (1.0 + p.critDmgPct / 1000.0);
-            if (p.dcttNextHitDouble) {
-                raw *= 2.0; // Dịch chuyển tức thời: +100% next hit damage!
-                p.dcttNextHitDouble = false;
-            }
             if (now < m.socolaUntilMs && m.socolaBonusPct > 0) {
                 raw *= (1.0 + m.socolaBonusPct / 100.0); // Biến Sôcôla bonus damage!
             }
-            if (now < m.sleepUntilMs) {
-                int wakePct = Math.max(50, m.sleepWakeBonusPct);
-                raw *= (1.0 + wakePct / 100.0); // Thôi miên wake-up strike +50%..+110% damage!
-                m.sleepUntilMs = 0L;
-                z.broadcast(80, out -> {
-                    out.writeByte(5);
-                    out.writeByte(1);
-                    out.writeInt(m.mobId);
-                    out.writeInt(0);
-                });
-                z.broadcast(18, out -> {
-                    out.writeInt(p.playerId);
-                    out.writeByte(42);
-                    out.writeByte(2); // Wake up & clear NRO sleep Zzz
-                    out.writeByte(0);
-                    out.writeInt(m.mobId);
-                });
-            }
+            wakeSleepingMobOnHit(z, p, m, now);
             raw *= (0.95 + ThreadLocalRandom.current().nextDouble() * 0.10);
             dmg = Math.max(1L, Math.round(raw));
         }

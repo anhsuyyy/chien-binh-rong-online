@@ -35,12 +35,17 @@ public final class EarthSkillExecutor {
                     }
                 }
                 for (LiveMob m : hitMobs) m.blindUntilMs = now + blindMs;
+                List<PlayerAccount> hitPvp = NroSkillPvpHelper.applyPvpTaiyokenBlind(z, p, blindRadius, blindMs, now);
                 z.broadcast(18, out -> {
                     out.writeInt(p.playerId);
                     out.writeByte(3);
-                    out.writeByte(hitBosses.size());
+                    out.writeByte(hitBosses.size() + hitPvp.size());
                     for (BossAiManager.BossRuntime br : hitBosses) {
                         out.writeInt(br.actor.playerId);
+                        out.writeInt(blindMs);
+                    }
+                    for (PlayerAccount sp : hitPvp) {
+                        out.writeInt(sp.playerId);
                         out.writeInt(blindMs);
                     }
                     out.writeByte(hitMobs.size());
@@ -66,6 +71,7 @@ public final class EarthSkillExecutor {
                         out.writeInt(blindMs);
                     });
                 }
+                NroSkillPvpHelper.broadcastPvpTaiyokenEffects(z, p, hitPvp, blindMs, now);
                 break;
             }
             case 6:
@@ -81,7 +87,8 @@ public final class EarthSkillExecutor {
                     long hpBurn = Math.max(1L, p.maxHp / 10L);
                     p.hp = Math.max(1L, p.hp - hpBurn);
                     PacketWriter.sendHpMpUpdate(p.conn, p);
-                    boolean isCrit = ThreadLocalRandom.current().nextInt(1000) < p.crit;
+                    long tBind = bossTarget != null ? bossTarget.actor.bindUntilMs : pvpTarget.bindUntilMs;
+                    boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, tBind, now);
                     long raw = computeRawPlayerSkillDamage(p, kaioPct, isCrit);
                     final int bId = bossTarget != null ? bossTarget.actor.playerId : pvpTarget.playerId;
                     long mainDmg = bossTarget != null
@@ -90,7 +97,7 @@ public final class EarthSkillExecutor {
                     List<long[]> bossHits = new ArrayList<>();
                     bossHits.add(new long[]{bId, mainDmg, isCrit ? 1L : 0L});
                     if (p.mobMeUntilMs > now && p.mobMeLevel > 0) {
-                        int mobMePct = 45 + Math.min(7, p.mobMeLevel) * 5;
+                        int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                         long mRaw = computeRawPlayerSkillDamage(p, mobMePct, false);
                         long mobMeDmg = 0L;
                         if (bossTarget != null && BossAiManager.isBossAttackableInZone(bossTarget, z)) {
@@ -147,12 +154,12 @@ public final class EarthSkillExecutor {
                 long hpBurn = Math.max(1L, p.maxHp / 10L);
                 p.hp = Math.max(1L, p.hp - hpBurn);
                 PacketWriter.sendHpMpUpdate(p.conn, p);
-                boolean isCrit = ThreadLocalRandom.current().nextInt(100) < p.crit;
+                boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, kaioTarget.bindUntilMs, now);
                 long mainDmg = applyMobDamage(z, p, kaioTarget, kaioPct, isCrit, finishDelayMs);
                 List<long[]> kaioHits = new ArrayList<>();
                 kaioHits.add(new long[]{kaioTarget.mobId, mainDmg, isCrit ? 1L : 0L});
                 if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && kaioTarget.hp > 0) {
-                    int mobMePct = 45 + Math.min(7, p.mobMeLevel) * 5;
+                    int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                     long mobMeDmg = applyMobDamage(z, p, kaioTarget, mobMePct, false, finishDelayMs);
                     if (mobMeDmg > 0) {
                         kaioHits.add(new long[]{kaioTarget.mobId, mobMeDmg, 0L});
@@ -202,11 +209,14 @@ public final class EarthSkillExecutor {
                 break;
             }
             case 9: {
-                // NRO Quả cầu kênh khi (id=70..76): 450ms fly-up + 2000ms overhead Spirit Bomb -> hurl at EXACT primary target (Mob OR Character-Boss)!
-                BossAiManager.BossRuntime bossPrimary = resolveTargetBoss(z, p, targetType, targetId);
-                LiveMob mobPrimary = resolveTargetMob(z, p, targetType, targetId);
+                // NRO Quả cầu kênh khi: SĐ hành trang * % + 10% tổng HP quái thường & người chơi trong khu (nổ lan 380..560px)!
+                BossAiManager.BossRuntime bossPrimary = resolveTargetBossInRange(z, p, 9, clampedLv, targetType, targetId);
+                PlayerAccount pvpPrimary = (bossPrimary == null && targetType == 1)
+                    ? resolveTargetPvpPlayerInRange(z, p, 9, clampedLv, targetType, targetId, now) : null;
+                LiveMob mobPrimary = resolveTargetMobInRange(z, p, 9, clampedLv, targetType, targetId, false);
                 final boolean useBossPrimary = (bossPrimary != null && (targetType == 1 || mobPrimary == null));
-                if (!useBossPrimary && mobPrimary == null) break;
+                final boolean usePvpPrimary = (!useBossPrimary && pvpPrimary != null && (targetType == 1 || mobPrimary == null));
+                if (!useBossPrimary && !usePvpPrimary && mobPrimary == null) break;
 
                 final int qckkLv = clampedLv;
                 final int chargeMs = 2450;
@@ -214,8 +224,10 @@ public final class EarthSkillExecutor {
                 final float aoeRadius = DataMain.getSkillExtraRadiusPx(9, qckkLv, 350f + qckkLv * 30f);
                 final int qckkPct = (lvDef != null && lvDef.damagePercent > 0) ? lvDef.damagePercent : (400 + qckkLv * 100);
                 final long qckkMpCost = mpCost;
-                final byte primType = (byte) (useBossPrimary ? 1 : 0);
-                final int primId = useBossPrimary ? bossPrimary.actor.playerId : mobPrimary.mobId;
+                final byte primType = (byte) ((useBossPrimary || usePvpPrimary) ? 1 : 0);
+                final int primId = useBossPrimary ? bossPrimary.actor.playerId : (usePvpPrimary ? pvpPrimary.playerId : mobPrimary.mobId);
+                final float initTx = useBossPrimary ? bossPrimary.actor.x : (usePvpPrimary ? pvpPrimary.x : mobPrimary.x);
+                final float initTy = useBossPrimary ? bossPrimary.actor.y : (usePvpPrimary ? pvpPrimary.y : mobPrimary.y);
 
                 p.skillLockUntilMs = now + chargeMs;
                 z.broadcast(18, out -> {
@@ -236,27 +248,19 @@ public final class EarthSkillExecutor {
                     p.mp = Math.max(0L, p.mp - qckkMpCost);
                     p.lastSkillUseMs.put(9, nowThrow);
                     PacketWriter.sendHpMpUpdate(p.conn, p);
-                    PacketWriter.send(p.conn, 28, out -> {
-                        out.writeByte(0);
-                        out.writeByte(9);
-                        out.writeInt(0);
-                    });
-                    float cx = useBossPrimary ? bossPrimary.actor.x : mobPrimary.x;
-                    float cy = useBossPrimary ? bossPrimary.actor.y : mobPrimary.y;
+                    PacketWriter.send(p.conn, 28, out -> { out.writeByte(0); out.writeByte(9); out.writeInt(0); });
+                    final boolean bossStillInZone = useBossPrimary && BossAiManager.isBossAttackableInZone(bossPrimary, z);
+                    final boolean pvpStillInZone = usePvpPrimary && getZone(pvpPrimary.mapId, pvpPrimary.zoneId) == z && pvpPrimary.hp > 0L;
+                    float cx = bossStillInZone ? bossPrimary.actor.x : (pvpStillInZone ? pvpPrimary.x : ((!useBossPrimary && !usePvpPrimary && mobPrimary.hp > 0L) ? mobPrimary.x : initTx));
+                    float cy = bossStillInZone ? bossPrimary.actor.y : (pvpStillInZone ? pvpPrimary.y : ((!useBossPrimary && !usePvpPrimary && mobPrimary.hp > 0L) ? mobPrimary.y : initTy));
 
                     List<LiveMob> hits = findMobsNear(z, cx, cy, aoeRadius);
-                    if (!useBossPrimary && mobPrimary != null) {
+                    if (!useBossPrimary && !usePvpPrimary && mobPrimary != null) {
                         hits.remove(mobPrimary);
                         if (mobPrimary.hp > 0) hits.add(0, mobPrimary);
                     }
-                    // Authentic NRO Quả cầu kênh khi: strictly SĐ hành trang (equipAttack) * % + 10% surrounding normal mob MaxHP, NO buffs/debuffs/crit!
-                    long surroundingMobHpBonus = 0L;
-                    for (LiveMob hm : hits) {
-                        if (!hm.isWorldBoss && hm.templateId != 95 && hm.hp > 0) {
-                            surroundingMobHpBonus += hm.maxHp / 10L;
-                        }
-                    }
-                    final long fixedQckkDmg = Math.max(50L, Math.round(p.equipAttack * (qckkPct / 100.0)) + surroundingMobHpBonus);
+                    long zoneHpBonus = NroSkillPvpHelper.computeQckkZoneHpBonus(z);
+                    final long fixedQckkDmg = Math.max(50L, Math.round(p.equipAttack * (qckkPct / 100.0)) + zoneHpBonus);
 
                     Map<Integer, Long> mobDmgs = new LinkedHashMap<>();
                     for (LiveMob hm : hits) {
@@ -268,10 +272,11 @@ public final class EarthSkillExecutor {
                         bHits.remove(bossPrimary);
                         bHits.add(0, bossPrimary);
                     }
-                    Map<Integer, Long> bossDmgs = new LinkedHashMap<>();
+                    Map<Integer, Long> playerDmgs = new LinkedHashMap<>();
                     for (BossAiManager.BossRuntime br : bHits) {
-                        bossDmgs.put(br.actor.playerId, BossAiManager.applyPlayerHitToBoss(z, p, br, fixedQckkDmg, true, flightImpactMs, nowThrow, 9, true));
+                        playerDmgs.put(br.actor.playerId, BossAiManager.applyPlayerHitToBoss(z, p, br, fixedQckkDmg, true, flightImpactMs, nowThrow, 9, true));
                     }
+                    NroSkillPvpHelper.applyQckkPvpBlast(z, p, pvpStillInZone ? pvpPrimary : null, cx, cy, aoeRadius, fixedQckkDmg, flightImpactMs, nowThrow, playerDmgs);
 
                     z.broadcast(18, out -> {
                         out.writeInt(p.playerId);
@@ -286,8 +291,8 @@ public final class EarthSkillExecutor {
                             out.writeLong(e.getValue());
                             out.writeByte(0);
                         }
-                        out.writeByte(bossDmgs.size());
-                        for (Map.Entry<Integer, Long> e : bossDmgs.entrySet()) {
+                        out.writeByte(playerDmgs.size());
+                        for (Map.Entry<Integer, Long> e : playerDmgs.entrySet()) {
                             out.writeInt(e.getKey());
                             out.writeLong(e.getValue());
                             out.writeByte(0);
@@ -302,7 +307,7 @@ public final class EarthSkillExecutor {
                 break;
             }
             case 41: {
-                // #41 Dịch chuyển tức thời (Trái Đất, NRO tid=20): Instant teleport to target + 200% Crit strike + Stun (lv+1)*500ms!
+                // #41 Dịch chuyển tức thời: Teleport 1100x650px, 200% SĐ (không ép Crit sẵn), choáng (lv+1)*500ms, bật 100% Crit đòn kế!
                 BossAiManager.BossRuntime bossTarget = resolveTargetBossInRange(z, p, 41, clampedLv, targetType, targetId);
                 PlayerAccount pvpTarget = (bossTarget == null && targetType == 1)
                     ? resolveTargetPvpPlayerInRange(z, p, 41, clampedLv, targetType, targetId, now) : null;
@@ -343,59 +348,63 @@ public final class EarthSkillExecutor {
                 List<long[]> bossHits = new ArrayList<>();
                 final byte primType = (byte) ((hitBoss || hitPvp) ? 1 : 0);
                 final int primId = hitBoss ? bossTarget.actor.playerId : (hitPvp ? pvpTarget.playerId : mobTarget.mobId);
+                int appliedStunMs = stunMs;
 
                 if (hitBoss) {
-                    long raw = computeRawPlayerSkillDamage(p, strikePct, true);
+                    boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, bossTarget.actor.bindUntilMs, now);
+                    long raw = computeRawPlayerSkillDamage(p, strikePct, isCrit);
                     long dealt = BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, raw, false, 180, now, 41, false);
-                    bossHits.add(new long[]{primId, dealt, 1L});
+                    bossHits.add(new long[]{primId, dealt, isCrit ? 1L : 0L});
                     if (bossTarget.spec.immuneCc) {
+                        appliedStunMs = 0;
                         BossAiManager.notifyCcImmuneBoss(z, bossTarget);
-                    } else {
+                    } else if (dealt > 0L && bossTarget.actor.hp > 0L) {
                         bossTarget.actor.blindUntilMs = Math.max(bossTarget.actor.blindUntilMs, now + stunMs);
-                        z.broadcast(80, out -> {
-                            out.writeByte(4);
-                            out.writeByte(0);
-                            out.writeInt(primId);
-                            out.writeInt(stunMs);
-                        });
+                        z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(primId); out.writeInt(stunMs); });
+                    } else {
+                        appliedStunMs = 0;
                     }
                     if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && BossAiManager.isBossAttackableInZone(bossTarget, z)) {
-                        int mobMePct = 45 + Math.min(7, p.mobMeLevel) * 5;
+                        int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                         long mRaw = computeRawPlayerSkillDamage(p, mobMePct, false);
                         long mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, mRaw, false, 240, now, 43, false);
                         if (mobMeDmg > 0L) bossHits.add(new long[]{primId, mobMeDmg, 0L});
                     }
                 } else if (hitPvp) {
-                    long raw = computeRawPlayerSkillDamage(p, strikePct, true);
-                    long dealt = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, raw, true, 180, now, true);
-                    bossHits.add(new long[]{primId, dealt, 1L});
-                    if (now >= pvpTarget.shieldUntilMs) {
+                    final boolean pvpHadShield = (now < pvpTarget.shieldUntilMs);
+                    boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, pvpTarget.bindUntilMs, now);
+                    long raw = computeRawPlayerSkillDamage(p, strikePct, isCrit);
+                    long dealt = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, raw, isCrit, 180, now, true);
+                    bossHits.add(new long[]{primId, dealt, isCrit ? 1L : 0L});
+                    if (!pvpHadShield && dealt > 0L && pvpTarget.hp > 0L) {
                         pvpTarget.blindUntilMs = Math.max(pvpTarget.blindUntilMs, now + stunMs);
-                        z.broadcast(80, out -> {
-                            out.writeByte(4);
-                            out.writeByte(0);
-                            out.writeInt(primId);
-                            out.writeInt(stunMs);
-                        });
+                        pvpTarget.clientStunLocked = true;
+                        NroSkillPvpHelper.applyPvpCcCleanup(z, pvpTarget);
+                        z.broadcast(79, out -> { out.writeByte(12); out.writeInt(primId); out.writeBoolean(true); });
+                        z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(primId); out.writeInt(stunMs); });
                         PacketWriter.sendHudBuffTimers(pvpTarget);
+                    } else {
+                        appliedStunMs = 0;
                     }
                 } else {
-                    long dealt = applyMobDamage(z, p, mobTarget, strikePct, true, 180);
-                    mobHits.add(new long[]{primId, dealt, 1L});
-                    mobTarget.blindUntilMs = Math.max(mobTarget.blindUntilMs, now + stunMs);
+                    boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, mobTarget.bindUntilMs, now);
+                    long dealt = applyMobDamage(z, p, mobTarget, strikePct, isCrit, 180);
+                    mobHits.add(new long[]{primId, dealt, isCrit ? 1L : 0L});
+                    if (mobTarget.hp > 0L) {
+                        mobTarget.blindUntilMs = Math.max(mobTarget.blindUntilMs, now + stunMs);
+                        z.broadcast(80, out -> { out.writeByte(4); out.writeByte(1); out.writeInt(primId); out.writeInt(stunMs); });
+                    } else {
+                        appliedStunMs = 0;
+                    }
                     if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && mobTarget.hp > 0) {
-                        int mobMePct = 45 + Math.min(7, p.mobMeLevel) * 5;
+                        int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                         long mobMeDmg = applyMobDamage(z, p, mobTarget, mobMePct, false, 240);
                         if (mobMeDmg > 0L) mobHits.add(new long[]{primId, mobMeDmg, 0L});
                     }
-                    z.broadcast(80, out -> {
-                        out.writeByte(4);
-                        out.writeByte(1);
-                        out.writeInt(primId);
-                        out.writeInt(stunMs);
-                    });
                 }
+                p.dcttNextHitCrit = true;
 
+                final int wireStunMs = appliedStunMs;
                 z.broadcast(18, out -> {
                     out.writeInt(p.playerId);
                     out.writeByte(41);
@@ -404,7 +413,7 @@ public final class EarthSkillExecutor {
                     out.writeFloat(oldY);
                     out.writeByte(primType);
                     out.writeInt(primId);
-                    out.writeInt(stunMs);
+                    out.writeInt(wireStunMs);
                     out.writeByte(mobHits.size());
                     for (long[] r : mobHits) {
                         out.writeInt((int) r[0]);
@@ -424,14 +433,20 @@ public final class EarthSkillExecutor {
                 break;
             }
             case 42: {
-                // #42 Thôi miên (Trái Đất, NRO tid=22): Puts target to sleep (lv+4)*1000ms (5s->11s) + NRO red Zzz!
+                // #42 Thôi miên (5s->11s, không bonus sát thương đánh tỉnh giấc, hỗ trợ PvP!)
                 BossAiManager.BossRuntime bossTarget = resolveTargetBossInRange(z, p, 42, clampedLv, targetType, targetId);
+                PlayerAccount pvpTarget = (bossTarget == null && targetType == 1)
+                    ? resolveTargetPvpPlayerInRange(z, p, 42, clampedLv, targetType, targetId, now) : null;
                 LiveMob mobTarget = resolveTargetMobInRange(z, p, 42, clampedLv, targetType, targetId, false);
                 boolean hitBoss = (bossTarget != null && (targetType == 1 || mobTarget == null));
-                if (!hitBoss && mobTarget == null) break;
+                boolean hitPvp = (!hitBoss && pvpTarget != null && (targetType == 1 || mobTarget == null));
+                if (!hitBoss && !hitPvp && mobTarget == null) break;
 
                 final int sleepMs = DataMain.getSkillExtraDurationMs(42, clampedLv, (clampedLv + 4) * 1000);
-                final int wakeBonus = DataMain.getSkillExtraEffectPct(42, clampedLv, 40 + clampedLv * 10);
+                if (hitPvp) {
+                    NroSkillPvpHelper.applySingleTargetPvpCc(z, p, pvpTarget, 42, sleepMs, 0, now);
+                    break;
+                }
                 final byte primType = (byte) (hitBoss ? 1 : 0);
                 final int primId = hitBoss ? bossTarget.actor.playerId : mobTarget.mobId;
 
@@ -441,30 +456,16 @@ public final class EarthSkillExecutor {
                         break;
                     }
                     bossTarget.actor.sleepUntilMs = now + sleepMs;
-                    bossTarget.actor.sleepWakeBonusPct = wakeBonus;
-                    z.broadcast(80, out -> {
-                        out.writeByte(5);
-                        out.writeByte(0);
-                        out.writeInt(primId);
-                        out.writeInt(sleepMs);
-                    });
+                    bossTarget.actor.sleepWakeBonusPct = 0;
+                    z.broadcast(80, out -> { out.writeByte(5); out.writeByte(0); out.writeInt(primId); out.writeInt(sleepMs); });
                 } else {
                     mobTarget.sleepUntilMs = now + sleepMs;
-                    mobTarget.sleepWakeBonusPct = wakeBonus;
-                    z.broadcast(80, out -> {
-                        out.writeByte(5);
-                        out.writeByte(1);
-                        out.writeInt(primId);
-                        out.writeInt(sleepMs);
-                    });
+                    mobTarget.sleepWakeBonusPct = 0;
+                    z.broadcast(80, out -> { out.writeByte(5); out.writeByte(1); out.writeInt(primId); out.writeInt(sleepMs); });
                 }
                 z.broadcast(18, out -> {
-                    out.writeInt(p.playerId);
-                    out.writeByte(42);
-                    out.writeByte(0);
-                    out.writeByte(primType);
-                    out.writeInt(primId);
-                    out.writeInt(sleepMs);
+                    out.writeInt(p.playerId); out.writeByte(42); out.writeByte(0);
+                    out.writeByte(primType); out.writeInt(primId); out.writeInt(sleepMs);
                 });
                 break;
             }

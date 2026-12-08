@@ -10,7 +10,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class GameWorld {
     public static final int ZONES_PER_MAP = 15; // Authentic setup102 15 zones (Khu 0..14)
     static final AtomicInteger NEXT_DROP_ID = new AtomicInteger(1);
-    private static final ScheduledExecutorService SCHEDULER = Executors.newScheduledThreadPool(2);
+    private static final ScheduledExecutorService SCHEDULER = Executors.newScheduledThreadPool(2, r -> {
+        Thread t = new Thread(r, "tlr-sched");
+        t.setDaemon(true);
+        return t;
+    });
     private static volatile boolean schedulerStarted = false;
 
     public static class LiveMob {
@@ -294,7 +298,10 @@ public final class GameWorld {
                 BossAiManager.BossRuntime br = BossAiManager.getBossByPlayerId(tId);
                 if (br != null && br.actor != null) br.actor.bindUntilMs = 0L;
                 for (PlayerAccount pl : z.players) {
-                    if (pl.playerId == tId) pl.bindUntilMs = 0L;
+                    if (pl.playerId == tId) {
+                        pl.bindUntilMs = 0L;
+                        if (pl != p) PacketWriter.sendHudBuffTimers(pl);
+                    }
                 }
                 z.broadcast(80, out -> {
                     out.writeByte(6);
@@ -334,7 +341,7 @@ public final class GameWorld {
     public static void clearMonkeyAndMobMeOnDeath(ZoneInstance z, PlayerAccount p) {
         if (p == null) return;
         p.skillLockUntilMs = 0L;
-        p.dcttNextHitDouble = false;
+        p.dcttNextHitCrit = false;
         if (p.energyRecovUntilMs > 0L) {
             cancelEnergyRecovery(p);
         }
@@ -366,6 +373,7 @@ public final class GameWorld {
         p.blindUntilMs = 0L;
         p.sleepUntilMs = 0L;
         p.bindUntilMs = 0L;
+        if (z != null) releaseTroiOnTarget(z, (byte) 1, p.playerId);
         p.socolaUntilMs = 0L;
         p.socolaBonusPct = 0;
         if (p.pet != null) {

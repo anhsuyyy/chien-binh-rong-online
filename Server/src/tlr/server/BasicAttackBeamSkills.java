@@ -112,14 +112,13 @@ public final class BasicAttackBeamSkills {
         List<long[]> playerResults = new ArrayList<>();
 
         if (useBossPrimary) {
-            boolean forceCrit = (now < bossPrimary.actor.bindUntilMs);
-            boolean isCrit = forceCrit || (ThreadLocalRandom.current().nextInt(1000) < p.crit);
+            boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, bossPrimary.actor.bindUntilMs, now);
             long raw = computeRawPlayerSkillDamage(p, dmgPct, isCrit);
             long dealt = BossAiManager.applyPlayerHitToBoss(z, p, bossPrimary, raw, false, impactDropDelayMs, now, skillId, false);
             playerResults.add(new long[]{bossPrimary.actor.playerId, dealt, isCrit ? 1L : 0L});
 
             if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && BossAiManager.isBossAttackableInZone(bossPrimary, z)) {
-                int mobMePct = DataMain.getSkillExtraEffectPct(43, p.mobMeLevel, 45 + Math.min(7, p.mobMeLevel) * 5);
+                int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                 long mRaw = computeRawPlayerSkillDamage(p, mobMePct, false);
                 long mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, p, bossPrimary, mRaw, false, impactDropDelayMs, now, 43, false);
                 if (mobMeDmg > 0L) {
@@ -127,14 +126,13 @@ public final class BasicAttackBeamSkills {
                 }
             }
         } else if (usePvpPrimary) {
-            boolean forceCrit = (now < pvpPrimary.bindUntilMs);
-            boolean isCrit = forceCrit || (ThreadLocalRandom.current().nextInt(1000) < p.crit);
+            boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, pvpPrimary.bindUntilMs, now);
             long raw = computeRawPlayerSkillDamage(p, dmgPct, isCrit);
             long dealt = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpPrimary, raw, isCrit, impactDropDelayMs, now, true);
             playerResults.add(new long[]{pvpPrimary.playerId, dealt, isCrit ? 1L : 0L});
 
             if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && pvpPrimary.hp > 0L) {
-                int mobMePct = DataMain.getSkillExtraEffectPct(43, p.mobMeLevel, 45 + Math.min(7, p.mobMeLevel) * 5);
+                int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                 long mRaw = computeRawPlayerSkillDamage(p, mobMePct, false);
                 long mobMeDmg = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpPrimary, mRaw, false, impactDropDelayMs, now, true);
                 if (mobMeDmg > 0L) {
@@ -142,13 +140,12 @@ public final class BasicAttackBeamSkills {
                 }
             }
         } else {
-            boolean forceCrit = (now < mobPrimary.bindUntilMs);
-            boolean isCrit = forceCrit || (ThreadLocalRandom.current().nextInt(1000) < p.crit);
+            boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, mobPrimary.bindUntilMs, now);
             long dmg = applyMobDamage(z, p, mobPrimary, dmgPct, isCrit, impactDropDelayMs);
             mobResults.add(new long[]{mobPrimary.mobId, dmg, isCrit ? 1L : 0L});
 
             if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && mobPrimary.hp > 0) {
-                int mobMePct = DataMain.getSkillExtraEffectPct(43, p.mobMeLevel, 45 + Math.min(7, p.mobMeLevel) * 5);
+                int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                 long mobMeDmg = applyMobDamage(z, p, mobPrimary, mobMePct, false, impactDropDelayMs);
                 if (mobMeDmg > 0) {
                     mobResults.add(new long[]{mobPrimary.mobId, mobMeDmg, 0L});
@@ -231,14 +228,13 @@ public final class BasicAttackBeamSkills {
         List<long[]> playerResults = new ArrayList<>();
 
         if (useBossPrimary) {
-            boolean forceCrit = (now < bossPrimary.actor.bindUntilMs);
-            boolean isCrit = forceCrit || (ThreadLocalRandom.current().nextInt(1000) < p.crit);
+            boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, bossPrimary.actor.bindUntilMs, now);
             long raw = computeRawPlayerSkillDamage(p, dmgPct, isCrit);
             long dealt = BossAiManager.applyPlayerHitToBoss(z, p, bossPrimary, raw, false, impactDropDelayMs, now, skillId, false);
             playerResults.add(new long[]{bossPrimary.actor.playerId, dealt, isCrit ? 1L : 0L});
 
             if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && BossAiManager.isBossAttackableInZone(bossPrimary, z)) {
-                int mobMePct = DataMain.getSkillExtraEffectPct(43, p.mobMeLevel, 45 + Math.min(7, p.mobMeLevel) * 5);
+                int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                 long mRaw = computeRawPlayerSkillDamage(p, mobMePct, false);
                 long mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, p, bossPrimary, mRaw, false, impactDropDelayMs, now, 43, false);
                 if (mobMeDmg > 0L) {
@@ -246,14 +242,13 @@ public final class BasicAttackBeamSkills {
                 }
             }
         } else if (usePvpPrimary) {
-            boolean forceCrit = (now < pvpPrimary.bindUntilMs);
-            boolean isCrit = forceCrit || (ThreadLocalRandom.current().nextInt(1000) < p.crit);
+            boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, pvpPrimary.bindUntilMs, now);
             long raw = computeRawPlayerSkillDamage(p, dmgPct, isCrit);
             long dealt = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpPrimary, raw, isCrit, impactDropDelayMs, now, true);
             playerResults.add(new long[]{pvpPrimary.playerId, dealt, isCrit ? 1L : 0L});
 
             if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && pvpPrimary.hp > 0L) {
-                int mobMePct = DataMain.getSkillExtraEffectPct(43, p.mobMeLevel, 45 + Math.min(7, p.mobMeLevel) * 5);
+                int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                 long mRaw = computeRawPlayerSkillDamage(p, mobMePct, false);
                 long mobMeDmg = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpPrimary, mRaw, false, impactDropDelayMs, now, true);
                 if (mobMeDmg > 0L) {
@@ -261,13 +256,12 @@ public final class BasicAttackBeamSkills {
                 }
             }
         } else {
-            boolean forceCrit = (now < mobPrimary.bindUntilMs);
-            boolean isCrit = forceCrit || (ThreadLocalRandom.current().nextInt(1000) < p.crit);
+            boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, mobPrimary.bindUntilMs, now);
             long dmg = applyMobDamage(z, p, mobPrimary, dmgPct, isCrit, impactDropDelayMs);
             mobResults.add(new long[]{mobPrimary.mobId, dmg, isCrit ? 1L : 0L});
 
             if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && mobPrimary.hp > 0) {
-                int mobMePct = DataMain.getSkillExtraEffectPct(43, p.mobMeLevel, 45 + Math.min(7, p.mobMeLevel) * 5);
+                int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                 long mobMeDmg = applyMobDamage(z, p, mobPrimary, mobMePct, false, impactDropDelayMs);
                 if (mobMeDmg > 0) {
                     mobResults.add(new long[]{mobPrimary.mobId, mobMeDmg, 0L});

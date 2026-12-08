@@ -354,7 +354,14 @@ public final class MapTransferManager {
             cancelEnergyRecovery(p);
         }
         for (ZoneInstance z : ZONES.values()) {
-            if (z.players.remove(p)) {
+            if (p != null && z.players.remove(p)) {
+                releaseTroiOnTarget(z, (byte) 1, p.playerId);
+                p.bindUntilMs = 0L;
+                p.sleepUntilMs = 0L;
+                p.blindUntilMs = 0L;
+                p.socolaUntilMs = 0L;
+                p.socolaBonusPct = 0;
+                p.clientStunLocked = false;
                 if (FeatureFlags.ENABLE_PETS) {
                     PetManager.despawnPetFromZone(z, p, exitType);
                 }
