@@ -1,5 +1,9 @@
 package tlr.server;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -41,6 +45,24 @@ public final class StoryQuestSmokeTest {
         for (int i = 0; i < count; i++) QuestManager.onMobKilled(p, m);
     }
 
+    private static int findSlot(PlayerAccount.ItemInst[] arr, int tplId) {
+        for (int i = 0; i < arr.length; i++) if (arr[i] != null && arr[i].templateId == tplId) return i;
+        return -1;
+    }
+
+    private static void assertCollectTurnInBlocked(PlayerAccount p, int tplId, int dropQty, int expectLeft, int npcId) {
+        p.consumeItemFromBag(tplId, dropQty);
+        int qBefore = p.mainQuestId;
+        long gBefore = p.gold, gmBefore = p.gem, expBefore = p.exp;
+        String deny = QuestManager.handleQuestStepOrTurnIn(p, npcId);
+        check(deny != null && p.mainQuestId == qBefore && p.mainQuestStep == 1 && p.mainQuestProgress == expectLeft
+            && p.gold == gBefore && p.gem == gmBefore && p.exp == expBefore,
+            "Exploit thiếu item #" + tplId + " (còn " + expectLeft + ") không được cho trả NV" + qBefore);
+        p.addItemToBag(new PlayerAccount.ItemInst(tplId, dropQty));
+        QuestManager.onQuestItemPicked(p, tplId);
+        check(p.mainQuestStep == 2, "Nhặt bù item #" + tplId + " phải mở lại bước trả NV" + qBefore);
+    }
+
     public static void verifyAll(Path root) throws Exception {
         check(FeatureFlags.ENABLE_STORY_QUESTS, "ENABLE_STORY_QUESTS phải bật true");
         check(!DataMain.studioUnlockAllMaps, "studioUnlockAllMaps phải tắt để khóa cổng theo Chương hoạt động");
@@ -53,8 +75,8 @@ public final class StoryQuestSmokeTest {
         check(Files.readAllLines(srv.resolve("StoryQuestProgressHandler.java")).size() <= 360, "StoryQuestProgressHandler.java vượt 360 dòng");
         check(Files.readAllLines(srv.resolve("DailyQuestManager.java")).size() <= 190, "DailyQuestManager.java vượt 190 dòng");
 
-        // 1. Quét toàn bộ NV 1..36 trên 3 hành tinh & 5 NV ngày: văn phong sạch, NPC/Item tồn tại
-        for (int cls : new int[]{1, 3, 4}) {
+        // 1. Quét toàn bộ NV 1..36 trên cả 5 hệ (Goku, Vegeta, Piccolo, Gohan, Trunks) & 5 NV ngày
+        for (int cls = 1; cls <= 5; cls++) {
             PlayerAccount scan = new PlayerAccount();
             scan.initCharacter("Scan" + cls, cls);
             for (int q = 1; q <= 36; q++) {
@@ -130,13 +152,25 @@ public final class StoryQuestSmokeTest {
         check(QuestManager.handleQuestStepOrTurnIn(p, 4) != null && p.mainQuestStep == 2, "NV6 B1->2");
         check(QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 7, "NV6->7");
 
-        // NV 7 (10 Thịt heo #180) & NV 8 (10 Lông vũ #181)
+        // NV 7 (10 Thịt heo #180), NV 8 (10 Lông vũ #181) & khóa exploit bán/vứt/cất rương thiếu vật phẩm
         p.addItemToBag(new PlayerAccount.ItemInst(180, 10));
         QuestManager.onQuestItemPicked(p, 180);
-        check(p.mainQuestStep == 2 && QuestManager.handleQuestStepOrTurnIn(p, 4) != null && p.mainQuestId == 8, "NV7->8");
+        check(p.mainQuestStep == 2, "NV7 đủ 10 Thịt heo phải lên B2");
+        ShopManager.handleShopSell(p, findSlot(p.bagItems, 180), (byte) 1);
+        check(p.mainQuestStep == 1 && p.mainQuestProgress == 0, "Bán #180 khi ở B2 phải lùi về B1 (0/10)");
+        p.addItemToBag(new PlayerAccount.ItemInst(180, 10));
+        QuestManager.onQuestItemPicked(p, 180);
+        assertCollectTurnInBlocked(p, 180, 3, 7, 4);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 4) != null && p.mainQuestId == 8 && p.countItemInBag(180) == 0, "NV7->8");
+
         p.addItemToBag(new PlayerAccount.ItemInst(181, 10));
         QuestManager.onQuestItemPicked(p, 181);
-        check(p.mainQuestStep == 2 && QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 9, "NV8->9");
+        BagEquipManager.handleInventoryAction(p, (byte) 3, findSlot(p.bagItems, 181), 0);
+        check(p.mainQuestStep == 1 && p.mainQuestProgress == 0, "Vứt #181 ở B2 phải lùi về B1");
+        p.addItemToBag(new PlayerAccount.ItemInst(181, 10));
+        QuestManager.onQuestItemPicked(p, 181);
+        assertCollectTurnInBlocked(p, 181, 1, 9, 11);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 9 && p.countItemInBag(181) == 0, "NV8->9");
         killMany(p, 8, 15, 1, 1);
         check(QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 10, "NV9->10");
         check(QuestManager.checkMapGateReason(p, 9) == null && QuestManager.checkMapGateReason(p, 40) == null
@@ -149,7 +183,12 @@ public final class StoryQuestSmokeTest {
         check(QuestManager.handleQuestStepOrTurnIn(p, 7) != null && p.mainQuestId == 12, "NV11->12");
         p.addItemToBag(new PlayerAccount.ItemInst(177, 15));
         QuestManager.onQuestItemPicked(p, 177);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 7) != null && p.mainQuestId == 13, "NV12->13");
+        BagEquipManager.handleInventoryAction(p, (byte) 6, findSlot(p.bagItems, 177), 0);
+        check(p.mainQuestStep == 1 && p.mainQuestProgress == 0, "Cất #177 vào rương phải lùi về B1");
+        BagEquipManager.handleInventoryAction(p, (byte) 7, findSlot(p.boxItems, 177), 0);
+        check(p.mainQuestStep == 2, "Lấy #177 từ rương ra phải phục hồi B2");
+        assertCollectTurnInBlocked(p, 177, 5, 10, 7);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 7) != null && p.mainQuestId == 13 && p.countItemInBag(177) == 0, "NV12->13");
         for (int mid : new int[]{40, 41, 42, 43, 16, 17, 18, 19}) {
             check(QuestManager.checkMapGateReason(p, mid) == null, "NV13 phải thông toàn tuyến Karin map #" + mid);
         }
@@ -233,8 +272,16 @@ public final class StoryQuestSmokeTest {
         stuck.mapId = 19;
         QuestManager.syncLegacyHighLevelQuestIfUntouched(stuck);
         check(stuck.mainQuestId >= 13 && QuestManager.checkMapGateReason(stuck, 19) == null, "Nhân vật Lv.12 đứng ở #19 phải tự mở khóa không bị kẹt");
+        PlayerAccount prog = new PlayerAccount();
+        prog.initCharacter("InProg55", 1);
+        prog.level = 55; prog.mapId = 54; prog.mainQuestId = 1; prog.mainQuestStep = 2;
+        QuestManager.syncLegacyHighLevelQuestIfUntouched(prog);
+        check(prog.mainQuestId == 1 && prog.mainQuestStep == 2, "Không ghi đè nhân vật đang làm dở (step > 1)");
+        prog.mainQuestStep = 1; prog.mainQuestProgress = 3;
+        QuestManager.syncLegacyHighLevelQuestIfUntouched(prog);
+        check(prog.mainQuestId == 1 && prog.mainQuestProgress == 3, "Không ghi đè nhân vật đang có progress > 0");
 
-        // 5. Hoàn thành 5/5 Nhiệm vụ Hàng Ngày
+        // 5. Hoàn thành 5/5 Nhiệm vụ Hàng Ngày & chống tăng oan khi đập đồ bị từ chối
         PlayerAccount dp = new PlayerAccount();
         dp.initCharacter("DailyHero", 1);
         dp.level = 20;
@@ -245,6 +292,22 @@ public final class StoryQuestSmokeTest {
         QuestManager.incrementDaily(dp, 3, 15);
         QuestManager.incrementDaily(dp, 4, 2);
         for (int i = 0; i < 5; i++) check(dp.dailyClaimed[i], "NV Ngày #" + (i + 1) + " phải tự nhận thưởng khi đủ mốc");
+        PlayerAccount dp2 = new PlayerAccount();
+        dp2.initCharacter("DailyDeny", 1);
+        QuestManager.incrementDaily(dp2, 4, 0);
+        QuestManager.incrementDaily(dp2, 4, -1);
+        dp2.bagItems[0] = PlayerAccount.createStandardEquipItem(1);
+        dp2.gold = 0;
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        try (DataOutputStream dos = new DataOutputStream(bos)) {
+            dos.writeByte(0); dos.writeInt(0); dos.writeInt(1);
+            dos.writeByte(2);
+        }
+        try (DataInputStream dis = new DataInputStream(new ByteArrayInputStream(bos.toByteArray()))) {
+            ForgeUpgradeManager.handleCmd46(dp2, dis);
+            ForgeUpgradeManager.handleCmd46(dp2, dis);
+        }
+        check(dp2.dailyProgress[4] == 0, "Đập đồ bị từ chối (thiếu vàng/nguyên liệu) không được tăng NV Ngày #5");
 
         // 6. Kiểm tra UI Nhiệm vụ Client (arr, ars, aoa) đạt chuẩn Bất biến #7 (>= 24pt, chữ đúng & click mở ye.z())
         Path cli = root.resolve("Client").resolve("patch_src");

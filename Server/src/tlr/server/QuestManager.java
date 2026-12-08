@@ -158,6 +158,10 @@ public final class QuestManager {
         StoryQuestProgressHandler.onQuestItemPicked(p, itemTemplateId);
     }
 
+    public static void syncCollectQuestProgress(PlayerAccount p, int itemTemplateId) {
+        StoryQuestProgressHandler.syncCollectQuestProgress(p, itemTemplateId);
+    }
+
     public static void onMobKilled(PlayerAccount killer, GameWorld.LiveMob m) {
         StoryQuestProgressHandler.onMobKilled(killer, m);
     }

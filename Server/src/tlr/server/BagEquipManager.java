@@ -101,7 +101,8 @@ public final class BagEquipManager {
             }
             case 3: {
                 if (idx1 >= 0 && idx1 < p.bagItems.length) {
-                    boolean wasArmor = p.bagItems[idx1] != null && TrainingArmorManager.isTrainingArmorId(p.bagItems[idx1].templateId);
+                    int removedTplId = p.bagItems[idx1] != null ? p.bagItems[idx1].templateId : -1;
+                    boolean wasArmor = removedTplId > 0 && TrainingArmorManager.isTrainingArmorId(removedTplId);
                     TrainingArmorManager.onRemoveFromActiveBag(p.bagItems[idx1]);
                     p.bagItems[idx1] = null;
                     if (wasArmor) {
@@ -109,6 +110,7 @@ public final class BagEquipManager {
                         PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
                     }
                     PacketWriter.sendBagItems(p.conn, p);
+                    if (FeatureFlags.ENABLE_STORY_QUESTS && removedTplId > 0) QuestManager.syncCollectQuestProgress(p, removedTplId);
                     p.save();
                 }
                 break;
@@ -130,7 +132,8 @@ public final class BagEquipManager {
                 if (idx1 < 0 || idx1 >= p.bagItems.length || p.bagItems[idx1] == null) return;
                 for (int i = 0; i < p.boxItems.length; i++) {
                     if (p.boxItems[i] == null) {
-                        boolean wasArmor = TrainingArmorManager.isTrainingArmorId(p.bagItems[idx1].templateId);
+                        int movedTplId = p.bagItems[idx1].templateId;
+                        boolean wasArmor = TrainingArmorManager.isTrainingArmorId(movedTplId);
                         TrainingArmorManager.onRemoveFromActiveBag(p.bagItems[idx1]);
                         p.boxItems[i] = p.bagItems[idx1];
                         p.bagItems[idx1] = null;
@@ -140,6 +143,7 @@ public final class BagEquipManager {
                         }
                         PacketWriter.sendBagItems(p.conn, p);
                         PacketWriter.sendBoxItems(p.conn, p);
+                        if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
                         p.save();
                         return;
                     }
@@ -149,7 +153,8 @@ public final class BagEquipManager {
             }
             case 7: { // Box -> Bag
                 if (idx1 < 0 || idx1 >= p.boxItems.length || p.boxItems[idx1] == null) return;
-                boolean wasArmor = TrainingArmorManager.isTrainingArmorId(p.boxItems[idx1].templateId);
+                int movedTplId = p.boxItems[idx1].templateId;
+                boolean wasArmor = TrainingArmorManager.isTrainingArmorId(movedTplId);
                 TrainingArmorManager.onRemoveFromActiveBag(p.boxItems[idx1]);
                 if (p.addItemToBag(p.boxItems[idx1]) >= 0) {
                     p.boxItems[idx1] = null;
@@ -170,6 +175,7 @@ public final class BagEquipManager {
                             PacketWriter.sendMainQuest(p.conn, p);
                         }
                     }
+                    if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
                     p.save();
                 } else {
                     PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");

@@ -22,20 +22,27 @@ public final class StoryQuestProgressHandler {
         return -1;
     }
 
-    public static void onQuestItemPicked(PlayerAccount p, int itemTemplateId) {
-        if (!FeatureFlags.ENABLE_STORY_QUESTS || p == null || p.mainQuestStep != 1) return;
-        int targetItem = (p.mainQuestId == 7) ? 180 : (p.mainQuestId == 8) ? 181 : (p.mainQuestId == 12) ? 177 : -1;
-        if (targetItem <= 0 || itemTemplateId != targetItem) return;
-        int req = (p.mainQuestId == 12) ? 15 : 10;
-        p.mainQuestProgress = Math.min(req, p.countItemInBag(targetItem));
-        if (p.mainQuestProgress >= req) {
+    private static int collectItem(int qId) { return qId == 7 ? 180 : (qId == 8 ? 181 : (qId == 12 ? 177 : -1)); }
+    private static int collectReq(int qId) { return qId == 12 ? 15 : 10; }
+
+    public static void onQuestItemPicked(PlayerAccount p, int itemTemplateId) { syncCollectQuestProgress(p, itemTemplateId); }
+
+    public static void syncCollectQuestProgress(PlayerAccount p, int itemTemplateId) {
+        int ci = (FeatureFlags.ENABLE_STORY_QUESTS && p != null) ? collectItem(p.mainQuestId) : -1;
+        if (ci <= 0 || itemTemplateId != ci) return;
+        int req = collectReq(p.mainQuestId), have = Math.min(req, p.countItemInBag(ci));
+        if (p.mainQuestStep == 2 && have < req) {
+            p.mainQuestStep = 1;
+            p.mainQuestProgress = have;
+            PacketWriter.sendMainQuest(p.conn, p);
+            PacketWriter.sendToast(p.conn, "Thiếu vật phẩm nhiệm vụ (" + have + "/" + req + "), hãy thu thập thêm!");
+        } else if (p.mainQuestStep == 1 && have >= req) {
             p.mainQuestStep = 2;
             p.mainQuestProgress = 1;
             PacketWriter.sendMainQuest(p.conn, p);
             PacketWriter.sendToast(p.conn, "Đã thu thập đủ vật phẩm nhiệm vụ! Hãy quay về giao nhiệm vụ.");
-        } else {
-            sendProgressTick(p);
-        }
+        } else if (p.mainQuestStep == 1) { p.mainQuestProgress = have; sendProgressTick(p); }
+        else return;
         p.save();
     }
 
@@ -116,8 +123,8 @@ public final class StoryQuestProgressHandler {
 
     private static boolean dualStep(
             PlayerAccount k, int st, boolean s1Match, int t1, String m1, boolean s2Match, int t2, String m2) {
-        if (st == 1 && s1Match) advanceMultiStepKill(k, t1, 2, m1);
-        else if (st == 2 && s2Match) advanceMultiStepKill(k, t2, 3, m2);
+        if (st == 1 && s1Match) advanceKill(k, t1, 2, true, m1);
+        else if (st == 2 && s2Match) advanceKill(k, t2, 3, false, m2);
         return true;
     }
 
@@ -131,10 +138,9 @@ public final class StoryQuestProgressHandler {
             case 10: if (k.mapId == 9 || k.mapId == 4 || k.mapId == 14) advanceKillCounter(k, 25, null); break;
             case 11: if (k.mapId == 10 || k.mapId == 40 || k.mapId == 5 || k.mapId == 15) advanceKillCounter(k, 30, null); break;
             case 14:
-                if (FeatureFlags.ENABLE_DOANH_TRAI && (WorldRegions.isDoanhTraiMap(k.mapId)
-                        || tpl == 75 || tpl == 76 || tpl == 77 || tpl == 88 || tpl == 89 || tpl == 85
-                        || tpl == 128 || tpl == 87 || tpl == 73 || tpl == 81 || tpl == 61 || tpl == 138
-                        || tpl == 134 || tpl == 80 || tpl == 137 || tpl == 74 || tpl == 79 || tpl == 133 || tpl == 78)) {
+                if (FeatureFlags.ENABLE_DOANH_TRAI && (WorldRegions.isDoanhTraiMap(k.mapId) || tpl == 75 || tpl == 76 || tpl == 77
+                        || tpl == 88 || tpl == 89 || tpl == 85 || tpl == 128 || tpl == 87 || tpl == 73 || tpl == 81 || tpl == 61
+                        || tpl == 138 || tpl == 134 || tpl == 80 || tpl == 137 || tpl == 74 || tpl == 79 || tpl == 133 || tpl == 78)) {
                     advanceKillCounter(k, 30, "Đã tiêu diệt đủ quân Độc Nhãn! Hãy báo cáo Lính canh tháp tại Rừng Karin.");
                 }
                 break;
@@ -223,11 +229,11 @@ public final class StoryQuestProgressHandler {
         k.save();
     }
 
-    private static void advanceMultiStepKill(PlayerAccount p, int target, int nextStep, String doneMsg) {
+    private static void advanceKill(PlayerAccount p, int target, int nextStep, boolean resetZero, String doneMsg) {
         p.mainQuestProgress++;
         if (p.mainQuestProgress >= target) {
             p.mainQuestStep = nextStep;
-            p.mainQuestProgress = (nextStep >= 3) ? 1 : 0;
+            p.mainQuestProgress = resetZero ? 0 : 1;
             PacketWriter.sendMainQuest(p.conn, p);
             PacketWriter.sendToast(p.conn, doneMsg);
         } else {
@@ -237,24 +243,12 @@ public final class StoryQuestProgressHandler {
     }
 
     private static void advanceKillCounter(PlayerAccount p, int target, String customDoneMsg) {
-        p.mainQuestProgress++;
-        if (p.mainQuestProgress >= target) {
-            p.mainQuestStep = 2;
-            p.mainQuestProgress = 1;
-            PacketWriter.sendMainQuest(p.conn, p);
-            PacketWriter.sendToast(p.conn, customDoneMsg != null ? customDoneMsg
-                : "Đã hoàn thành mục tiêu! Hãy đến gặp NPC để báo cáo nhiệm vụ.");
-        } else {
-            sendProgressTick(p);
-        }
-        p.save();
+        advanceKill(p, target, 2, false, customDoneMsg != null ? customDoneMsg
+            : "Đã hoàn thành mục tiêu! Hãy đến gặp NPC để báo cáo nhiệm vụ.");
     }
 
     private static void sendProgressTick(PlayerAccount p) {
-        PacketWriter.send(p.conn, 27, out -> {
-            out.writeByte(1);
-            out.writeInt(p.mainQuestProgress);
-        });
+        PacketWriter.send(p.conn, 27, out -> { out.writeByte(1); out.writeInt(p.mainQuestProgress); });
     }
 
     public static boolean isQuestTargetNpc(PlayerAccount p, int npcId) {
@@ -267,9 +261,8 @@ public final class StoryQuestProgressHandler {
         QuestView v = buildMainQuestView(p);
         if (v.targetNpcId != npcId) return null;
 
-        if (p.mainQuestId == 1 && p.mainQuestStep == 1) {
+        if (p.mainQuestId == 1 && p.mainQuestStep == 1)
             return advanceTalkStep(p, 2, 0, "\"Con thấy bụi cây ở đằng kia không? Đó chính là đậu thần Senzu, hãy qua đó và thu hoạch lấy vài hạt nhé\"");
-        }
         if (p.mainQuestId == 1 && p.mainQuestStep == 5) {
             grantQuestRewards(p, v, 2, 1);
             return "\"Giỏi lắm! Giờ con hãy ra sân tập phía bên phải và đánh ngã 5 Người rơm để rèn luyện đòn đánh cơ bản nhé!\"";
@@ -283,32 +276,35 @@ public final class StoryQuestProgressHandler {
             grantQuestRewards(p, v, 4, 1);
             return "\"Con đã trưởng thành thật rồi! Cổng sang " + tier1MapNameFor(p.classId) + " đã mở, hãy lên đường rèn luyện nhé!\"";
         }
-        if (p.mainQuestId == 6 && p.mainQuestStep == 1) {
+        if (p.mainQuestId == 6 && p.mainQuestStep == 1)
             return advanceTalkStep(p, 2, 0, "\"Chào mừng chiến binh mới tới " + villageMapNameFor(p.classId) + "! Hãy ghé qua sân tàu vũ trụ gặp " + nName(villageShipNpcFor(p.classId)) + " nhé!\"");
-        }
         if (p.mainQuestId == 6 && p.mainQuestStep == 2) {
             grantQuestRewards(p, v, 7, 1);
             return "\"Trạm tàu vũ trụ luôn sẵn sàng! Trước khi bay xa, hãy giúp dân làng thu thập 10 Thịt heo rừng nhé!\"";
         }
-        if (p.mainQuestId == 13 && p.mainQuestStep == 1) {
+        if (p.mainQuestId == 13 && p.mainQuestStep == 1)
             return advanceTalkStep(p, 2, 1, "\"Chào chiến binh trẻ! Hãy bước vào cổng chân tháp để leo lên gặp Thần mèo Karin nhé!\"");
-        }
-        if (p.mainQuestId == 13 && p.mainQuestStep == 2) {
+        if (p.mainQuestId == 13 && p.mainQuestStep == 2)
             return advanceTalkStep(p, 3, 1, "\"Meo~ Khá lắm! Hãy tiến lên Thần điện diện kiến Thượng đế ngay đi!\"");
-        }
         if (p.mainQuestId == 13 && p.mainQuestStep == 3) {
             grantQuestRewards(p, v, 14, 1);
             return FeatureFlags.ENABLE_DOANH_TRAI
                 ? "\"Tốt lắm! Giờ con đã đủ sức mở Phó bản Doanh Trại Độc Nhãn tại Rừng Karin rồi!\""
                 : "\"Tốt lắm! Hãy tiến xuống Rừng Karin hoàn thành thử thách để chuẩn bị ra Chiến trường Fide nhé!\"";
         }
-
-        if (p.mainQuestId == 7) p.consumeItemFromBag(180, 10);
-        else if (p.mainQuestId == 8) p.consumeItemFromBag(181, 10);
-        else if (p.mainQuestId == 12) p.consumeItemFromBag(177, 15);
-
         if (p.mainQuestId >= 4 && p.mainQuestId <= 35 && v.steps != null
                 && v.curStepIdx == v.steps.length - 1 && v.progress >= v.targetCount) {
+            int ci = collectItem(p.mainQuestId);
+            if (ci > 0) {
+                int req = collectReq(p.mainQuestId), have = p.countItemInBag(ci);
+                if (have < req || !p.consumeItemFromBag(ci, req)) {
+                    p.mainQuestStep = 1; p.mainQuestProgress = Math.min(req, have);
+                    PacketWriter.sendMainQuest(p.conn, p); PacketWriter.sendBagItems(p.conn, p); p.save();
+                    DataMain.ItemTemplateDef it = DataMain.ITEMS.get(ci);
+                    return "\"Con chưa có đủ " + req + " " + (it != null ? it.name : "vật phẩm nhiệm vụ")
+                        + " trong hành trang (hiện có " + have + "/" + req + "). Hãy thu thập đủ rồi quay lại nhé!\"";
+                }
+            }
             int completedId = p.mainQuestId;
             p.gem += (completedId >= 32 ? 80L : completedId >= 24 ? 50L : completedId >= 15 ? 30L : 15L);
             grantQuestRewards(p, v, completedId + 1, 1);
@@ -340,9 +336,12 @@ public final class StoryQuestProgressHandler {
         p.mainQuestStep = nextStepId;
         p.mainQuestProgress = 0;
 
-        if (p.mainQuestId == 7) p.mainQuestProgress = Math.min(10, p.countItemInBag(180));
-        else if (p.mainQuestId == 8) p.mainQuestProgress = Math.min(10, p.countItemInBag(181));
-        else if (p.mainQuestId == 12) p.mainQuestProgress = Math.min(15, p.countItemInBag(177));
+        int nextCi = collectItem(p.mainQuestId);
+        if (nextCi > 0) {
+            int req = collectReq(p.mainQuestId), have = Math.min(req, p.countItemInBag(nextCi));
+            p.mainQuestStep = (have >= req) ? 2 : 1;
+            p.mainQuestProgress = (have >= req) ? 1 : have;
+        }
 
         PacketWriter.sendCurrencies(p.conn, p);
         PacketWriter.sendBagItems(p.conn, p);
