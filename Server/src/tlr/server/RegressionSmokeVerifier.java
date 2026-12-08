@@ -82,6 +82,7 @@ public final class RegressionSmokeVerifier {
 
         // 4. Kiểm tra Hệ thống 5 Chỉ Số gốc (HP, KI, Sức đánh, Giáp, Chí mạng) & Mở giới hạn Level
         DataMain.studioUnlockAllSkillsMax = false;
+        DataMain.studioUnlockAllMaps = false;
         PlayerAccount p = new PlayerAccount();
         p.username = "__smoke_test_ram_only__";
         p.initCharacter("TestChiBinh", 1); // Goku (Xayda)
@@ -136,15 +137,15 @@ public final class RegressionSmokeVerifier {
         // 6. Kiểm tra Trang bị 8 ô (4x2), Không khóa đồ, Giáp Luyện Tập NRO & Hệ thống Đập Đồ (feature/forge-system)
         check(FeatureFlags.ACTIVE_EQUIP_SLOTS == 8, "Bảng nhân vật phải mở đủ 8 ô trang bị (0..7)");
         check(FeatureFlags.ENABLE_FORGE, "Nhánh feature/forge-system phải bật ENABLE_FORGE = true");
-        check(!FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_DOANH_TRAI && !FeatureFlags.ENABLE_STORY_QUESTS,
-            "Phải giữ tắt Đệ tử / Boss / Phó bản / Nhiệm vụ để cô lập sạch nhánh Đập đồ");
+        check(!FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_DOANH_TRAI && FeatureFlags.ENABLE_STORY_QUESTS,
+            "Phải bật ENABLE_STORY_QUESTS và giữ tắt Đệ tử / Boss Thế Giới / Phó bản Doanh Trại");
 
         long defBeforeArmor = p.defense;
         p.bodyItems[0] = PlayerAccount.createStandardEquipItem(1); // Áo tân thủ Goku (#1, type=1)
         p.recalcStats(true);
         check(p.defense > defBeforeArmor, "Mặc Áo (#1) phải cộng thêm Giáp (trước=" + defBeforeArmor + ", sau=" + p.defense + ")");
-        check(QuestManager.checkMapGateReason(p, 28) == null && QuestManager.checkMapGateReason(p, 54) == null,
-            "Phải mở thông cổng di chuyển giữa các bản đồ");
+        check(QuestManager.checkMapGateReason(p, 28) != null && QuestManager.checkMapGateReason(p, 54) != null,
+            "Nhân vật NV 1 phải bị khóa cổng sang Đảo Kame và Hành tinh Cold");
 
         verifyForgeAndTrainingArmor();
         verifySingleMobKillExpNoDuplicate();
@@ -155,6 +156,7 @@ public final class RegressionSmokeVerifier {
         check(PrivateChatInspectManager.verifySmokeCase(), "PrivateChatInspectManager smoke test (PM gói sub=1 & xem thông tin liên khu/offline) phải đạt");
         check(FeatureFlags.ENABLE_PLAYER_POWER_RANKING, "Bảng xếp hạng sức mạnh phải được bật");
         check(PlayerPowerRankingManager.verifySmokeCase(), "Bảng xếp hạng phải xếp theo tổng Sức mạnh, bỏ acc chưa có nhân vật và ẩn username/password");
+        StoryQuestSmokeTest.verifyAll(root);
 
         // 7. Kiểm tra cầu nối KryoNet NetBridge sẵn sàng cho VPS mới tinh
         Class<?> bridgeCls = Class.forName("NetBridge");
@@ -168,13 +170,16 @@ public final class RegressionSmokeVerifier {
                 String fn = jf.getFileName().toString();
                 long lines = Files.readAllLines(jf, java.nio.charset.StandardCharsets.UTF_8).size();
                 long maxAllowed = 550;
-                if (fn.startsWith("Forge") || "TrainingArmorManager.java".equals(fn) || "PlayerPowerRankingManager.java".equals(fn) || "WorldChatManager.java".equals(fn) || "FriendSocialManager.java".equals(fn) || "FriendSocialStore.java".equals(fn) || "PrivateChatInspectManager.java".equals(fn)) maxAllowed = 400;
+                if (fn.startsWith("Forge") || fn.startsWith("StoryQuest")
+                        || java.util.Set.of("TrainingArmorManager.java", "PlayerPowerRankingManager.java", "WorldChatManager.java",
+                            "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
+                            "QuestManager.java", "DailyQuestManager.java").contains(fn)) maxAllowed = 400;
                 else if ("BossAiManager.java".equals(fn)) maxAllowed = 3000;
                 else if ("PetManager.java".equals(fn)) maxAllowed = 2400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
                 else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
                 else if ("WorldConfig.java".equals(fn)) maxAllowed = 1200;
-                else if ("QuestManager.java".equals(fn) || "DataMain.java".equals(fn)) maxAllowed = 1100;
+                else if ("DataMain.java".equals(fn)) maxAllowed = 1100;
                 else if ("GameWorld.java".equals(fn)) maxAllowed = 700;
                 else if ("PacketWriter.java".equals(fn)) maxAllowed = 600;
                 check(lines <= maxAllowed,
@@ -393,22 +398,22 @@ public final class RegressionSmokeVerifier {
             "Sai nhãn nút Mr. Satan (#25)");
 
         QuestManager.QuestView qv = QuestManager.buildMainQuestView(np);
-        check(qv.steps != null && qv.steps.length > 0 && "Chưa có nhiệm vụ".equals(qv.steps[0][0]),
-            "Khung Nhiệm vụ khi tắt cốt truyện phải chỉ hiện 'Chưa có nhiệm vụ'");
+        check(qv.qId == 1 && "Một Khởi Đầu Mới".equals(qv.title) && qv.steps != null && qv.steps.length == 5,
+            "Khung Nhiệm vụ khi bật cốt truyện phải trả về NV 1 Một Khởi Đầu Mới");
 
+        np.mainQuestId = 33;
         int[][] coldReturnExpect = new int[][]{{0, 8}, {1, 3}, {2, 13}};
         String[] coldLabels = new String[]{"Về Trái Đất", "Về Namếc", "Về Xayda"};
         for (int ci = 0; ci < coldReturnExpect.length; ci++) {
-            np.mapId = 54;
-            np.lastMapChangeMs = 0L;
+            np.mapId = 54; np.lastMapChangeMs = 0L;
             NpcDialogueManager.handleNpcTalk(np, 13);
-            check(java.util.Arrays.equals(np.lastNpcMenuOpts,
-                new String[]{"Về Trái Đất", "Về Namếc", "Về Xayda", "Đóng"}),
+            check(java.util.Arrays.equals(np.lastNpcMenuOpts, new String[]{"Về Trái Đất", "Về Namếc", "Về Xayda", "Đóng"}),
                 "Sai nhãn nút NPC #13 tại Hành tinh Cold (#54)");
             NpcDialogueManager.handleNpcMenuSelect(np, coldReturnExpect[ci][0]);
             check(np.mapId == coldReturnExpect[ci][1],
                 "Chọn '" + coldLabels[ci] + "' ở NPC #13 (#54) phải bay về mapId=" + coldReturnExpect[ci][1] + " (thực tế: " + np.mapId + ")");
         }
+        np.mainQuestId = 1;
 
         java.util.List<int[]> shipRows = new java.util.ArrayList<>();
         java.util.List<String> shipLabels = new java.util.ArrayList<>();
@@ -500,20 +505,14 @@ public final class RegressionSmokeVerifier {
 
         check(ajySrc.contains("UiStageLayerPipeline.enforceStageZOrder(this, this.k);"), "ajy.render() phải gọi enforceStageZOrder");
         check(anfSrc.contains("UiStageLayerPipeline.enforceAnfZOrder(this);"), "anf.m() phải gọi enforceAnfZOrder");
-        check(abrSrc.contains("WorldLayerPipeline.IN_Z4_PASS") && abrSrc.contains("V2BehindAuraEffect"),
-            "abr phải gác IN_Z4_PASS và vẽ V2BehindAuraEffect sau lưng nhân vật");
-        check(!absSrc.contains("REGEN_AURA_129_140") && absSrc.contains("REGEN_SWIRL"),
-            "abs chỉ giữ hiệu ứng xoáy Z6 của TTNL (hào quang nền Z4 phải ở abr)");
-        check(v2Src.contains("public void renderBehind(acw g)") && v2Src.contains("WorldLayerPipeline.IN_Z6_PASS"),
-            "V2SkillEngine phải tách V2BehindAuraEffect sang Z4 và tách Socola/CC theo IN_Z6_PASS");
+        check(abrSrc.contains("WorldLayerPipeline.IN_Z4_PASS") && abrSrc.contains("V2BehindAuraEffect"), "abr phải gác IN_Z4_PASS và vẽ V2BehindAuraEffect sau lưng nhân vật");
+        check(!absSrc.contains("REGEN_AURA_129_140") && absSrc.contains("REGEN_SWIRL"), "abs chỉ giữ hiệu ứng xoáy Z6 của TTNL (hào quang nền Z4 phải ở abr)");
+        check(v2Src.contains("public void renderBehind(acw g)") && v2Src.contains("WorldLayerPipeline.IN_Z6_PASS"), "V2SkillEngine phải tách V2BehindAuraEffect sang Z4 và tách Socola/CC theo IN_Z6_PASS");
         check(zmSrc.contains("public void renderGroundDust(acw g)"), "zm phải tách DUST_FRAMES sang renderGroundDust Z2");
         check(!yaSrc.contains("renderCharacterTopLayerFromWorldPass"), "ya.java phải bỏ flush sớm renderCharacterTopLayerFromWorldPass");
-        check(aciSrc.contains("isMarqueeHostedOnStage()") && aciSrc.contains("public void renderOnStage(acw g)"),
-            "aci phải render dải thông báo qua Stage Z12 (renderOnStage)");
-        check(aopSrc.contains("public static final class SubModalBackdrop extends Table"),
-            "aop phải bọc pot/skill modal backdrop bằng SubModalBackdrop Z15");
-        check(patchPy.contains("def patch_ajx():") && patchPy.contains("WorldLayerPipeline") && patchPy.contains("renderWorldPass"),
-            "patch_ady_v2.py phải nối ajx.e(float) -> WorldLayerPipeline.renderWorldPass");
+        check(aciSrc.contains("isMarqueeHostedOnStage()") && aciSrc.contains("public void renderOnStage(acw g)"), "aci phải render dải thông báo qua Stage Z12 (renderOnStage)");
+        check(aopSrc.contains("public static final class SubModalBackdrop extends Table"), "aop phải bọc pot/skill modal backdrop bằng SubModalBackdrop Z15");
+        check(patchPy.contains("def patch_ajx():") && patchPy.contains("WorldLayerPipeline") && patchPy.contains("renderWorldPass"), "patch_ady_v2.py phải nối ajx.e(float) -> WorldLayerPipeline.renderWorldPass");
 
         Path gameJar = rootDir.resolve("Client").resolve("game.jar");
         if (Files.isRegularFile(gameJar)) {

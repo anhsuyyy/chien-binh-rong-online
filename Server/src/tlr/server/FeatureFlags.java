@@ -44,5 +44,5 @@ public final class FeatureFlags {
     public static final boolean ENABLE_DOANH_TRAI = false;
 
     /** Chuỗi Nhiệm vụ chính tuyến khóa cổng & Nhiệm vụ hàng ngày (QuestManager). */
-    public static final boolean ENABLE_STORY_QUESTS = false;
+    public static final boolean ENABLE_STORY_QUESTS = true;
 }

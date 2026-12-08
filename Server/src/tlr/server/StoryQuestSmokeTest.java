@@ -1,0 +1,264 @@
+package tlr.server;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Kiểm thử hồi quy xuyên suốt Chuỗi Nhiệm Vụ 1..36, Khóa Cổng, Đồng Bộ Save Cũ, 5 NV Ngày & Client UI.
+ */
+public final class StoryQuestSmokeTest {
+    private StoryQuestSmokeTest() {}
+
+    private static void check(boolean cond, String msg) {
+        if (!cond) throw new IllegalStateException("STORY_QUEST_SMOKE_FAIL: " + msg);
+    }
+
+    private static void assertCleanText(String s, String ctx) {
+        if (s == null) return;
+        check(!s.contains("(#") && !s.contains("\u2192") && !s.contains("&") && !s.contains("\u2013"),
+            "Cấm ký tự (#, →, &, –) trong [" + ctx + "]: " + s);
+    }
+
+    private static boolean hasPortal(int fromMap, int toMap) {
+        List<WorldConfig.WaypointSpec> ws = WorldConfig.MAP_WAYPOINTS.get(fromMap);
+        if (ws == null) return false;
+        for (WorldConfig.WaypointSpec w : ws) if (w.toMapId == toMap) return true;
+        return false;
+    }
+
+    private static GameWorld.LiveMob mob(int tpl, int variant) {
+        GameWorld.LiveMob m = new GameWorld.LiveMob();
+        m.templateId = tpl;
+        m.variantId = (byte) variant;
+        return m;
+    }
+
+    private static void killMany(PlayerAccount p, int mapId, int tpl, int variant, int count) {
+        p.mapId = mapId;
+        GameWorld.LiveMob m = mob(tpl, variant);
+        for (int i = 0; i < count; i++) QuestManager.onMobKilled(p, m);
+    }
+
+    public static void verifyAll(Path root) throws Exception {
+        check(FeatureFlags.ENABLE_STORY_QUESTS, "ENABLE_STORY_QUESTS phải bật true");
+        check(!DataMain.studioUnlockAllMaps, "studioUnlockAllMaps phải tắt để khóa cổng theo Chương hoạt động");
+        check(!FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_DOANH_TRAI && !FeatureFlags.ENABLE_PETS,
+            "Giữ nguyên tắt WorldBoss/DoanhTrại/Đệ tử");
+
+        Path srv = root.resolve("Server").resolve("src").resolve("tlr").resolve("server");
+        check(Files.readAllLines(srv.resolve("QuestManager.java")).size() <= 220, "QuestManager.java vượt 220 dòng");
+        check(Files.readAllLines(srv.resolve("StoryQuestDefinitions.java")).size() <= 390, "StoryQuestDefinitions.java vượt 390 dòng");
+        check(Files.readAllLines(srv.resolve("StoryQuestProgressHandler.java")).size() <= 360, "StoryQuestProgressHandler.java vượt 360 dòng");
+        check(Files.readAllLines(srv.resolve("DailyQuestManager.java")).size() <= 190, "DailyQuestManager.java vượt 190 dòng");
+
+        // 1. Quét toàn bộ NV 1..36 trên 3 hành tinh & 5 NV ngày: văn phong sạch, NPC/Item tồn tại
+        for (int cls : new int[]{1, 3, 4}) {
+            PlayerAccount scan = new PlayerAccount();
+            scan.initCharacter("Scan" + cls, cls);
+            for (int q = 1; q <= 36; q++) {
+                scan.mainQuestId = q;
+                scan.mainQuestStep = 1;
+                QuestManager.QuestView base = QuestManager.buildMainQuestView(scan);
+                int maxSteps = (base.steps != null) ? base.steps.length : 1;
+                for (int st = 1; st <= maxSteps; st++) {
+                    scan.mainQuestStep = (q == 3 && st == 5) ? 6 : st;
+                    QuestManager.QuestView qv = QuestManager.buildMainQuestView(scan);
+                    assertCleanText(qv.title, "Q" + q + " title");
+                    assertCleanText(qv.desc, "Q" + q + " desc");
+                    for (String[] step : qv.steps) {
+                        assertCleanText(step[0], "Q" + q + " stepTitle");
+                        assertCleanText(step[1], "Q" + q + " stepHint");
+                    }
+                    if (qv.bonusItemId > 0) {
+                        check(DataMain.ITEMS.containsKey(qv.bonusItemId), "Q" + q + " bonusItemId không tồn tại: " + qv.bonusItemId);
+                    }
+                    if (qv.targetNpcId > 0) {
+                        check(DataMain.NPCS.containsKey(qv.targetNpcId), "Q" + q + " NPC không tồn tại: " + qv.targetNpcId);
+                        boolean foundOnMap = WorldConfig.MAP_NPCS.getOrDefault(qv.targetMapId, List.of())
+                            .stream().anyMatch(n -> n.npcTemplateId == qv.targetNpcId);
+                        check(foundOnMap, "Q" + q + " step " + st + " NPC " + qv.targetNpcId + " không có ở map " + qv.targetMapId);
+                    }
+                }
+            }
+        }
+        DailyQuestManager.DailyDef[] dailies = DailyQuestManager.getDailyDefs();
+        check(dailies.length == 5, "Phải có đủ 5 NV Ngày");
+        for (DailyQuestManager.DailyDef d : dailies) {
+            assertCleanText(d.title, "Daily title " + d.id);
+            assertCleanText(d.hint, "Daily hint " + d.id);
+            check(DataMain.ITEMS.containsKey(d.rewardItemId) && !ForgeConfig.isDeprecatedJunkForgeItem(d.rewardItemId),
+                "Daily #" + d.id + " vật phẩm thưởng không hợp lệ: " + d.rewardItemId);
+        }
+
+        // 2. Kiểm tra thông lộ trình cổng #9 -> #40..#43 -> #16 -> #17 -> #18 & #16 -> #19
+        int[] karinRoute = {9, 40, 41, 42, 43, 16, 17, 18};
+        for (int i = 0; i + 1 < karinRoute.length; i++) {
+            check(hasPortal(karinRoute[i], karinRoute[i + 1]), "Thiếu cổng " + karinRoute[i] + " -> " + karinRoute[i + 1]);
+        }
+        check(hasPortal(16, 19), "Thiếu cổng #16 -> #19 Rừng Karin");
+
+        // 3. Mô phỏng đi xuyên suốt NV 1 -> NV 36 (Trái Đất classId=4) + Lính canh tháp #35 + Khóa/mở cổng
+        PlayerAccount p = new PlayerAccount();
+        p.initCharacter("HeroQuest", 4);
+        p.level = 1;
+        p.recalcStats(true);
+
+        // Kiểm tra cổng khóa lúc đầu
+        check(QuestManager.checkMapGateReason(p, 7) != null && QuestManager.checkMapGateReason(p, 28) != null, "NV 1 phải khóa cổng rời sân nhà");
+        // NV 1: 5 bước
+        check("".equals("") && QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestStep == 2, "NV1 B1->2");
+        p.mainQuestStep = 3; // thu hoạch đậu
+        p.mainQuestStep = 4; // gán phím tắt
+        p.mainQuestStep = 5; p.mainQuestProgress = 1; // ăn đậu
+        check(QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestId == 2, "NV1->NV2");
+        // NV 2: 5 Người rơm
+        killMany(p, 6, 20, 0, 5);
+        check(p.mainQuestStep == 2 && QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestId == 3, "NV2->NV3");
+        // NV 3: Rương -> Mặc áo -> Cộng điểm -> Báo cáo
+        p.mainQuestStep = 6; p.mainQuestProgress = 1;
+        check(QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestId == 4, "NV3->NV4");
+        check(QuestManager.checkMapGateReason(p, 7) == null && QuestManager.checkMapGateReason(p, 8) != null, "NV4 mở #7, khóa #8");
+
+        // NV 4 -> NV 9
+        killMany(p, 7, 1, 0, 15);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestId == 5, "NV4->5");
+        killMany(p, 7, 17, 0, 20);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestId == 6, "NV5->6");
+        check(QuestManager.checkMapGateReason(p, 8) == null && QuestManager.checkMapGateReason(p, 9) != null, "NV6 mở #8, khóa #9");
+        check(QuestManager.handleQuestStepOrTurnIn(p, 4) != null && p.mainQuestStep == 2, "NV6 B1->2");
+        check(QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 7, "NV6->7");
+
+        // NV 7 (10 Thịt heo #180) & NV 8 (10 Lông vũ #181)
+        p.addItemToBag(new PlayerAccount.ItemInst(180, 10));
+        QuestManager.onQuestItemPicked(p, 180);
+        check(p.mainQuestStep == 2 && QuestManager.handleQuestStepOrTurnIn(p, 4) != null && p.mainQuestId == 8, "NV7->8");
+        p.addItemToBag(new PlayerAccount.ItemInst(181, 10));
+        QuestManager.onQuestItemPicked(p, 181);
+        check(p.mainQuestStep == 2 && QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 9, "NV8->9");
+        killMany(p, 8, 15, 1, 1);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 10, "NV9->10");
+        check(QuestManager.checkMapGateReason(p, 9) == null && QuestManager.checkMapGateReason(p, 40) == null
+            && QuestManager.checkMapGateReason(p, 28) == null && QuestManager.checkMapGateReason(p, 16) != null, "NV10 mở #9/#40/#28");
+
+        // NV 10 (25), NV 11 (30), NV 12 (15 Vỏ ốc #177)
+        killMany(p, 9, 15, 0, 25);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 4) != null && p.mainQuestId == 11, "NV10->11");
+        killMany(p, 40, 9, 0, 30);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 7) != null && p.mainQuestId == 12, "NV11->12");
+        p.addItemToBag(new PlayerAccount.ItemInst(177, 15));
+        QuestManager.onQuestItemPicked(p, 177);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 7) != null && p.mainQuestId == 13, "NV12->13");
+        for (int mid : new int[]{40, 41, 42, 43, 16, 17, 18, 19}) {
+            check(QuestManager.checkMapGateReason(p, mid) == null, "NV13 phải thông toàn tuyến Karin map #" + mid);
+        }
+
+        // NV 13 (Bora -> Karin -> Thượng đế) & NV 14 (40 Rừng Karin + 2 Tinh Anh + Lính canh tháp #35 khi !ENABLE_DOANH_TRAI)
+        check(QuestManager.handleQuestStepOrTurnIn(p, 14) != null && p.mainQuestStep == 2, "NV13 B1->2");
+        check(QuestManager.handleQuestStepOrTurnIn(p, 16) != null && p.mainQuestStep == 3, "NV13 B2->3");
+        check(QuestManager.handleQuestStepOrTurnIn(p, 18) != null && p.mainQuestId == 14, "NV13->14");
+        killMany(p, 19, 13, 0, 40);
+        check(p.mainQuestStep == 2, "NV14 B1->2 sau 40 quái #19");
+        killMany(p, 19, 13, 1, 2);
+        check(p.mainQuestStep == 3 && QuestManager.isQuestTargetNpc(p, 35), "NV14 B3 target #35");
+        p.mapId = 19;
+        NpcDialogueManager.handleNpcTalk(p, 35);
+        check(p.lastNpcMenuOpts != null && Arrays.asList(p.lastNpcMenuOpts).contains("Báo cáo nhiệm vụ"),
+            "Lính canh tháp #35 tại #19 phải hiện 'Báo cáo nhiệm vụ' dù ENABLE_DOANH_TRAI == false");
+        check(QuestManager.handleQuestStepOrTurnIn(p, 35) != null && p.mainQuestId == 15, "NV14->15");
+        check(QuestManager.checkMapGateReason(p, 23) == null && QuestManager.checkMapGateReason(p, 71) == null, "NV15 mở Fide");
+
+        // NV 15 -> NV 24 (Chiến trường Fide)
+        killMany(p, 23, 46, 0, 80); killMany(p, 23, 47, 0, 80);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 16, "NV15->16");
+        killMany(p, 23, 46, 1, 3);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 17, "NV16->17");
+        killMany(p, 24, 47, 0, 100); killMany(p, 24, 48, 0, 100);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 18, "NV17->18");
+        killMany(p, 25, 48, 2, 3);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 19, "NV18->19");
+        killMany(p, 25, 48, 0, 130); killMany(p, 25, 49, 0, 130);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 20, "NV19->20");
+        killMany(p, 26, 49, 1, 4);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 21, "NV20->21");
+        killMany(p, 26, 82, 0, 160); killMany(p, 27, 83, 0, 160);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 22, "NV21->22");
+        killMany(p, 27, 84, 1, 5);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 23, "NV22->23");
+        killMany(p, 71, 111, 0, 200); killMany(p, 71, 114, 0, 200);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 24, "NV23->24");
+        killMany(p, 71, 111, 2, 6);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 4) != null && p.mainQuestId == 25, "NV24->25");
+        check(QuestManager.checkMapGateReason(p, 20) == null && QuestManager.checkMapGateReason(p, 30) == null
+            && QuestManager.checkMapGateReason(p, 47) == null && QuestManager.checkMapGateReason(p, 54) != null, "NV25 mở City/Manta/Vực U Linh");
+
+        // NV 25 -> NV 32
+        killMany(p, 20, 27, 0, 300); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 26, "NV25->26");
+        killMany(p, 20, 28, 1, 5); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 27, "NV26->27");
+        killMany(p, 22, 29, 0, 400); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 28, "NV27->28");
+        killMany(p, 21, 30, 2, 6); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 29, "NV28->29");
+        killMany(p, 33, 65, 0, 450); killMany(p, 30, 63, 0, 450); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 30, "NV29->30");
+        killMany(p, 44, 67, 0, 600); killMany(p, 47, 70, 0, 600); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 31, "NV30->31");
+        killMany(p, 47, 70, 1, 8); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 32, "NV31->32");
+        killMany(p, 48, 69, 2, 6); check(QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 33, "NV32->33");
+        check(QuestManager.checkMapGateReason(p, 54) == null && QuestManager.checkMapGateReason(p, 49) != null, "NV33 mở Cold");
+
+        // NV 33 -> NV 36 (Cold 1,000..1,500 & thưởng mới)
+        long gBefore33 = p.gold;
+        killMany(p, 54, 126, 0, 1_000); killMany(p, 52, 122, 0, 1_000);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 36) != null && p.mainQuestId == 34 && p.gold - gBefore33 == 75_000_000L, "NV33->34");
+        long gBefore34 = p.gold;
+        killMany(p, 53, 123, 0, 1_200); killMany(p, 56, 127, 0, 1_500);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 36) != null && p.mainQuestId == 35 && p.gold - gBefore34 == 95_000_000L, "NV34->35");
+        long gBefore35 = p.gold;
+        killMany(p, 55, 121, 1, 10);
+        check(QuestManager.handleQuestStepOrTurnIn(p, 36) != null && p.mainQuestId == 36 && p.gold - gBefore35 == 120_000_000L, "NV35->36");
+        check(QuestManager.checkMapGateReason(p, 49) == null && QuestManager.checkMapGateReason(p, 60) == null, "NV36 mở Kanassa/Vampa");
+
+        // 4. Kiểm tra đồng bộ tài khoản cũ cấp cao (syncLegacyHighLevelQuestIfUntouched)
+        int[][] lvlMap = {{1, 6, 1}, {5, 8, 6}, {10, 9, 10}, {16, 23, 15}, {31, 20, 25}, {55, 54, 33}, {66, 60, 36}};
+        for (int[] row : lvlMap) {
+            PlayerAccount leg = new PlayerAccount();
+            leg.initCharacter("Leg" + row[0], 4);
+            leg.level = row[0];
+            leg.mapId = row[1];
+            QuestManager.syncLegacyHighLevelQuestIfUntouched(leg);
+            check(leg.mainQuestId == row[2] && QuestManager.checkMapGateReason(leg, leg.mapId) == null,
+                "Sync legacy Lv." + row[0] + " mong đợi NV" + row[2] + " nhưng ra NV" + leg.mainQuestId);
+        }
+        PlayerAccount stuck = new PlayerAccount();
+        stuck.initCharacter("Stuck12", 4);
+        stuck.level = 12;
+        stuck.mapId = 19;
+        QuestManager.syncLegacyHighLevelQuestIfUntouched(stuck);
+        check(stuck.mainQuestId >= 13 && QuestManager.checkMapGateReason(stuck, 19) == null, "Nhân vật Lv.12 đứng ở #19 phải tự mở khóa không bị kẹt");
+
+        // 5. Hoàn thành 5/5 Nhiệm vụ Hàng Ngày
+        PlayerAccount dp = new PlayerAccount();
+        dp.initCharacter("DailyHero", 1);
+        dp.level = 20;
+        dp.recalcStats(true);
+        QuestManager.incrementDaily(dp, 0, 100);
+        QuestManager.incrementDaily(dp, 1, 3);
+        QuestManager.incrementDaily(dp, 2, 3);
+        QuestManager.incrementDaily(dp, 3, 15);
+        QuestManager.incrementDaily(dp, 4, 2);
+        for (int i = 0; i < 5; i++) check(dp.dailyClaimed[i], "NV Ngày #" + (i + 1) + " phải tự nhận thưởng khi đủ mốc");
+
+        // 6. Kiểm tra UI Nhiệm vụ Client (arr, ars, aoa) đạt chuẩn Bất biến #7 (>= 24pt, chữ đúng & click mở ye.z())
+        Path cli = root.resolve("Client").resolve("patch_src");
+        List<String> arrLines = Files.readAllLines(cli.resolve("arr.java"));
+        List<String> arsLines = Files.readAllLines(cli.resolve("ars.java"));
+        String arrSrc = String.join("\n", arrLines);
+        String arsSrc = String.join("\n", arsLines);
+        String aoaSrc = Files.readString(cli.resolve("aoa.java"));
+        check(arrLines.size() <= 80 && arrSrc.contains("Nhiệm vụ ngày") && !arrSrc.contains("Nhiệm hàng ngày"),
+            "arr.java phải sửa 'Nhiệm vụ ngày' và <= 80 dòng");
+        check(arsLines.size() <= 260 && arsSrc.contains("Phần thưởng") && !arsSrc.contains("Nhận ngẫu nhiên")
+                && arsSrc.contains("afz.cf") && arsSrc.contains("new aee(48)") && arsSrc.contains("aeh.g"),
+            "ars.java thiếu 'Phần thưởng', null-guard afz.cf, sync cmd=48 hoặc vượt 260 dòng");
+        check(aoaSrc.contains("k().z()") && aoaSrc.contains("autoOpenedOnce") && aoaSrc.contains("hasActiveMainQuest"),
+            "aoa.java thiếu click mở ye.z() hoặc tự mở hộp 1 lần khi nhận nhiệm vụ chính");
+    }
+}

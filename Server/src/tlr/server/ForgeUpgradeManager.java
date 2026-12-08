@@ -197,6 +197,9 @@ public final class ForgeUpgradeManager {
                 PacketWriter.send(p.conn, 46, out -> out.writeByte(1));
             }
             syncPlayerAfterForge(p);
+            if (!FeatureFlags.ENABLE_WORLD_BOSSES && FeatureFlags.ENABLE_STORY_QUESTS) {
+                QuestManager.incrementDaily(p, 4, 1);
+            }
             sendUpgradePreview(p);
         }
     }

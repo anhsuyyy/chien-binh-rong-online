@@ -100,6 +100,9 @@ public final class ForgeStoneManager {
             PacketWriter.send(p.conn, 11, out -> out.writeByte(1));
             PacketWriter.sendToast(p.conn, "Khảm đá " + getColorName(color) + " Cấp " + lv + " THÀNH CÔNG!");
             syncPlayerAfterForge(p);
+            if (!FeatureFlags.ENABLE_WORLD_BOSSES && FeatureFlags.ENABLE_STORY_QUESTS) {
+                QuestManager.incrementDaily(p, 4, 1);
+            }
             sendSocketStonePreview(p);
         } else if (sub == 3) {
             int slotIdx = in.readInt();
@@ -228,6 +231,9 @@ public final class ForgeStoneManager {
                 PacketWriter.sendToast(p.conn, "Ghép 2 đá (50%) THẤT BẠI! Đã mất cả 2 viên đá.");
             }
             syncPlayerAfterForge(p);
+            if (!FeatureFlags.ENABLE_WORLD_BOSSES && FeatureFlags.ENABLE_STORY_QUESTS) {
+                QuestManager.incrementDaily(p, 4, 1);
+            }
             sendMergeStonePreview(p);
         }
     }
@@ -294,6 +300,9 @@ public final class ForgeStoneManager {
             PacketWriter.send(p.conn, 68, out -> out.writeByte(2));
             PacketWriter.sendToast(p.conn, "Ghép THÀNH CÔNG " + maxTimes + " viên Đá cực quang xanh!");
             syncPlayerAfterForge(p);
+            if (!FeatureFlags.ENABLE_WORLD_BOSSES && FeatureFlags.ENABLE_STORY_QUESTS) {
+                QuestManager.incrementDaily(p, 4, 1);
+            }
             sendMergeAuroraPreview(p);
         }
     }

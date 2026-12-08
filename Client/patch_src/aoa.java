@@ -34,6 +34,7 @@ public class aoa extends Table {
     private final Group p;
     private aly q;
     private c r;
+    private boolean autoOpenedOnce = false;
 
     public aoa(acw graphics) {
         this.top().pad(10.0f);
@@ -144,6 +145,17 @@ public class aoa extends Table {
         if (this.q != null) {
             this.q.a(Gdx.graphics.getDeltaTime());
         }
+        if (!this.autoOpenedOnce && hasActiveMainQuest()) {
+            this.autoOpenedOnce = true;
+            if (!this.f) {
+                this.b();
+            }
+        }
+    }
+
+    private static boolean hasActiveMainQuest() {
+        aim qInfo = afz.ce;
+        return qInfo != null && qInfo.e != null && qInfo.c != null && !qInfo.c.trim().isEmpty();
     }
 
     static float a(aoa panel, float val) {
@@ -220,6 +232,14 @@ public class aoa extends Table {
         private void a() {
             Table tbl = new Table();
             ScrollPane sp = avb.c(tbl, false);
+            sp.addListener(new ClickListener() {
+                @Override
+                public void clicked(InputEvent event, float x, float y) {
+                    if (xk.a != null && xk.a.a() != null && xk.a.a().k() != null) {
+                        xk.a.a().k().z();
+                    }
+                }
+            });
             this.add(sp).expand().fill();
 
             Font fTitle = aeh.a(aeh.g, 25, 3.0f);

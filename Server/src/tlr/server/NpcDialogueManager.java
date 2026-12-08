@@ -123,7 +123,7 @@ public final class NpcDialogueManager {
             if (!FeatureFlags.ENABLE_DOANH_TRAI) {
                 openNpcMenu(p, npcTemplateId, portraitStr, npcName,
                     "Khu vực Trại Độc Nhãn phía trước đang được phong tỏa.",
-                    new String[]{"Đóng"});
+                    withOptionalQuest(isQuestTarget, "Đóng"));
                 return;
             }
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
