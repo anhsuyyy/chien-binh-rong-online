@@ -138,14 +138,50 @@ public final class DailyQuestManager {
             p.dailyClaimed[idx] = true;
             p.gold += d.goldReward;
             GameWorld.addPlayerExp(p, d.expReward);
-            if (DataMain.ITEMS.containsKey(d.rewardItemId)) {
-                p.addItemToBag(new PlayerAccount.ItemInst(d.rewardItemId, d.rewardItemQty));
+            boolean sentToBox = false;
+            DataMain.ItemTemplateDef rt = DataMain.ITEMS.get(d.rewardItemId);
+            if (rt != null) {
+                PlayerAccount.ItemInst reward = ((rt.type >= 1 && rt.type <= 6) || rt.type == 17 || rt.type == 27)
+                    ? PlayerAccount.createStandardEquipItem(d.rewardItemId)
+                    : new PlayerAccount.ItemInst(d.rewardItemId, Math.max(1, d.rewardItemQty));
+                if (p.addItemToBag(reward) < 0) sentToBox = addRewardToBox(p, reward);
             }
             PacketWriter.sendCurrencies(p.conn, p);
             PacketWriter.sendBagItems(p.conn, p);
+            if (sentToBox) PacketWriter.sendBoxItems(p.conn, p);
             PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
-            PacketWriter.sendToast(p.conn, "Hoàn thành NV Hàng Ngày: " + d.title + "!");
+            PacketWriter.sendToast(p.conn, sentToBox
+                ? "Hoàn thành NV Hàng Ngày: " + d.title + " (Thưởng đã chuyển vào Rương đồ do đầy túi)!"
+                : "Hoàn thành NV Hàng Ngày: " + d.title + "!");
             p.save();
         }
+    }
+
+    private static boolean isStackableTemplate(int templateId) {
+        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(templateId);
+        if (tpl == null) return false;
+        boolean isEquip = (tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27;
+        return !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19
+            || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75
+            || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22
+            || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
+    }
+
+    private static boolean addRewardToBox(PlayerAccount p, PlayerAccount.ItemInst item) {
+        if (isStackableTemplate(item.templateId)) {
+            for (int i = 0; i < p.boxItems.length; i++) {
+                if (p.boxItems[i] != null && p.boxItems[i].templateId == item.templateId) {
+                    p.boxItems[i].quantity += item.quantity;
+                    return true;
+                }
+            }
+        }
+        for (int i = 0; i < p.boxItems.length; i++) {
+            if (p.boxItems[i] == null) {
+                p.boxItems[i] = item;
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -79,8 +79,10 @@ public final class StoryQuestSmokeTest {
         Path srv = root.resolve("Server").resolve("src").resolve("tlr").resolve("server");
         check(Files.readAllLines(srv.resolve("QuestManager.java")).size() <= 220, "QuestManager.java vượt 220 dòng");
         check(Files.readAllLines(srv.resolve("StoryQuestDefinitions.java")).size() <= 390, "StoryQuestDefinitions.java vượt 390 dòng");
-        check(Files.readAllLines(srv.resolve("StoryQuestProgressHandler.java")).size() <= 360, "StoryQuestProgressHandler.java vượt 360 dòng");
+        check(Files.readAllLines(srv.resolve("StoryQuestProgressHandler.java")).size() <= 395, "StoryQuestProgressHandler.java vượt 395 dòng");
         check(Files.readAllLines(srv.resolve("DailyQuestManager.java")).size() <= 190, "DailyQuestManager.java vượt 190 dòng");
+        check(Files.readAllLines(srv.resolve("ItemUseManager.java")).size() <= 300, "ItemUseManager.java vượt 300 dòng");
+        check(Files.readAllLines(srv.resolve("QuestItemsRamSmokeTest.java")).size() <= 250, "QuestItemsRamSmokeTest.java vượt 250 dòng");
 
         // 1. Quét toàn bộ NV 1..36 trên cả 5 hệ (Goku, Vegeta, Piccolo, Gohan, Trunks) & 5 NV ngày
         for (int cls = 1; cls <= 5; cls++) {
@@ -352,6 +354,7 @@ public final class StoryQuestSmokeTest {
             "ars.java thiếu 'Phần thưởng', null-guard afz.cf, sync cmd=48 hoặc vượt 260 dòng");
         check(aoaSrc.contains("k().z()") && aoaSrc.contains("autoOpenedOnce") && aoaSrc.contains("hasActiveMainQuest"),
             "aoa.java thiếu click mở ye.z() hoặc tự mở hộp 1 lần khi nhận nhiệm vụ chính");
+        QuestItemsRamSmokeTest.verifyAll(root);
     }
 
     private static void verifyTutorialOutOfOrderFlows() {

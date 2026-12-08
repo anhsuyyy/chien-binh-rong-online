@@ -272,13 +272,13 @@ public final class StoryQuestProgressHandler {
             return "\"Rất khá! Hãy mở Rương đồ ngay cạnh nhà, lấy bộ võ phục mặc lên người và cộng điểm Tiềm năng đầu tiên nhé!\"";
         }
         if (p.mainQuestId == 3 && p.mainQuestStep == 6) {
-            p.gem += 25L;
             grantQuestRewards(p, v, 4, 1);
             return "\"Con đã trưởng thành thật rồi! Cổng sang " + tier1MapNameFor(p.classId) + " đã mở, hãy lên đường rèn luyện nhé!\"";
         }
         if (p.mainQuestId == 6 && p.mainQuestStep == 1)
             return advanceTalkStep(p, 2, 0, "\"Chào mừng chiến binh mới tới " + villageMapNameFor(p.classId) + "! Hãy ghé qua sân tàu vũ trụ gặp " + nName(villageShipNpcFor(p.classId)) + " nhé!\"");
         if (p.mainQuestId == 6 && p.mainQuestStep == 2) {
+            if (!canReceiveQuestBonus(p, v.bonusItemId, 0, 0)) return denyFullBag(p);
             grantQuestRewards(p, v, 7, 1);
             return "\"Trạm tàu vũ trụ luôn sẵn sàng! Trước khi bay xa, hãy giúp dân làng thu thập 10 Thịt heo rừng nhé!\"";
         }
@@ -287,6 +287,7 @@ public final class StoryQuestProgressHandler {
         if (p.mainQuestId == 13 && p.mainQuestStep == 2)
             return advanceTalkStep(p, 3, 1, "\"Meo~ Khá lắm! Hãy tiến lên Thần điện diện kiến Thượng đế ngay đi!\"");
         if (p.mainQuestId == 13 && p.mainQuestStep == 3) {
+            if (!canReceiveQuestBonus(p, v.bonusItemId, 0, 0)) return denyFullBag(p);
             grantQuestRewards(p, v, 14, 1);
             return FeatureFlags.ENABLE_DOANH_TRAI
                 ? "\"Tốt lắm! Giờ con đã đủ sức mở Phó bản Doanh Trại Độc Nhãn tại Rừng Karin rồi!\""
@@ -294,10 +295,10 @@ public final class StoryQuestProgressHandler {
         }
         if (p.mainQuestId >= 4 && p.mainQuestId <= 35 && v.steps != null
                 && v.curStepIdx == v.steps.length - 1 && v.progress >= v.targetCount) {
-            int ci = collectItem(p.mainQuestId);
+            int ci = collectItem(p.mainQuestId), req = (ci > 0) ? collectReq(p.mainQuestId) : 0;
             if (ci > 0) {
-                int req = collectReq(p.mainQuestId), have = p.countItemInBag(ci);
-                if (have < req || !p.consumeItemFromBag(ci, req)) {
+                int have = p.countItemInBag(ci);
+                if (have < req) {
                     p.mainQuestStep = 1; p.mainQuestProgress = Math.min(req, have);
                     PacketWriter.sendMainQuest(p.conn, p); PacketWriter.sendBagItems(p.conn, p); p.save();
                     DataMain.ItemTemplateDef it = DataMain.ITEMS.get(ci);
@@ -305,23 +306,61 @@ public final class StoryQuestProgressHandler {
                         + " trong hành trang (hiện có " + have + "/" + req + "). Hãy thu thập đủ rồi quay lại nhé!\"";
                 }
             }
-            int completedId = p.mainQuestId;
-            p.gem += (completedId >= 32 ? 80L : completedId >= 24 ? 50L : completedId >= 15 ? 30L : 15L);
-            grantQuestRewards(p, v, completedId + 1, 1);
+            if (!canReceiveQuestBonus(p, v.bonusItemId, ci, req)) return denyFullBag(p);
+            if (ci > 0 && !p.consumeItemFromBag(ci, req)) return null;
+            grantQuestRewards(p, v, p.mainQuestId + 1, 1);
             return "\"Xuất sắc lắm chiến binh " + p.name + "! Đây là phần thưởng xứng đáng cho nỗ lực của bạn. Hãy tiếp tục nhiệm vụ tiếp theo nhé!\"";
         }
         return null;
     }
 
+    private static String denyFullBag(PlayerAccount p) {
+        PacketWriter.sendToast(p.conn, "Hành trang đã đầy! Hãy dọn trống ít nhất 1 ô trước khi nhận thưởng.");
+        return "\"Hành trang của con đã đầy rồi! Hãy dọn trống ít nhất 1 ô rồi quay lại nhận thưởng nhé!\"";
+    }
+
+    public static boolean canReceiveQuestBonus(PlayerAccount p, int bonusItemId, int consumeTplId, int consumeQty) {
+        if (p == null || bonusItemId <= 0 || !DataMain.ITEMS.containsKey(bonusItemId) || p.canFitInBag(bonusItemId)) return true;
+        if (consumeTplId <= 0 || consumeQty <= 0) return false;
+        int rem = consumeQty;
+        for (int i = 0; i < p.bagItems.length && rem > 0; i++) {
+            PlayerAccount.ItemInst slot = p.bagItems[i];
+            if (slot != null && slot.templateId == consumeTplId) {
+                if (slot.quantity <= rem) return true;
+                rem -= slot.quantity;
+            }
+        }
+        return false;
+    }
+
+    public static void useQuestSupportItem(PlayerAccount p, int bagIdx) {
+        if (!FeatureFlags.ENABLE_STORY_QUESTS) { if (p != null) PacketWriter.sendToast(p.conn, "Hệ thống nhiệm vụ hiện chưa mở!"); return; }
+        if (p == null || bagIdx < 0 || bagIdx >= p.bagItems.length || p.bagItems[bagIdx] == null) return;
+        if (p.mainQuestId >= 36) { PacketWriter.sendToast(p.conn, "Bạn đã hoàn thành toàn bộ nhiệm vụ chính tuyến!"); return; }
+        PlayerAccount.ItemInst support = p.bagItems[bagIdx];
+        if (support.templateId != 162 || support.quantity <= 0) { if (support.quantity <= 0) p.bagItems[bagIdx] = null; return; }
+        QuestView v = StoryQuestDefinitions.buildMainQuestView(p);
+        int completedId = p.mainQuestId, ci = collectItem(completedId);
+        int cleanQty = (ci > 0) ? Math.min(p.countItemInBag(ci), collectReq(completedId)) : 0;
+        if (support.quantity > 1 && !canReceiveQuestBonus(p, v.bonusItemId, ci, cleanQty)) {
+            PacketWriter.sendToast(p.conn, "Hành trang đã đầy! Hãy dọn trống ít nhất 1 ô trước khi dùng Hỗ trợ nhiệm vụ.");
+            return;
+        }
+        if (--support.quantity <= 0) p.bagItems[bagIdx] = null;
+        if (cleanQty > 0) p.consumeItemFromBag(ci, cleanQty);
+        grantQuestRewards(p, v, completedId + 1, 1);
+        PacketWriter.sendToast(p.conn, "Đã dùng Hỗ trợ nhiệm vụ hoàn thành: " + v.title + "!");
+    }
+
     private static String advanceTalkStep(PlayerAccount p, int nextStep, int nextProgress, String reply) {
-        p.mainQuestStep = nextStep;
-        p.mainQuestProgress = nextProgress;
-        PacketWriter.sendMainQuest(p.conn, p);
-        p.save();
+        p.mainQuestStep = nextStep; p.mainQuestProgress = nextProgress;
+        PacketWriter.sendMainQuest(p.conn, p); p.save();
         return reply;
     }
 
     private static void grantQuestRewards(PlayerAccount p, QuestView v, int nextQuestId, int nextStepId) {
+        int q = p.mainQuestId;
+        p.gem += (q == 3 ? 25L : (q >= 32 ? 80L : q >= 24 ? 50L : q >= 15 ? 30L : (q >= 4 ? 15L : 0L)));
         p.gold += v.goldReward;
         p.skillPoints += (nextQuestId >= 20 ? 3 : 2);
         GameWorld.addPlayerExp(p, v.expReward);

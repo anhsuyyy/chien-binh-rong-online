@@ -88,11 +88,21 @@ public class amc extends aly {
                                 agp cat = agp.a(iType);
                                 if (cat == null) break;
                                 boolean canEquip = (cat.c >= 0 && cat.c < 8);
-                                boolean canUseConsumable = !canEquip && (iType == 13 || iType == 14 || iType == 15 || iType == 18 || iType == 19 || iType == 31 || tplId == 235 || tplId == 428);
+                                boolean canUseConsumable = !canEquip && (iType == 13 || iType == 14 || iType == 15 || iType == 18 || iType == 19 || iType == 31 || iType == 38 || tplId == 162 || tplId == 235 || tplId == 275 || tplId == 428);
                                 if (canEquip) {
                                     atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e, atq.i);
                                 } else if (canUseConsumable) {
-                                    if (item.c.h) {
+                                    if (tplId == 162 || tplId == 275 || iType == 38) {
+                                        atq.a useOne = new atq.a(ATQ_BTN_ORANGE, "Sử dụng"){
+                                            @Override
+                                            public void a(agh chosen) {
+                                                if (chosen != null) {
+                                                    adz.a().c(chosen.b, 1);
+                                                }
+                                            }
+                                        };
+                                        atq.a().a(useOne, (Actor) slot, slot.a(), ATQ_MODE_C, useOne, atq.i);
+                                    } else if (item.c.h) {
                                         atq.a().a(atq.c, (Actor) slot, slot.a(), ATQ_MODE_C, atq.c, atq.be, atq.i);
                                     } else {
                                         atq.a().a(atq.c, (Actor) slot, slot.a(), ATQ_MODE_C, atq.c, atq.i);

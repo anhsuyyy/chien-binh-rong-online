@@ -147,7 +147,8 @@ public final class StoryQuestDefinitions {
             }
             case 12:
                 setupKillOrCollect(v, p, "Quà Biếu Quy Lão", "Thu thập 15 Vỏ ốc anh vũ tại Đảo Kame tặng Quy lão Kame để mở đường lên Rừng Karin.",
-                    "Thu thập 15 Vỏ ốc anh vũ", "Đánh quái tại Đảo Kame nhặt 15 Vỏ ốc anh vũ", 15, 7, 28, "Quy lão Kame", 1_500_000, 120_000, 248, 1);
+                    "Thu thập 15 Vỏ ốc anh vũ", "Đánh quái tại Đảo Kame nhặt 15 Vỏ ốc anh vũ", 15, 7, 28, "Quy lão Kame",
+                    1_500_000, 120_000, FeatureFlags.STRICT_4_EQUIP_SLOTS ? 204 : 248, 1);
                 return;
             case 13:
                 setupSequentialPhaseQuest(v, p, "Leo Tháp Karin và Thần Điện",
@@ -166,7 +167,7 @@ public final class StoryQuestDefinitions {
                 } else {
                     setupDualMobFarmQuest(v, p, "Thử Thách Rừng Karin", "Tiến xuống Rừng Karin tiêu diệt 40 quái vật, hạ 2 quái Tinh Anh hoặc Thủ Lĩnh rồi báo cáo Lính canh tháp.",
                         "Tiêu diệt 40 quái Rừng Karin", "Đánh 40 quái vật tại Rừng Karin", 40,
-                        "Hạ 2 Tinh Anh hoặc Thủ Lĩnh tại Rừng Karin", "Tìm và hạ 2 Tinh Anh hoặc Thủ Lĩnh tại Rừng Karin", 2, 35, 19, "Lính canh tháp tại Rừng Karin", 3_000_000, 320_000, 250, 2);
+                        "Hạ 2 Tinh Anh hoặc Thủ Lĩnh tại Rừng Karin", "Tìm và hạ 2 Tinh Anh hoặc Thủ Lĩnh tại Rừng Karin", 2, 35, 19, "Lính canh tháp tại Rừng Karin", 3_000_000, 320_000, 204, 1);
                 }
                 return;
             case 15:
@@ -263,16 +264,19 @@ public final class StoryQuestDefinitions {
                     "Tiêu diệt 1,200 quái Rừng băng", "Đánh 1,200 Báo tuyết, Gấu tuyết hoặc Cú tuyết tại Rừng băng", 1_200,
                     "Tiêu diệt 1,500 quái Cánh đồng tuyết và Sông băng", "Đánh 1,500 Gấu tuyết, Sói tuyết hoặc Người tuyết tại Cánh đồng tuyết và Dòng sông băng", 1_500, 36, 54, suno, 95_000_000, 25_000_000, 102, 10);
                 return;
-            case 35:
+            case 35: {
+                int bonus35 = FeatureFlags.ENABLE_PETS ? 338 : 205;
+                int qty35 = FeatureFlags.ENABLE_PETS ? 1 : 3;
                 if (FeatureFlags.ENABLE_WORLD_BOSSES) {
                     setupSequentialPhaseQuest(v, p, "Hoàng Đế Băng Giá Cooler", "Tiến tới Dòng sông băng đánh bại lần lượt Cooler Thường và Cooler Hoàn Thiện để mở khóa Kanassa và Vampa.",
                         new String[][]{{"Tiêu diệt Cooler Thường", "Đến Dòng sông băng hạ gục Cooler Cấp 1"}, {"Tiêu diệt Cooler Hoàn Thiện", "Tiếp tục hạ gục Cooler Hoàn Thiện tại Dòng sông băng"},
-                            {"Báo cáo Suno tại Làng Jingle", "Quay về Làng Jingle báo cáo Suno nhận thưởng tối thượng"}}, 36, 54, 120_000_000, 35_000_000, 338, 1);
+                            {"Báo cáo Suno tại Làng Jingle", "Quay về Làng Jingle báo cáo Suno nhận thưởng tối thượng"}}, 36, 54, 120_000_000, 35_000_000, bonus35, qty35);
                 } else {
                     setupKillOrCollect(v, p, "Chinh Phục Dòng Sông Băng", "Hạ 10 quái Tinh Anh hoặc Thủ Lĩnh tại Cánh đồng tuyết hoặc Dòng sông băng rồi báo cáo Suno tại Làng Jingle.",
-                        "Hạ 10 Tinh Anh hoặc Thủ Lĩnh", "Săn 10 Tinh Anh hoặc Thủ Lĩnh tại Cánh đồng tuyết hoặc Dòng sông băng", 10, 36, 54, suno, 120_000_000, 35_000_000, 338, 1);
+                        "Hạ 10 Tinh Anh hoặc Thủ Lĩnh", "Săn 10 Tinh Anh hoặc Thủ Lĩnh tại Cánh đồng tuyết hoặc Dòng sông băng", 10, 36, 54, suno, 120_000_000, 35_000_000, bonus35, qty35);
                 }
                 return;
+            }
             default:
                 v.title = "Huyền Thoại Chiến Binh Rồng";
                 v.desc = "Bạn đã mở toàn bộ lộ trình tới vùng đất tối thượng! Hãy chinh phục Hành tinh Kanassa qua Bardock và Hành tinh Vampa qua Vua Vegeta tại Làng Kakarot.";

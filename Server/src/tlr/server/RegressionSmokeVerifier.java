@@ -173,7 +173,7 @@ public final class RegressionSmokeVerifier {
                 if (fn.startsWith("Forge") || fn.startsWith("StoryQuest")
                         || java.util.Set.of("TrainingArmorManager.java", "PlayerPowerRankingManager.java", "WorldChatManager.java",
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
-                            "QuestManager.java", "DailyQuestManager.java").contains(fn)) maxAllowed = 400;
+                            "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java").contains(fn)) maxAllowed = 400;
                 else if ("BossAiManager.java".equals(fn)) maxAllowed = 3000;
                 else if ("PetManager.java".equals(fn)) maxAllowed = 2400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
