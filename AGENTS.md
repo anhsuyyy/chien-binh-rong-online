@@ -2,6 +2,10 @@
 
 Để làm việc chính xác, **chống hỏng chéo tính năng cũ** và **KHÔNG tốn token đọc lại toàn bộ dự án**, mọi AI Agent làm việc tại `D:\VibeCode\TLR` **BẮT BUỘC** tuân thủ quy tắc **1 Việc = Mở Đúng 1 File Nhỏ** dưới đây:
 
+> **Kỷ luật Bắt buộc theo Vai trò**:
+> - **Đội Kỹ thuật** (viết code, sửa bug, tách module): luôn đọc trước [tlr-ponytail](.agent/skills/tlr-ponytail/SKILL.md).
+> - **Đội QA** (kiểm duyệt diff/PR, soi tải & hồi quy): luôn đọc trước [tlr-ponytail-review](.agent/skills/tlr-ponytail-review/SKILL.md).
+
 ## 1. Bảng Định Tuyến Từng File Đơn Nhiệm (`76 → 490` dòng/file)
 - **Đọc [docs/feature-status.md](docs/feature-status.md) trước khi sửa tính năng** để biết mục nào đang **`[ĐÃ KHÓA CHUẨN TRONG MAIN]`** (cấm tự ý sửa lan man) và mục nào bật qua [FeatureFlags.java](Server/src/tlr/server/FeatureFlags.java).
 - **KHÔNG** quét `Tham_Khao/`, `Assets_Game/` hoặc đọc cả `GDD.md` từ đầu đến cuối; **chỉ mở đúng file bé tương ứng với việc đang làm**:
