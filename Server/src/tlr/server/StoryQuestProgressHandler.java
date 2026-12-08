@@ -295,9 +295,10 @@ public final class StoryQuestProgressHandler {
         if (p.mainQuestId >= 4 && p.mainQuestId <= 35 && v.steps != null
                 && v.curStepIdx == v.steps.length - 1 && v.progress >= v.targetCount) {
             int ci = collectItem(p.mainQuestId);
+            int req = (ci > 0) ? collectReq(p.mainQuestId) : 0;
             if (ci > 0) {
-                int req = collectReq(p.mainQuestId), have = p.countItemInBag(ci);
-                if (have < req || !p.consumeItemFromBag(ci, req)) {
+                int have = p.countItemInBag(ci);
+                if (have < req) {
                     p.mainQuestStep = 1; p.mainQuestProgress = Math.min(req, have);
                     PacketWriter.sendMainQuest(p.conn, p); PacketWriter.sendBagItems(p.conn, p); p.save();
                     DataMain.ItemTemplateDef it = DataMain.ITEMS.get(ci);
@@ -305,6 +306,11 @@ public final class StoryQuestProgressHandler {
                         + " trong hành trang (hiện có " + have + "/" + req + "). Hãy thu thập đủ rồi quay lại nhé!\"";
                 }
             }
+            if (!canReceiveQuestBonus(p, v.bonusItemId, ci, req)) {
+                PacketWriter.sendToast(p.conn, "Hành trang đã đầy! Hãy dọn trống ít nhất 1 ô trước khi nhận thưởng.");
+                return "\"Hành trang của con đã đầy rồi! Hãy dọn trống ít nhất 1 ô rồi quay lại nhận thưởng nhé!\"";
+            }
+            if (ci > 0 && !p.consumeItemFromBag(ci, req)) return null;
             int completedId = p.mainQuestId;
             p.gem += (completedId >= 32 ? 80L : completedId >= 24 ? 50L : completedId >= 15 ? 30L : 15L);
             grantQuestRewards(p, v, completedId + 1, 1);
@@ -313,11 +319,45 @@ public final class StoryQuestProgressHandler {
         return null;
     }
 
+    public static boolean canReceiveQuestBonus(PlayerAccount p, int bonusItemId, int consumeTplId, int consumeQty) {
+        if (p == null || bonusItemId <= 0 || !DataMain.ITEMS.containsKey(bonusItemId) || p.canFitInBag(bonusItemId)) return true;
+        if (consumeTplId <= 0 || consumeQty <= 0) return false;
+        int rem = consumeQty;
+        for (int i = 0; i < p.bagItems.length && rem > 0; i++) {
+            PlayerAccount.ItemInst slot = p.bagItems[i];
+            if (slot != null && slot.templateId == consumeTplId) {
+                if (slot.quantity <= rem) return true;
+                rem -= slot.quantity;
+            }
+        }
+        return false;
+    }
+
+    public static void useQuestSupportItem(PlayerAccount p, int bagIdx) {
+        if (!FeatureFlags.ENABLE_STORY_QUESTS) { if (p != null) PacketWriter.sendToast(p.conn, "Hệ thống nhiệm vụ hiện chưa mở!"); return; }
+        if (p == null || bagIdx < 0 || bagIdx >= p.bagItems.length || p.bagItems[bagIdx] == null) return;
+        if (p.mainQuestId >= 36) { PacketWriter.sendToast(p.conn, "Bạn đã hoàn thành toàn bộ nhiệm vụ chính tuyến!"); return; }
+        PlayerAccount.ItemInst support = p.bagItems[bagIdx];
+        if (support.templateId != 162) return;
+        QuestView v = StoryQuestDefinitions.buildMainQuestView(p);
+        if (v.bonusItemId > 0 && DataMain.ITEMS.containsKey(v.bonusItemId) && support.quantity > 1 && !p.canFitInBag(v.bonusItemId)) {
+            PacketWriter.sendToast(p.conn, "Hành trang đã đầy! Hãy dọn trống ít nhất 1 ô trước khi dùng Hỗ trợ nhiệm vụ.");
+            return;
+        }
+        if (--support.quantity <= 0) p.bagItems[bagIdx] = null;
+        int completedId = p.mainQuestId, ci = collectItem(completedId);
+        if (ci > 0) {
+            int have = p.countItemInBag(ci);
+            if (have > 0) p.consumeItemFromBag(ci, Math.min(have, collectReq(completedId)));
+        }
+        p.gem += (completedId == 3 ? 25L : (completedId >= 32 ? 80L : completedId >= 24 ? 50L : completedId >= 15 ? 30L : (completedId >= 4 ? 15L : 0L)));
+        grantQuestRewards(p, v, completedId + 1, 1);
+        PacketWriter.sendToast(p.conn, "Đã dùng Hỗ trợ nhiệm vụ hoàn thành: " + v.title + "!");
+    }
+
     private static String advanceTalkStep(PlayerAccount p, int nextStep, int nextProgress, String reply) {
-        p.mainQuestStep = nextStep;
-        p.mainQuestProgress = nextProgress;
-        PacketWriter.sendMainQuest(p.conn, p);
-        p.save();
+        p.mainQuestStep = nextStep; p.mainQuestProgress = nextProgress;
+        PacketWriter.sendMainQuest(p.conn, p); p.save();
         return reply;
     }
 

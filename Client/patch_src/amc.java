@@ -88,7 +88,7 @@ public class amc extends aly {
                                 agp cat = agp.a(iType);
                                 if (cat == null) break;
                                 boolean canEquip = (cat.c >= 0 && cat.c < 8);
-                                boolean canUseConsumable = !canEquip && (iType == 13 || iType == 14 || iType == 15 || iType == 18 || iType == 19 || iType == 31 || tplId == 235 || tplId == 428);
+                                boolean canUseConsumable = !canEquip && (iType == 13 || iType == 14 || iType == 15 || iType == 18 || iType == 19 || iType == 31 || iType == 38 || tplId == 162 || tplId == 235 || tplId == 275 || tplId == 428);
                                 if (canEquip) {
                                     atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e, atq.i);
                                 } else if (canUseConsumable) {

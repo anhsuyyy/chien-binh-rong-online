@@ -159,6 +159,32 @@ public final class ItemUseManager {
                 SpaceportCapsuleManager.openSpaceshipMenu(p);
             }
             p.save();
+        } else if (tpl.id == 162) { // Hỗ trợ nhiệm vụ -> bỏ qua nhiệm vụ chính tuyến hiện tại
+            QuestManager.useQuestSupportItem(p, bagIdx);
+        } else if (tpl.id == 275 || tpl.type == 38) { // Vé chiến trường -> bay tới Hành tinh Kanassa (#49)
+            if (p.hp <= 0) {
+                PacketWriter.sendToast(p.conn, "Không thể sử dụng Vé chiến trường khi đang kiệt sức!");
+                return;
+            }
+            String gateMsg = QuestManager.checkMapGateReason(p, 49);
+            if (gateMsg != null) {
+                PacketWriter.sendToast(p.conn, gateMsg);
+                return;
+            }
+            it.quantity -= 1;
+            if (it.quantity <= 0) p.bagItems[bagIdx] = null;
+            PacketWriter.sendBagItems(p.conn, p);
+            PacketWriter.sendItemShortcuts(p.conn, p);
+            DataMain.MapDef md = DataMain.MAPS.get(49);
+            if (md != null) {
+                float sx = Math.min(950f, md.pixelW * 0.35f);
+                joinZoneAndSendMap(p, 49, pickZoneForMapChange(49), sx, md.findGroundY(sx) + 68f, true);
+            }
+            p.save();
+        } else if (tpl.id == 250 && !FeatureFlags.ENABLE_DOANH_TRAI) {
+            PacketWriter.sendToast(p.conn, "Phó bản Doanh Trại Độc Nhãn hiện chưa mở!");
+        } else if (tpl.id == 177 || tpl.id == 180 || tpl.id == 181 || tpl.type == 75) {
+            PacketWriter.sendToast(p.conn, "Vật phẩm nhiệm vụ - hãy thu thập đủ số lượng rồi giao cho NPC!");
         } else if (isPersistentTimedBuffItem(tpl.id)) {
             long durMs = getTimedBuffItemDurationMs(tpl.id);
             long now = System.currentTimeMillis();

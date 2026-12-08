@@ -189,4 +189,8 @@ public final class QuestManager {
     public static void incrementDaily(PlayerAccount p, int idx, int delta) {
         DailyQuestManager.incrementDaily(p, idx, delta);
     }
+
+    public static void useQuestSupportItem(PlayerAccount p, int bagIdx) {
+        StoryQuestProgressHandler.useQuestSupportItem(p, bagIdx);
+    }
 }
