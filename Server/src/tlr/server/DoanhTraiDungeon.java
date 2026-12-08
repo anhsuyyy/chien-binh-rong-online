@@ -229,8 +229,8 @@ public final class DoanhTraiDungeon {
             pl.gold += 15_000_000L;
             GameWorld.addPlayerExp(pl, 3_000_000L);
             PacketWriter.sendCurrencies(pl.conn, pl);
-            // Auto-complete Quest 24 step 1 ("Phó bản Trại Độc Nhãn") if active!
-            if (pl.mainQuestId == 24 && pl.mainQuestStep == 1) {
+            // Auto-complete Quest 14 step 1 ("Phó bản Trại Độc Nhãn") if active!
+            if (pl.mainQuestId == 14 && pl.mainQuestStep == 1) {
                 pl.mainQuestStep = 2;
                 pl.mainQuestProgress = 1;
                 PacketWriter.sendMainQuest(pl.conn, pl);

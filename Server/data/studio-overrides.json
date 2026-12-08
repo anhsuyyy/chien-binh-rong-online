@@ -1,6 +1,6 @@
 {
   "unlockAllSkillsMax": false,
-  "unlockAllMaps": true,
+  "unlockAllMaps": false,
   "cooldownScale": 1,
   "expMultiplier": 1,
   "dropMultiplier": 1,

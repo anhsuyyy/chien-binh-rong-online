@@ -240,6 +240,7 @@ public final class ShopManager {
         PacketWriter.sendCurrencies(p.conn, p);
         PacketWriter.sendBagItems(p.conn, p);
         PacketWriter.sendToast(p.conn, "Đã bán vật phẩm (+" + sellGold + " Vàng)");
+        if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, soldTplId);
         p.save();
     }
 }

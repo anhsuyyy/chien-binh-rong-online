@@ -53,6 +53,9 @@ public final class MapTransferManager {
         PacketWriter.sendBoxItems(conn, p);
         PacketWriter.sendItemShortcuts(conn, p);
         PacketWriter.sendSkillBarAndCooldowns(conn, p);
+        if (FeatureFlags.ENABLE_STORY_QUESTS) {
+            QuestManager.syncLegacyHighLevelQuestIfUntouched(p);
+        }
         PacketWriter.sendMainQuest(conn, p);
         if (FeatureFlags.ENABLE_STORY_QUESTS) {
             PacketWriter.sendDailyQuests(conn, p);

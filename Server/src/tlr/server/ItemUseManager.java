@@ -59,7 +59,7 @@ public final class ItemUseManager {
             }
             QuestManager.incrementDaily(p, 2, 1);
 
-            if (p.mainQuestId == 1 && p.mainQuestStep == 4) {
+            if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 1 && (p.mainQuestStep == 3 || p.mainQuestStep == 4)) {
                 p.mainQuestStep = 5;
                 p.mainQuestProgress = 1;
                 PacketWriter.sendMainQuest(p.conn, p);
