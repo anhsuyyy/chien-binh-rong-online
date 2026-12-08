@@ -47,8 +47,9 @@ public final class FpsThermalPerfSmokeTest {
         checks++;
 
         String auySrc = Files.readString(cli.resolve("auy.java"), StandardCharsets.UTF_8);
-        check(auySrc.contains("putIndexed(") && auySrc.contains("40960") && auySrc.contains("toLowerCase(Locale.ROOT)"),
-            "auy.java thiếu putIndexed / HashMap(40960) / lowercase index");
+        check(auySrc.contains("putIndexed(") && auySrc.contains("40960") && auySrc.contains("toLowerCase(Locale.ROOT)")
+            && !auySrc.contains("putIfAbsent(") && !auySrc.contains("registerDynamicFile(") && !auySrc.contains("invalidateIndex("),
+            "auy.java thiếu putIndexed / HashMap(40960) / lowercase index hoặc còn sót dead code / putIfAbsent");
         int resIdx = auySrc.indexOf("public static File resolveAssetsGameFile");
         int resEnd = auySrc.indexOf("private static FileHandle resolveLocalHandle", resIdx);
         check(resIdx > 0 && resEnd > resIdx && !auySrc.substring(resIdx, resEnd).contains("ensureAssetsGameIndexed(true)"),
@@ -90,8 +91,11 @@ public final class FpsThermalPerfSmokeTest {
 
         String syncSrc = Files.readString(srv.resolve("ResourceSyncService.java"), StandardCharsets.UTF_8);
         check(syncSrc.contains("WatchService") && syncSrc.contains("TLR-ResourceWatcher")
+            && syncSrc.contains("WATCH_LOCK") && syncSrc.contains("visitFileFailed")
+            && syncSrc.contains("watchService == ws") && !syncSrc.contains("public static synchronized void init")
+            && !syncSrc.contains("public static synchronized void shutdown")
             && syncSrc.contains("ENTRY_CREATE") && !syncSrc.contains("scheduleWithFixedDelay"),
-            "ResourceSyncService phải dùng WatchService sự kiện, cấm poll cố định 2500ms");
+            "ResourceSyncService phải dùng WatchService + WATCH_LOCK tách rời + visitFileFailed + guard watchService == ws");
         checks++;
 
         Path gameJar = rootDir.resolve("Client").resolve("game.jar");
@@ -252,6 +256,11 @@ public final class FpsThermalPerfSmokeTest {
             Files.write(verDir.resolve("version_item"), new byte[]{1, 2, 3, 5, 6});
             check(resLatch.await(4, TimeUnit.SECONDS), "WatchService không phát hiện file mới trong resources/icon");
             check(verLatch.await(4, TimeUnit.SECONDS), "WatchService không phát hiện sửa đổi version_item");
+
+            long reinitStart = System.nanoTime();
+            ResourceSyncService.init(srvDir, verDir, h -> {}, () -> {});
+            double reinitMs = (System.nanoTime() - reinitStart) / 1_000_000.0;
+            check(reinitMs < 1000.0, "Re-init ResourceSyncService không được kẹt deadlock 1.5s (actual=" + reinitMs + " ms)");
         } finally {
             ResourceSyncService.shutdown();
             try (var walk = Files.walk(tmpRoot)) {

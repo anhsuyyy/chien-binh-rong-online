@@ -63,10 +63,9 @@ public final class ResourceSyncService {
     private static final Map<String, Long> versionFileSig = new ConcurrentHashMap<String, Long>();
     private static final long WATCH_DEBOUNCE_MS = 380L;
     private static final WatchEvent.Kind<?>[] WATCH_KINDS = new WatchEvent.Kind<?>[]{
-        StandardWatchEventKinds.ENTRY_CREATE,
-        StandardWatchEventKinds.ENTRY_MODIFY,
-        StandardWatchEventKinds.ENTRY_DELETE
+        StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY, StandardWatchEventKinds.ENTRY_DELETE
     };
+    private static final Object WATCH_LOCK = new Object();
     private static final AtomicBoolean shutdownHookRegistered = new AtomicBoolean(false);
     private static volatile WatchService watchService;
     private static volatile Thread watcherThread;
@@ -76,47 +75,43 @@ public final class ResourceSyncService {
 
     private ResourceSyncService() {}
 
-    public static synchronized void init(
-        Path serverBaseDir,
-        Path verDir,
-        Consumer<String> onResourceChanged,
-        Runnable onVersionDataChanged
-    ) throws IOException {
-        shutdown();
-
-        Path agCandidate = serverBaseDir.resolve("../Assets_Game").toAbsolutePath().normalize();
-        if (Files.isDirectory(agCandidate)) {
-            resourcesRoot = agCandidate;
-            directAssetsGameMode = true;
-        } else {
-            resourcesRoot = serverBaseDir.resolve("resources").toAbsolutePath().normalize();
-            directAssetsGameMode = false;
-            Files.createDirectories(resourcesRoot.resolve("icon"));
-            Files.createDirectories(resourcesRoot.resolve("images"));
+    public static void init(Path serverBaseDir, Path verDir, Consumer<String> onResourceChanged, Runnable onVersionDataChanged) throws IOException {
+        synchronized (WATCH_LOCK) {
+            shutdown();
+            Path agCandidate = serverBaseDir.resolve("../Assets_Game").toAbsolutePath().normalize();
+            if (Files.isDirectory(agCandidate)) {
+                resourcesRoot = agCandidate;
+                directAssetsGameMode = true;
+            } else {
+                resourcesRoot = serverBaseDir.resolve("resources").toAbsolutePath().normalize();
+                directAssetsGameMode = false;
+                Files.createDirectories(resourcesRoot.resolve("icon"));
+                Files.createDirectories(resourcesRoot.resolve("images"));
+            }
+            versionsDir = verDir.toAbsolutePath().normalize();
+            onResourceChangedCallback = onResourceChanged;
+            onVersionDataChangedCallback = onVersionDataChanged;
+            loadVanillaBaseline(serverBaseDir.resolve("data/vanilla_baseline.idx"));
+            snapshotVersionSigs();
+            scanNow(false);
+            startWatcher();
         }
-
-        versionsDir = verDir.toAbsolutePath().normalize();
-        onResourceChangedCallback = onResourceChanged;
-        onVersionDataChangedCallback = onVersionDataChanged;
-
-        loadVanillaBaseline(serverBaseDir.resolve("data/vanilla_baseline.idx"));
-        snapshotVersionSigs();
-        scanNow(false);
-        startWatcher();
     }
 
-    public static synchronized void shutdown() {
-        watcherRunning = false;
-        WatchService ws = watchService;
-        watchService = null;
-        if (ws != null) {
-            try { ws.close(); } catch (IOException ignored) {}
-        }
-        Thread t = watcherThread;
-        watcherThread = null;
-        if (t != null && t != Thread.currentThread()) {
-            t.interrupt();
-            try { t.join(1500L); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+    public static void shutdown() {
+        synchronized (WATCH_LOCK) {
+            watcherRunning = false;
+            WatchService ws = watchService;
+            Thread t = watcherThread;
+            watchService = null;
+            watcherThread = null;
+            if (ws != null) {
+                try { ws.close(); } catch (IOException ignored) {}
+            }
+            if (t != null && t != Thread.currentThread()) {
+                t.interrupt();
+                try { t.join(1500L); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+            }
         }
     }
 
@@ -151,14 +146,15 @@ public final class ResourceSyncService {
         if (root == null || !Files.isDirectory(root)) return;
         Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
             @Override
-            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
                 Path fn = dir.getFileName();
-                if (!dir.equals(root) && fn != null && fn.toString().startsWith(".")) {
-                    return FileVisitResult.SKIP_SUBTREE;
-                }
-                keys.add(dir.register(ws, WATCH_KINDS));
+                if (!dir.equals(root) && fn != null && fn.toString().startsWith(".")) return FileVisitResult.SKIP_SUBTREE;
+                try { keys.add(dir.register(ws, WATCH_KINDS)); }
+                catch (IOException ignored) { return FileVisitResult.SKIP_SUBTREE; }
                 return FileVisitResult.CONTINUE;
             }
+            @Override
+            public FileVisitResult visitFileFailed(Path f, IOException e) { return FileVisitResult.CONTINUE; }
         });
     }
 
@@ -189,7 +185,7 @@ public final class ResourceSyncService {
 
     private static void watchLoop(WatchService ws, Set<WatchKey> keys) {
         final boolean[] flags = new boolean[3]; // [0]=resourcesDirty, [1]=versionsDirty, [2]=overflow
-        while (watcherRunning) {
+        while (watcherRunning && watchService == ws) {
             WatchKey firstKey;
             try { firstKey = ws.take(); }
             catch (ClosedWatchServiceException | InterruptedException e) { break; }
@@ -197,17 +193,17 @@ public final class ResourceSyncService {
             drainWatchKey(firstKey, ws, keys, flags);
             long firstAt = System.currentTimeMillis();
             long deadline = firstAt + WATCH_DEBOUNCE_MS, maxDeadline = firstAt + 1200L;
-            while (watcherRunning) {
+            while (watcherRunning && watchService == ws) {
                 long rem = deadline - System.currentTimeMillis();
                 if (rem <= 0L) break;
                 WatchKey nextKey;
                 try { nextKey = ws.poll(rem, TimeUnit.MILLISECONDS); }
-                catch (ClosedWatchServiceException | InterruptedException e) { watcherRunning = false; break; }
+                catch (ClosedWatchServiceException | InterruptedException e) { break; }
                 if (nextKey == null) break;
                 drainWatchKey(nextKey, ws, keys, flags);
                 deadline = Math.min(maxDeadline, System.currentTimeMillis() + WATCH_DEBOUNCE_MS);
             }
-            if (!watcherRunning) break;
+            if (!watcherRunning || watchService != ws) break;
             try {
                 if (flags[2]) {
                     for (WatchKey k : keys) k.cancel();

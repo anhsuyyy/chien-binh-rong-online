@@ -129,26 +129,9 @@ public class auy {
         }
         out.put(key, f);
         String lower = key.toLowerCase(Locale.ROOT);
-        if (!lower.equals(key)) {
-            out.putIfAbsent(lower, f);
+        if (!lower.equals(key) && !out.containsKey(lower)) {
+            out.put(lower, f);
         }
-    }
-
-    public static synchronized void registerDynamicFile(String relPath, File f) {
-        if (relPath == null || f == null || !f.exists()) {
-            return;
-        }
-        String norm = normalizeResourcePath(relPath);
-        if (norm.isEmpty()) {
-            return;
-        }
-        Map<String, File> next = new HashMap<String, File>(assetsGameIndex);
-        putIndexed(next, norm, f);
-        assetsGameIndex = next;
-    }
-
-    public static synchronized void invalidateIndex() {
-        assetsGameChecked = false;
     }
 
     private static boolean isAllDigits(String s) {
