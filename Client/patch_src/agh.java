@@ -216,7 +216,7 @@ public class agh {
                 }
             }
             if (uniqueCnt > 0) {
-                agm entry = new agm("[#FFF600]Ngọc & Linh hồn đã ép:[reset]", true);
+                agm entry = new agm(UiPalette.TAG_ICE + "Ngọc & Linh hồn đã ép:[reset]", true);
                 for (int u = 0; u < uniqueCnt; u++) {
                     entry.b.add(new agi(optOrder[u], optSum[u]));
                 }

@@ -28,18 +28,20 @@ public class aeh {
     public static BitmapFont q;
     private static final ObjectMap<String, Font> r = new ObjectMap<String, Font>();
     private static final ObjectMap<BitmapFont, Float> BASE_SIZE = new ObjectMap<BitmapFont, Float>();
+    // 32px width ratio vs Saira-Bold is 0.923x (capHeight 23==23) and chelthm vs JosefinSans-Medium is 0.996x -> 1.0f prevents overflow & preserves >=24pt sharpness
+    private static final float FONT_SCALE_CAL = 1.0f;
 
     static {
-        e = a("Saira-Bold", 50, Color.WHITE, 0.0f, Color.BLACK, a, -1, 0, Color.WHITE, 0, 0);
-        f = a("Saira-Bold", 50, Color.WHITE, 3.2f, Color.BLACK, a);
-        g = a("Saira-Bold", 50, Color.WHITE, 1.4f, new Color(0.18f, 0.09f, 0.02f, 0.95f), a, 2, 2, new Color(0.2784314f, 0.16470589f, 0.0f, 1.0f));
-        h = a("Saira-Bold", 50, Color.WHITE, 0.0f, Color.BLACK, a, -1, 0, Color.WHITE, 0, 0);
+        e = a("nro_x4/fontsys/barmeneb", 50, Color.WHITE, 0.0f, Color.BLACK, a, 0, 0, Color.WHITE, 0, 0);
+        f = a("nro_x4/fontsys/barmeneb", 50, Color.WHITE, 2.4f, Color.BLACK, a);
+        g = a("nro_x4/fontsys/barmeneb", 50, Color.WHITE, 1.2f, new Color(0.18f, 0.09f, 0.02f, 0.95f), a, 1, 1, new Color(0.2784314f, 0.16470589f, 0.0f, 1.0f));
+        h = a("nro_x4/fontsys/barmeneb", 50, Color.WHITE, 0.0f, Color.BLACK, a, 0, 0, Color.WHITE, 0, 0);
 
-        i = a("JosefinSans-Bold", 50, Color.WHITE, 0.0f, Color.BLACK, a, -1, 0, Color.WHITE, 0, 0);
-        j = a("JosefinSans-Bold", 50, Color.WHITE, 4.0f, Color.BLACK, a, -2, 0, Color.WHITE, 0, 0);
-        k = a("JosefinSans-Medium", 50, Color.WHITE, 0.0f, Color.BLACK, a, -1, 0, Color.WHITE, 0, 0);
-        l = a("JosefinSans-SemiBold", 50, Color.WHITE, 0.0f, Color.BROWN, a, -1, 0, Color.WHITE, 0, 0);
-        m = a("JosefinSans-SemiBold", 50, Color.WHITE, 1.0f, Color.BROWN, a, -1, 0, Color.WHITE, 0, 0);
+        i = a("nro_x4/fontsys/barmeneb", 50, Color.WHITE, 0.0f, Color.BLACK, a, 0, 0, Color.WHITE, 0, 0);
+        j = a("nro_x4/fontsys/barmeneb", 50, Color.WHITE, 2.8f, Color.BLACK, a, 0, 0, Color.WHITE, 0, 0);
+        k = a("nro_x4/fontsys/chelthm", 50, Color.WHITE, 0.0f, Color.BLACK, a, 0, 0, Color.WHITE, 0, 0);
+        l = a("nro_x4/fontsys/chelthm", 50, Color.WHITE, 0.0f, Color.BROWN, a, 0, 0, Color.WHITE, 0, 0);
+        m = a("nro_x4/fontsys/chelthm", 50, Color.WHITE, 1.0f, Color.BROWN, a, 0, 0, Color.WHITE, 0, 0);
 
         n = a("fonts/damage/damage.fnt");
         o = a("fonts/miss/miss.fnt");
@@ -53,6 +55,25 @@ public class aeh {
     public static BitmapFont a(String path) {
         FileHandle fh = Gdx.files.internal(path);
         return new BitmapFont(fh, false);
+    }
+
+    private static FileHandle resolveTtfFile(String fontName) {
+        String path = "nro_x4/fontsys/barmeneb.ttf";
+        if (fontName != null && !fontName.isEmpty()) {
+            if ("Saira-Bold".equals(fontName) || "JosefinSans-Bold".equals(fontName)) {
+                path = "nro_x4/fontsys/barmeneb.ttf";
+            } else if ("JosefinSans-Medium".equals(fontName) || "JosefinSans-SemiBold".equals(fontName)) {
+                path = "nro_x4/fontsys/chelthm.ttf";
+            } else {
+                String withExt = fontName.endsWith(".ttf") ? fontName : (fontName + ".ttf");
+                path = (fontName.startsWith("nro_x4/") || fontName.indexOf('/') >= 0) ? withExt : ("fonts/" + withExt);
+            }
+        }
+        FileHandle fh = Gdx.files.internal(path);
+        if (!fh.exists()) {
+            fh = Gdx.files.internal("fonts/Saira-Bold.ttf");
+        }
+        return fh;
     }
 
     private static int scaleShadowOffset(int offset, float scaleRatio) {
@@ -78,7 +99,7 @@ public class aeh {
             Color shadowColor,
             int shadowOffsetX,
             int shadowOffsetY) {
-        FreeTypeFontGenerator generator = new FreeTypeFontGenerator(Gdx.files.internal("fonts/" + fontName + ".ttf"));
+        FreeTypeFontGenerator generator = new FreeTypeFontGenerator(resolveTtfFile(fontName));
         try {
             int bakeSize = (size >= 45) ? Math.max(16, Math.round(size * 0.64f)) : Math.max(1, size);
             float scaleRatio = (size >= 45 && size > 0) ? ((float) bakeSize / (float) size) : 1.0f;
@@ -92,7 +113,8 @@ public class aeh {
             param.gamma = 1.15f;
             param.borderGamma = 1.15f;
             param.renderCount = 1;
-            param.hinting = FreeTypeFontGenerator.Hinting.AutoMedium;
+            param.kerning = true;
+            param.hinting = FreeTypeFontGenerator.Hinting.Slight;
             param.borderWidth = borderWidth * scaleRatio;
             param.borderColor = borderColor;
             param.spaceX = spaceX;
@@ -131,7 +153,7 @@ public class aeh {
             float borderWidth,
             Color borderColor,
             String characters) {
-        return generateTtf(fontName, size, color, borderWidth, borderColor, characters, -1, 0, null, 0, 0);
+        return generateTtf(fontName, size, color, borderWidth, borderColor, characters, 0, 0, null, 0, 0);
     }
 
     public static BitmapFont a(
@@ -158,7 +180,7 @@ public class aeh {
             return null;
         }
         float denom = BASE_SIZE.get(font, 50.0f);
-        font.getData().setScale(size / denom);
+        font.getData().setScale((size * FONT_SCALE_CAL) / denom);
         font.setColor(r, g, b, a);
         return font;
     }
@@ -189,8 +211,8 @@ public class aeh {
         float effLineHeight = lineHeight;
         if (denom > 0.0f && denom < 49.5f && lineHeight > 0.0f) {
             effLineHeight = lineHeight * (denom / 50.0f);
-            if (effLineHeight < 1.12f) effLineHeight = 1.12f;
-            if (effLineHeight > 1.22f) effLineHeight = 1.22f;
+            if (effLineHeight < 1.32f) effLineHeight = 1.32f;
+            if (effLineHeight > 1.42f) effLineHeight = 1.42f;
         }
         Font textraFont = new Font(font).adjustLineHeight(effLineHeight);
         textraFont.useIntegerPositions(false);

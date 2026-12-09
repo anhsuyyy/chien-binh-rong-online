@@ -9,12 +9,32 @@ import static tlr.server.GameWorld.*;
  * Quản lý Rơi Đồ Khi Hạ Quái / Boss & Nhặt Vật Phẩm Dưới Đất.
  */
 public final class MobDropPickupManager {
+    public static final float MAX_PICKUP_RANGE_PX = 340f;
     private static final int[] ELITE_DBS  = { ForgeConfig.DRAGON_BALL_7, ForgeConfig.DRAGON_BALL_6, ForgeConfig.DRAGON_BALL_5 };
     private static final int[] ELITE_PCTS = { 20, 35, 45 };
     private static final int[] LEADER_DBS  = { ForgeConfig.DRAGON_BALL_7, ForgeConfig.DRAGON_BALL_6, ForgeConfig.DRAGON_BALL_5, ForgeConfig.DRAGON_BALL_4 };
     private static final int[] LEADER_PCTS = { 80, 140, 170, 200 };
 
     private MobDropPickupManager() {}
+
+    /** Cấp nhấp nháy đồ rớt: 0=Trắng (mặc định & đồ thường), 1=Vàng (+6..+15%), 2=Đỏ (+16..+30%). */
+    public static int resolveDropGlowTier(GroundDrop d) {
+        if (d == null) return 0;
+        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(d.templateId);
+        if (tpl != null && tpl.type >= 1 && tpl.type <= 4) {
+            if (d.equipQuality == 2) return 2;
+            if (d.equipQuality == 1) return 1;
+            return 0;
+        }
+        return 0;
+    }
+
+    /** Đóng gói thời gian tồn tại (ms) kèm chữ số cuối là cấp nhấp nháy (0/1/2). */
+    public static int encodeDropTimeWithTier(GroundDrop d, long now) {
+        long rem = (d != null) ? Math.max(1000L, d.expireAtMs - now) : 1000L;
+        int baseMs = (int) Math.min((long) (Integer.MAX_VALUE - 10), (rem / 10L) * 10L);
+        return Math.max(1000, baseMs) + resolveDropGlowTier(d);
+    }
 
     /** Tỷ lệ cấp Đá Ngũ Sắc khi rớt từ quái: Cấp 1 (75%) · Cấp 2 (18%) · Cấp 3 (6%) · Cấp 4 (1%). */
     public static int rollDroppedStoneLevel(int roll0To99) {
@@ -24,7 +44,7 @@ public final class MobDropPickupManager {
         return 4;
     }
 
-    /** Phẩm chất trang bị rớt: 0=Trắng (-5..+5%), 1=Xanh (+6..+15%), 2=Đỏ (+16..+30%). */
+    /** Phẩm chất trang bị rớt: 0=Trắng (-5..+5%), 1=Vàng (+6..+15%), 2=Đỏ (+16..+30%). */
     public static int rollDroppedEquipQuality(int variantId, boolean isWorldBoss, int roll0To99) {
         if (isWorldBoss) return roll0To99 < 65 ? 1 : 2;
         if (variantId == 2) return roll0To99 < 25 ? 0 : (roll0To99 < 75 ? 1 : 2);
@@ -82,6 +102,9 @@ public final class MobDropPickupManager {
     }
 
     private static void broadcastSpawnedDrops(ZoneInstance z, LiveMob m, List<GroundDrop> spawned, long now) {
+        if (spawned == null) return;
+        spawned.removeIf(d -> d == null || !z.drops.containsKey(d.dropId));
+        if (spawned.isEmpty()) return;
         if (m.isWorldBoss || z.findMob(m.mobId) == null) {
             for (GroundDrop d : spawned) {
                 z.broadcast(20, out -> {
@@ -90,7 +113,7 @@ public final class MobDropPickupManager {
                     out.writeInt(d.templateId);
                     out.writeFloat(d.x);
                     out.writeFloat(d.y);
-                    out.writeInt((int) Math.max(1000L, d.expireAtMs - now));
+                    out.writeInt(encodeDropTimeWithTier(d, now));
                 });
             }
         } else {
@@ -103,7 +126,7 @@ public final class MobDropPickupManager {
                     out.writeInt(d.templateId);
                     out.writeFloat(d.x);
                     out.writeFloat(d.y);
-                    out.writeInt((int) Math.max(1000L, d.expireAtMs - now));
+                    out.writeInt(encodeDropTimeWithTier(d, now));
                 }
             });
         }
@@ -249,6 +272,9 @@ public final class MobDropPickupManager {
         d.ownerPlayerId = ownerId;
         d.createdAtMs = now;
         d.expireAtMs = now + 60_000L;
+        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) {
+            PickupAntiSpamGuard.enforceZoneDropCap(z, now);
+        }
         z.drops.put(d.dropId, d);
         list.add(d);
         return d;
@@ -263,20 +289,47 @@ public final class MobDropPickupManager {
         return matches.isEmpty() ? -1 : matches.get(ThreadLocalRandom.current().nextInt(matches.size()));
     }
 
+    public static boolean isWithinPickupRange(PlayerAccount p, GroundDrop d) {
+        if (p == null || d == null) return false;
+        if (!Float.isFinite(p.x) || !Float.isFinite(p.y)) return false;
+        return Math.hypot(p.x - d.x, p.y - d.y) <= MAX_PICKUP_RANGE_PX;
+    }
+
     public static void handlePickItem(PlayerAccount p, int itemMapId) {
+        pickDrop(p, itemMapId, true);
+    }
+
+    static void handleAutoPickItem(PlayerAccount p, int itemMapId) {
+        pickDrop(p, itemMapId, false);
+    }
+
+    private static void pickDrop(PlayerAccount p, int itemMapId, boolean checkRange) {
+        if (p == null) return;
+        long now = System.currentTimeMillis();
+        boolean guardManual = checkRange && FeatureFlags.ENABLE_SERVER_ANTI_SPAM;
+        if (guardManual && !PickupAntiSpamGuard.allowManualPickup(p.playerId, itemMapId, now)) return;
+
         ZoneInstance z = getZone(p.mapId, p.zoneId);
         GroundDrop d = z.drops.get(itemMapId);
-        if (d == null) return;
+        if (d == null || (guardManual && !isWithinPickupRange(p, d))) {
+            if (guardManual) PickupAntiSpamGuard.recordPickupFailure(p.playerId, now);
+            return;
+        }
 
-        long now = System.currentTimeMillis();
         // 30s đầu chỉ người kết liễu (ownerPlayerId) được nhặt; từ 30s..60s ai cũng nhặt được; sau 60s tự biến mất!
         if (d.ownerPlayerId > 0 && d.ownerPlayerId != p.playerId && (now - d.createdAtMs) < 30_000L) {
-            long secLeft = Math.max(1L, (30_000L - (now - d.createdAtMs) + 999L) / 1000L);
-            PacketWriter.sendToast(p.conn, "Vật phẩm của người khác! Chờ " + secLeft + "s nữa.");
+            if (!guardManual || PickupAntiSpamGuard.shouldSendErrorToast(p.playerId, now)) {
+                long secLeft = Math.max(1L, (30_000L - (now - d.createdAtMs) + 999L) / 1000L);
+                PacketWriter.sendToast(p.conn, "Vật phẩm của người khác! Chờ " + secLeft + "s nữa.");
+            }
+            if (guardManual) PickupAntiSpamGuard.recordPickupFailure(p.playerId, now);
             return;
         }
         if (d.goldAmount <= 0 && d.templateId != 174 && !p.canFitInBag(d.templateId)) {
-            PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
+            if (!guardManual || PickupAntiSpamGuard.shouldSendErrorToast(p.playerId, now)) {
+                PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
+            }
+            if (guardManual) PickupAntiSpamGuard.recordPickupFailure(p.playerId, now);
             return;
         }
         if (!z.drops.remove(itemMapId, d)) return;

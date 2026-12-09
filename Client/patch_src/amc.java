@@ -19,7 +19,7 @@ import java.util.Comparator;
  *    * j (Cường hóa +1..+7): 5 equips + #102 Đá cực quang xanh + #239 Đá bảo vệ
  *    * t (Linh Hồn Hóa 1..5 sao): ONLY the 5 forgeable equips (removed unused Đá bảo thạch!)
  *    * k (Khảm Linh Hồn Rồng): 5 equips + 7 Linh Hồn Rồng (#103..#109)
- *    * p (Khảm & Tháo 5 loại Đá): 5 equips + 5 valid Stone series (#117..#151, #365, #366, #368, #370, #371) + #448 Bùa gỡ đá khảm
+ *    * p (Khảm & Tháo 5 loại Đá): 5 equips + 5 valid Stone series (#117..#151) + #448 Bùa gỡ đá khảm
  *    * m (Ghép Đá Khảm 3->1): ONLY upgradable valid 5-color stones Lv.1..6 (excludes Lv.7 & deprecated pink/purple stones!)
  *    * i (Ghép Đá Cực Quang 10->1): ONLY #101 Mảnh đá cực quang xanh
  */
@@ -59,8 +59,7 @@ public class amc extends aly {
     }
 
     public static boolean isValidSocketStoneId(int tplId) {
-        if (tplId >= 117 && tplId <= 151) return true; // 5 colors Lv.1..7
-        return tplId == 365 || tplId == 366 || tplId == 368 || tplId == 370 || tplId == 371;
+        return tplId >= 117 && tplId <= 151; // 5 colors Lv.1..7
     }
 
     public static boolean isMergeableStoneId(int tplId) {

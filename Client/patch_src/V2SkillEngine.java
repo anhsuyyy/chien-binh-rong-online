@@ -3022,9 +3022,8 @@ public final class V2SkillEngine {
                 caster.k().setLinearVelocity(0.0f, 0.0f);
                 caster.k().setGravityScale(0.0f);
             }
-            if (caster.equals(abh.aa())) {
-                abj atk = caster.b(abj.class);
-                if (atk != null) atk.b(false);
+            if (caster.equals(abh.aa()) && caster.ad() != null) {
+                caster.ad().a(-1.0f, -1.0f, false);
             }
             Vector2 p = caster.e();
             this.anchorStartX = p.x;

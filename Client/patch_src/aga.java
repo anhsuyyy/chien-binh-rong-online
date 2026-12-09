@@ -169,13 +169,13 @@ public final class aga {
         p.t.w = this.ap;
         p.t.x = this.aq;
         p.t.r = this.ak;
-        p.t.aa = 0L;
-        p.t.u = 0L;
+        p.t.aa = this.at;
+        p.t.u = this.an;
         p.t.t = this.am;
         p.t.s = this.al;
         p.t.v = this.ao;
         p.t.y = this.ar;
-        p.t.z = 0L;
+        p.t.z = this.aj;
         p.t.ac = this.av;
         p.t.ad = 0L;
         p.t.ae = this.ax;

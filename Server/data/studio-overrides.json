@@ -706,7 +706,6 @@
       "specialDropItems": [
         155,
         205,
-        365,
         245
       ],
       "squadKey": null,
@@ -773,7 +772,6 @@
           "dropItems": [
             155,
             205,
-            365,
             245
           ]
         },

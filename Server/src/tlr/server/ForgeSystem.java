@@ -126,21 +126,26 @@ public final class ForgeSystem {
         if (!isMain4ForgeEquip(eq.templateId)) return;
 
         if (eq.socketStones != null && !eq.socketStones.isEmpty()) {
-            List<PlayerAccount.ItemInst> cleanStones = new ArrayList<>();
-            Set<Integer> seenColors = new HashSet<>();
+            Map<Integer, Integer> bestByColor = new LinkedHashMap<>();
             for (PlayerAccount.ItemInst st : eq.socketStones) {
                 if (st == null) continue;
                 int tid = convertDeprecatedForgeItemId(st.templateId);
                 int c = getStoneColor(tid);
                 int lv = getStoneLevel(tid);
-                if (c >= 0 && lv > 0 && seenColors.add(c) && cleanStones.size() < 5) {
-                    cleanStones.add(new PlayerAccount.ItemInst(tid, 1));
+                if (c < 0 || lv <= 0) continue;
+                Integer existingTid = bestByColor.get(c);
+                if (existingTid == null) {
+                    if (bestByColor.size() < 5) bestByColor.put(c, tid);
+                } else if (lv > getStoneLevel(existingTid)) {
+                    bestByColor.put(c, tid);
                 }
             }
+            List<PlayerAccount.ItemInst> cleanStones = new java.util.concurrent.CopyOnWriteArrayList<>();
+            for (Integer tid : bestByColor.values()) cleanStones.add(new PlayerAccount.ItemInst(tid, 1));
             eq.socketStones = cleanStones;
         }
         if (eq.socketSouls != null && !eq.socketSouls.isEmpty()) {
-            List<PlayerAccount.ItemInst> cleanSouls = new ArrayList<>();
+            List<PlayerAccount.ItemInst> cleanSouls = new java.util.concurrent.CopyOnWriteArrayList<>();
             for (PlayerAccount.ItemInst sl : eq.socketSouls) {
                 if (sl != null && isValidStarSocketGem(sl.templateId) && cleanSouls.size() < 5) {
                     cleanSouls.add(new PlayerAccount.ItemInst(sl.templateId, 1));
@@ -183,14 +188,37 @@ public final class ForgeSystem {
         }
     }
 
-    public static void sanitizeAllPlayerForgeItems(PlayerAccount p) {
-        if (p == null) return;
-        for (PlayerAccount.ItemInst it : p.bodyItems) if (it != null) repairLegacyForgedOptions(it);
-        for (PlayerAccount.ItemInst it : p.bagItems) if (it != null) repairLegacyForgedOptions(it);
-        for (PlayerAccount.ItemInst it : p.boxItems) if (it != null) repairLegacyForgedOptions(it);
-        if (p.pet != null && p.pet.bodyItems != null) {
-            for (PlayerAccount.ItemInst it : p.pet.bodyItems) if (it != null) repairLegacyForgedOptions(it);
+    public static boolean sanitizeAllPlayerForgeItems(PlayerAccount p) {
+        if (p == null) return false;
+        boolean changed = false;
+        if (sanitizeItemArray(p.bodyItems)) changed = true;
+        if (sanitizeItemArray(p.bagItems)) changed = true;
+        if (sanitizeItemArray(p.boxItems)) changed = true;
+        if (p.pet != null && sanitizeItemArray(p.pet.bodyItems)) changed = true;
+        return changed;
+    }
+
+    private static boolean sanitizeItemArray(PlayerAccount.ItemInst[] items) {
+        if (items == null) return false;
+        boolean changed = false;
+        for (PlayerAccount.ItemInst it : items) {
+            if (it == null) continue;
+            int prevTpl = it.templateId;
+            int prevCnt = (it.socketStones == null) ? 0 : it.socketStones.size();
+            int[] prevStones = prevCnt > 0 ? new int[prevCnt] : null;
+            for (int i = 0; i < prevCnt; i++) {
+                PlayerAccount.ItemInst st = it.socketStones.get(i);
+                prevStones[i] = (st != null) ? st.templateId : -1;
+            }
+            repairLegacyForgedOptions(it);
+            int curCnt = (it.socketStones == null) ? 0 : it.socketStones.size();
+            if (it.templateId != prevTpl || curCnt != prevCnt) { changed = true; continue; }
+            for (int i = 0; i < curCnt; i++) {
+                PlayerAccount.ItemInst st = it.socketStones.get(i);
+                if (((st != null) ? st.templateId : -1) != prevStones[i]) { changed = true; break; }
+            }
         }
+        return changed;
     }
 
     public static void openUpgradeUi(PlayerAccount p)     { ForgeUpgradeManager.openUpgradeUi(p); }

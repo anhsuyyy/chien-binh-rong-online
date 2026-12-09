@@ -243,9 +243,9 @@ public class aoa extends Table {
             });
             this.add(sp).expand().fill();
 
-            Font fTitle = aeh.a(aeh.g, 25, 1.85f);
-            Font fSub = aeh.a(aeh.g, 24, 1.85f);
-            Font fHint = aeh.a(aeh.g, 24, 1.85f);
+            Font fTitle = aeh.a(aeh.g, (int) UiPalette.SIZE_STAT, 1.85f);
+            Font fSub = aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, 1.85f);
+            Font fHint = aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, 1.85f);
 
             this.a = new TextraLabel("", fTitle);
             this.a.setWrap(true);
@@ -265,18 +265,18 @@ public class aoa extends Table {
 
         @Override
         public void a(float dt) {
-            this.a.setText("");
-            this.b.setText("");
-            this.c.setText("");
             aim qInfo = afz.ce;
             ain task = (qInfo != null) ? qInfo.e : null;
             if (task == null) {
+                this.a.setText("");
+                this.b.setText("");
+                this.c.setText("");
                 return;
             }
-            this.a.setText((qInfo.c != null && !qInfo.c.isEmpty()) ? "[#FFF600]" + qInfo.c : "");
-            String progress = task.d > 1 ? " [#FFF600](" + task.e + "/" + task.d + ")" : "";
-            this.b.setText((task.b != null ? task.b : "") + progress);
-            this.c.setText((task.c != null && !task.c.trim().isEmpty()) ? "[#85ff4d]Gợi ý: " + task.c : "");
+            this.a.setText((qInfo.c != null && !qInfo.c.isEmpty()) ? UiPalette.TAG_GOLD + qInfo.c : "");
+            String progress = task.d > 1 ? (" " + UiPalette.TAG_GOLD + "(" + task.e + "/" + task.d + ")") : "";
+            this.b.setText((task.b != null ? UiPalette.TAG_WHITE + task.b : "") + progress);
+            this.c.setText((task.c != null && !task.c.trim().isEmpty()) ? UiPalette.TAG_GREEN + "Gợi ý: " + task.c : "");
         }
 
         @Override

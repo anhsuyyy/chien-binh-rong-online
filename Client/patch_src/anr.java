@@ -8,16 +8,16 @@ import com.badlogic.gdx.scenes.scene2d.Touchable;
 
 /**
  * Mob & Boss Target HUD (anr in tlr103):
- *  - Mob mode (this.a != null): preserves 100% original compact tlr103 frame (mainimg/68, 67, 69).
- *  - Boss mode (this.bossTarget != null): expands to centered top 760x96 [BOSS] bar (Z12),
- *    SDF anti-aliased rounded frames (UiCrispUtil), >=24pt outlined fonts, and Zero-GC 60 FPS caching.
+ *  - Mob mode (this.a != null): preserves compact tlr103 frame (mainimg/68, 67, 69) with >=24pt crisp centered fonts.
+ *  - Boss mode (this.bossTarget != null): centered top 720x96 orange NRO glossy [BOSS] bar (Z12) matching mainimg/99,
+ *    SDF anti-aliased rounded frames (UiCrispUtil), aeh.j heavy-outlined >=26pt fonts, and Zero-GC 60 FPS caching.
  */
 public class anr extends auh {
-    private static final float BOSS_BAR_W = 760.0f, BOSS_BAR_H = 96.0f, BOSS_TOP_OFFSET = 112.0f;
+    private static final float BOSS_BAR_W = 720.0f, BOSS_BAR_H = 96.0f, BOSS_TOP_OFFSET = 112.0f;
     private static final int BOSS_PILL_W = 86, BOSS_PILL_H = 32;
-    private static final int HP_TRACK_W = 724, HP_TRACK_H = 30, HP_FILL_W = 716, HP_FILL_H = 22;
-    private static final Color BOSS_COMBAT_RED = new Color(1.0f, 0.26f, 0.20f, 1.0f);
-    private static final Color BOSS_LV_GOLD = new Color(1.0f, 0.88f, 0.36f, 1.0f);
+    private static final int HP_TRACK_W = 684, HP_TRACK_H = 30, HP_FILL_W = 676, HP_FILL_H = 22;
+    private static final Color BOSS_COMBAT_RED = new Color(1.0f, 0.141f, 0.141f, 1.0f);
+    private static final Color BOSS_LV_GOLD = new Color(1.0f, 0.878f, 0.251f, 1.0f);
 
     private static TextureRegion bossFrameBg, bossBadgeBg, hpTrackBg, hpTrailBg, hpRedBg;
     private static anr ACTIVE_INSTANCE;
@@ -37,7 +37,7 @@ public class anr extends auh {
     private byte lastBossPk = -1;
     private String lastBossRawName = null;
     private String cachedHpText = "", cachedLvText = "", cachedName = "";
-    private float cachedNameFontSize = 28.0f;
+    private float cachedNameFontSize = 30.0f;
 
     private boolean badgeLayoutReady = false;
     private final GlyphLayout badgeLayout = new GlyphLayout(), nameLayout = new GlyphLayout();
@@ -82,7 +82,7 @@ public class anr extends auh {
         this.lastBossPk = -1;
         this.lastBossRawName = null;
         this.cachedHpText = this.cachedLvText = this.cachedName = "";
-        this.cachedNameFontSize = 28.0f;
+        this.cachedNameFontSize = 30.0f;
     }
 
     private void setBossTargetInternal(abh boss) {
@@ -153,12 +153,14 @@ public class anr extends auh {
         }
         if (lv != this.lastMobLv) { this.lastMobLv = lv; this.cachedMobLvText = "Lv" + lv; }
         float x = this.getX(), y = this.getY(), w = this.getWidth(), hgt = this.getHeight();
+        float ps = UiCrispUtil.physScale(this);
         if (this.c != null) this.h.b(this.c, x + w, y, 0.0f, acv.i);
         if (this.d != null) this.h.a(this.d, x + w - 5.0f - (float) this.d.b(), y + 5.0f, 0.0f, 0.0f, ((float) this.d.b() * pct) / 100.0f, (float) this.d.c(), acv.g);
         if (this.b != null) this.h.b(this.b, x, y, 0.0f, acv.g);
-        this.h.a(aeh.e, this.cachedMobHpText, x + w / 2.0f, y + 18.0f, acv.e, 21.0f, Color.WHITE);
-        this.h.a(aeh.g, this.a.r(), x + w / 2.0f, y + hgt, acv.b, 28.0f, Color.WHITE);
-        this.h.a(aeh.e, this.cachedMobLvText, x + 34.0f, y + 18.0f, acv.e, 21.0f, Color.BROWN);
+        float barCy = UiCrispUtil.snap(y + 17.5f, ps);
+        this.h.a(aeh.g, this.cachedMobHpText, UiCrispUtil.snap(x + 68.0f + (w - 68.0f) * 0.5f, ps), barCy, acv.e, 24.0f, Color.WHITE);
+        this.h.a(aeh.g, this.a.r(), UiCrispUtil.snap(x + w * 0.5f, ps), UiCrispUtil.snap(y + hgt, ps), acv.b, 29.0f, Color.WHITE);
+        this.h.a(aeh.e, this.cachedMobLvText, UiCrispUtil.snap(x + 34.0f, ps), barCy, acv.e, 24.0f, akx.a.d);
     }
 
     private void drawBossBar(Batch batch, float parentAlpha) {
@@ -173,8 +175,7 @@ public class anr extends auh {
         if (this.trailPct < 0.0f || pct >= this.trailPct) this.trailPct = pct;
         else this.trailPct = Math.max(pct, this.trailPct - Math.max(10.0f, (this.trailPct - pct) * 6.5f) * dt);
 
-        BitmapFont barFont = HudTextUtil.getBarFont();
-        this.syncBossTextCache(barFont, curHp, maxHp, pct, lv, pkType, rawName, nameColor);
+        this.syncBossTextCache(curHp, maxHp, pct, lv, pkType, rawName, nameColor);
         ensureBossTextures();
 
         float ps = UiCrispUtil.physScale(this);
@@ -197,17 +198,17 @@ public class anr extends auh {
             batch.draw(hpRedBg.getTexture(), fillX, fillY, (float) cw, (float) HP_FILL_H, 0, 0, cw, HP_FILL_H, false, false);
         }
 
-        float topCy = y + 68.0f;
-        drawCached(batch, aeh.g, this.badgeLayout, 24.0f, Color.WHITE, pillX + BOSS_PILL_W * 0.5f, topCy, 0, ps);
-        drawCached(batch, aeh.g, this.nameLayout, this.cachedNameFontSize, nameColor, x + BOSS_BAR_W * 0.5f, topCy, 0, ps);
-        drawCached(batch, aeh.g, this.lvLayout, 24.0f, BOSS_LV_GOLD, x + BOSS_BAR_W - 20.0f, topCy, 1, ps);
-        drawCached(batch, barFont, this.hpLayout, 24.0f, Color.WHITE, trackX + HP_TRACK_W * 0.5f, trackY + HP_TRACK_H * 0.5f, 0, ps);
+        float topCy = pillY + BOSS_PILL_H * 0.5f;
+        drawCached(batch, aeh.j, this.badgeLayout, 26.0f, Color.WHITE, pillX + BOSS_PILL_W * 0.5f, topCy, 0, ps);
+        drawCached(batch, aeh.j, this.nameLayout, this.cachedNameFontSize, nameColor, x + BOSS_BAR_W * 0.5f, topCy, 0, ps);
+        drawCached(batch, aeh.j, this.lvLayout, 26.0f, BOSS_LV_GOLD, x + BOSS_BAR_W - 20.0f, topCy, 1, ps);
+        drawCached(batch, aeh.j, this.hpLayout, 26.0f, Color.WHITE, trackX + HP_TRACK_W * 0.5f, trackY + HP_TRACK_H * 0.5f, 0, ps);
         this.h.d();
     }
 
-    private void syncBossTextCache(BitmapFont barFont, long curHp, long maxHp, float pct, int lv, byte pkType, String rawName, Color nameColor) {
+    private void syncBossTextCache(long curHp, long maxHp, float pct, int lv, byte pkType, String rawName, Color nameColor) {
         if (!this.badgeLayoutReady) {
-            setLayout(this.badgeLayout, aeh.g, 24.0f, Color.WHITE, "BOSS");
+            setLayout(this.badgeLayout, aeh.j, 26.0f, Color.WHITE, "BOSS");
             this.badgeLayoutReady = true;
         }
         if (this.lastBossRawName == null || !this.lastBossRawName.equals(rawName) || this.lastBossPk != pkType) {
@@ -215,22 +216,22 @@ public class anr extends auh {
             this.lastBossPk = pkType;
             String clean = stripLeadingHash(rawName);
             this.cachedName = (pkType == 0) ? (clean + " [Chờ chiến]") : clean;
-            this.cachedNameFontSize = 28.0f;
-            setLayout(this.nameLayout, aeh.g, 28.0f, nameColor, this.cachedName);
-            if (this.nameLayout.width > 512.0f) {
-                this.cachedNameFontSize = Math.max(24.0f, 28.0f * (512.0f / this.nameLayout.width));
-                setLayout(this.nameLayout, aeh.g, this.cachedNameFontSize, nameColor, this.cachedName);
+            this.cachedNameFontSize = 30.0f;
+            setLayout(this.nameLayout, aeh.j, 30.0f, nameColor, this.cachedName);
+            if (this.nameLayout.width > 472.0f) {
+                this.cachedNameFontSize = Math.max(24.0f, 30.0f * (472.0f / this.nameLayout.width));
+                setLayout(this.nameLayout, aeh.j, this.cachedNameFontSize, nameColor, this.cachedName);
             }
         }
         if (this.lastBossLv != lv) {
             this.lastBossLv = lv;
-            setLayout(this.lvLayout, aeh.g, 24.0f, BOSS_LV_GOLD, this.cachedLvText = "Lv." + lv);
+            setLayout(this.lvLayout, aeh.j, 26.0f, BOSS_LV_GOLD, this.cachedLvText = "Lv." + lv);
         }
         if (this.lastBossHp != curHp || this.lastBossMaxHp != maxHp) {
             this.lastBossHp = curHp;
             this.lastBossMaxHp = maxHp;
             this.cachedHpText = HudTextUtil.formatPair(curHp, maxHp) + " (" + Math.max(0, Math.min(100, (int) Math.round(pct))) + "%)";
-            setLayout(this.hpLayout, barFont, 24.0f, Color.WHITE, this.cachedHpText);
+            setLayout(this.hpLayout, aeh.j, 26.0f, Color.WHITE, this.cachedHpText);
         }
     }
 
@@ -247,20 +248,21 @@ public class anr extends auh {
 
     private static void ensureBossTextures() {
         if (bossFrameBg != null) return;
-        bossFrameBg = UiCrispUtil.buildSdfRoundedRegion((int) BOSS_BAR_W, (int) BOSS_BAR_H, 12.0f, 2.5f,
-            new Color(0.92f, 0.62f, 0.18f, 0.98f), new Color(0.76f, 0.14f, 0.16f, 0.88f), 1.5f,
-            new Color(0.14f, 0.04f, 0.06f, 0.93f), new Color(0.08f, 0.02f, 0.03f, 0.95f), 38);
+        bossFrameBg = UiCrispUtil.buildSdfGlossGradientRegion((int) BOSS_BAR_W, (int) BOSS_BAR_H, 14.0f, 3.5f,
+            new Color(0x2D1405FF), new Color(0xFFD47AFF), 2.0f,
+            new Color(0xFA9F28FF), new Color(0xEC7B12FF), new Color(0xD15B06FF),
+            new Color(1.0f, 0.94f, 0.72f, 0.28f), 0.30f);
         bossBadgeBg = UiCrispUtil.buildSdfRoundedRegion(BOSS_PILL_W, BOSS_PILL_H, 8.0f, 1.5f,
-            new Color(1.0f, 0.78f, 0.28f, 0.96f), null, 0.0f,
-            HudTextUtil.BOSS_PILL_CRIMSON, new Color(0.50f, 0.04f, 0.05f, 1.0f), 14);
+            new Color(0x2D1405FF), new Color(0xFFD47AFF), 1.5f,
+            HudTextUtil.BOSS_PILL_CRIMSON, new Color(0x660707FF), 14);
         hpTrackBg = UiCrispUtil.buildSdfRoundedRegion(HP_TRACK_W, HP_TRACK_H, 8.0f, 1.5f,
-            new Color(0.52f, 0.14f, 0.16f, 0.95f), null, 0.0f,
-            new Color(0.08f, 0.02f, 0.03f, 0.96f), null, 0);
-        Color trailC = new Color(1.0f, 0.72f, 0.18f, 0.95f);
+            new Color(0x52250AFF), null, 0.0f,
+            new Color(0x2D1405FF), new Color(0x220E03FF), 12);
+        Color trailC = new Color(1.0f, 0.74f, 0.18f, 0.96f);
         hpTrailBg = UiCrispUtil.buildSdfRoundedRegion(HP_FILL_W, HP_FILL_H, 6.0f, 0.5f,
-            trailC, null, 0.0f, trailC, new Color(0.84f, 0.44f, 0.06f, 0.95f), 10);
+            trailC, null, 0.0f, trailC, new Color(0.84f, 0.44f, 0.06f, 0.96f), 10);
         hpRedBg = UiCrispUtil.buildSdfRoundedRegion(HP_FILL_W, HP_FILL_H, 6.0f, 0.5f,
-            new Color(1.0f, 0.36f, 0.32f, 0.98f), null, 0.0f,
-            new Color(0.92f, 0.12f, 0.15f, 1.0f), new Color(0.62f, 0.04f, 0.07f, 1.0f), 10);
+            new Color(1.0f, 0.42f, 0.38f, 0.98f), null, 0.0f,
+            new Color(0xE81C1CFF), new Color(0xB01010FF), 10);
     }
 }

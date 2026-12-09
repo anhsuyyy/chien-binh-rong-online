@@ -116,9 +116,10 @@ public final class NroCombatTargetingSmokeTest {
         check(abxSrc.contains("autoFlyGraceUntilMs") && abxSrc.contains("350L")
             && abxSrc.contains("this.l(0.14f)") && abxSrc.contains("blockedWallDir")
             && abxSrc.contains("this.blockedWallDir == wantDir")
-            && abxSrc.contains("target.y <= pl.e().y + 0.05f") && abxSrc.contains("5000")
+            && abxSrc.contains("target.y <= pl.e().y + 0.05f") && abxSrc.contains("3000L")
+            && abxSrc.contains("2500L") && abxSrc.contains("8000L")
             && abxSrc.contains("autoProgressMs"),
-            "abx.java thiếu auto-fly vượt tường, grace 350ms chống tụt KI hoặc Auto 5s dash");
+            "abx.java thiếu auto-fly vượt tường, grace 350ms chống tụt KI hoặc Auto 3s teleport / 2.5s đổi quái");
 
         String abjSrc = Files.readString(cli.resolve("abj.java"), StandardCharsets.UTF_8);
         check(abjSrc.contains("MoveThenAttackAbh.isTrackingTarget(") && abjSrc.contains("yk.isTrackingTarget(")
@@ -131,7 +132,25 @@ public final class NroCombatTargetingSmokeTest {
         check(aqtSrc.contains("this.innerRoot.add(this.chkAttackBoss)")
             && aqtSrc.contains("this.innerRoot.add(this.chkAvoidBoss)"),
             "aqt.java phải add cả chkAttackBoss và chkAvoidBoss vào innerRoot");
-        return 5;
+
+        String pickSrc = Files.readString(cli.resolve("MoveThenPickItem.java"), StandardCharsets.UTF_8);
+        check(!pickSrc.contains("screen.b()") && pickSrc.contains("if (activeTask == null) return;"),
+            "MoveThenPickItem tuyệt đối không được gọi screen.b() làm tắt Auto-Attack");
+        int stunIdx = abxSrc.indexOf("V2SkillEngine.isPlayerStunned(pl)");
+        int stunEnd = abxSrc.indexOf("this.wasStunFrozen = false;", stunIdx);
+        check(stunIdx > 0 && stunEnd > stunIdx && !abxSrc.substring(stunIdx, stunEnd).contains("atk.b(false)"),
+            "abx.java nhánh choáng không được gọi atk.b(false) tắt Auto");
+        check(abxSrc.contains("Math.abs(this.m.x) > 0.08f") && abxSrc.contains("Math.abs(aeq.a().b.x) > 0.08f")
+            && abxSrc.contains("if (this.hasManualMoveInput())"),
+            "abx.java phải dùng deadzone 0.08f đồng bộ ở o(), r(), f() và hasManualMoveInput()");
+        String v2Src = Files.readString(cli.resolve("V2SkillEngine.java"), StandardCharsets.UTF_8);
+        int troiIdx = v2Src.indexOf("public V2TroiHoldComponent(");
+        int troiEnd = v2Src.indexOf("public void dismiss()", troiIdx);
+        check(troiIdx > 0 && troiEnd > troiIdx && !v2Src.substring(troiIdx, troiEnd).contains("atk.b(false)"),
+            "V2TroiHoldComponent không được gọi atk.b(false) tắt Auto");
+        check(ykSrc.contains("return atk.n();") && mtaSrc.contains("return atk.n();"),
+            "yk.java và MoveThenAttackAbh.java phải trả atk.n() khi !sk.a() để không kẹt Auto");
+        return 8;
     }
 
     private static int verifyFlyAuraAndItemPickup(Path cli) throws Exception {

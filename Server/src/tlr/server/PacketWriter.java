@@ -42,30 +42,43 @@ public final class PacketWriter {
         out.writeInt(Math.max(1, item.quantity));
         out.writeLong(item.expireMs);
         out.writeBoolean(ItemTradePolicy.isNonTradable(item));
-        out.writeByte(item.options.size());
-        for (PlayerAccount.ItemOpt op : item.options) {
+        java.util.List<PlayerAccount.ItemOpt> optSnap = new ArrayList<>(item.options);
+        out.writeByte(optSnap.size());
+        for (PlayerAccount.ItemOpt op : optSnap) {
             out.writeInt(op.id);
             out.writeInt(op.param);
             out.writeBoolean(false);
         }
         java.util.List<PlayerAccount.ItemInst> stones = item.socketStones;
-        int iCount = (stones == null) ? 0 : Math.min(stones.size(), 5);
-        out.writeByte(iCount);
-        for (int idx = 0; idx < iCount; idx++) {
-            writeItem(out, stones.get(idx));
+        java.util.List<PlayerAccount.ItemInst> stoneList = new ArrayList<>(5);
+        if (stones != null) {
+            for (PlayerAccount.ItemInst st : stones) {
+                stoneList.add(st);
+                if (stoneList.size() >= 5) break;
+            }
         }
+        out.writeByte(stoneList.size());
+        for (PlayerAccount.ItemInst st : stoneList) writeItem(out, st);
         java.util.List<PlayerAccount.ItemInst> souls = item.socketSouls;
-        int kCount = (souls == null) ? 0 : Math.min(souls.size(), 5);
-        out.writeByte(kCount);
-        for (int idx = 0; idx < kCount; idx++) {
-            writeItem(out, souls.get(idx));
+        java.util.List<PlayerAccount.ItemInst> soulList = new ArrayList<>(5);
+        if (souls != null) {
+            for (PlayerAccount.ItemInst sl : souls) {
+                soulList.add(sl);
+                if (soulList.size() >= 5) break;
+            }
         }
+        out.writeByte(soulList.size());
+        for (PlayerAccount.ItemInst sl : soulList) writeItem(out, sl);
         out.writeByte(0);
         out.writeByte(0);
         out.writeByte(0);
     }
 
     public static void writePlayerDataDivery(DataOutputStream out, PlayerAccount p, boolean isFullData, byte enterMapType) throws IOException {
+        writePlayerDataDivery(out, p, isFullData, enterMapType, false);
+    }
+
+    public static void writePlayerDataDivery(DataOutputStream out, PlayerAccount p, boolean isFullData, byte enterMapType, boolean forceEmptySkills) throws IOException {
         out.writeBoolean(isFullData);
         out.writeInt(p.playerId);
         out.writeUTF(p.name);
@@ -97,10 +110,16 @@ public final class PacketWriter {
             out.writeLong(p.mp);             // MP
             out.writeLong(p.maxMp);          // Max MP
             out.writeLong(p.attack);         // Sức đánh
-            out.writeLong(0L);               // unused wire slot
+            out.writeLong(Math.max(0L, p.mpRegen)); // Hồi KI / 5s (aga.aj)
             out.writeLong(p.defense);        // Giáp
-            out.writeLong(0L);               // unused wire slot
-            out.writeLong(0L);               // unused wire slot
+            long packedCombatPct = ((long) (Math.max(0, Math.min(0xFFFF, p.bonusExpPct)) & 0xFFFF))
+                    | (((long) (Math.max(0, Math.min(0xFFFF, p.bonusGoldPct)) & 0xFFFF)) << 16)
+                    | (((long) (Math.max(0, Math.min(0xFFFF, p.pierceMeleePct)) & 0xFFFF)) << 32)
+                    | (((long) (Math.max(0, Math.min(0xFFFF, p.pierceKiPct)) & 0xFFFF)) << 48);
+            out.writeLong(packedCombatPct);  // aga.at: Exp%/Gold%/PierceMelee%/PierceKi%
+            long packedRegen30s = ((long) (Math.max(0, Math.min(0xFFFF, p.regen30sHpPct)) & 0xFFFF))
+                    | (((long) (Math.max(0, Math.min(0xFFFF, p.regen30sKiPct)) & 0xFFFF)) << 16);
+            out.writeLong(packedRegen30s);   // aga.an: Regen30s HP%/KI%
             out.writeLong(p.dodge);          // Né tránh
             out.writeLong(p.crit);           // Chí mạng
             out.writeLong(p.critDmgPct);     // Sát thương chí mạng %
@@ -131,10 +150,18 @@ public final class PacketWriter {
         out.writeByte(WorldConfig.spaceshipTypeForClass(p.classId));
         out.writeBoolean(false);
 
-        out.writeByte(p.skills.size());
-        for (Map.Entry<Integer, Integer> e : p.skills.entrySet()) {
-            out.writeInt(e.getKey());
-            out.writeByte(e.getValue());
+        if (forceEmptySkills) {
+            out.writeByte(0);
+        } else {
+            final Map<Integer, Integer> skillsSnap;
+            synchronized (p.skills) {
+                skillsSnap = new LinkedHashMap<>(p.skills);
+            }
+            out.writeByte(skillsSnap.size());
+            for (Map.Entry<Integer, Integer> e : skillsSnap.entrySet()) {
+                out.writeInt(e.getKey());
+                out.writeByte(e.getValue());
+            }
         }
         out.writeInt(p.selectedSkillId);
         out.writeByte(0);
@@ -248,8 +275,12 @@ public final class PacketWriter {
         });
         send(conn, 28, out -> {
             out.writeByte(3);
-            out.writeByte(p.skills.size());
-            for (Integer sid : p.skills.keySet()) {
+            final java.util.List<Integer> sids;
+            synchronized (p.skills) {
+                sids = new ArrayList<>(p.skills.keySet());
+            }
+            out.writeByte(sids.size());
+            for (Integer sid : sids) {
                 out.writeByte(sid);
                 out.writeLong(p.lastSkillUseMs.getOrDefault(sid, 0L));
             }
@@ -362,8 +393,12 @@ public final class PacketWriter {
     public static void sendAllSkillLevels(Connection conn, PlayerAccount p) {
         send(conn, 28, out -> {
             out.writeByte(5);
-            out.writeByte(p.skills.size());
-            for (Map.Entry<Integer, Integer> e : p.skills.entrySet()) {
+            final Map<Integer, Integer> skillsSnap;
+            synchronized (p.skills) {
+                skillsSnap = new LinkedHashMap<>(p.skills);
+            }
+            out.writeByte(skillsSnap.size());
+            for (Map.Entry<Integer, Integer> e : skillsSnap.entrySet()) {
                 out.writeByte(e.getKey());
                 out.writeByte(e.getValue());
             }
@@ -371,13 +406,11 @@ public final class PacketWriter {
     }
 
     public static void sendForceSkillListRebuild(Connection conn, PlayerAccount p) {
+        if (p == null) return;
         // afw.a(abh) only rebuilds abh.u.b() when bd.length != abh.u.b().size;
-        // sending an empty bd frame followed by the full skill list guarantees an in-place hot-swap!
-        Map<Integer, Integer> saved = new LinkedHashMap<>(p.skills);
-        p.skills.clear();
-        sendFullMyPlayerRefresh(conn, p);
-        p.skills.putAll(saved);
-        sendFullMyPlayerRefresh(conn, p);
+        // sending an empty bd frame followed by the full skill list guarantees an in-place hot-swap without mutating live p.skills!
+        sendFullMyPlayerRefresh(conn, p, true);
+        sendFullMyPlayerRefresh(conn, p, false);
         sendAllSkillLevels(conn, p);
         sendSkillBarAndCooldowns(conn, p);
     }
@@ -512,9 +545,13 @@ public final class PacketWriter {
     }
 
     public static void sendFullMyPlayerRefresh(Connection conn, PlayerAccount p) {
+        sendFullMyPlayerRefresh(conn, p, false);
+    }
+
+    private static void sendFullMyPlayerRefresh(Connection conn, PlayerAccount p, boolean forceEmptySkills) {
         send(conn, 52, out -> {
             out.writeByte(0);
-            writePlayerDataDivery(out, p, true, (byte) 0);
+            writePlayerDataDivery(out, p, true, (byte) 0, forceEmptySkills);
         });
         sendHudBuffTimers(p);
         if (p != null && !p.isBoss && p.playerId > 0 && GameWorld.ZONES != null) {
@@ -522,7 +559,7 @@ public final class PacketWriter {
             if (z != null && !z.players.isEmpty()) {
                 z.broadcastExcept(p.playerId, 52, out -> {
                     out.writeByte(1);
-                    writePlayerDataDivery(out, p, false, (byte) 0);
+                    writePlayerDataDivery(out, p, false, (byte) 0, forceEmptySkills);
                 });
                 syncPlayerHpMpToZone(p);
             }

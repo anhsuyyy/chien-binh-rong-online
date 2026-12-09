@@ -71,6 +71,55 @@ public final class UiCrispUtil {
             Color fillCol,
             Color bottomBandCol,
             int bottomBandH) {
+        return createSdfRegion(
+            w, h, radius, borderW, borderCol, hiliteCol, hiliteW,
+            fillCol, 0, bottomBandCol, bottomBandH, false, false, 0, 0.0f
+        );
+    }
+
+    /**
+     * Tạo TextureRegion bo góc SDF có gradient dọc 3 mốc (đỉnh -> giữa -> đáy) kèm dải sáng bóng đỉnh (gloss).
+     */
+    public static TextureRegion buildSdfGlossGradientRegion(
+            int w,
+            int h,
+            float radius,
+            float borderW,
+            Color borderCol,
+            Color hiliteCol,
+            float hiliteW,
+            Color topCol,
+            Color midCol,
+            Color bottomCol,
+            Color glossCol,
+            float glossRatio) {
+        Color safeTop = (topCol != null) ? topCol : Color.ORANGE;
+        int midRgba = (midCol != null) ? Color.rgba8888(midCol) : Color.rgba8888(safeTop);
+        Color safeBottom = (bottomCol != null) ? bottomCol : (midCol != null ? midCol : safeTop);
+        boolean hasGloss = glossCol != null && glossRatio > 0.0f;
+        int glossRgba = hasGloss ? Color.rgba8888(glossCol) : 0;
+        return createSdfRegion(
+            w, h, radius, borderW, borderCol, hiliteCol, hiliteW,
+            safeTop, midRgba, safeBottom, 1, true, hasGloss, glossRgba, glossRatio
+        );
+    }
+
+    private static TextureRegion createSdfRegion(
+            int w,
+            int h,
+            float radius,
+            float borderW,
+            Color borderCol,
+            Color hiliteCol,
+            float hiliteW,
+            Color fillCol,
+            int midRgba,
+            Color bottomBandCol,
+            int bottomBandH,
+            boolean useGradient,
+            boolean hasGloss,
+            int glossRgba,
+            float glossRatio) {
         int borderRgba = borderCol != null ? Color.rgba8888(borderCol) : 0;
         boolean hasHilite = hiliteCol != null && hiliteW > 0.0f;
         int hiliteRgba = hasHilite ? Color.rgba8888(hiliteCol) : 0;
@@ -80,7 +129,8 @@ public final class UiCrispUtil {
         Texture tex = new Texture(new SdfRoundedTextureData(
             w, h, radius, borderW, borderRgba,
             hasHilite, hiliteRgba, hiliteW,
-            fillRgba, hasBottomBand, bottomBandRgba, bottomBandH
+            fillRgba, midRgba, hasBottomBand, bottomBandRgba, bottomBandH,
+            useGradient, hasGloss, glossRgba, glossRatio
         ));
         tex.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         return new TextureRegion(tex);
@@ -96,9 +146,14 @@ public final class UiCrispUtil {
             int hiliteRgba,
             float hiliteW,
             int fillRgba,
+            int midRgba,
             boolean hasBottomBand,
             int bottomBandRgba,
-            int bottomBandH) {
+            int bottomBandH,
+            boolean useGradient,
+            boolean hasGloss,
+            int glossRgba,
+            float glossRatio) {
         float bR = ((borderRgba >>> 24) & 0xff) / 255.0f;
         float bG = ((borderRgba >>> 16) & 0xff) / 255.0f;
         float bB = ((borderRgba >>> 8) & 0xff) / 255.0f;
@@ -114,9 +169,18 @@ public final class UiCrispUtil {
         float fB = ((fillRgba >>> 8) & 0xff) / 255.0f;
         float fA = (fillRgba & 0xff) / 255.0f;
 
+        float mR = ((midRgba >>> 24) & 0xff) / 255.0f;
+        float mG = ((midRgba >>> 16) & 0xff) / 255.0f;
+        float mB = ((midRgba >>> 8) & 0xff) / 255.0f;
+
         float bbR = ((bottomBandRgba >>> 24) & 0xff) / 255.0f;
         float bbG = ((bottomBandRgba >>> 16) & 0xff) / 255.0f;
         float bbB = ((bottomBandRgba >>> 8) & 0xff) / 255.0f;
+
+        float gR = ((glossRgba >>> 24) & 0xff) / 255.0f;
+        float gG = ((glossRgba >>> 16) & 0xff) / 255.0f;
+        float gB = ((glossRgba >>> 8) & 0xff) / 255.0f;
+        float gA = (glossRgba & 0xff) / 255.0f;
 
         Pixmap pm = new Pixmap(w, h, Pixmap.Format.RGBA8888);
         pm.setBlending(Pixmap.Blending.None);
@@ -126,11 +190,38 @@ public final class UiCrispUtil {
         float hy = h * 0.5f - 0.5f;
         float r = Math.min(radius, Math.min(hx, hy));
         float innerStart = borderW + (hasHilite ? hiliteW : 0.0f);
+        float innerH = Math.max(1.0f, h - 2.0f * innerStart);
         float bandStartY = h - innerStart - bottomBandH;
 
         for (int y = 0; y < h; y++) {
             float py = y + 0.5f;
-            float bandT = hasBottomBand ? clamp01((py - bandStartY) + 0.5f) : 0.0f;
+            float gradT = useGradient ? clamp01((py - innerStart) / innerH) : 0.0f;
+            float bandT = (!useGradient && hasBottomBand) ? clamp01((py - bandStartY) + 0.5f) : 0.0f;
+            float rowR = fR, rowG = fG, rowB = fB;
+            if (useGradient) {
+                if (gradT <= 0.5f) {
+                    float u = gradT * 2.0f;
+                    rowR = lerp(fR, mR, u);
+                    rowG = lerp(fG, mG, u);
+                    rowB = lerp(fB, mB, u);
+                } else {
+                    float u = (gradT - 0.5f) * 2.0f;
+                    rowR = lerp(mR, bbR, u);
+                    rowG = lerp(mG, bbG, u);
+                    rowB = lerp(mB, bbB, u);
+                }
+                if (hasGloss && glossRatio > 0.0f && gradT < glossRatio) {
+                    float gl = 1.0f - (gradT / glossRatio);
+                    float glossBlend = gl * gl * gA;
+                    rowR = lerp(rowR, gR, glossBlend);
+                    rowG = lerp(rowG, gG, glossBlend);
+                    rowB = lerp(rowB, gB, glossBlend);
+                }
+            } else if (bandT > 0.0f && hasBottomBand) {
+                rowR = lerp(rowR, bbR, bandT);
+                rowG = lerp(rowG, bbG, bandT);
+                rowB = lerp(rowB, bbB, bandT);
+            }
             for (int x = 0; x < w; x++) {
                 float px = x + 0.5f;
                 float qx = Math.abs(px - cx) - (hx - r);
@@ -145,13 +236,6 @@ public final class UiCrispUtil {
                 }
 
                 float cr = bR, cg = bG, cb = bB, ca = bA;
-                float fillR = fR, fillG = fG, fillB = fB, fillA = fA;
-                if (bandT > 0.0f && hasBottomBand) {
-                    fillR = lerp(fillR, bbR, bandT);
-                    fillG = lerp(fillG, bbG, bandT);
-                    fillB = lerp(fillB, bbB, bandT);
-                }
-
                 if (hasHilite) {
                     float t1 = clamp01((edge - borderW) + 0.5f);
                     cr = lerp(cr, hR, t1);
@@ -160,16 +244,16 @@ public final class UiCrispUtil {
                     ca = lerp(ca, hA, t1);
 
                     float t2 = clamp01((edge - (borderW + hiliteW)) + 0.5f);
-                    cr = lerp(cr, fillR, t2);
-                    cg = lerp(cg, fillG, t2);
-                    cb = lerp(cb, fillB, t2);
-                    ca = lerp(ca, fillA, t2);
+                    cr = lerp(cr, rowR, t2);
+                    cg = lerp(cg, rowG, t2);
+                    cb = lerp(cb, rowB, t2);
+                    ca = lerp(ca, fA, t2);
                 } else {
                     float t1 = clamp01((edge - borderW) + 0.5f);
-                    cr = lerp(cr, fillR, t1);
-                    cg = lerp(cg, fillG, t1);
-                    cb = lerp(cb, fillB, t1);
-                    ca = lerp(ca, fillA, t1);
+                    cr = lerp(cr, rowR, t1);
+                    cg = lerp(cg, rowG, t1);
+                    cb = lerp(cb, rowB, t1);
+                    ca = lerp(ca, fA, t1);
                 }
 
                 pm.drawPixel(x, y, Color.rgba8888(cr, cg, cb, ca * outerAlpha));
@@ -188,9 +272,14 @@ public final class UiCrispUtil {
         private final int hiliteRgba;
         private final float hiliteW;
         private final int fillRgba;
+        private final int midRgba;
         private final boolean hasBottomBand;
         private final int bottomBandRgba;
         private final int bottomBandH;
+        private final boolean useGradient;
+        private final boolean hasGloss;
+        private final int glossRgba;
+        private final float glossRatio;
         private Pixmap pixmap;
         private boolean prepared;
 
@@ -204,9 +293,14 @@ public final class UiCrispUtil {
                 int hiliteRgba,
                 float hiliteW,
                 int fillRgba,
+                int midRgba,
                 boolean hasBottomBand,
                 int bottomBandRgba,
-                int bottomBandH) {
+                int bottomBandH,
+                boolean useGradient,
+                boolean hasGloss,
+                int glossRgba,
+                float glossRatio) {
             this.w = w;
             this.h = h;
             this.radius = radius;
@@ -216,9 +310,14 @@ public final class UiCrispUtil {
             this.hiliteRgba = hiliteRgba;
             this.hiliteW = hiliteW;
             this.fillRgba = fillRgba;
+            this.midRgba = midRgba;
             this.hasBottomBand = hasBottomBand;
             this.bottomBandRgba = bottomBandRgba;
             this.bottomBandH = bottomBandH;
+            this.useGradient = useGradient;
+            this.hasGloss = hasGloss;
+            this.glossRgba = glossRgba;
+            this.glossRatio = glossRatio;
         }
 
         @Override
@@ -239,7 +338,8 @@ public final class UiCrispUtil {
             this.pixmap = renderSdfPixmap(
                 w, h, radius, borderW, borderRgba,
                 hasHilite, hiliteRgba, hiliteW,
-                fillRgba, hasBottomBand, bottomBandRgba, bottomBandH
+                fillRgba, midRgba, hasBottomBand, bottomBandRgba, bottomBandH,
+                useGradient, hasGloss, glossRgba, glossRatio
             );
             this.prepared = true;
         }

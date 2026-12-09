@@ -36,21 +36,24 @@ description: >-
 ## New Client UI / VFX Modular Rule (`tlr-new-feature`)
 - When adding a new UI panel, HUD widget, or VFX engine on the Client, **create a standalone helper class** in `Client/patch_src/<FeatureName>Helper.java` (`<= 400` lines) and place only a **1–3 line call hook** inside the obfuscated class (`ajx.java`, `aod.java`, `ant.java`, etc.). Never inject hundreds of lines directly into obfuscated classes.
 
-## Crisp Typography & UI Frame Rule (`1920x1080` Virtual -> `1280x720` Window)
-Because `ye` uses a virtual `1920x1080` Stage running inside the default `1280x720` window (`0.6667x` scale) and `aeh.java` bakes TTF fonts at `32px` with `genMipMaps = false` and `Linear` filtering, all UI patches MUST follow these invariants:
-1. **Strict Minimum Font Size (`fontSize >= 24.0f`)**:
-   - **NEVER use `fontSize < 24.0f`** on Stage `1920x1080` so total texture minification stays `<= 2.0x` against the `32px` atlas (`aeh.java`).
-   - Standard ranges:
-     - Secondary labels / compact action buttons: **`24.0f – 25.0f`**
-     - Body text / card titles / primary buttons: **`26.0f – 29.0f`**
-     - Top tabs / main headers: **`29.0f – 34.0f`**
-2. **High-Contrast Outlined Font (`aeh.g` / `aeh.f`) on Dark/Brown/Colored Backgrounds**:
-   - On brown panels, dark backgrounds, or colored buttons/sub-tabs (`mainimg/46`, `mainimg/50`, `mainimg/53`, `mainimg/19..30`), **ALWAYS use light text (`Color.WHITE` or bright gold `akx.a.h`) with outlined `aeh.g` / `aeh.f`**.
-   - **FORBIDDEN**: drawing dark un-outlined text (`aeh.e` with brown `akx.a.d`) onto brown NinePatch backgrounds. Reserve dark un-outlined `aeh.e` strictly for bright cream/white cards (`mainimg/52`, white WorldChat card).
-3. **Anti-Aliased Rounded Frames & Physical-Pixel Snapping (`UiCrispUtil`)**:
-   - **FORBIDDEN**: drawing rounded boxes with raw `Pixmap.fillCircle` (causes jagged stair-stepped corners at `1280x720`).
-   - Always use native `tlr103` HD NinePatches (`acy.a("mainimg/...")`, e.g., `mainimg/52`, `mainimg/46`, `mainimg/50`, `mainimg/53`) OR generate SDF anti-aliased rounded regions via `UiCrispUtil.buildSdfRoundedRegion(...)` (`radial alpha = clamp(r - dist + 0.5f, 0, 1)`).
-   - Snap custom actor & text draw coordinates to physical pixels via `UiCrispUtil.snap(v, physScale)` (`Math.round(v * physScale) / physScale`) so static and scrolling labels never blur on sub-pixel boundaries at `1280x720` or `1920x1080`.
+## Crisp Typography, `UiPalette` Color Standard, Alignment & Unified Orange HUD (`1920x1080` Virtual -> `1280x720` Window)
+Because `ye` uses a virtual `1920x1080` Stage running inside the default `1280x720` window (`0.6667x` scale) and `aeh.java` bakes NRO TTF fonts (`barmeneb.ttf` / `chelthm.ttf`) at `32px` with `genMipMaps = false` and `Linear` filtering, ALL new and edited UI patches MUST import/follow **`UiPalette.java`** and obey these invariants:
+1. **Strict 4-Tier Font Size Hierarchy (`fontSize >= 24.0f`, NEVER `< 24.0f`)**:
+   - **Tier 1 (World Overheads)**: Player & Boss overhead name (`abn`) = **`34.0f`**; NPC overhead name (`abd`) = **`30.0f`**.
+   - **Tier 2 (Major Titles & Main Tabs)**: Top tabs, popup item/skill/quest headers, Bag character name (`aog`), Boss HUD name (`anr`) = **`30.0f – 33.0f`**.
+   - **Tier 3 (Primary Info, Stats & Buttons)**: Top-left HUD `+15%` (`ans`/`ant`: `HP/KI/Lv` **`25.0f`**, name pill **`27.0f`**), Boss HUD (`[BOSS]`/`Lv`/`HP` **`26.0f`**), Map/Zone pills (`ank`/`anl` **`26.0f`**), Stat lines (`+HP/+KI/SD/CD` **`27.0f`**), Orange/Purple buttons (`alj` **`26.0f`**), Equip slot labels (`all` **`25.0f`**).
+   - **Tier 4 (Sub-Descriptions & Notes)**: Item/Skill/Quest descriptions & secondary notes = **`24.0f – 25.0f`** (always **`2–3px` smaller** than stat/primary info lines by using a separate `24–25pt` `TextraLabel` — **NEVER** use `[%90]` markup because `TextraTypist` quantizes `[%N]` in `25%` steps down to `75% < 24pt`; single-label legacy popups like `atq` stay at uniform `27pt`).
+2. **Unified 6-Group `UiPalette` Color Standard**:
+   - **Titles / Skill Names / Stat Numbers**: Gold **`#FFE040`** (all stat lines MUST use **White label + Gold number**, including item description bonuses via `ExtendedEquipTooltipHelper.highlightDescStatNumbers`; item titles keep 3 drop quality tiers **White `#FFFFFF` / Yellow `#FFE040` / Red `#FF5555`** + upgrade `+N` `#D68FFF`).
+   - **Descriptions / Body Text**: Bright **White `#FFFFFF`** with dark outline (`aeh.g` / `aeh.f`) on brown/dark/colored backgrounds (**FORBIDDEN**: dark un-outlined `aeh.e` brown on brown). Reserve un-outlined Dark Brown **`#562705`** (`aeh.e`) strictly for bright cream/white cards (`mainimg/52`, `mainimg/100`, `mainimg/125`, WorldChat card).
+   - **Levels (`Cấp độ yêu cầu`, `Cấp X`, `Lv`)**: **ONLY White `#FFFFFF`, Gold `#FFE040`, or Red `#FF6B5B`** (White+Gold when met/normal, Red when unmet/unlearned — **NEVER green for levels**).
+   - **Class Requirement Met / Quest Hints / Maxed**: Bright Green **`#7CFF5B`**.
+   - **Special Effects (`Kháng lạnh Cold`, `Bay miễn KI`, `Linh hồn đã ép`)**: Ice Blue **`#7AE8FF`**.
+   - **Warnings / Trade-Lock (`Không thể giao dịch`) / Unmet**: Red-Orange **`#FF6B5B`**.
+3. **Line Spacing, Strict Centering & Unified Orange HUD**:
+   - **Line Spacing (`aeh.java`)**: Normalize TextraLabel `effLineHeight` in **`[1.32f, 1.42f]`** (clean Vietnamese diacritic clearance without huge gaps).
+   - **Exact Centering**: All buttons (`alj`) & item slots (`all`) MUST use **`Align.center` (`1`)** (NEVER `Align.top (2)` or legacy `padBottom(25f)`). All `acw` HUD/pill text MUST center on real midpoint `0.5f` with `acv.e` (NEVER legacy `Saira-Bold` offsets `5/7`, `4/7`, `5/9`).
+   - **Unified Orange HUD & Anti-Aliased Frames (`UiCrispUtil`)**: Top HUD panels (`ans`, `ant`, `anr` Boss HUD, `ank`, `anl`) share the cohesive **glossy NRO orange + dark-brown border** theme. **FORBIDDEN**: `Pixmap.fillCircle` — always use HD NinePatch `acy.a("mainimg/...")` or SDF `UiCrispUtil.buildSdfRoundedRegion(...)` + `UiCrispUtil.snap(v, physScale)`.
 
 ## Standardized Build & Bytecode Verification Commands (`Original Lightweight Architecture`)
 1. **Desktop Dev Jar (`--release 8` + `patch_ady_v2` + `package_client_v2` + `-Xverify:all`)**:

@@ -37,11 +37,11 @@ public class aop extends aly {
         "HP gốc", "KI gốc", "Sức đánh gốc", "Giáp gốc", "Chí mạng gốc"
     };
 
-    static final Color COL_GOLD    = new Color(1.00f, 0.85f, 0.40f, 1.0f); // #FFD966
-    static final Color COL_GREEN   = new Color(0.52f, 1.00f, 0.30f, 1.0f); // #85FF4D
-    static final Color COL_RED     = new Color(1.00f, 0.49f, 0.49f, 1.0f); // #FF7D7D
-    static final Color COL_UNLEARN = new Color(0.80f, 0.80f, 0.80f, 1.0f); // #CCCCCC
-    static final Color COL_CREAM   = new Color(0.92f, 0.86f, 0.72f, 1.0f);
+    static final Color COL_GOLD    = UiPalette.GOLD;
+    static final Color COL_GREEN   = UiPalette.GREEN;
+    static final Color COL_RED     = UiPalette.RED;
+    static final Color COL_UNLEARN = UiPalette.UNLEARNED;
+    static final Color COL_CREAM   = UiPalette.CREAM_TEXT;
 
     private Table a; // Left column (Tiềm năng)
     private Table b; // Right column (Kỹ năng)
@@ -71,7 +71,11 @@ public class aop extends aly {
     private aje activePopupSkill;
     private b skillPopupIconBox;
     private SkillPopupHeader skillPopupHeader;
+    private Table skillDescInner;
+    private TextraLabel skillPopupBaseDesc;
     private TextraLabel skillPopupDesc;
+    private String lastPopupBaseDesc = null;
+    private String lastPopupStatDesc = null;
     private SkillReqBar skillReqBar;
     private a o;          // Học button
     private a r;          // Nâng cấp button (returned by a())
@@ -319,19 +323,23 @@ public class aop extends aly {
         headerRow.add(closeBtn).size(118.0f, 48.0f).top().right();
         card.add(headerRow).expandX().fillX().height(94.0f).padBottom(14.0f).row();
 
-        // Scrollable description box with clean 25px font and tight line spacing
+        // Scrollable description box: 24pt pure white baseDesc + 27pt statDesc (white + #FFE040 numbers)
         Table descBox = new Table();
         descBox.setBackground(new NinePatchDrawable(acy.a("mainimg/43", 12).a()));
         descBox.top().left().pad(14.0f, 20.0f, 14.0f, 20.0f);
 
-        this.skillPopupDesc = new TextraLabel("", aeh.a(aeh.g, 25, Color.WHITE, 1.85f));
+        this.skillPopupBaseDesc = new TextraLabel("", aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, Color.WHITE, 1.85f));
+        this.skillPopupBaseDesc.setAlignment(Align.topLeft);
+        this.skillPopupBaseDesc.setWrap(true);
+
+        this.skillPopupDesc = new TextraLabel("", aeh.a(aeh.g, (int) UiPalette.SIZE_STAT, Color.WHITE, 1.85f));
         this.skillPopupDesc.setAlignment(Align.topLeft);
         this.skillPopupDesc.setWrap(true);
 
-        Table descInner = new Table();
-        descInner.top().left();
-        descInner.add(this.skillPopupDesc).expand().fill();
-        ScrollPane descScroll = avb.a(descInner, false);
+        this.skillDescInner = new Table();
+        this.skillDescInner.top().left();
+        this.skillDescInner.add(this.skillPopupDesc).expand().fill();
+        ScrollPane descScroll = avb.a(this.skillDescInner, false);
         descBox.add(descScroll).expand().fill();
         card.add(descBox).expand().fill().padBottom(16.0f).row();
 
@@ -498,7 +506,7 @@ public class aop extends aly {
             long baseVal = curBases[idx];
             String valTxt = (statId == 4) ? fmtTenthsPct(baseVal) : fmt(baseVal);
             String rightBadge = "+" + allocPts[idx] + " điểm";
-            row.setRowContent(POT_NAMES[idx] + ": ", COL_GOLD, valTxt, Color.WHITE, rightBadge, COL_GREEN);
+            row.setRowContent(POT_NAMES[idx] + ": ", Color.WHITE, valTxt, COL_GOLD, rightBadge, COL_GREEN);
             row.a(idx == this.selectedPotIdx && this.potModalBackdrop.isVisible());
         }
 
@@ -593,7 +601,7 @@ public class aop extends aly {
             row.a(sk);
             if (sk != null && sk.at != null) {
                 if (sk.au != null) {
-                    row.setRowContent(sk.at.b, COL_GOLD, "", Color.WHITE, "Cấp " + sk.au.a, COL_GREEN);
+                    row.setRowContent(sk.at.b, COL_GOLD, "", Color.WHITE, "Cấp " + sk.au.a, COL_GOLD);
                 } else {
                     row.setRowContent(sk.at.b, COL_UNLEARN, "", Color.WHITE, "Chưa học", COL_RED);
                 }
@@ -623,7 +631,7 @@ public class aop extends aly {
         this.skillPopupHeader.setData(
             sk.at.b != null ? sk.at.b : "",
             learned ? ("Cấp " + sk.au.a) : "Chưa học",
-            learned ? COL_GREEN : COL_RED
+            learned ? COL_GOLD : COL_RED
         );
 
         String baseDesc = (sk.at.d != null) ? sk.at.d.replace("\r\n", "\n").replace("\r", "\n").trim() : "";
@@ -633,17 +641,21 @@ public class aop extends aly {
         } else if (sk.at.f != null && sk.at.f.size > 0 && sk.at.f.get(0) != null) {
             statDesc = sk.at.f.get(0).n != null ? sk.at.f.get(0).n : "";
         }
-        statDesc = statDesc.replace("\r\n", "\n").replace("\r", "\n").trim();
-        StringBuilder descSb = new StringBuilder();
-        if (!baseDesc.isEmpty()) {
-            descSb.append("[#E6D5A8]").append(baseDesc).append("[reset]");
+        statDesc = UiPalette.normalizeMarkupTags(statDesc.replace("\r\n", "\n").replace("\r", "\n").trim());
+        if (!baseDesc.equals(this.lastPopupBaseDesc) || !statDesc.equals(this.lastPopupStatDesc)) {
+            this.lastPopupBaseDesc = baseDesc;
+            this.lastPopupStatDesc = statDesc;
+            this.skillDescInner.clearChildren();
+            if (!baseDesc.isEmpty()) {
+                this.skillPopupBaseDesc.setText(UiPalette.TAG_WHITE + baseDesc);
+                this.skillDescInner.add(this.skillPopupBaseDesc).expandX().fillX().top().left().padBottom(12.0f).row();
+            } else {
+                this.skillPopupBaseDesc.setText("");
+            }
+            this.skillPopupDesc.setText(statDesc);
+            this.skillDescInner.add(this.skillPopupDesc).expand().fill().top().left();
+            this.skillDescInner.invalidateHierarchy();
         }
-        if (!statDesc.isEmpty()) {
-            if (descSb.length() > 0) descSb.append("\n\n");
-            descSb.append(statDesc);
-        }
-        this.skillPopupDesc.setText(descSb.toString());
-        this.skillPopupDesc.invalidateHierarchy();
 
         this.hotkeyBtn.setVisible(learned);
         this.hotkeyBtn.setDisabled(!learned);
@@ -652,7 +664,7 @@ public class aop extends aly {
             ajf.a lv1 = (sk.at.f != null && sk.at.f.size > 0) ? sk.at.f.get(0) : null;
             int reqLv = lv1 != null ? lv1.q : 1;
             this.skillReqBar.setRequirements(
-                "Yêu cầu Cấp: ", Integer.toString(reqLv), (me.t.g >= reqLv) ? COL_GREEN : COL_RED,
+                "Yêu cầu Cấp: ", Integer.toString(reqLv), UiPalette.levelColor(me.t.g >= reqLv),
                 "Điểm tự do: ", "Không tốn điểm tự do", COL_GREEN
             );
             this.o.setVisible(true);
@@ -661,7 +673,7 @@ public class aop extends aly {
         } else if (sk.au.o != null) {
             int reqLv = sk.au.o.q;
             this.skillReqBar.setRequirements(
-                "Lên Cấp " + sk.au.o.a + " - Cấp: ", Integer.toString(reqLv), (me.t.g >= reqLv) ? COL_GREEN : COL_RED,
+                "Lên Cấp " + sk.au.o.a + " - Cấp: ", Integer.toString(reqLv), UiPalette.levelColor(me.t.g >= reqLv),
                 "Điểm tự do: ", "Không tốn điểm tự do", COL_GREEN
             );
             this.o.setVisible(false);
@@ -808,9 +820,9 @@ public class aop extends aly {
             }
             float tx = ix + iconSz + 14.0f;
             float cy = this.getY() + this.getHeight() * 0.5f + 3.0f;
-            GlyphLayout g1 = this.a.a(aeh.g, this.label, tx, cy, acv.d, 29.0f, COL_GOLD);
+            GlyphLayout g1 = this.a.a(aeh.g, this.label, tx, cy, acv.d, 29.0f, Color.WHITE);
             float w1 = g1 != null ? g1.width : 0.0f;
-            this.a.a(aeh.g, this.val, tx + w1 + 2.0f, cy, acv.d, 29.0f, Color.WHITE);
+            this.a.a(aeh.g, this.val, tx + w1 + 2.0f, cy, acv.d, 29.0f, COL_GOLD);
             this.a.d();
         }
     }
@@ -891,7 +903,7 @@ public class aop extends aly {
     private static final class SkillPopupHeader extends akz {
         private String title = "";
         private String levelTxt = "";
-        private Color levelColor = COL_GREEN;
+        private Color levelColor = COL_GOLD;
 
         SkillPopupHeader(acw g) {
             super(g);
@@ -901,7 +913,7 @@ public class aop extends aly {
         void setData(String title, String levelTxt, Color levelColor) {
             this.title = title != null ? title : "";
             this.levelTxt = levelTxt != null ? levelTxt : "";
-            this.levelColor = levelColor != null ? levelColor : COL_GREEN;
+            this.levelColor = levelColor != null ? levelColor : COL_GOLD;
         }
 
         @Override
@@ -910,8 +922,8 @@ public class aop extends aly {
             float x = this.getX();
             float yTop = this.getY() + this.getHeight() * 0.72f + 2.0f;
             float yBot = this.getY() + this.getHeight() * 0.27f + 2.0f;
-            this.a.a(aeh.g, this.title, x, yTop, acv.d, 29.0f, COL_GOLD);
-            this.a.a(aeh.g, this.levelTxt, x, yBot, acv.d, 24.5f, this.levelColor);
+            this.a.a(aeh.g, this.title, x, yTop, acv.d, UiPalette.SIZE_TITLE, COL_GOLD);
+            this.a.a(aeh.g, this.levelTxt, x, yBot, acv.d, UiPalette.SIZE_SLOT, this.levelColor);
             this.a.d();
         }
     }
@@ -951,9 +963,9 @@ public class aop extends aly {
             } else {
                 float y1 = this.getY() + this.getHeight() * 0.74f + 2.0f;
                 float y2 = this.getY() + this.getHeight() * 0.25f + 2.0f;
-                GlyphLayout g1 = this.a.a(aeh.g, this.l1Key, x, y1, acv.d, 24.0f, COL_GOLD);
+                GlyphLayout g1 = this.a.a(aeh.g, this.l1Key, x, y1, acv.d, 24.0f, Color.WHITE);
                 this.a.a(aeh.g, this.l1Val, x + (g1 != null ? g1.width : 0f), y1, acv.d, 24.0f, this.l1Col);
-                GlyphLayout g2 = this.a.a(aeh.g, this.l2Key, x, y2, acv.d, 24.0f, COL_GOLD);
+                GlyphLayout g2 = this.a.a(aeh.g, this.l2Key, x, y2, acv.d, 24.0f, Color.WHITE);
                 this.a.a(aeh.g, this.l2Val, x + (g2 != null ? g2.width : 0f), y2, acv.d, 24.0f, this.l2Col);
             }
             this.a.d();

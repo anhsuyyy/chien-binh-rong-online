@@ -5,7 +5,8 @@
 public class MoveThenPickItem extends ym {
     private static final float PICK_RANGE_X = 0.72f;
     private static final float PICK_RANGE_Y = 0.85f;
-    private static final long SEND_COOLDOWN_MS = 350L;
+    private static final long GLOBAL_SEND_COOLDOWN_MS = 220L;
+    private static final long SAME_ITEM_COOLDOWN_MS = 800L;
 
     private static volatile MoveThenPickItem activeTask;
     private static volatile boolean internalNav = false;
@@ -31,9 +32,8 @@ public class MoveThenPickItem extends ym {
     }
 
     public static void cancelIfActive() {
+        if (activeTask == null) return;
         activeTask = null;
-        ajx screen = xk.a != null ? xk.a.a() : null;
-        if (screen != null) screen.b();
     }
 
     public static void onItemSelected(aaj item) {
@@ -42,16 +42,16 @@ public class MoveThenPickItem extends ym {
         if (!ye.n || screen == null || me == null || me.q() || item == null) return;
         if (me.v != null && me.v.c()) return;
         if (inPickupRange(me, item)) {
-            activeTask = null;
             stopHorizontal(me);
-            sendPickupOnce(item.a);
-            return;
+            if (sendPickupOnce(item.a) != 0) {
+                activeTask = null;
+                return;
+            }
         }
         MoveThenPickItem task = new MoveThenPickItem(item);
         activeTask = task;
-        screen.b();
         screen.a(task);
-        navigateStep(me, item);
+        if (!inPickupRange(me, item)) navigateStep(me, item);
     }
 
     private static boolean inPickupRange(abh me, aaj item) {
@@ -66,12 +66,14 @@ public class MoveThenPickItem extends ym {
         } finally { internalNav = false; }
     }
 
-    private static void sendPickupOnce(int id) {
+    private static int sendPickupOnce(int id) {
         long now = System.currentTimeMillis();
-        if (lastSendItemId == id && (now - lastSendAtMs) < SEND_COOLDOWN_MS) return;
+        if (lastSendItemId == id && (now - lastSendAtMs) < SAME_ITEM_COOLDOWN_MS) return -1;
+        if ((now - lastSendAtMs) < GLOBAL_SEND_COOLDOWN_MS) return 0;
         lastSendItemId = id;
         lastSendAtMs = now;
         adz.a().h(id);
+        return 1;
     }
 
     private static void navigateStep(abh me, aaj item) {
@@ -103,8 +105,7 @@ public class MoveThenPickItem extends ym {
         this.targetY = cur.e().y;
         if (inPickupRange(me, cur)) {
             stopHorizontal(me);
-            sendPickupOnce(cur.a);
-            return true;
+            return sendPickupOnce(cur.a) != 0;
         }
         navigateStep(me, cur);
         return false;

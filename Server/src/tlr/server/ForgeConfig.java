@@ -35,7 +35,7 @@ public final class ForgeConfig {
     public static final int OPT_TRAINING_MINUTES  = 38;  // Thời gian hiệu lực: # phút (0..1000)
     public static final int OPT_WEAR_ATK_PENALTY  = 59;  // Giảm #% Tấn công khi mặc vào
     public static final int OPT_UNWEAR_ATK_BONUS  = 60;  // Tăng #% Tấn công khi tháo ra
-    public static final int OPT_QUALITY           = 124; // Phẩm chất đồ rớt: 0=Trắng, 1=Xanh, 2=Đỏ
+    public static final int OPT_QUALITY           = 124; // Phẩm chất đồ rớt: 0=Trắng, 1=Vàng, 2=Đỏ
 
     // --- 7 Linh Hồn Rồng (#103..#109 = 7 Sao Pha Lê NRO, khớp 100% màu PNG thực tế) ---
     public static final int SOUL_REFLECT      = 103; // Hồng: +5% Phản sát thương
@@ -162,7 +162,7 @@ public final class ForgeConfig {
     public static void applyFailBasePenalty10Pct(PlayerAccount.ItemInst eq) {
         if (eq == null || !isMain4ForgeEquip(eq.templateId)) return;
         List<PlayerAccount.ItemOpt> curBases = getEffectiveBaseOptions(eq);
-        List<PlayerAccount.ItemOpt> penalized = new ArrayList<>();
+        List<PlayerAccount.ItemOpt> penalized = new java.util.concurrent.CopyOnWriteArrayList<>();
         for (PlayerAccount.ItemOpt op : curBases) {
             int nextVal = isScalableBaseStatOpt(op.id) ? minus10PctHalfUp(op.param) : op.param;
             penalized.add(new PlayerAccount.ItemOpt(op.id, nextVal));
@@ -172,11 +172,11 @@ public final class ForgeConfig {
 
     // ==================== 5 MÀU ĐÁ NGŨ SẮC & BỘ LỌC RÁC ====================
     public static int getStoneColor(int templateId) {
-        if ((templateId >= 145 && templateId <= 151) || templateId == 368) return 0; // Đỏ (HP)
-        if ((templateId >= 124 && templateId <= 130) || templateId == 366) return 1; // Xanh dương (KI)
-        if ((templateId >= 131 && templateId <= 137) || templateId == 365) return 2; // Vàng (SD)
-        if ((templateId >= 138 && templateId <= 144) || templateId == 371) return 3; // Cam (ST Chí mạng %)
-        if ((templateId >= 117 && templateId <= 123) || templateId == 370) return 4; // Xanh lá (Chí mạng %)
+        if (templateId >= 145 && templateId <= 151) return 0; // Đỏ (HP)
+        if (templateId >= 124 && templateId <= 130) return 1; // Xanh dương (KI)
+        if (templateId >= 131 && templateId <= 137) return 2; // Vàng (SD)
+        if (templateId >= 138 && templateId <= 144) return 3; // Cam (ST Chí mạng %)
+        if (templateId >= 117 && templateId <= 123) return 4; // Xanh lá (Chí mạng %)
         return -1;
     }
 
@@ -186,7 +186,6 @@ public final class ForgeConfig {
         if (templateId >= 131 && templateId <= 137) return templateId - 130;
         if (templateId >= 138 && templateId <= 144) return templateId - 137;
         if (templateId >= 117 && templateId <= 123) return templateId - 116;
-        if (templateId == 368 || templateId == 366 || templateId == 365 || templateId == 371 || templateId == 370) return 4;
         return 0;
     }
 
@@ -210,8 +209,9 @@ public final class ForgeConfig {
     public static boolean isDeprecatedJunkForgeItem(int templateId) {
         if (templateId >= 110 && templateId <= 116) return true;
         if (templateId >= 163 && templateId <= 169) return true;
+        if (templateId >= 364 && templateId <= 371) return true;
         return templateId == 214 || templateId == 215 || templateId == 218 || templateId == 278
-            || templateId == 364 || templateId == 367 || templateId == 369 || templateId == 437 || templateId == 457;
+            || templateId == 437 || templateId == 457;
     }
 
     public static int convertDeprecatedForgeItemId(int templateId) {
@@ -219,9 +219,11 @@ public final class ForgeConfig {
         if (templateId >= 163 && templateId <= 169) return 124 + (templateId - 163);
         if (templateId == 214 || templateId == 215) return ITEM_PROTECT_STONE;
         if (templateId == 218 || templateId == 457) return ITEM_AURORA_STONE;
-        if (templateId == 364) return 134;
-        if (templateId == 367) return 120;
-        if (templateId == 369) return 141;
+        if (templateId == 368) return 148;
+        if (templateId == 366) return 127;
+        if (templateId == 364 || templateId == 365) return 134;
+        if (templateId == 369 || templateId == 371) return 141;
+        if (templateId == 367 || templateId == 370) return 120;
         if (templateId == 437) return ITEM_REMOVE_CHARM;
         return templateId;
     }

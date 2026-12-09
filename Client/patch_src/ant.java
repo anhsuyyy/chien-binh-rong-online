@@ -1,15 +1,15 @@
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.badlogic.gdx.utils.Array;
 
 /**
- * PlayerTargetHud (ant in tlr103) synced to original tlr103 layout, dimensions, coordinates & fonts:
+ * PlayerTargetHud (ant in tlr103) scaled cleanly (+15% = 496x174) with centered >=24pt barmeneb text:
  *  - NPC clicks leave ant hidden (handled 100% natively by anf.a(xy) -> arrow indicator above NPC).
- *  - Original 431x151 frame, 219x30 name pill at (180, 23) with aeh.e, HP/KI/Lv with aeh.g.
+ *  - Dynamic sx/sy scaling from 431x151 frame, centered HP/KI/Lv/Name on 0.5f.
  *  - Preserves 2 safety guards:
  *      (a) Boss entities (target.a >= 100_000) route cleanly to anr (Mob/Boss HP bar).
  *      (b) Disciple entities (target.a < 0) lock true Disciple face avatar and open Tab 3 / cmd=53 inspector.
@@ -29,6 +29,13 @@ public class ant extends akz {
     private abh l;
     private long m;
     private long n;
+
+    private long lastHp = -1L, lastMaxHp = -1L;
+    private long lastMp = -1L, lastMaxMp = -1L;
+    private int lastLv = -1;
+    private String cachedHpText = "";
+    private String cachedMpText = "";
+    private String cachedLvText = "";
 
     public ant(acw graphics) {
         super(graphics);
@@ -125,6 +132,18 @@ public class ant extends akz {
     }
 
     @Override
+    public void sizeChanged() {
+        super.sizeChanged();
+        if (this.k == null) {
+            return;
+        }
+        float sx = (this.getWidth() > 0.0f) ? (this.getWidth() / 431.0f) : 1.0f;
+        float sy = (this.getHeight() > 0.0f) ? (this.getHeight() / 151.0f) : 1.0f;
+        this.k.setSize(219.0f * sx, 30.0f * sy);
+        this.k.setPosition(180.0f * sx, 23.0f * sy);
+    }
+
+    @Override
     public void draw(Batch batch, float parentAlpha) {
         this.a(Gdx.graphics.getDeltaTime());
         if (this.l == null || this.l.t == null) {
@@ -132,14 +151,21 @@ public class ant extends akz {
         }
         float x = this.getX();
         float y = this.getY();
+        float sx = (this.getWidth() > 0.0f) ? (this.getWidth() / 431.0f) : 1.0f;
+        float sy = (this.getHeight() > 0.0f) ? (this.getHeight() / 151.0f) : 1.0f;
+        float ps = UiCrispUtil.physScale(this);
 
         if (this.isPressed()) {
             this.a.a(akx.a.b);
         }
         this.a.a(b);
-        this.a.b(this.c, x + 73.0f, y + 77.0f, 0.0f, acv.e);
+        float avCx = x + 73.0f * sx;
+        float avCy = y + 77.0f * sy;
+        float avBgW = (float) this.c.b() * sx;
+        float avBgH = (float) this.c.c() * sy;
+        this.a.b(this.c, avCx, avCy, avBgW, avBgH, 0.0f, acv.e);
         this.a.d();
-        this.a.a(this.g, x + 73.0f, y + 77.0f, (float) this.c.b(), (float) this.c.c(), acv.e, this.j);
+        this.a.a(this.g, avCx, avCy, avBgW, avBgH, acv.e, this.j);
 
         int avatarIconId = this.l.t.c;
         if (this.l.a < 0) {
@@ -149,32 +175,75 @@ public class ant extends akz {
                 avatarIconId = 118100;
             }
         }
-        this.a.b(acx.a(avatarIconId), x + 74.5f, y + 77.0f, 0.0f, acv.e);
+        acx avatarTex = acx.a(avatarIconId);
+        if (avatarTex != null) {
+            this.a.b(avatarTex, x + 74.5f * sx, avCy, (float) avatarTex.b() * sx, (float) avatarTex.c() * sy, 0.0f, acv.e);
+        }
         this.a.b(this.f, x, y, this.getWidth(), this.getHeight(), 0.0f, acv.g);
 
-        this.a.a(this.d, x + 161.0f, y + 106.0f, 0.0f, 0.0f, (float) this.d.b() * this.h, 26.0f, acv.g);
-        this.a.a(
+        long curHp = Math.max(0L, this.l.t.j);
+        long maxHp = Math.max(1L, this.l.t.o);
+        if (curHp != this.lastHp || maxHp != this.lastMaxHp) {
+            this.lastHp = curHp;
+            this.lastMaxHp = maxHp;
+            this.cachedHpText = HudTextUtil.formatPair(curHp, maxHp);
+        }
+
+        long curMp = Math.max(0L, this.l.t.k);
+        long maxMp = Math.max(1L, this.l.t.p);
+        if (curMp != this.lastMp || maxMp != this.lastMaxMp) {
+            this.lastMp = curMp;
+            this.lastMaxMp = maxMp;
+            this.cachedMpText = HudTextUtil.formatPair(curMp, maxMp);
+        }
+
+        int lv = this.l.t.g;
+        if (lv != this.lastLv) {
+            this.lastLv = lv;
+            this.cachedLvText = Integer.toString(lv);
+        }
+
+        float barX = x + 161.0f * sx;
+        float hpBarY = y + 106.0f * sy;
+        float hpBarW = (float) this.d.b() * sx;
+        float barH = 26.0f * sy;
+        HudTextUtil.drawScaledBar(this.a, this.d, barX, hpBarY, hpBarW, barH, this.h);
+        HudTextUtil.drawFittedCentered(
+            this.a,
             aeh.g,
-            this.l.t.j + " / " + this.l.t.o,
-            x + 161.0f + (float) (this.d.b() / 2),
-            y + 106.0f + (float) (this.d.c() * 5 / 7),
-            acv.e,
-            20.0f,
+            this.cachedHpText,
+            UiCrispUtil.snap(barX + hpBarW * 0.5f, ps),
+            UiCrispUtil.snap(hpBarY + barH * 0.5f, ps),
+            25.0f,
+            24.0f,
+            hpBarW - 14.0f,
             Color.WHITE
         );
 
-        this.a.a(this.e, x + 161.0f, y + 72.0f, 0.0f, 0.0f, (float) this.e.b() * this.i, 26.0f, acv.g);
-        this.a.a(
+        float kiBarY = y + 72.0f * sy;
+        float kiBarW = (float) this.e.b() * sx;
+        HudTextUtil.drawScaledBar(this.a, this.e, barX, kiBarY, kiBarW, barH, this.i);
+        HudTextUtil.drawFittedCentered(
+            this.a,
             aeh.g,
-            this.l.t.k + " / " + this.l.t.p,
-            x + 161.0f + (float) (this.e.b() / 2),
-            y + 72.0f + (float) (this.e.c() * 5 / 7),
-            acv.e,
-            20.0f,
+            this.cachedMpText,
+            UiCrispUtil.snap(barX + kiBarW * 0.5f, ps),
+            UiCrispUtil.snap(kiBarY + barH * 0.5f, ps),
+            25.0f,
+            24.0f,
+            kiBarW - 14.0f,
             Color.WHITE
         );
 
-        this.a.a(aeh.g, this.l.t.g + "", x + 144.0f, y + 25.0f, acv.e, 21.0f, Color.WHITE);
+        this.a.a(
+            aeh.g,
+            this.cachedLvText,
+            UiCrispUtil.snap(x + 144.0f * sx, ps),
+            UiCrispUtil.snap(y + 25.0f * sy, ps),
+            acv.e,
+            25.0f,
+            Color.WHITE
+        );
         this.a.d();
         super.draw(batch, parentAlpha);
     }
@@ -190,6 +259,8 @@ public class ant extends akz {
     static class a extends auh {
         private acx a;
         private ant b;
+        private String lastRawName;
+        private String cachedDisp = "";
 
         public a(acw graphics, ant owner) {
             super(graphics);
@@ -204,17 +275,21 @@ public class ant extends akz {
             if (target == null) {
                 return;
             }
-            String disp = target.r();
-            if (disp != null && !disp.isEmpty() && disp.charAt(0) == '#') {
-                disp = disp.substring(1);
+            String raw = target.r();
+            if (raw != this.lastRawName && (raw == null || !raw.equals(this.lastRawName))) {
+                this.lastRawName = raw;
+                this.cachedDisp = (raw != null && !raw.isEmpty() && raw.charAt(0) == '#') ? raw.substring(1) : (raw != null ? raw : "");
             }
-            this.h.a(
+            float ps = UiCrispUtil.physScale(this);
+            HudTextUtil.drawFittedCentered(
+                this.h,
                 aeh.e,
-                disp,
-                this.getX() + this.getWidth() / 2.0f,
-                this.getY() + (this.getHeight() * 4.0f) / 7.0f,
-                acv.e,
-                23.0f,
+                this.cachedDisp,
+                UiCrispUtil.snap(this.getX() + this.getWidth() * 0.5f, ps),
+                UiCrispUtil.snap(this.getY() + this.getHeight() * 0.5f, ps),
+                27.0f,
+                24.0f,
+                this.getWidth() - 18.0f,
                 akx.a.d
             );
         }

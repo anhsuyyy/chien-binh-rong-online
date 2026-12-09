@@ -24,6 +24,7 @@ public class ars extends aly {
     private final Pool<DailyRow> rowPool;
     private final Pool<all> slotPool;
     private Table listTable;
+    private TextraLabel detailTitleLabel;
     private TextraLabel detailLabel;
     private TextraLabel rewardHeaderLabel;
     private Table rewardsTable;
@@ -82,19 +83,24 @@ public class ars extends aly {
         detailBox.pad(5.0f);
         rightCol.add(detailBox).height(450.0f).expandX().fill().padBottom(5.0f).row();
 
-        this.detailLabel = new TextraLabel("", aeh.a(aeh.g, 26, 1.85f));
+        this.detailTitleLabel = new TextraLabel("", aeh.a(aeh.g, (int) UiPalette.SIZE_TITLE, 1.85f));
+        this.detailTitleLabel.setWrap(true);
+        this.detailTitleLabel.setAlignment(10);
+
+        this.detailLabel = new TextraLabel("", aeh.a(aeh.g, (int) UiPalette.SIZE_SLOT, 1.85f));
         this.detailLabel.setWrap(true);
         this.detailLabel.setAlignment(10);
         Table detailWrap = new Table();
         detailWrap.top().left().pad(15.0f);
-        detailWrap.add(this.detailLabel).expand().fill();
+        detailWrap.add(this.detailTitleLabel).expandX().fillX().top().left().padBottom(12.0f).row();
+        detailWrap.add(this.detailLabel).expand().fill().top().left();
         detailBox.add(avb.c(detailWrap, true)).expand().fill();
 
         NineBox rewardBox = new NineBox(this.h, this.panelPatch);
         rewardBox.top().left().pad(10.0f);
         rightCol.add(rewardBox).expand().fill();
 
-        this.rewardHeaderLabel = new TextraLabel("", aeh.a(aeh.g, 26));
+        this.rewardHeaderLabel = new TextraLabel("", aeh.a(aeh.g, (int) UiPalette.SIZE_BTN));
         rewardBox.add(this.rewardHeaderLabel).expandX().fill().padBottom(25.0f).row();
 
         this.rewardsTable = new Table();
@@ -128,6 +134,7 @@ public class ars extends aly {
 
     private void showQuestDetail(ail q) {
         if (q == null) {
+            this.detailTitleLabel.setText("");
             this.detailLabel.setText("");
             this.rewardHeaderLabel.setText("");
             clearPoolChildren(this.rewardsTable, this.slotPool, all.class);
@@ -135,7 +142,8 @@ public class ars extends aly {
         }
         String title = q.b != null ? q.b : "";
         String hint = q.c != null ? q.c : "";
-        this.detailLabel.setText("[#FFF600][%130]" + title + "[reset][%100]\n\n[reset]Gợi ý: " + hint);
+        this.detailTitleLabel.setText(title.isEmpty() ? "" : (UiPalette.TAG_GOLD + title));
+        this.detailLabel.setText(hint.isEmpty() ? "" : (UiPalette.TAG_GREEN + "Gợi ý: " + UiPalette.TAG_WHITE + hint));
 
         agh[] rewards = q.g != null ? q.g : EMPTY_REWARDS;
         if (this.rewardsTable.getChildren().size != rewards.length) {
@@ -147,7 +155,7 @@ public class ars extends aly {
         for (int idx = 0; idx < rewards.length; idx++) {
             ((all) this.rewardsTable.getChild(idx)).a(rewards[idx]);
         }
-        this.rewardHeaderLabel.setText("Phần thưởng");
+        this.rewardHeaderLabel.setText(UiPalette.TAG_GOLD + "Phần thưởng");
     }
 
     @Override
@@ -204,12 +212,12 @@ public class ars extends aly {
         DailyRow(acw graphics) {
             super(graphics);
             this.top().left().pad(8.0f, 12.0f, 8.0f, 12.0f);
-            this.titleLabel = new TextraLabel("", aeh.a(aeh.g, 26, 1.85f));
+            this.titleLabel = new TextraLabel("", aeh.a(aeh.g, (int) UiPalette.SIZE_BTN, 1.85f));
             this.titleLabel.setWrap(true);
             this.titleLabel.setAlignment(10);
             this.add(this.titleLabel).expandX().fillX().top().left().padBottom(4.0f).row();
 
-            this.progressLabel = new TextraLabel("", aeh.a(aeh.g, 24, 1.85f));
+            this.progressLabel = new TextraLabel("", aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, 1.85f));
             this.progressLabel.setWrap(true);
             this.progressLabel.setAlignment(10);
             this.add(this.progressLabel).expandX().fillX().top().left();
@@ -222,10 +230,10 @@ public class ars extends aly {
                 this.progressLabel.setText("");
                 return;
             }
-            this.titleLabel.setText(q.b != null ? q.b : "");
+            this.titleLabel.setText(q.b != null ? (UiPalette.TAG_WHITE + q.b) : "");
             this.progressLabel.setText(q.e < q.d
-                ? ("[#fff600]" + q.e + "/" + q.d)
-                : "[#85ff4d]Đã hoàn thành");
+                ? (UiPalette.TAG_GOLD + q.e + "/" + q.d)
+                : (UiPalette.TAG_GREEN + "Đã hoàn thành"));
         }
 
         @Override

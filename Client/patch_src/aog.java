@@ -196,6 +196,10 @@ public class aog extends amg {
         private acx q = acx.a("shadow");
         private acx r = acx.a("mainimg/136");
         private acx s = acx.a("mainimg/137");
+        private long lastExp = -1L, lastMaxExp = -1L;
+        private int lastLv = -1;
+        private String cachedExpText = "0 / 1";
+        private String cachedLvText = "Lv 1";
 
         public a(acw graphics) {
             super(graphics);
@@ -242,59 +246,85 @@ public class aog extends amg {
         @Override
         public void draw(Batch batch, float parentAlpha) {
             this.h.d();
-            this.h.a(this.n.a(), this.getX(), this.getY(), this.getWidth(), this.getHeight(), acv.g);
-            this.h.b(this.o, this.getX() + this.getWidth() * 0.5f, this.getY() + this.getHeight() * 0.7f, 0.0f, acv.h);
+            float x = this.getX(), y = this.getY(), w = this.getWidth(), h = this.getHeight();
+            float ps = UiCrispUtil.physScale(this);
+            float cardW = (float) this.o.b();
+            float cardX = x + (w - cardW) * 0.5f;
+            float cardY = y + h * 0.7f;
+            float staW = (float) this.r.b();
+            float staX = x + (w - staW) * 0.5f;
+            float staY = y + h * 0.05f;
+
+            this.h.a(this.n.a(), x, y, w, h, acv.g);
+            this.h.b(this.o, x + w * 0.5f, cardY, 0.0f, acv.h);
             this.h.b(
                 this.q,
-                this.getX() + this.getWidth() / 2.0f,
-                this.getY() + this.getHeight() / 7.0f,
+                x + w * 0.5f,
+                y + h / 7.0f,
                 (float) this.q.b() * 2.5f,
                 (float) this.q.c() * 2.5f,
                 0.0f,
                 acv.h
             );
-            this.h.b(this.r, this.getX() + this.getWidth() * 0.5f, this.getY() + this.getHeight() * 0.05f, 0.0f, acv.h);
+            this.h.b(this.r, x + w * 0.5f, staY, 0.0f, acv.h);
+
+            if (this.g != this.lastExp || this.i != this.lastMaxExp) {
+                this.lastExp = this.g;
+                this.lastMaxExp = this.i;
+                this.cachedExpText = HudTextUtil.formatPair(this.g, this.i);
+            }
+            if (this.j != this.lastLv) {
+                this.lastLv = this.j;
+                this.cachedLvText = "Lv " + this.j;
+            }
+
             this.h.a(
                 aeh.e,
                 "Thể lực",
-                this.getX() + this.getWidth() * 0.075f,
-                this.getY() + this.getHeight() * 0.075f,
-                acv.d,
-                20.0f,
-                Color.BROWN
+                UiCrispUtil.snap(staX + 38.0f, ps),
+                UiCrispUtil.snap(staY + (float) this.r.c() * 0.5f, ps),
+                acv.e,
+                24.0f,
+                akx.a.d
             );
-            this.h.a(
+            HudTextUtil.drawFittedCentered(
+                this.h,
                 aeh.e,
                 this.f,
-                this.getX() + this.getWidth() * 0.5f,
-                this.getY() + this.getHeight() * 0.89f,
-                acv.h,
-                29.0f,
-                Color.BROWN
+                UiCrispUtil.snap(x + w * 0.5f, ps),
+                UiCrispUtil.snap(cardY + 110.0f, ps),
+                33.0f,
+                26.0f,
+                cardW - 22.0f,
+                akx.a.d
             );
-            this.h.a(
+            HudTextUtil.drawFittedCentered(
+                this.h,
                 aeh.e,
-                HudTextUtil.formatPair(this.g, this.i),
-                this.getX() + this.getWidth() / 2.0f,
-                this.getY() + this.getHeight() * 0.82f,
-                acv.h,
-                19.0f,
-                Color.BROWN
+                this.cachedExpText,
+                UiCrispUtil.snap(x + w * 0.5f, ps),
+                UiCrispUtil.snap(cardY + 76.0f, ps),
+                24.0f,
+                24.0f,
+                cardW - 18.0f,
+                akx.a.d
             );
-            this.h.a(
+            HudTextUtil.drawFittedCentered(
+                this.h,
                 aeh.g,
-                "Lv " + this.j,
-                this.getX() + this.getWidth() * 0.2f,
-                this.getY() + this.getHeight() * 0.725f,
-                acv.h,
-                20.0f,
+                this.cachedLvText,
+                UiCrispUtil.snap(cardX + 38.0f, ps),
+                UiCrispUtil.snap(cardY + 20.5f, ps),
+                25.0f,
+                24.0f,
+                62.0f,
                 Color.WHITE
             );
             float expRatio = (this.i > 0L) ? Math.max(0.0f, Math.min(1.0f, (float) this.g / (float) this.i)) : 0.0f;
             this.h.a(
                 this.p,
-                this.getX() + (this.getWidth() - (float) this.p.b()) / 2.0f,
-                this.getY() + this.getHeight() * 0.789f,
+                cardX + (cardW - (float) this.p.b()) * 0.5f,
+                cardY + 48.0f,
                 0.0f,
                 0.0f,
                 (float) this.p.b() * expRatio,
@@ -304,8 +334,8 @@ public class aog extends amg {
             float staRatio = (this.l > 0) ? Math.max(0.0f, Math.min(1.0f, (float) this.k / (float) this.l)) : 0.0f;
             this.h.a(
                 this.s,
-                this.getX() + this.getWidth() * 0.272f,
-                this.getY() + this.getHeight() * 0.07f,
+                staX + 80.0f,
+                staY + 11.0f,
                 0.0f,
                 0.0f,
                 (float) this.s.b() * staRatio,

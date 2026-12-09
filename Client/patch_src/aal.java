@@ -45,16 +45,13 @@ public class aal extends xz {
         float drawX = owner.e().x + this.d.x;
         float visBottomY = computeBodyBottomY(owner) - GROUND_CONTACT_OFFSET;
         float drawY = visBottomY - (eb * ITEM_SCALE) / xk.f;
-        float visH = (Math.max(1, img.c() - eb - ea) * ITEM_SCALE) / xk.f;
-        acx glow = acx.a(113);
-        if (glow != null && glow.d() != null) {
-            g.a(1.0f, 1.0f, 1.0f, this.t);
-            g.a(glow, drawX, visBottomY + visH * 0.5f, glow.b() * ITEM_SCALE, glow.c() * ITEM_SCALE, 0.0f, acv.e);
-            g.d();
-        }
+        float visWPx = img.b() * ITEM_SCALE;
+        float visHPx = Math.max(1, img.c() - eb - ea) * ITEM_SCALE;
+        DropGlowHelper.renderDropGlow(g, owner, drawX, visBottomY, visWPx, visHPx, this.t);
         img.a(owner.i);
-        g.a(img, drawX, drawY, img.b() * ITEM_SCALE, img.c() * ITEM_SCALE, 0.0f, acv.h);
+        g.a(img, drawX, drawY, visWPx, img.c() * ITEM_SCALE, 0.0f, acv.h);
         img.e();
+        DropGlowHelper.renderDropOverlay(g, owner, drawX, visBottomY, visWPx, visHPx, this.t);
     }
 
     @Override

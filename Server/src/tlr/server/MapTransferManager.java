@@ -23,6 +23,7 @@ public final class MapTransferManager {
         p.clearAllSkillBuffFieldsOnly();
         p.resumeItemBuffTimersOnLogin(loginNow);
         p.syncSkillsWithConfig();
+        if (FeatureFlags.ENABLE_FORGE && ForgeSystem.sanitizeAllPlayerForgeItems(p)) p.save();
         p.recalcStats(false);
         if (p.hp <= 0) p.hp = p.maxHp;
 
@@ -229,7 +230,7 @@ public final class MapTransferManager {
                 out.writeInt(d.templateId);
                 out.writeFloat(d.x);
                 out.writeFloat(d.y);
-                out.writeInt((int) Math.max(1000L, d.expireAtMs - mapJoinNow));
+                out.writeInt(MobDropPickupManager.encodeDropTimeWithTier(d, mapJoinNow));
             }
 
             out.writeByte(0);

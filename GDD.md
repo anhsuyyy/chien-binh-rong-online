@@ -115,10 +115,10 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
 
 ## Chương 5. Hệ Thống Trang Bị 8 Ô, Phẩm Chất, Khóa Giao Dịch, Đập Đồ & Kinh Tế Chuẩn NRO
 
-### 5.1. Tám Ô Trang Bị Nhân Vật (`4 × 2`), Phẩm Chất (`Trắng · Xanh · Đỏ`) & Khóa Giao Dịch (`11561`)
+### 5.1. Tám Ô Trang Bị Nhân Vật (`4 × 2`), Phẩm Chất (`Trắng · Vàng · Đỏ`) & Khóa Giao Dịch (`11561`)
 1. **Bốn Món Trang Bị Chính (`Ô 0..3`, `🔓 Giao dịch tự do`)**:
    - **Shop NPC**: luôn ra bản chuẩn **`100%` (Trắng)**.
-   - **Rớt từ Quái / Tinh Anh / Thủ Lĩnh / Boss**: **Trắng** (`-5% → +5%`, tên `#FFFFFF`) · **Xanh** (`+6% → +15%`, tên `#4DFF88`) · **Đỏ** (`+16% → +30%`, tên `#FF4D4D`). Nhận diện **chỉ bằng màu tên trong Popup (`atq`)** kèm đánh dấu ẩn `opt 124 (__TLR_Q__#)`.
+   - **Rớt từ Quái / Tinh Anh / Thủ Lĩnh / Boss**: **Trắng** (`-5% → +5%`, tên `#FFFFFF`) · **Vàng** (`+6% → +15%`, tên `#FFE040`) · **Đỏ** (`+16% → +30%`, tên `#FF5555`). Nhận diện **chỉ bằng màu tên trong Popup (`atq`)** kèm đánh dấu ẩn `opt 124 (__TLR_Q__#)`.
 
    | Bậc (`Lv`) | Giá Shop Vàng | `Ô 0` Áo *(Thuần Giáp)* `+0` → `+10` | `Ô 1` Quần *(HP + Hồi HP/5s)* `+0` → `+10` | `Ô 2` Găng *(Thuần SĐ)* `+0` → `+10` | `Ô 3` Giày *(KI + Hồi KI/5s)* `+0` → `+10` |
    | :---: | :---: | :--- | :--- | :--- | :--- |
@@ -144,7 +144,7 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
    - **`Ô 7` Giáp LT & Áo khoác mùa đông**: `#219..#221` (linh hồn hóa `1–5` sao & ép sao) và **Áo khoác mùa đông (`#432..#436`)** (`+6,000 HP`, `+150 Giáp`, chống lạnh Cold `-50%`, không đập đồ / không mở sao).
 3. **Chính sách Khóa Giao Dịch (`ItemTradePolicy.java` + Icon Ổ Khóa `11561` + Tooltip)**:
    - **🔒 KHÓA (hiện icon ổ khóa `11561` ở góc ô đồ `all.java` + dòng `Không thể giao dịch` trong Popup `atq`)**: Cải trang (`76` mẫu), Phụ kiện (`4` mẫu), Thú cưỡi/Ván bay (`9` mẫu), Giáp Luyện Tập (`#219..#221`), Áo khoác mùa đông (`#432..#436`), Rương quà (`#203..#205`, hộp SK, `#337/#338`), Vật phẩm nhiệm vụ (`type=75` trừ `#448`), `#192 Chiến thuyền Tenis`, Vé phó bản/chiến trường (`#178, #250, #275, #315, #378`), `#235 Vé tẩy điểm`, và các đồ cá nhân mở sau (`Potara, Danh hiệu, Pet bay, Đeo lưng, NR Sao Đen`).
-   - **🔓 TỰ DO (không hiện ổ khóa)**: 4 Món Chính (`Trắng/Xanh/Đỏ`, kể cả đã đập `+1..+10` / Khảm Đá / Ép sao), `#101/#102`, `5` Đá Ngũ Sắc, `7` Linh Hồn Rồng, `7` Ngọc Rồng thường, `#239 Đá bảo vệ`, `#448 Bùa gỡ đá`, `#175 Thỏi vàng`, `#207 Sách KN`, Đậu thần, Phi thuyền 1 lần, Thuốc buff & Thức ăn, Xu, Loa.
+   - **🔓 TỰ DO (không hiện ổ khóa)**: 4 Món Chính (`Trắng/Vàng/Đỏ`, kể cả đã đập `+1..+10` / Khảm Đá / Ép sao), `#101/#102`, `5` Đá Ngũ Sắc, `7` Linh Hồn Rồng, `7` Ngọc Rồng thường, `#239 Đá bảo vệ`, `#448 Bùa gỡ đá`, `#175 Thỏi vàng`, `#207 Sách KN`, Đậu thần, Phi thuyền 1 lần, Thuốc buff & Thức ăn, Xu, Loa.
    - Mọi thao tác Cường hóa, Linh Hồn Hóa, Ép sao, Khảm/Tháo Đá và Ghép Đá đều bắt buộc bật **hộp thoại xác nhận (`ato`)**.
 
 ---
@@ -179,7 +179,7 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
 ---
 
 ### 5.3. Khảm & Ghép 5 Loại Đá Ngũ Sắc (`cmd=11, 43, 68` — Bà Hạt Mít `#10`)
-1. **Khảm & Tháo Đá Ngũ Sắc (`cmd=11`)** *(chỉ 4 món chính, `5` ô mở sẵn miễn phí, tối đa `1` viên/màu, tháo bằng `1 × #448`)*:
+1. **Khảm & Tháo Đá Ngũ Sắc (`cmd=11`)** *(chỉ `4` món chính, **dùng chung Cấp 1→7 cho cả Nhân vật lẫn Đệ tử**, `5` ô mở sẵn miễn phí, tối đa `1` viên/màu, tháo bằng `1 × #448`; toàn bộ `8` viên đá đệ tử cũ `#364..#371` đã loại bỏ, tự quy đổi sang Đá Ngũ Sắc Cấp 4 tương ứng khi đăng nhập hoặc ghé Bà Hạt Mít, và gỡ `#365` khỏi drop Boss Broly)*:
 
 | Màu Đá | Chỉ số | Lv.1 | Lv.2 | Lv.3 | Lv.4 | Lv.5 | Lv.6 | Lv.7 | Max `×4` |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -207,7 +207,8 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
 - **Ép chung `7` Ngọc Rồng (`#182..#188`) + `7` Linh Hồn Rồng (`#103..#109`) (`cmd=1`)**:
   - Tỷ lệ **`100%`**, mỗi lỗ chứa `1` viên cố định (không ép đè), **cho phép ép trùng nhiều viên cùng loại trên 1 trang bị**. Popup gộp gọn tổng `%` các dòng đã ép.
 
-#### A. Bảy Viên Ngọc Rồng (`#182..#188`) — Chỉ Số Chiến Đấu Chuẩn TeaMobi NRO
+#### A. Bảy Viên Ngọc Rồng (`#182..#188`) — Triệu Hồi Rồng Thần & Ép Sao Chiến Đấu Chuẩn TeaMobi NRO
+- **Mô tả vật phẩm trong Hành trang (`version_item`)**: Chỉ ghi gọn chuẩn NRO gốc **`"Thu thập đủ 7 viên Ngọc rồng từ 1 đến 7 sao để triệu hồi Rồng Thần thực hiện điều ước."`** *(không ghi dòng ép đồ / `+...%` trên mô tả viên ngọc; hiệu ứng cộng chỉ số chỉ kích hoạt và hiển thị khi ép vào lỗ sao tại Quốc Vương Namek `#8`)*.
 | Mã ID | Tên | Tác dụng / 1 viên | Nguồn rớt |
 | :---: | :--- | :--- | :--- |
 | **`#188`** | **Ngọc Rồng 7 sao** | **`+5% Max HP`** | Quái Thường `0.15%` · TA `2%` · TL `8%` · Boss Early |
@@ -255,7 +256,7 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
    - **Giới hạn & Bãi yếu**: Quái thường rớt tối đa **`2` món** (+ Đồ NV riêng); đánh bãi yếu (`Lv Quái < Lv - 10`) giảm tỉ lệ rớt đồ/đá xuống còn **`1/3`** (giữ nguyên Đồ NV).
    - **Phân phối cấp Đá Ngũ Sắc khi rớt**: **Cấp 1: `75%`** · **Cấp 2: `18%`** · **Cấp 3: `6%`** · **Cấp 4: `1%`** *(Cấp 5→7 chỉ có qua ghép tại Bà Hạt Mít)*.
 
-| Nguồn | Vàng / Đậu | `#101 Mảnh CQ` | `#102 Đá CQ` | `Đá Ngũ Sắc` *(75/18/6/1%)* | `7 Linh Hồn Rồng` | `Trang bị 4 món` *(Trắng/Xanh/Đỏ)* | `Ngọc Rồng / Boss` |
+| Nguồn | Vàng / Đậu | `#101 Mảnh CQ` | `#102 Đá CQ` | `Đá Ngũ Sắc` *(75/18/6/1%)* | `7 Linh Hồn Rồng` | `Trang bị 4 món` *(Trắng/Vàng/Đỏ)* | `Ngọc Rồng / Boss` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **Quái Thường** *(max 2 món)* | Vàng `45%` · Đậu `3%` | **`18%`** | **`5%`** | **`4%`** | **`0.5%`** | **`1.2%`** *(80/18/2%)* | NR 7s `0.15%` · NR 6s `0.10%` |
 | **Quái Tinh Anh** (`1.5%` spawn) | Vàng `100% (×4)` · Đậu `5%` | **`45%`** | **`20%`** | **`18%`** | **`6%`** | **`12%`** *(50/40/10%)* | NR 5–7s (`4.5%` tổng) |
@@ -289,5 +290,6 @@ Toàn bộ các hệ thống nâng cao dưới đây được mở tuần tự t
 6. **`feature/pet-fusion`**: Hệ thống Đệ tử chiến đấu (`Thường` / `Ưu Tú`), tự động cộng `5` chỉ số & Hợp thể Lưỡng Long Nhất Thể / Bông tai Potara (`ENABLE_PETS`).
 7. **`feature/extended-equips`** *(Đã hoàn thiện & gộp vào `main`)*: Mở `STRICT_4_EQUIP_SLOTS = false` (`8` ô `4×2`), Shop NPC `4` tab phân tầng giá Ngọc (ẩn `#374` & Broly theo cờ), Shop Suno `#36` (`#54`) bán Áo khoác mùa đông `#432..#436` bằng `500,000 Vàng`, Cải trang `3` bậc (`+15/+22/+28..30%`, bậc `2/3` chống lạnh Cold `-50%`), Phụ kiện `4` bậc, Thú cưỡi/Ván bay phân bậc tốc chạy/bay + miễn KI khi bay, kèm cảnh báo HUD `Lạnh -50%` & tooltip trang bị *(Danh hiệu/Pet bay tách sang nhánh sau)*.
 8. **`feature/story-quests` & `feature/quest-items-ram-hardening`** *(Đã hoàn thiện)*: Bật `ENABLE_STORY_QUESTS = true`, tách chuẩn file đơn nhiệm `<= 400` dòng (`QuestManager`, `StoryQuestDefinitions`, `StoryQuestProgressHandler`, `DailyQuestManager`), chuỗi `36` Nhiệm vụ chính tuyến `3` hành tinh với đường cong quái NRO gốc (`5–25` → `80–200` → `300–600` → `1,000–1,500` tại Cold), thích ứng thưởng theo cờ (`NV 12/14 → #204`, `NV 22 → #275`, `NV 35 → #205 ×3`), chống mất thưởng khi đầy túi (chặn trả NV chính & chuyển thưởng NV ngày vào `boxItems`), mở sử dụng `#162 Hỗ trợ nhiệm vụ` & `#275 Vé chiến trường` (bay tới `#49 Kanassa`), khóa kiểm thử RAM `QuestItemsRamSmokeTest` và UI `arr`/`ars`/`aoa`/`amc`.
-9. **`feature/item-balance-tradelock`** *(Đang triển khai trên nhánh tính năng)*: Chuẩn hóa công thức chỉ số 1 ngoặc `%`, tách `hpRegen`/`mpRegen`, 4 món chính (`Áo/Quần/Găng/Giày`) Shop trắng `100%` và rớt 3 phẩm chất **Trắng / Xanh / Đỏ** (`opt 124`), Phụ kiện Rada & `9` Ván bay cân bằng 3 hành tinh, Áo khoác mùa đông `+6,000 HP / +150 Giáp`, bảng Cường hóa `+1..+10` & `5` Đá Ngũ Sắc mới, ép `1..5` lỗ sao chung `7` Ngọc Rồng (`#182..#188`) + `7` Linh Hồn Rồng (`#103..#109` chuẩn màu PNG), hạ spawn TA `1.5%` / TL `0.4%` + max `2` món + bãi yếu `1/3`, phân định Vàng vs Ngọc, cập nhật `version_item v162` và chính sách Khóa giao dịch (`ItemTradePolicy.java`, icon `11561` trong `all.java`, `ItemBalanceTradeLockSmokeTest.java`).
-10. **`feature/shenron` & `feature/clan`**: Triệu hồi Rồng Thần ước Ngọc Rồng `1–7` sao, Giao dịch người chơi & Bang hội.
+9. **`feature/item-balance-tradelock`** *(Đã hoàn thiện & gộp vào `main`)*: Chuẩn hóa công thức chỉ số 1 ngoặc `%`, tách `hpRegen`/`mpRegen`, 4 món chính (`Áo/Quần/Găng/Giày`) Shop trắng `100%` và rớt 3 phẩm chất **Trắng / Vàng / Đỏ** (`opt 124`), Phụ kiện Rada & `9` Ván bay cân bằng 3 hành tinh, Áo khoác mùa đông `+6,000 HP / +150 Giáp`, bảng Cường hóa `+1..+10` & `5` Đá Ngũ Sắc mới, ép `1..5` lỗ sao chung `7` Ngọc Rồng (`#182..#188`) + `7` Linh Hồn Rồng (`#103..#109` chuẩn màu PNG), hạ spawn TA `1.5%` / TL `0.4%` + max `2` món + bãi yếu `1/3`, phân định Vàng vs Ngọc, cập nhật `version_item v165` và chính sách Khóa giao dịch (`ItemTradePolicy.java`, icon `11561` trong `all.java`, `ItemBalanceTradeLockSmokeTest.java`).
+10. **`feature/font-barmeneb-anti-spam`** *(Đang hoàn thiện trên nhánh tính năng)*: Đổi font toàn game sang NRO (`barmeneb.ttf` + `chelthm.ttf` trong `aeh.java`), phòng thủ Server 5 lớp chống spam/flood/Async atomic save (`ServerRateLimiter`, `PlayerSaveScheduler`, `WsTcpBridge`), khóa **Quy Chuẩn UI Vĩnh Viễn (`UiPalette`)** áp dụng cho mọi chức năng sau: **4 tầng cỡ chữ** (`34/30` tên ngoài map, `30–33` tiêu đề/tab, `25–27` HUD/chỉ số/nút, `24–25` mô tả bé hơn chỉ số `2–3px`), **6 nhóm màu chuẩn** (Tiêu đề/Số Vàng `#FFE040` cả trong mô tả vật phẩm, 3 bậc đồ rớt Trắng `#FFFFFF` / Vàng `#FFE040` / Đỏ `#FF5555`, Mô tả Trắng `#FFFFFF` / Nâu `#562705` nền kem, Cấp độ chỉ Trắng/Vàng/Đỏ, Đạt/Gợi ý Xanh lá `#7CFF5B`, Đặc biệt Xanh băng `#7AE8FF`, Cảnh báo/Khóa Đỏ cam `#FF6B5B`), giãn dòng `1.32–1.42`, căn giữa chuẩn tâm `Align.center`/`acv.e`, phóng HUD nhân vật `+15%` đồng bộ **HUD Boss nền Cam**, vá triệt để lỗi Tự động đánh tự tắt sau 1–2 quái, và vá lỗi mất focus Boss gần chết (`abh.a` -> `BossEngine.applyClientDamageHp` + debounce `scheduleSafeHpSync`).
+11. **`feature/shenron` & `feature/clan`**: Triệu hồi Rồng Thần ước Ngọc Rồng `1–7` sao, Giao dịch người chơi & Bang hội.

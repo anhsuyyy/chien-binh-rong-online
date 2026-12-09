@@ -274,13 +274,14 @@ public final class MobZoneAiLoop {
                 if (p.conn == null || !p.conn.isConnected()) continue;
 
                 // Auto-Pick Items (Tự nhặt vật phẩm: picks up eligible drops within 640px after 350ms landing grace!)
-                if (p.autoPickItem && p.hp > 0L && !z.drops.isEmpty()) {
+                if (p.autoPickItem && p.hp > 0L && !z.drops.isEmpty()
+                        && (!FeatureFlags.ENABLE_SERVER_ANTI_SPAM || PickupAntiSpamGuard.allowAutoPickTick(p.playerId, now))) {
                     for (GroundDrop gd : z.drops.values()) {
                         if (gd == null || now - gd.createdAtMs < 350L) continue;
                         if (gd.ownerPlayerId > 0 && gd.ownerPlayerId != p.playerId && (now - gd.createdAtMs) < 30_000L) continue;
                         if (Math.hypot(gd.x - p.x, gd.y - p.y) <= 640.0) {
                             if (gd.goldAmount > 0L || gd.templateId == 174 || p.canFitInBag(gd.templateId)) {
-                                handlePickItem(p, gd.dropId);
+                                MobDropPickupManager.handleAutoPickItem(p, gd.dropId);
                                 break; // 1 item per 250ms tick for smooth magnet animation!
                             }
                         }

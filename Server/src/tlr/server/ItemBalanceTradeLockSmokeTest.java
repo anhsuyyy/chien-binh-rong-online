@@ -359,7 +359,7 @@ public final class ItemBalanceTradeLockSmokeTest {
 
         int[] qCnt = new int[3];
         for (int r = 0; r < 100; r++) qCnt[MobDropPickupManager.rollDroppedEquipQuality(0, true, r)]++;
-        check(qCnt[0] == 0 && qCnt[1] == 65 && qCnt[2] == 35, "Boss quality phải là 0% Trắng / 65% Xanh / 35% Đỏ");
+        check(qCnt[0] == 0 && qCnt[1] == 65 && qCnt[2] == 35, "Boss quality phải là 0% Trắng / 65% Vàng / 35% Đỏ");
         check(Arrays.asList(186, 187, 188).contains(MobDropPickupManager.rollBossDragonBallId(15, 0))
             && Arrays.asList(184, 185, 186).contains(MobDropPickupManager.rollBossDragonBallId(30, 1))
             && Arrays.asList(183, 184, 185).contains(MobDropPickupManager.rollBossDragonBallId(45, 2))
@@ -376,11 +376,11 @@ public final class ItemBalanceTradeLockSmokeTest {
         for (int i = 0; i < soulNames.length; i++) {
             check(soulNames[i].equals(DataMain.ITEMS.get(103 + i).name), "Sai tên Linh hồn #" + (103 + i));
         }
-        check(DataMain.ITEMS.get(184).desc.contains("+3% Sức đánh")
-            && DataMain.ITEMS.get(219).desc.contains("10%") && DataMain.ITEMS.get(219).desc.contains("1.000 phút")
+        String dbDesc = "Thu thập đủ 7 viên Ngọc rồng từ 1 đến 7 sao để triệu hồi Rồng Thần thực hiện điều ước.";
+        for (int dbId = 182; dbId <= 188; dbId++) check(dbDesc.equals(DataMain.ITEMS.get(dbId).desc), "Sai desc Ngọc rồng #" + dbId);
+        check(DataMain.ITEMS.get(219).desc.contains("10%") && DataMain.ITEMS.get(219).desc.contains("1.000 phút")
             && DataMain.ITEMS.get(239).desc.contains("+5") && DataMain.ITEMS.get(239).desc.contains("+10"),
-            "Sai desc mới của #184 / #219 / #239 trong version_item");
-
+            "Sai desc mới của #219 / #239 trong version_item");
         check(ShopManager.buildSupportTab((byte) 1, false).stream().anyMatch(i -> i.templateId == 192)
             && ShopManager.buildSupportTab((byte) 1, false).stream().anyMatch(i -> i.templateId == 235)
             && (FeatureFlags.ENABLE_PETS || ShopManager.buildSupportTab((byte) 1, false).stream().noneMatch(i -> i.templateId == 373 || i.templateId == 374)),
@@ -392,7 +392,7 @@ public final class ItemBalanceTradeLockSmokeTest {
             "openSatanShop còn Đặc quyền hoặc aop.java chưa dùng +5/+10");
         String allSrc = Files.readString(root.resolve("Client/patch_src/all.java"), StandardCharsets.UTF_8);
         String tipSrc = Files.readString(root.resolve("Client/patch_src/ExtendedEquipTooltipHelper.java"), StandardCharsets.UTF_8);
-        check(allSrc.contains("11561") && tipSrc.contains("buildTooltipTitle") && tipSrc.contains("#4DFF88") && tipSrc.contains("#FF4D4D")
+        check(allSrc.contains("11561") && tipSrc.contains("buildTooltipTitle") && tipSrc.contains("#FFE040") && tipSrc.contains("#FF5555")
             && tipSrc.contains("Không thể giao dịch") && tipSrc.contains("__TLR_Q__"), "all.java / Tooltip thiếu marker");
     }
 }

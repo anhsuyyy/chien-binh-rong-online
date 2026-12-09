@@ -16,7 +16,7 @@ public final class ForgeStoneManager {
     private ForgeStoneManager() {}
 
     private static List<PlayerAccount.ItemInst> ensureStones(PlayerAccount.ItemInst equip) {
-        if (equip.socketStones == null) equip.socketStones = new ArrayList<>();
+        if (equip.socketStones == null) equip.socketStones = new java.util.concurrent.CopyOnWriteArrayList<>();
         return equip.socketStones;
     }
 
@@ -135,7 +135,6 @@ public final class ForgeStoneManager {
         int color = getStoneColor(templateId);
         int lv = getStoneLevel(templateId);
         if (color < 0 || lv <= 0 || lv >= 7) return -1;
-        if (templateId >= 365 && templateId <= 371) return -1;
         return getStoneTemplateId(color, lv + 1);
     }
 
