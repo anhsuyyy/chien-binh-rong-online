@@ -163,12 +163,13 @@ public class aoi extends aly {
 
     private static String applyFixedPetBeamCooldownText(int skillId, String rawDesc) {
         if (rawDesc == null) return "";
+        String norm = UiPalette.normalizeMarkupTags(rawDesc);
         if (skillId != 33 && skillId != 34 && skillId != 35) {
-            return rawDesc;
+            return norm;
         }
-        String replaced = rawDesc.replaceAll("(?i)(Th\\u1eddi gian h\\u1ed3i|H\\u1ed3i chi\\u00eau)\\s*:\\s*[0-9.,]+\\s*(gi\\u00e2y|ms|s)", "$1: 1 gi\u00e2y (c\u1ed1 \u0111\u1ecbnh \u0110\u1ec7 t\u1eed)");
-        if (replaced.equals(rawDesc)) {
-            replaced = rawDesc + "\n[#85FF4D]Th\u1eddi gian h\u1ed3i \u0110\u1ec7 t\u1eed: 1.0 gi\u00e2y (c\u1ed1 \u0111\u1ecbnh)[reset]";
+        String replaced = norm.replaceAll("(?i)(Th\\u1eddi gian h\\u1ed3i|H\\u1ed3i chi\\u00eau)\\s*:\\s*[0-9.,]+\\s*(gi\\u00e2y|ms|s)", "$1: 1 gi\u00e2y (c\u1ed1 \u0111\u1ecbnh \u0110\u1ec7 t\u1eed)");
+        if (replaced.equals(norm)) {
+            replaced = norm + "\n" + UiPalette.TAG_WHITE + "Th\u1eddi gian h\u1ed3i \u0110\u1ec7 t\u1eed: " + UiPalette.TAG_GOLD + "1.0 gi\u00e2y" + UiPalette.TAG_WHITE + " (c\u1ed1 \u0111\u1ecbnh)[reset]";
         }
         return replaced;
     }
@@ -180,7 +181,7 @@ public class aoi extends aly {
         this.g = slot;
         if (this.g.f != null) {
             aez.a passive = this.g.f;
-            this.f.setText(passive.b);
+            this.f.setText(UiPalette.TAG_WHITE + passive.b + "[reset]");
             this.j.setVisible(false);
             this.l.setVisible(false);
             this.k.setVisible(false);
@@ -189,11 +190,15 @@ public class aoi extends aly {
             int sid = sk.at.a;
             String body = (sk.au != null)
                 ? applyFixedPetBeamCooldownText(sid, sk.au.n)
-                : ("[#85FF4D]Chưa học:\n[reset]" + applyFixedPetBeamCooldownText(sid, sk.at.f.get(0).n));
-            this.f.setText(sk.at.d + "\n" + body);
+                : (UiPalette.TAG_RED + "Chưa học:\n[reset]" + applyFixedPetBeamCooldownText(sid, sk.at.f.get(0).n));
+            String lvBadge = (sk.au != null)
+                ? (" " + UiPalette.TAG_WHITE + "(" + UiPalette.TAG_GOLD + "Cấp " + sk.au.a + UiPalette.TAG_WHITE + ")[reset]")
+                : "";
+            this.f.setText(UiPalette.TAG_GOLD + sk.at.b + "[reset]" + lvBadge + "\n" + UiPalette.TAG_WHITE + sk.at.d + "\n" + body);
             ajf.a nextLv = (sk.au == null) ? sk.at.f.first() : sk.au.o;
             if (nextLv != null) {
-                this.j.setText("Sách kỹ năng: " + afz.bf + "/" + nextLv.r);
+                String countTag = (afz.bf >= nextLv.r) ? UiPalette.TAG_GREEN : UiPalette.TAG_RED;
+                this.j.setText(UiPalette.TAG_WHITE + "Sách kỹ năng: " + countTag + afz.bf + UiPalette.TAG_WHITE + "/" + UiPalette.TAG_GOLD + nextLv.r + "[reset]");
             }
             this.l.a(sk.au == null ? "Học kỹ năng" : "Nâng cấp");
             this.j.setVisible(nextLv != null);
@@ -206,7 +211,10 @@ public class aoi extends aly {
 
     private void f() {
         this.g = null;
-        this.f.setText(afz.h != null ? afz.h : "");
+        String guide = (afz.h != null)
+            ? UiPalette.normalizeMarkupTags(afz.h.replace("[#ffd166]", UiPalette.TAG_GOLD).replace("[#85FF4D]", UiPalette.TAG_GREEN))
+            : "";
+        this.f.setText(guide);
         this.k.setVisible(afz.g);
         this.l.setVisible(false);
         this.j.setVisible(false);
@@ -214,7 +222,7 @@ public class aoi extends aly {
 
     @Override
     public void a(float dt) {
-        if (afz.d == null) {
+        if (afz.d == null || afz.d.bd == null) {
             return;
         }
         int wantChildren = afz.d.bd.length + (afz.g ? 1 : 0);
@@ -265,6 +273,10 @@ public class aoi extends aly {
         private float d = 5.0f;
         private aje e;
         private aez.a f;
+        private int lastSkLv = -1;
+        private String cachedSkLv = "";
+        private int lastPasLv = -1;
+        private String cachedPasLv = "";
 
         public a(acw graphics) {
             super(graphics);
@@ -315,14 +327,19 @@ public class aoi extends aly {
                     acv.g
                 );
                 if (this.e.au != null) {
+                    int lv = (int) this.e.au.a;
+                    if (lv != this.lastSkLv) {
+                        this.lastSkLv = lv;
+                        this.cachedSkLv = Integer.toString(lv);
+                    }
                     this.a.a(
                         aeh.g,
-                        String.valueOf((int) this.e.au.a),
+                        this.cachedSkLv,
                         this.getX() + this.getWidth() - 10.0f,
                         this.getY() + 10.0f,
                         acv.i,
-                        22.0f,
-                        Color.WHITE
+                        UiPalette.SIZE_DESC,
+                        UiPalette.GOLD
                     );
                 }
             } else if (this.f != null) {
@@ -336,14 +353,18 @@ public class aoi extends aly {
                     0.0f,
                     acv.g
                 );
+                if (this.f.a != this.lastPasLv) {
+                    this.lastPasLv = this.f.a;
+                    this.cachedPasLv = Integer.toString(this.f.a);
+                }
                 this.a.a(
                     aeh.g,
-                    String.valueOf(this.f.a),
+                    this.cachedPasLv,
                     this.getX() + this.getWidth() - 10.0f,
                     this.getY() + 10.0f,
                     acv.i,
-                    22.0f,
-                    Color.WHITE
+                    UiPalette.SIZE_DESC,
+                    UiPalette.GOLD
                 );
             }
             this.a.d();

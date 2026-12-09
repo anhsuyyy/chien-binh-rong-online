@@ -141,7 +141,8 @@ final class BossDamagePassiveHandler {
             }
 
             boolean brolySurgeAfterHit = false;
-            if (rt.isBaseBroly) {
+            // Chỉ Broly Phase 1 (15M HP) mới có giáp ép < maxHp/80 về 1 & tăng sức mạnh; Phase 2 (420M HP) đánh bình thường!
+            if (rt.isBaseBroly && rt.currentPhaseIdx == 0) {
                 if (!isPiercing && dmg < rt.actor.maxHp / 80L) dmg = 1L;
                 long cap = Math.max(50_000L, rt.actor.maxHp / 3L);
                 if (dmg > cap) dmg = cap;

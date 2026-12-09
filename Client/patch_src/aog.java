@@ -13,16 +13,16 @@ import java.util.Comparator;
 
 /**
  * Patched CharacterTableV2 (aog):
- *  1. In Pet mode (b.b), strictly displays ONLY the 6 approved Disciple equipment slots:
- *     [0: Áo | 1: Quần | 2: Găng | 3: Giày | 4: Cải trang | 5: Ván bay] (zero extra/empty slots!).
+ *  1. In Pet mode (b.b) & Inspect Pet mode (b.c with id < 0), strictly displays ONLY the 6 approved Disciple slots:
+ *     [0: Áo | 1: Quần | 2: Găng | 3: Giày | 4: Cải trang | 5: Linh hồn CT] (zero extra/empty slots!).
  *  2. Fixes Pet EXP bar (0/0 -> real exp/maxExp), Level badge, and Stamina (Thể lực) bar by reading
  *     authoritative values from afz.d when abh.ab().t is unpopulated or zero.
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class aog extends amg {
-    private static final int[] PET_4_SLOT_INDICES = { 0, 1, 2, 3 };
-    private static final String[] BASIC_4_SLOT_LABELS = {
-        "Áo", "Quần", "Găng", "Giày"
+    private static final int[] PET_6_SLOT_INDICES = { 0, 1, 2, 3, 4, 5 };
+    private static final String[] PET_6_SLOT_LABELS = {
+        "Áo", "Quần", "Găng", "Giày", "Cải trang", "Linh hồn CT"
     };
     private static final int[] MASTER_8_SLOT_INDICES = { 0, 1, 2, 3, 4, 5, 6, 7 };
     private static final String[] MASTER_8_SLOT_LABELS = {
@@ -76,6 +76,16 @@ public class aog extends amg {
         return this.e;
     }
 
+    public void clearSlotsToPool() {
+        if (this.e == null) return;
+        for (Actor actor : this.e.getChildren()) {
+            if (actor instanceof all) {
+                this.k.free((all) actor);
+            }
+        }
+        this.e.clear();
+    }
+
     private void c() {
         this.d = new a(this.h);
         this.a.add(this.d).grow();
@@ -123,6 +133,16 @@ public class aog extends amg {
         this.g = data;
     }
 
+    private boolean isPetMode() {
+        if (this.c == null) return false;
+        int ord = this.c.ordinal();
+        if (ord == 1) return true;
+        if (ord == 2) {
+            return (this.g != null && this.g.f < 0) || (this.f != null && this.f.a < 0);
+        }
+        return false;
+    }
+
     @Override
     public void a(float dt) {
         super.a(dt);
@@ -131,17 +151,12 @@ public class aog extends amg {
         if (this.j == null || this.j.isEmpty()) {
             this.d();
         }
-        boolean isPetMode = (this.c != null && this.c.ordinal() == 1);
-        int[] activeIndices = isPetMode ? PET_4_SLOT_INDICES : MASTER_8_SLOT_INDICES;
-        String[] activeLabels = isPetMode ? BASIC_4_SLOT_LABELS : MASTER_8_SLOT_LABELS;
+        boolean isPetMode = isPetMode();
+        int[] activeIndices = isPetMode ? PET_6_SLOT_INDICES : MASTER_8_SLOT_INDICES;
+        String[] activeLabels = isPetMode ? PET_6_SLOT_LABELS : MASTER_8_SLOT_LABELS;
         int slotCount = activeIndices.length;
         if (this.e.getChildren().size != slotCount) {
-            for (Actor actor : this.e.getChildren()) {
-                if (actor instanceof all) {
-                    this.k.free((all) actor);
-                }
-            }
-            this.e.clear();
+            this.clearSlotsToPool();
             for (int idx = 0; idx < slotCount; idx++) {
                 all slot = this.k.obtain();
                 slot.d(false);

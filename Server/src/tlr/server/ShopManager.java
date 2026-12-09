@@ -53,23 +53,13 @@ public final class ShopManager {
         }
         list.add(new PlayerAccount.ItemInst(192, 1));
         list.add(new PlayerAccount.ItemInst(235, 1));
-        if (FeatureFlags.ENABLE_PETS) {
-            list.add(new PlayerAccount.ItemInst(374, 1));
-        }
         return list;
     }
 
-    static List<PlayerAccount.ItemInst> buildGemPrivilegeTab(boolean includeMountsAndAccs) {
-        List<PlayerAccount.ItemInst> list = new ArrayList<>();
-        if (includeMountsAndAccs) {
-            list.addAll(ExtendedEquipManager.buildShopMountsAndAccs());
-        }
-        list.add(new PlayerAccount.ItemInst(192, 1));
-        list.add(new PlayerAccount.ItemInst(235, 1));
-        if (FeatureFlags.ENABLE_PETS) {
-            list.add(new PlayerAccount.ItemInst(374, 1));
-        }
-        return list;
+    static List<PlayerAccount.ItemInst> buildSatanPrivilegeTab() {
+        return FeatureFlags.ENABLE_PETS
+            ? Collections.singletonList(new PlayerAccount.ItemInst(374, 1))
+            : Collections.emptyList();
     }
 
     /** Cửa hàng 3 Hành tinh (Bunma / Dende / Appule): 2 tab Trang bị (Vàng) & Vật phẩm (Vàng + Đặc quyền Ngọc). */
@@ -104,7 +94,7 @@ public final class ShopManager {
         });
     }
 
-    /** Cửa hàng Mr. Satan (#25 tại Đảo Kame): chuyên bán Cải trang, Phụ kiện (Ván bay/Rada) bằng Ngọc & Giáp LT (Vàng). */
+    /** Cửa hàng Mr. Satan (#25 tại Đảo Kame): Cải trang, Phụ kiện (Ngọc), Giáp LT (Vàng) & Đặc quyền (#374 Potara). */
     public static void openSatanShop(PlayerAccount p) {
         List<PlayerAccount.ItemInst> tabTrainingArmor = Arrays.asList(
             TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER1_10PCT, 0), // #219 Tạ đeo tay (10%)
@@ -124,13 +114,17 @@ public final class ShopManager {
 
         List<PlayerAccount.ItemInst> tabCostumes = ExtendedEquipManager.buildShopCostumes();
         List<PlayerAccount.ItemInst> tabAccessories = ExtendedEquipManager.buildShopMountsAndAccs();
+        List<PlayerAccount.ItemInst> tabPrivilege = buildSatanPrivilegeTab();
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
-            out.writeByte(3);
+            out.writeByte(tabPrivilege.isEmpty() ? 3 : 4);
             writeShopTab(out, "Cải trang", tabCostumes, 174);
             writeShopTab(out, "Phụ kiện", tabAccessories, 174);
             writeShopTab(out, "Giáp LT", tabTrainingArmor, 170);
+            if (!tabPrivilege.isEmpty()) {
+                writeShopTab(out, "Đặc quyền", tabPrivilege, 174);
+            }
         });
     }
 
@@ -197,26 +191,29 @@ public final class ShopManager {
             return true;
         }
         if (itemTemplateId == 374 && FeatureFlags.ENABLE_PETS) {
-            return true;
+            return p.mapId == 28 && !FeatureFlags.STRICT_4_EQUIP_SLOTS;
         }
         for (PlayerAccount.ItemInst it : buildSupportTab(p.classId, !FeatureFlags.STRICT_4_EQUIP_SLOTS)) {
             if (it.templateId == itemTemplateId) return true;
         }
         if (!FeatureFlags.STRICT_4_EQUIP_SLOTS) {
-            for (PlayerAccount.ItemInst it : ExtendedEquipManager.buildShopCostumes()) {
-                if (it.templateId == itemTemplateId) return true;
-            }
-            for (PlayerAccount.ItemInst it : ExtendedEquipManager.buildShopMountsAndAccs()) {
-                if (it.templateId == itemTemplateId) return true;
+            if (p.mapId == 28) {
+                for (PlayerAccount.ItemInst it : ExtendedEquipManager.buildShopCostumes()) {
+                    if (it.templateId == itemTemplateId) return true;
+                }
+                for (PlayerAccount.ItemInst it : ExtendedEquipManager.buildShopMountsAndAccs()) {
+                    if (it.templateId == itemTemplateId) return true;
+                }
             }
             if (p.mapId == 54 && itemTemplateId == ExtendedEquipManager.getWinterCoatIdForClass(p.classId)) {
                 return true;
             }
         }
         if (FeatureFlags.ENABLE_FORGE) {
-            if (itemTemplateId == TrainingArmorManager.ITEM_TIER1_10PCT
-                    || itemTemplateId == TrainingArmorManager.ITEM_TIER2_20PCT
-                    || itemTemplateId == TrainingArmorManager.ITEM_TIER3_30PCT
+            boolean isSatanArmor = itemTemplateId == TrainingArmorManager.ITEM_TIER1_10PCT
+                || itemTemplateId == TrainingArmorManager.ITEM_TIER2_20PCT
+                || itemTemplateId == TrainingArmorManager.ITEM_TIER3_30PCT;
+            if ((isSatanArmor && p.mapId == 28)
                     || itemTemplateId == ForgeSystem.ITEM_REMOVE_CHARM
                     || itemTemplateId == ForgeSystem.ITEM_PROTECT_STONE) {
                 return true;
@@ -288,19 +285,22 @@ public final class ShopManager {
 
     public static void handleShopSell(PlayerAccount p, int slotIdx, byte container) {
         if (p == null || container != 1 || p.bagItems == null || slotIdx < 0 || slotIdx >= p.bagItems.length) return;
-        PlayerAccount.ItemInst soldItem = p.bagItems[slotIdx];
-        if (soldItem == null) return;
-        int soldTplId = soldItem.templateId;
-        int soldQty = Math.max(1, soldItem.quantity);
-        long sellGold = (soldTplId == 337) ? 5_000_000L * soldQty
-            : (soldTplId == 338 ? 1_000_000L * soldQty : 500L * soldQty);
-        p.bagItems[slotIdx] = null;
-        p.gold += sellGold;
-        TrainingArmorManager.onRemoveFromActiveBag(p, soldItem);
-        PacketWriter.sendCurrencies(p.conn, p);
-        PacketWriter.sendBagItems(p.conn, p);
-        PacketWriter.sendToast(p.conn, "Đã bán vật phẩm (+" + sellGold + " Vàng)");
-        if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, soldTplId);
-        p.save();
+        synchronized (p) {
+            PlayerAccount.ItemInst soldItem = p.bagItems[slotIdx];
+            if (soldItem == null) return;
+            if (PetManager.rejectIfLastPotaraInFusion(p, soldItem)) return;
+            int soldTplId = soldItem.templateId;
+            int soldQty = Math.max(1, soldItem.quantity);
+            long sellGold = (soldTplId == 337) ? 5_000_000L * soldQty
+                : (soldTplId == 338 ? 1_000_000L * soldQty : 500L * soldQty);
+            p.bagItems[slotIdx] = null;
+            p.gold += sellGold;
+            TrainingArmorManager.onRemoveFromActiveBag(p, soldItem);
+            PacketWriter.sendCurrencies(p.conn, p);
+            PacketWriter.sendBagItems(p.conn, p);
+            PacketWriter.sendToast(p.conn, "Đã bán vật phẩm (+" + sellGold + " Vàng)");
+            if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, soldTplId);
+            p.save();
+        }
     }
 }

@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 
 /**
  * Kiểm thử hồi quy hệ thống Boss Thế Giới (1A / 2B / 3B / 4B):
- *  - Cờ FeatureFlags (27/36 Boss mở, khóa 7 Boss Sao Đen & 2 Broly)
+ *  - Cờ FeatureFlags (29/36 Boss mở, bật 2 Broly, khóa 7 Boss Sao Đen)
  *  - Luật 1A Last Hit khóa nhặt đồ 30s đầu & Quest N-Phase chống nhảy cóc
  *  - Tiểu đội tuần tự (STANDBY 0 dame -> TALK_BEFORE)
  *  - Passives/Skills (APK hấp thụ chưởng, Khiên vỡ >1.0x chỉ -1 HP, immuneCc, 7 Xên Con, ssjLevel==0)
@@ -52,18 +52,18 @@ public final class WorldBossSmokeTest {
     private static int verifyFlagsAndRoster() {
         check(FeatureFlags.ENABLE_WORLD_BOSSES, "ENABLE_WORLD_BOSSES phải bật true");
         check(!FeatureFlags.ENABLE_BLACK_STAR_BOSSES, "ENABLE_BLACK_STAR_BOSSES phải tắt false");
-        check(!FeatureFlags.ENABLE_BROLY_BOSSES, "ENABLE_BROLY_BOSSES phải tắt false");
-        check(!FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_DOANH_TRAI, "ENABLE_PETS và ENABLE_DOANH_TRAI phải tắt false");
+        check(FeatureFlags.ENABLE_BROLY_BOSSES, "ENABLE_BROLY_BOSSES phải bật true");
+        check(FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_DOANH_TRAI, "ENABLE_PETS phải bật true và ENABLE_DOANH_TRAI phải tắt false");
 
         BossAiManager.initBosses();
         check(WorldConfig.WORLD_BOSSES.size() == 36, "WorldConfig phải giữ đủ 36 spec Boss (hiện tại=" + WorldConfig.WORLD_BOSSES.size() + ")");
-        check(GameWorld.ACTIVE_WORLD_BOSSES.size() == 27, "Phải nạp đúng 27/36 Boss theo cờ 2B/3B (hiện tại=" + GameWorld.ACTIVE_WORLD_BOSSES.size() + ")");
+        check(GameWorld.ACTIVE_WORLD_BOSSES.size() == 29, "Phải nạp đúng 29/36 Boss theo cờ 2B/3B + Broly (hiện tại=" + GameWorld.ACTIVE_WORLD_BOSSES.size() + ")");
 
         int ginyu = 0, apk = 0, pic = 0, bardock = 0;
         boolean hasFide3 = false, hasXen3 = false, hasXenHt = false, hasCooler2 = false, hasEarly = false, hasKanassa = false;
         for (WorldConfig.WorldBossSpec bs : WorldConfig.WORLD_BOSSES) {
             BossAiManager.BossRuntime rt = BossAiManager.getRuntimeByWorldBossId(bs.id);
-            if (BossRuntime.isBrolyBossSpec(bs) || BossRuntime.isBlackStarBossSpec(bs)) {
+            if (BossRuntime.isBlackStarBossSpec(bs)) {
                 check(rt == null && !BossRuntime.isWorldBossSpecEnabled(bs), "Boss khóa cờ không được phép nạp: " + bs.displayName);
                 continue;
             }
@@ -331,20 +331,19 @@ public final class WorldBossSmokeTest {
             if (BossRuntime.isBlackStarBossSpec(bs) && omegaSpec == null) omegaSpec = bs;
         }
         check(brolySpec != null && omegaSpec != null, "WorldConfig phải giữ spec Broly và Sao Đen");
-        check(!BossRuntime.isWorldBossSpecEnabled(brolySpec) && !BossRuntime.isWorldBossSpecEnabled(omegaSpec),
-            "Guard isWorldBossSpecEnabled phải từ chối Broly & Sao Đen");
-
-        BossAiManager.BossRuntime blockedRt = new BossAiManager.BossRuntime(brolySpec, BossRuntime.createBossPlayerAccount(brolySpec), new GameWorld.LiveMob());
+        check(BossRuntime.isWorldBossSpecEnabled(brolySpec) && !BossRuntime.isWorldBossSpecEnabled(omegaSpec),
+            "Guard isWorldBossSpecEnabled phải mở Broly & từ chối Sao Đen");
+        BossAiManager.BossRuntime blockedRt = new BossAiManager.BossRuntime(omegaSpec, BossRuntime.createBossPlayerAccount(omegaSpec), new GameWorld.LiveMob());
         BossAiManager.forceSpawnNow(blockedRt);
-        check(blockedRt.state == BossRuntime.STATE_REST, "forceSpawnNow phải từ chối Boss bị khóa cờ");
-
+        check(blockedRt.state == BossRuntime.STATE_REST, "forceSpawnNow phải từ chối Boss Sao Đen bị khóa cờ");
         PlayerAccount admin = mkPlayer("AdminCmd", 1, 9206, 3, (byte) 0, 500f, 300f);
         check(AdminChatCommandManager.handleChatCommand(admin, "/boss broly")
             && AdminChatCommandManager.handleChatCommand(admin, "/boss jiren")
             && AdminChatCommandManager.handleChatCommand(admin, "/boss boss"),
-            "Lệnh /boss với Boss khóa cờ hoặc /boss boss phải xử lý an toàn");
-        check(BossAiManager.getRuntimeByWorldBossId(brolySpec.id) == null
-            && BossAiManager.getRuntimeByWorldBossId(omegaSpec.id) == null, "Lệnh /boss bị khóa không được spawn runtime mới");
+            "Lệnh /boss broly (mở), /boss jiren (khóa) hoặc /boss boss phải xử lý an toàn");
+        GameWorld.removeFromCurrentZone(admin, (byte) 0);
+        check(BossAiManager.getRuntimeByWorldBossId(brolySpec.id) != null
+            && BossAiManager.getRuntimeByWorldBossId(omegaSpec.id) == null, "Lệnh /boss broly phải spawn Broly và /boss Sao Đen giữ null");
 
         Path srvDir = root.resolve("Server").resolve("src").resolve("tlr").resolve("server");
         try (var stream = Files.list(srvDir)) {

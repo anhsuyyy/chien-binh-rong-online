@@ -23,7 +23,7 @@ public final class FeatureFlags {
     public static final boolean STRICT_4_EQUIP_SLOTS = false;
 
     /** Hệ thống Đệ tử chiến đấu (Uub/Pan...) & Hợp thể Lưỡng Long / Bông tai Potara. */
-    public static final boolean ENABLE_PETS = false;
+    public static final boolean ENABLE_PETS = true;
 
     /** Hệ thống Đập đồ tại Bà Hạt Mít (#10), Linh Hồn tại Quốc Vương Namek (#8) & Giáp Luyện Tập NRO tại Mr. Satan (#25). */
     public static final boolean ENABLE_FORGE = true;
@@ -44,7 +44,7 @@ public final class FeatureFlags {
     public static final boolean ENABLE_BLACK_STAR_BOSSES = false;
 
     /** Nhóm 2 Boss Broly & Broly Vampa (mở đồng bộ khi bật hệ thống Đệ tử ENABLE_PETS). */
-    public static final boolean ENABLE_BROLY_BOSSES = false;
+    public static final boolean ENABLE_BROLY_BOSSES = true;
 
     /** Phó bản Doanh Trại Độc Nhãn 7 phòng (DoanhTraiDungeon). */
     public static final boolean ENABLE_DOANH_TRAI = false;

@@ -367,24 +367,26 @@ public final class TlrServerMain {
                     if (jv.has("mainQuestId")) pl.mainQuestId = Math.max(1, jv.getInt("mainQuestId", pl.mainQuestId));
 
                     String petAction = jv.getString("petAction", "");
-                    if ("grantNormal".equals(petAction)) {
-                        PetManager.grantOrReplaceDisciple(pl, false, false);
-                    } else if ("grantElite".equals(petAction)) {
-                        PetManager.grantOrReplaceDisciple(pl, true, false);
-                    } else if ("levelUp40".equals(petAction)) {
-                        if (pl.pet == null || !pl.pet.exists) {
+                    if (FeatureFlags.ENABLE_PETS) {
+                        if ("grantNormal".equals(petAction)) {
                             PetManager.grantOrReplaceDisciple(pl, false, false);
-                        }
-                        if (pl.pet.level < 40) {
-                            pl.pet.level = 40;
-                        }
-                        PetManager.sanitizeAndReconcileLoadedPet(pl.pet);
-                        PlayerAccount.recalcInlinePetStats(pl.pet);
-                        pl.pet.hp = pl.pet.maxHp;
-                        pl.pet.mp = pl.pet.maxMp;
-                        if (pl.conn != null) {
-                            PetManager.sendPetFullInfo(pl.conn, pl);
-                            PetManager.syncPetHpMpToZone(GameWorld.getZone(pl.mapId, pl.zoneId), pl);
+                        } else if ("grantElite".equals(petAction)) {
+                            PetManager.grantOrReplaceDisciple(pl, true, false);
+                        } else if ("levelUp40".equals(petAction)) {
+                            if (pl.pet == null || !pl.pet.exists) {
+                                PetManager.grantOrReplaceDisciple(pl, false, false);
+                            }
+                            if (pl.pet.level < 40) {
+                                pl.pet.level = 40;
+                            }
+                            PetManager.sanitizeAndReconcileLoadedPet(pl);
+                            PlayerAccount.recalcInlinePetStats(pl.pet);
+                            pl.pet.hp = pl.pet.maxHp;
+                            pl.pet.mp = pl.pet.maxMp;
+                            if (pl.conn != null) {
+                                PetManager.sendPetFullInfo(pl.conn, pl);
+                                PetManager.syncPetHpMpToZone(GameWorld.getZone(pl.mapId, pl.zoneId), pl);
+                            }
                         }
                     }
 
@@ -419,7 +421,9 @@ public final class TlrServerMain {
                         PacketWriter.sendFullMyPlayerRefresh(pl.conn, pl);
                         PacketWriter.sendCurrencies(pl.conn, pl);
                         PacketWriter.sendBagItems(pl.conn, pl);
-                        PetManager.sendPetFullInfo(pl.conn, pl);
+                        if (FeatureFlags.ENABLE_PETS) {
+                            PetManager.sendPetFullInfo(pl.conn, pl);
+                        }
                         PacketWriter.sendToast(pl.conn, "Admin Studio vừa cập nhật và buff tài khoản của bạn!");
                     }
                 }
@@ -1115,6 +1119,7 @@ public final class TlrServerMain {
             case 100: {
                 byte sub = in.readByte();
                 if (FeatureFlags.ENABLE_PETS) {
+                    // sub=0: status, sub=1: open/reroll skill, sub=2: upgrade skill, sub=3: upgrade pet stat (rawCode)
                     PetManager.handlePetCommand(p, sub, in);
                 }
                 break;
@@ -1223,7 +1228,7 @@ public final class TlrServerMain {
                     }
                     final PlayerAccount petView = PetManager.buildPetAccountView(targetMaster, false);
                     final PlayerAccount.PetData petRef = targetMaster.pet;
-                    final int[] petSlots = new int[]{0, 1, 2, 3, 4, 6};
+                    final int[] petSlots = PetManager.PET_STORAGE_SLOTS;
                     PacketWriter.send(conn, 53, out -> {
                         PacketWriter.writePlayerDataDivery(out, petView, true, (byte) 0);
                         out.writeInt(0);

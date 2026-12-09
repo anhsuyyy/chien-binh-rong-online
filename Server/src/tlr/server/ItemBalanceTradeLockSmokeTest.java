@@ -73,12 +73,12 @@ public final class ItemBalanceTradeLockSmokeTest {
         int[] lockedIds = {
             152, 404, 456, 248, 309, 213, 453, 219, 220, 221,
             432, 433, 434, 435, 436, 203, 204, 205, 162, 177, 180, 181,
-            192, 235, 250, 275, 374, 289
+            192, 235, 250, 275, 374, 337, 338, 289
         };
         for (int id : lockedIds) {
             check(ItemTradePolicy.isNonTradable(id), "Phải khóa giao dịch #" + id);
         }
-        int[] freeIds = { 1, 2, 3, 4, 17, 18, 19, 20, 101, 102, 239, 448, 175, 207, 189, 193, 320 };
+        int[] freeIds = { 1, 2, 3, 4, 17, 18, 19, 20, 101, 102, 239, 448, 175, 207, 189, 193, 320, 373 };
         for (int id : freeIds) {
             check(!ItemTradePolicy.isNonTradable(id), "Phải giao dịch tự do #" + id);
         }
@@ -333,12 +333,13 @@ public final class ItemBalanceTradeLockSmokeTest {
             check(sp.gem == 0L && sp.gold == 100_000_000L && sp.countItemInBag(row[0]) == 1,
                 "Đủ Ngọc mua #" + row[0] + " phải trừ đúng " + row[1] + " Ngọc");
         }
-        check(!FeatureFlags.ENABLE_PETS && !ShopManager.isPurchasableInShop(sp, 373)
-            && !ShopManager.isPurchasableInShop(sp, 374), "Phải chặn #373/#374 khi !ENABLE_PETS");
-        sp.gem = 1_000L;
+        check(FeatureFlags.ENABLE_PETS && ShopManager.isPurchasableInShop(sp, 373)
+            && ShopManager.isPurchasableInShop(sp, 374), "Phải mở #373/#374 khi ENABLE_PETS=true");
+        sp.gold = 5_000L; sp.gem = 1_500L;
         ShopManager.handleShopBuy(sp, 0, 373, 1);
         ShopManager.handleShopBuy(sp, 0, 374, 1);
-        check(sp.countItemInBag(373) == 0 && sp.countItemInBag(374) == 0 && sp.gem == 1_000L, "handleShopBuy phải chặn #373/#374");
+        check(sp.countItemInBag(373) == 1 && sp.gold == 4_000L && sp.countItemInBag(374) == 1 && sp.gem == 500L,
+            "#373 giá 1,000 Vàng & #374 giá 1,000 Ngọc");
 
         int[] reqLvs = { 0, 10, 20, 30, 50 };
         int[] expPrices = { 3_000, 20_000, 80_000, 250_000, 1_000_000 };
@@ -383,13 +384,14 @@ public final class ItemBalanceTradeLockSmokeTest {
             "Sai desc mới của #219 / #239 trong version_item");
         check(ShopManager.buildSupportTab((byte) 1, false).stream().anyMatch(i -> i.templateId == 192)
             && ShopManager.buildSupportTab((byte) 1, false).stream().anyMatch(i -> i.templateId == 235)
-            && (FeatureFlags.ENABLE_PETS || ShopManager.buildSupportTab((byte) 1, false).stream().noneMatch(i -> i.templateId == 373 || i.templateId == 374)),
-            "buildSupportTab thiếu #192/#235 hoặc lộ #373/#374");
+            && ShopManager.buildSupportTab((byte) 1, false).stream().anyMatch(i -> i.templateId == 373)
+            && ShopManager.buildSupportTab((byte) 1, false).stream().noneMatch(i -> i.templateId == 374),
+            "buildSupportTab phải có #192/#235/#373 và KHÔNG chứa #374");
         String shopSrc = Files.readString(root.resolve("Server/src/tlr/server/ShopManager.java"), StandardCharsets.UTF_8);
         String aopSrc = Files.readString(root.resolve("Client/patch_src/aop.java"), StandardCharsets.UTF_8);
-        check(!shopSrc.substring(shopSrc.indexOf("openSatanShop("), shopSrc.indexOf("openBabaForgeShop(")).contains("Đặc quyền")
+        check(shopSrc.substring(shopSrc.indexOf("openSatanShop("), shopSrc.indexOf("openBabaForgeShop(")).contains("Đặc quyền")
             && aopSrc.contains("upgradeSelectedPotential(5)") && aopSrc.contains("upgradeSelectedPotential(10)") && !aopSrc.contains("upgradeSelectedPotential(100)"),
-            "openSatanShop còn Đặc quyền hoặc aop.java chưa dùng +5/+10");
+            "openSatanShop thiếu Tab Đặc quyền hoặc aop.java chưa dùng +5/+10");
         String allSrc = Files.readString(root.resolve("Client/patch_src/all.java"), StandardCharsets.UTF_8);
         String tipSrc = Files.readString(root.resolve("Client/patch_src/ExtendedEquipTooltipHelper.java"), StandardCharsets.UTF_8);
         check(allSrc.contains("11561") && tipSrc.contains("buildTooltipTitle") && tipSrc.contains("#FFE040") && tipSrc.contains("#FF5555")

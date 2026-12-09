@@ -115,18 +115,21 @@ public final class BagEquipManager {
                 break;
             }
             case 3: {
-                if (idx1 >= 0 && idx1 < p.bagItems.length) {
-                    int removedTplId = p.bagItems[idx1] != null ? p.bagItems[idx1].templateId : -1;
-                    boolean wasArmor = removedTplId > 0 && TrainingArmorManager.isTrainingArmorId(removedTplId);
-                    TrainingArmorManager.onRemoveFromActiveBag(p.bagItems[idx1]);
-                    p.bagItems[idx1] = null;
-                    if (wasArmor) {
-                        p.recalcStats(false);
-                        PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                synchronized (p) {
+                    if (idx1 >= 0 && idx1 < p.bagItems.length) {
+                        if (PetManager.rejectIfLastPotaraInFusion(p, p.bagItems[idx1])) break;
+                        int removedTplId = p.bagItems[idx1] != null ? p.bagItems[idx1].templateId : -1;
+                        boolean wasArmor = removedTplId > 0 && TrainingArmorManager.isTrainingArmorId(removedTplId);
+                        TrainingArmorManager.onRemoveFromActiveBag(p.bagItems[idx1]);
+                        p.bagItems[idx1] = null;
+                        if (wasArmor) {
+                            p.recalcStats(false);
+                            PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                        }
+                        PacketWriter.sendBagItems(p.conn, p);
+                        if (FeatureFlags.ENABLE_STORY_QUESTS && removedTplId > 0) QuestManager.syncCollectQuestProgress(p, removedTplId);
+                        p.save();
                     }
-                    PacketWriter.sendBagItems(p.conn, p);
-                    if (FeatureFlags.ENABLE_STORY_QUESTS && removedTplId > 0) QuestManager.syncCollectQuestProgress(p, removedTplId);
-                    p.save();
                 }
                 break;
             }

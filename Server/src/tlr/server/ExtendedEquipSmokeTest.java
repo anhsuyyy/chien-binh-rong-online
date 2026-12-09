@@ -100,25 +100,23 @@ public final class ExtendedEquipSmokeTest {
         List<PlayerAccount.ItemInst> mountsAcc = ExtendedEquipManager.buildShopMountsAndAccs();
         List<PlayerAccount.ItemInst> support = ShopManager.buildSupportTab((byte) 1, true);
         check(!costumes.isEmpty() && !mountsAcc.isEmpty(), "Shop Cải trang / Thú cưỡi không được rỗng");
-        if (!FeatureFlags.ENABLE_BROLY_BOSSES) {
-            check(costumes.stream().noneMatch(i -> ExtendedEquipManager.isBrolyCostumeId(i.templateId)),
-                "Không được lộ cải trang Broly khi ENABLE_BROLY_BOSSES=false");
-        }
-        if (!FeatureFlags.ENABLE_PETS) {
-            List<PlayerAccount.ItemInst> priv = ShopManager.buildGemPrivilegeTab(true);
-            check(support.stream().noneMatch(i -> i.templateId == 373)
-                && priv.stream().noneMatch(i -> i.templateId == 374),
-                "Không được lộ #373 Táo xanh hoặc #374 Bông tai Potara khi ENABLE_PETS=false");
-        }
+        check(costumes.stream().anyMatch(i -> i.templateId == 155)
+            && costumes.stream().anyMatch(i -> i.templateId == 156),
+            "Shop Satan phải mở cải trang Broly #155/#156 khi ENABLE_BROLY_BOSSES=true");
+        check(support.stream().anyMatch(i -> i.templateId == 373)
+            && support.stream().noneMatch(i -> i.templateId == 374)
+            && ShopManager.buildSatanPrivilegeTab().stream().anyMatch(i -> i.templateId == 374),
+            "#373 ở Tab Vật phẩm hành tinh & #374 ở Tab Đặc quyền Satan khi ENABLE_PETS=true");
 
         PlayerAccount buyer = new PlayerAccount();
         buyer.username = "__smoke_shop_ext__";
         buyer.initCharacter("ShopExt", 1);
+        buyer.mapId = 28; // Đảo Kame (Mr. Satan #25 & Bà Hạt Mít #10)
         buyer.gold = 2_000_000L;
-        buyer.gem = 3_000L;
+        buyer.gem = 3_500L;
 
-        // Chặn mua lậu mọi vật phẩm ngoài whitelist 4 cửa hàng (#373/#374, Broly, #337/#338, Boss/Event, vé/hộp quà, #449/#450, Áo khoác sai hệ hoặc ngoài #54)
-        for (int badId : new int[]{373, 374, 155, 216, 337, 338, 466, 475, 204, 205, 275, 162, 449, 450, 433, 432}) {
+        // Chặn mua lậu mọi vật phẩm ngoài whitelist 4 cửa hàng (#337/#338, Boss/Event, vé/hộp quà, #449/#450, Áo khoác sai hệ hoặc ngoài #54)
+        for (int badId : new int[]{216, 337, 338, 466, 475, 204, 205, 275, 162, 449, 450, 433, 432}) {
             long goldBefore = buyer.gold;
             long gemBefore = buyer.gem;
             check(!ShopManager.isPurchasableInShop(buyer, badId), "isPurchasableInShop phải từ chối #" + badId);
@@ -136,7 +134,7 @@ public final class ExtendedEquipSmokeTest {
             "Bán #466 chỉ được thu 500 Vàng, thực tế: " + (buyer.gold - goldBeforeSell));
 
         // Mua bằng Ngọc dù client gửi tabIndex=0 và qty=5 giả vẫn trừ đúng giá phân tầng cho 1 món
-        int[][] gemPurchases = {{157, 80}, {152, 200}, {404, 400}, {455, 500}, {248, 60}, {309, 350}, {213, 80}, {266, 450}};
+        int[][] gemPurchases = {{157, 80}, {152, 200}, {155, 200}, {156, 400}, {404, 400}, {455, 500}, {248, 60}, {309, 350}, {213, 80}, {266, 450}};
         for (int[] row : gemPurchases) {
             long beforeGem = buyer.gem;
             long beforeGold = buyer.gold;

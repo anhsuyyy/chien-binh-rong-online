@@ -750,8 +750,8 @@ public final class WorldConfig {
             .addPhase("Super Broly Huyền Thoại", 127, 112700, 32, 95_000L, 420_000_000L, new int[]{156, 205, 245}));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 115, 117, "Broly Vampa",            63, 4150f, 78,  105_000L, 600_000_000L,   15, new int[]{310, 311, 205})
             .withAppearance(178, 180, 117800, 118000)
-            .addPhase("Super Broly Vampa", 180, 118000, 117, 130_000L, 900_000_000L, new int[]{312, 374, 205})
-            .addPhase("Broly Huyền Thoại Vampa", 127, 112700, 117, 155_000L, 1_250_000_000L, new int[]{337, 374, 312}));
+            .addPhase("Super Broly Vampa", 180, 118000, 117, 130_000L, 900_000_000L, new int[]{312, 205})
+            .addPhase("Broly Huyền Thoại Vampa", 127, 112700, 117, 155_000L, 1_250_000_000L, new int[]{337, 312}));
 
         // 7 Boss Tối Thượng giữ Ngọc Rồng Sao Đen (#289..295) — cân bằng cho trần Lv.80 MAX!
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "Bojack Hủy Diệt",        49, 3850f, 72,  85_000L,  420_000_000L,   15, new int[]{290, 296, 205}).withAppearance(186, 0,   118699, 0));

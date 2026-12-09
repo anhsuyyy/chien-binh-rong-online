@@ -196,9 +196,9 @@ public final class WorldLayerPipeline {
                     xv c = ch.get(k);
                     if (c instanceof V2SkillEngine.V2MobMeComponent) c.a(f);
                 }
+                if (pl.ah != null) pl.ah.e(f);
+                if (pl.ai != null) pl.ai.e(f);
             }
-            if (pl.ah != null) pl.ah.e(f);
-            if (pl.ai != null) pl.ai.e(f);
             return;
         }
         if (!visible) return;

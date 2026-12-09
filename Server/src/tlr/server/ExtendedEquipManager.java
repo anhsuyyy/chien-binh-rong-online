@@ -85,15 +85,15 @@ public final class ExtendedEquipManager {
 
         // Bậc 2: Chiến binh / Boss Trung (200 Ngọc, +22% HP/KI/SĐ, chống lạnh)
         regCostumes(2, 22, 200, true,
-            152, 153, 154, 208, 209, 210, 211, 212, 216, 253, 263, 280,
+            152, 153, 154, 155, 208, 209, 210, 211, 212, 216, 253, 263, 280,
             381, 386, 387, 426, 431, 468, 469, 470, 471, 472, 473, 474, 477, 483, 484);
 
         // Bậc 3A: Huyền thoại (400 Ngọc, +28% HP/KI/SĐ, chống lạnh)
         regCostumes(3, 28, 400, true,
-            404, 405, 406, 407, 408, 264, 281, 475, 155, 310, 311, 478, 479);
+            404, 405, 406, 407, 408, 156, 264, 281, 475, 310, 311, 478, 479);
 
         // Bậc 3B: Thần / Tối thượng (450-500 Ngọc, +30% HP/KI/SĐ, chống lạnh)
-        regCostumes(3, 30, 450, true, 303, 156, 312, 411, 329, 380, 409, 485, 486, 487);
+        regCostumes(3, 30, 450, true, 303, 312, 411, 329, 380, 409, 485, 486, 487);
         regCostumes(3, 30, 480, true, 304);
         regCostumes(3, 30, 500, true, 455, 456, 465, 466, 467, 476, 480, 481, 482);
 
@@ -173,7 +173,7 @@ public final class ExtendedEquipManager {
             case 448: return 15;
             case 192: return 50;
             case 235: return 30;
-            case 374: return 50;
+            case 374: return 1_000;
             default: break;
         }
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(templateId);

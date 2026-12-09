@@ -88,8 +88,8 @@ public final class StoryQuestSmokeTest {
     public static void verifyAll(Path root) throws Exception {
         check(FeatureFlags.ENABLE_STORY_QUESTS, "ENABLE_STORY_QUESTS phải bật true");
         check(!DataMain.studioUnlockAllMaps, "studioUnlockAllMaps phải tắt để khóa cổng theo Chương hoạt động");
-        check(FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_DOANH_TRAI && !FeatureFlags.ENABLE_PETS,
-            "Phải bật ENABLE_WORLD_BOSSES và giữ nguyên tắt DoanhTrại/Đệ tử");
+        check(FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_DOANH_TRAI && FeatureFlags.ENABLE_PETS,
+            "Phải bật ENABLE_WORLD_BOSSES + ENABLE_PETS và giữ nguyên tắt DoanhTrại");
 
         Path srv = root.resolve("Server").resolve("src").resolve("tlr").resolve("server");
         check(Files.readAllLines(srv.resolve("QuestManager.java")).size() <= 220, "QuestManager.java vượt 220 dòng");
@@ -283,7 +283,8 @@ public final class StoryQuestSmokeTest {
         check(QuestManager.handleQuestStepOrTurnIn(p, 36) != null && p.mainQuestId == 35 && p.gold - gBefore34 == 95_000_000L, "NV34->35");
         long gBefore35 = p.gold;
         killBossPhases(p, 56, "Cooler", "Cooler Hoàn Thiện");
-        check(QuestManager.handleQuestStepOrTurnIn(p, 36) != null && p.mainQuestId == 36 && p.gold - gBefore35 == 120_000_000L, "NV35->36");
+        check(QuestManager.handleQuestStepOrTurnIn(p, 36) != null && p.mainQuestId == 36
+            && p.gold - gBefore35 == 120_000_000L && p.countItemInBag(338) >= 1, "NV35->36 phải thưởng #338");
         check(QuestManager.checkMapGateReason(p, 49) == null && QuestManager.checkMapGateReason(p, 60) == null, "NV36 mở Kanassa/Vampa");
 
         // 4. Kiểm tra đồng bộ tài khoản cũ cấp cao (syncLegacyHighLevelQuestIfUntouched)

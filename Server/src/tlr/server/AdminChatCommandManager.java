@@ -212,10 +212,18 @@ public final class AdminChatCommandManager {
                     return true;
                 case "detu":
                 case "pet":
+                    if (!FeatureFlags.ENABLE_PETS) {
+                        PacketWriter.sendToast(p.conn, "Hệ thống Đệ tử đang tạm tắt (ENABLE_PETS=false).");
+                        return true;
+                    }
                     PetManager.grantOrReplaceDisciple(p, false, false);
                     return true;
                 case "detuuutu":
                 case "petelite":
+                    if (!FeatureFlags.ENABLE_PETS) {
+                        PacketWriter.sendToast(p.conn, "Hệ thống Đệ tử đang tạm tắt (ENABLE_PETS=false).");
+                        return true;
+                    }
                     PetManager.grantOrReplaceDisciple(p, true, false);
                     return true;
                 case "maxskill":
