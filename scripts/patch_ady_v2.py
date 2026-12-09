@@ -921,3 +921,158 @@ def patch_shop_price_card(class_name, expected_hex, field_g_idx, helper_method):
 patch_shop_price_card("aqv$a.class", "2c2ab40039b600651206b60063b6005ab6005d1203b60060b60062", 0x0039, "addMainPriceIcon")
 patch_shop_price_card("aqy$a.class", "2c2ab4004bb6007b1208b60079b60070b600731203b60076b60078", 0x004B, "addSpecialPriceIcon")
 
+
+def patch_abh():
+    """Hook abh.a(xy, long, boolean) HP subtraction -> BossEngine.applyClientDamageHp(abh, long) so live Bosses never fake-die/lose focus."""
+    with zipfile.ZipFile(jar_path, "r") as zf:
+        raw = bytearray(zf.read("abh.class"))
+
+    pos = 8
+    cp_cnt = struct.unpack_from(">H", raw, pos)[0]
+    pos += 2
+    cp = [None]
+    i = 1
+    while i < cp_cnt:
+        t = raw[pos]
+        pos += 1
+        if t == 1:
+            ln = struct.unpack_from(">H", raw, pos)[0]
+            pos += 2
+            cp.append((t, raw[pos : pos + ln].decode("utf-8", errors="surrogatepass")))
+            pos += ln
+        elif t in (3, 4):
+            cp.append((t, raw[pos : pos + 4]))
+            pos += 4
+        elif t in (5, 6):
+            cp.append((t, raw[pos : pos + 8]))
+            pos += 8
+            cp.append(None)
+            i += 1
+        elif t in (7, 8, 16, 19, 20):
+            cp.append((t, struct.unpack_from(">H", raw, pos)[0]))
+            pos += 2
+        elif t in (9, 10, 11, 12, 17, 18):
+            cp.append((t, struct.unpack_from(">HH", raw, pos)))
+            pos += 4
+        elif t == 15:
+            cp.append((t, struct.unpack_from(">BH", raw, pos)))
+            pos += 3
+        else:
+            raise RuntimeError(f"Unknown abh CP tag {t}")
+        i += 1
+
+    cp_end = pos
+    ext_cp = bytearray()
+    ext_next = [cp_cnt]
+
+    def b_utf8(val):
+        b = val.encode("utf-8")
+        ext_cp.append(1)
+        ext_cp.extend(struct.pack(">H", len(b)))
+        ext_cp.extend(b)
+        r = ext_next[0]
+        ext_next[0] += 1
+        return r
+
+    def b_class(u):
+        ext_cp.append(7)
+        ext_cp.extend(struct.pack(">H", u))
+        r = ext_next[0]
+        ext_next[0] += 1
+        return r
+
+    def b_nat(nu, du):
+        ext_cp.append(12)
+        ext_cp.extend(struct.pack(">HH", nu, du))
+        r = ext_next[0]
+        ext_next[0] += 1
+        return r
+
+    def b_mref(ci, nati):
+        ext_cp.append(10)
+        ext_cp.extend(struct.pack(">HH", ci, nati))
+        r = ext_next[0]
+        ext_next[0] += 1
+        return r
+
+    mref_apply = b_mref(
+        b_class(b_utf8("BossEngine")),
+        b_nat(b_utf8("applyClientDamageHp"), b_utf8("(Labh;J)Z")),
+    )
+
+    tp = cp_end + 6
+    icnt = struct.unpack_from(">H", raw, tp)[0]
+    tp += 2 + 2 * icnt
+    fcnt = struct.unpack_from(">H", raw, tp)[0]
+    tp += 2
+    for _ in range(fcnt):
+        tp += 6
+        ac = struct.unpack_from(">H", raw, tp)[0]
+        tp += 2
+        for _ in range(ac):
+            tp += 2
+            tp += 4 + struct.unpack_from(">I", raw, tp)[0]
+
+    mcnt = struct.unpack_from(">H", raw, tp)[0]
+    tp += 2
+    m_start = tp
+    out_m = bytearray()
+    patched = False
+
+    # Original bytes @15..39 (25B) in abh.a(Lxy;JZ)V: this.t.j -= dmg; if (this.t.j > 0L) goto 91;
+    expected_dmg = bytes.fromhex("2ab4006f59b4007e2065b5007e2ab4006fb4007e09949d0036")
+    replacement_dmg = bytearray([
+        0x2A,                                          # @15: aload_0
+        0x20,                                          # @16: lload_2
+        0xB8, (mref_apply >> 8) & 0xFF, mref_apply & 0xFF,  # @17..19: invokestatic BossEngine.applyClientDamageHp(abh, long)Z
+        0x99, 0x00, 0x47,                              # @20..22: ifeq +71 (-> @91, alive -> hurt pose)
+    ]) + bytearray(17)                                 # @23..39: 17 nops keeping offsets @40 and @91 unchanged
+    assert len(expected_dmg) == 25 and len(replacement_dmg) == 25
+
+    for _ in range(mcnt):
+        m0 = tp
+        _, ni, di, ac = struct.unpack_from(">HHHH", raw, tp)
+        tp += 8
+        if not (cp[ni][1] == "a" and cp[di][1] == "(Lxy;JZ)V"):
+            for _ in range(ac):
+                tp += 2
+                tp += 4 + struct.unpack_from(">I", raw, tp)[0]
+            out_m.extend(raw[m0:tp])
+            continue
+        out_m.extend(raw[m0:tp])
+        for _ in range(ac):
+            ani = struct.unpack_from(">H", raw, tp)[0]
+            tp += 2
+            alen = struct.unpack_from(">I", raw, tp)[0]
+            tp += 4
+            body = bytearray(raw[tp : tp + alen])
+            tp += alen
+            if cp[ani][1] != "Code":
+                out_m.extend(struct.pack(">HI", ani, alen))
+                out_m.extend(body)
+                continue
+            code_len = struct.unpack_from(">I", body, 4)[0]
+            assert code_len == 148 and bytes(body[8 + 15 : 8 + 40]) == expected_dmg, "Unexpected bytecode in abh.a(xy, long, boolean)"
+            body[8 + 15 : 8 + 40] = replacement_dmg
+            out_m.extend(struct.pack(">HI", ani, len(body)))
+            out_m.extend(body)
+            patched = True
+
+    assert patched, "Failed to patch abh.a(xy, long, boolean)"
+    final_bytes = (
+        bytearray(raw[:8])
+        + struct.pack(">H", ext_next[0])
+        + raw[10:cp_end]
+        + ext_cp
+        + raw[cp_end:m_start]
+        + out_m
+        + raw[tp:]
+    )
+    out_path = os.path.join(ROOT, "Client", "patch_classes", "abh.class")
+    with open(out_path, "wb") as f:
+        f.write(final_bytes)
+    print(f"Patched {out_path} ({len(final_bytes)} bytes)")
+
+
+patch_abh()
+

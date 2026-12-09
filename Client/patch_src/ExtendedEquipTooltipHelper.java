@@ -1,8 +1,8 @@
 /**
  * Client-side equip tooltip notes & color/scale formatting helper:
  *  - Uses UiPalette tags (#FFE040 gold, #FFFFFF white, #7CFF5B green, #7AE8FF ice, #FF6B5B red).
- *  - Tints drop quality names (#4DFF88 rare, #FF5555 mythic) and +N enhance (#D68FFF).
- *  - Wraps item description in [#FFFFFF]...[reset] (uniform 27pt in single-label atq.cf; never [%90]), formats Cấp độ yêu cầu in White+Gold or Red.
+ *  - Tints drop quality names (#FFE040 rare/yellow, #FF5555 mythic/red) and +N enhance (#D68FFF).
+ *  - Wraps item description in [#FFFFFF]...[reset] and highlights stat bonus numbers in [#FFE040] (uniform 27pt in atq.cf; never [%90]).
  */
 public final class ExtendedEquipTooltipHelper {
     private static final int OPT_QUALITY = 124;
@@ -135,6 +135,118 @@ public final class ExtendedEquipTooltipHelper {
         return true;
     }
 
+    private static final String[] STAT_UNIT_PREFIXES = {
+        "hp", "ki", "mp", "sức đánh", "tấn công", "chí mạng", "sát thương",
+        "giáp", "né tránh", "chính xác", "thể lực", "tnsm", "tiềm năng",
+        "vàng", "ngọc", "phút", "giây", "giờ", "ngày"
+    };
+
+    private static boolean isDigit(char ch) {
+        return ch >= '0' && ch <= '9';
+    }
+
+    private static boolean isWordOrNumChar(char ch) {
+        return isDigit(ch) || Character.isLetter(ch);
+    }
+
+    private static int scanNumberToken(String s, int start) {
+        int n = s.length();
+        int p = start;
+        while (p < n) {
+            char ch = s.charAt(p);
+            if (isDigit(ch)) {
+                p++;
+            } else if ((ch == '.' || ch == ',') && p + 1 < n && isDigit(s.charAt(p + 1))) {
+                p++;
+            } else {
+                break;
+            }
+        }
+        if (p < n && s.charAt(p) == '%') p++;
+        return p;
+    }
+
+    private static boolean startsWithStatUnit(String s, int pos) {
+        int n = s.length();
+        while (pos < n && s.charAt(pos) == ' ') pos++;
+        if (pos >= n) return false;
+        int remain = n - pos;
+        for (int u = 0; u < STAT_UNIT_PREFIXES.length; u++) {
+            String unit = STAT_UNIT_PREFIXES[u];
+            int ulen = unit.length();
+            if (remain < ulen) continue;
+            if (!s.regionMatches(true, pos, unit, 0, ulen)) continue;
+            int after = pos + ulen;
+            if (after >= n || !Character.isLetter(s.charAt(after))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isFollowedByRangeTilde(String s, int pos) {
+        int n = s.length();
+        int p = pos;
+        while (p < n && s.charAt(p) == ' ') p++;
+        if (p >= n || s.charAt(p) != '~') return false;
+        p++;
+        while (p < n && s.charAt(p) == ' ') p++;
+        return p < n && isDigit(s.charAt(p));
+    }
+
+    /** Highlights stat bonus numbers (+5%, + 2.500 KI, 60%, 1.000 phút, 100 ~ 1.500) in Gold #FFE040 while keeping prose White. */
+    static String highlightDescStatNumbers(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        String s = UiPalette.normalizeMarkupTags(raw);
+        int n = s.length();
+        StringBuilder out = new StringBuilder(n + 48);
+        boolean afterRangeTilde = false;
+        int i = 0;
+        while (i < n) {
+            char ch = s.charAt(i);
+            if (ch == '[') {
+                int close = s.indexOf(']', i + 1);
+                if (close > i && close - i <= 24) {
+                    out.append(s, i, close + 1);
+                    i = close + 1;
+                    continue;
+                }
+            }
+            if ((ch == '+' || ch == '-') && (i == 0 || !isWordOrNumChar(s.charAt(i - 1)))) {
+                int numStart = i + 1;
+                if (numStart < n && s.charAt(numStart) == ' ') numStart++;
+                if (numStart < n && isDigit(s.charAt(numStart))) {
+                    int numEnd = scanNumberToken(s, numStart);
+                    out.append(s, i, numStart);
+                    out.append(UiPalette.TAG_GOLD).append(s, numStart, numEnd).append(UiPalette.TAG_WHITE);
+                    afterRangeTilde = false;
+                    i = numEnd;
+                    continue;
+                }
+            }
+            if (isDigit(ch) && (i == 0 || (!isWordOrNumChar(s.charAt(i - 1)) && s.charAt(i - 1) != '.' && s.charAt(i - 1) != ',' && s.charAt(i - 1) != '#'))) {
+                int numEnd = scanNumberToken(s, i);
+                boolean isPct = (numEnd > i && s.charAt(numEnd - 1) == '%');
+                if (isPct || afterRangeTilde || isFollowedByRangeTilde(s, numEnd) || startsWithStatUnit(s, numEnd)) {
+                    out.append(UiPalette.TAG_GOLD).append(s, i, numEnd).append(UiPalette.TAG_WHITE);
+                } else {
+                    out.append(s, i, numEnd);
+                }
+                afterRangeTilde = false;
+                i = numEnd;
+                continue;
+            }
+            if (ch == '~') {
+                afterRangeTilde = true;
+            } else if (ch != ' ') {
+                afterRangeTilde = false;
+            }
+            out.append(ch);
+            i++;
+        }
+        return out.toString();
+    }
+
     private static int formatDescSection(agh item, StringBuilder sb) {
         if (item == null || item.c == null || item.c.e == null || item.c.e.trim().isEmpty()) return 0;
         String desc = item.c.e.replace("\r\n", "\n").replace('\r', '\n');
@@ -142,7 +254,7 @@ public final class ExtendedEquipTooltipHelper {
         while (end > 0 && desc.charAt(end - 1) == '\n') end--;
         if (end <= 0 || sb.length() < end || !startsWithRange(sb, desc, end)) return 0;
         if (sb.length() > end && sb.charAt(end) != '\n') return 0;
-        String wrapped = UiPalette.wrapDesc(desc.substring(0, end));
+        String wrapped = UiPalette.wrapDesc(highlightDescStatNumbers(desc.substring(0, end)));
         sb.replace(0, end, wrapped);
         int bodyOffset = wrapped.length();
         if (bodyOffset + 1 < sb.length() && sb.charAt(bodyOffset) == '\n' && sb.charAt(bodyOffset + 1) != '\n') {

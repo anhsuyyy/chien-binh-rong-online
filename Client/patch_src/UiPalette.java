@@ -25,7 +25,7 @@ public final class UiPalette {
     public static final String TAG_RED = "[#FF6B5B]";
     public static final String TAG_UNLEARNED = "[#CCCCCC]";
     public static final String TAG_QUAL_NORMAL = "[#FFFFFF]";
-    public static final String TAG_QUAL_RARE = "[#4DFF88]";
+    public static final String TAG_QUAL_RARE = "[#FFE040]";
     public static final String TAG_QUAL_MYTHIC = "[#FF5555]";
     public static final String TAG_ENHANCE_PURPLE = "[#D68FFF]";
 
@@ -38,7 +38,7 @@ public final class UiPalette {
     public static final Color RED = new Color(1.0f, 0.41960785f, 0.35686275f, 1.0f);
     public static final Color UNLEARNED = new Color(0.8f, 0.8f, 0.8f, 1.0f);
     public static final Color CREAM_TEXT = new Color(0.92f, 0.86f, 0.72f, 1.0f);
-    public static final Color QUAL_RARE = new Color(0.3019608f, 1.0f, 0.53333336f, 1.0f);
+    public static final Color QUAL_RARE = GOLD;
     public static final Color QUAL_MYTHIC = new Color(1.0f, 0.33333334f, 0.33333334f, 1.0f);
     public static final Color ENHANCE_PURPLE = new Color(0.8392157f, 0.56078434f, 1.0f, 1.0f);
 

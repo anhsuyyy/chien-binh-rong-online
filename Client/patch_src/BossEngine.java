@@ -78,6 +78,32 @@ public final class BossEngine {
         return false;
     }
 
+    /**
+     * Hooked from patched abh.a(xy, long, boolean): subtracts predictive client damage from target.t.j.
+     * For World/Dungeon Bosses (target.a >= 100_000), Boss HP is server-authoritative (cmd=52 sub=5):
+     * NEVER let predictive client damage drop a live Boss to <= 0 or trigger fake tombstone/focus-loss!
+     * Returns true ONLY when the actor should enter death/tombstone pose (xp.h).
+     */
+    public static boolean applyClientDamageHp(abh target, long dmg) {
+        if (target == null || target.t == null) {
+            return false;
+        }
+        long cur = target.t.j;
+        long next = cur - Math.max(0L, dmg);
+        if (target.a >= 100_000) {
+            if (cur > 0L) {
+                target.t.j = (next > 1L) ? next : 1L;
+            }
+            return false;
+        }
+        if (next <= 0L) {
+            target.t.j = 0L;
+            return true;
+        }
+        target.t.j = next;
+        return false;
+    }
+
     public static void updateBossMovement(aat mob, float delta) {
         // No-op: Bosses use abx PlayerMovement natively!
     }

@@ -25,7 +25,7 @@ public final class MobDropPickupManager {
         return 4;
     }
 
-    /** Phẩm chất trang bị rớt: 0=Trắng (-5..+5%), 1=Xanh (+6..+15%), 2=Đỏ (+16..+30%). */
+    /** Phẩm chất trang bị rớt: 0=Trắng (-5..+5%), 1=Vàng (+6..+15%), 2=Đỏ (+16..+30%). */
     public static int rollDroppedEquipQuality(int variantId, boolean isWorldBoss, int roll0To99) {
         if (isWorldBoss) return roll0To99 < 65 ? 1 : 2;
         if (variantId == 2) return roll0To99 < 25 ? 0 : (roll0To99 < 75 ? 1 : 2);

@@ -61,8 +61,25 @@ public final class FpsThermalPerfSmokeTest {
             "aeh.java phải kẹp giãn dòng chuẩn [1.32f, 1.42f]");
         String palSrc = Files.readString(cli.resolve("UiPalette.java"), StandardCharsets.UTF_8);
         check(palSrc.contains("DESC_SCALE_TAG = \"\"") && !palSrc.contains("\"[%90]\"")
+            && palSrc.contains("TAG_QUAL_RARE = \"[#FFE040]\"") && palSrc.contains("TAG_QUAL_MYTHIC = \"[#FF5555]\"")
             && palSrc.contains("#FFE040") && palSrc.contains("#7CFF5B") && palSrc.contains("#7AE8FF") && palSrc.contains("#FF6B5B"),
-            "UiPalette.java phải giữ 6 nhóm màu chuẩn và cấm \"[%90]\"");
+            "UiPalette.java phải giữ 6 nhóm màu chuẩn, 3 bậc phẩm chất Trắng/Vàng/Đỏ và cấm \"[%90]\"");
+        String tipSrc = Files.readString(cli.resolve("ExtendedEquipTooltipHelper.java"), StandardCharsets.UTF_8);
+        check(tipSrc.contains("highlightDescStatNumbers(") && tipSrc.contains("UiPalette.TAG_GOLD"),
+            "ExtendedEquipTooltipHelper phải tô vàng số chỉ số trong mô tả vật phẩm");
+        String bossEngSrc = Files.readString(cli.resolve("BossEngine.java"), StandardCharsets.UTF_8);
+        check(bossEngSrc.contains("applyClientDamageHp(") && patchPy.contains("patch_abh()") && patchPy.contains("abh.class"),
+            "BossEngine + patch_ady_v2.py phải vá abh.a(xy,long,boolean) chống mất focus Boss khi gần chết");
+        for (int sid = 117; sid <= 151; sid++) {
+            DataMain.ItemTemplateDef st = DataMain.ITEMS.get(sid);
+            check(st != null && st.desc != null && st.desc.contains("Bà Hạt Mít") && st.desc.contains("+ "),
+                "Đá Ngũ Sắc #" + sid + " phải có mô tả công dụng (Bà Hạt Mít) và dòng chỉ số");
+        }
+        for (int sid = 103; sid <= 109; sid++) {
+            DataMain.ItemTemplateDef sl = DataMain.ITEMS.get(sid);
+            check(sl != null && sl.desc != null && sl.desc.contains("Quốc Vương Namek") && sl.desc.contains("+ 5%"),
+                "Linh Hồn Rồng #" + sid + " phải có mô tả Quốc Vương Namek và dòng + 5%");
+        }
         String aljSrc = Files.readString(cli.resolve("alj.java"), StandardCharsets.UTF_8);
         String allSrc = Files.readString(cli.resolve("all.java"), StandardCharsets.UTF_8);
         check(aljSrc.contains("Align.center") && !aljSrc.contains("setAlignment(2)")
@@ -71,7 +88,7 @@ public final class FpsThermalPerfSmokeTest {
         String anrSrc = Files.readString(cli.resolve("anr.java"), StandardCharsets.UTF_8);
         check(anrSrc.contains("buildSdfGlossGradientRegion("),
             "anr.java phải dùng nền cam bóng buildSdfGlossGradientRegion đồng bộ HUD nhân vật");
-        checks += 4;
+        checks += 8;
 
         String friendCardsSrc = Files.readString(cli.resolve("SocialFriendRowCards.java"), StandardCharsets.UTF_8);
         check(friendCardsSrc.contains("ui/ingame/Frame_Avatar") && !friendCardsSrc.contains("ui/ingame/frame_avatar"),

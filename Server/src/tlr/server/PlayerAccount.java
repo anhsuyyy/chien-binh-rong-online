@@ -736,7 +736,7 @@ public class PlayerAccount {
         return it;
     }
 
-    /** Tạo trang bị rớt từ quái/Boss theo 3 bậc phẩm chất: 0=Trắng (-5..+5%), 1=Xanh (+6..+15%), 2=Đỏ (+16..+30%). */
+    /** Tạo trang bị rớt từ quái/Boss theo 3 bậc phẩm chất: 0=Trắng (-5..+5%), 1=Vàng (+6..+15%), 2=Đỏ (+16..+30%). */
     public static ItemInst createDroppedEquipItem(int templateId, int qualityTier) {
         ItemInst it = createStandardEquipItem(templateId);
         if (!ForgeConfig.isMain4ForgeEquip(templateId)) return it;

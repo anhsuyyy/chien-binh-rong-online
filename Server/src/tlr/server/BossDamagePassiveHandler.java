@@ -51,6 +51,7 @@ final class BossDamagePassiveHandler {
         long reflectToAttacker = 0L;
         Runnable deferredReward = null;
         int hpSyncDelayMs = -1;
+        long hpSyncSeq = 0L;
 
         synchronized (BossAiManager.BOSS_LOCK) {
             if (rt == null || !BossSpawnSyncService.isBossAttackableInZone(rt, z)) return 0L;
@@ -87,7 +88,8 @@ final class BossDamagePassiveHandler {
                         rt.lastDodgeChatMs = now;
                         BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, "Hahaha!! Năng lượng chưởng ngon quá (+" + healAmt + " HP)!!");
                     }
-                    scheduleSafeHpSync(z, rt, Math.max(25, impactDropDelayMs + 25));
+                    long seq = ++rt.hpSyncSeq;
+                    scheduleSafeHpSync(z, rt, Math.max(25, impactDropDelayMs + 25), seq);
                     return 0L;
                 }
                 if (rt.spec.immuneBeam) {
@@ -112,7 +114,8 @@ final class BossDamagePassiveHandler {
                 if (rt.actor.hp > 1L) {
                     rt.actor.hp -= 1L;
                     BossRuntime.syncMetadataMirror(rt);
-                    scheduleSafeHpSync(z, rt, Math.max(25, impactDropDelayMs + 30));
+                    long seq = ++rt.hpSyncSeq;
+                    scheduleSafeHpSync(z, rt, Math.max(25, impactDropDelayMs + 30), seq);
                 }
                 return 1L;
             }
@@ -181,6 +184,7 @@ final class BossDamagePassiveHandler {
                 BossRuntime.syncMetadataMirror(rt);
                 deferredReward = BossPhaseDeathManager.triggerNextPhaseEvolutionLocked(z, rt, attacker, impactDropDelayMs, now);
                 hpSyncDelayMs = Math.max(25, impactDropDelayMs + 25);
+                hpSyncSeq = ++rt.hpSyncSeq;
             } else {
                 long actualDealt = Math.min(rt.actor.hp, Math.max(1L, dmg));
                 rt.actor.hp = Math.max(0L, rt.actor.hp - actualDealt);
@@ -212,6 +216,7 @@ final class BossDamagePassiveHandler {
                     deferredReward = BossPhaseDeathManager.startBossDyingSequenceLocked(z, rt, attacker, impactDropDelayMs, now);
                 } else {
                     hpSyncDelayMs = Math.max(25, impactDropDelayMs + 30);
+                    hpSyncSeq = ++rt.hpSyncSeq;
                 }
             }
         }
@@ -239,19 +244,22 @@ final class BossDamagePassiveHandler {
             else deferredReward.run();
         }
         if (hpSyncDelayMs >= 0) {
-            scheduleSafeHpSync(z, rt, hpSyncDelayMs);
+            scheduleSafeHpSync(z, rt, hpSyncDelayMs, hpSyncSeq);
         }
         return returnDmg;
     }
 
-    private static void scheduleSafeHpSync(GameWorld.ZoneInstance z, BossRuntime rt, int delayMs) {
+    private static void scheduleSafeHpSync(GameWorld.ZoneInstance z, BossRuntime rt, int delayMs, long expectedSeq) {
+        int waitMs = Math.max(120, delayMs + 90);
         GameWorld.schedule(() -> {
             synchronized (BossAiManager.BOSS_LOCK) {
-                if (rt.actor.hp > 0L && rt.state != BossRuntime.STATE_DYING && rt.state != BossRuntime.STATE_REST) {
+                long tNow = System.currentTimeMillis();
+                if (rt.actor.hp > 0L && rt.state != BossRuntime.STATE_DYING && rt.state != BossRuntime.STATE_REST
+                    && (rt.hpSyncSeq == expectedSeq || tNow - rt.lastHpSyncSentMs >= 650L)) {
                     BossPacketBroadcaster.broadcastBossHpUpdate(z, rt);
                 }
             }
-        }, delayMs);
+        }, waitMs);
     }
 
     static final class DrainPlan {

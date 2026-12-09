@@ -350,9 +350,17 @@ public class abx extends xv<abh> {
             }
         }
         if (isCharacterBoss(pl)) {
-            // Never allow a still-living Boss (pkType == 3 active combat or hp > 0) to get stuck in death tombstone pose (xp.h)!
+            // Live combat Boss (pkType == 3) never enters tombstone; authoritative Server hp<=0 + pkType!=3 cleanly plays death pose.
             if (pl.t.d != null && pl.t.d.f == 3 && pl.t.j <= 0L) {
                 pl.t.j = 1L;
+            }
+            if (pl.t.j <= 0L && (pl.t.d == null || pl.t.d.f != 3)) {
+                this.b(0);
+                if (pl.h() != xp.h) {
+                    pl.a(xp.h);
+                    pl.ae();
+                }
+                return;
             }
             if (pl.h() == xp.h && pl.t.j > 0L) {
                 pl.a(pl.x ? xp.de : xp.db);

@@ -35,7 +35,7 @@ public final class ForgeConfig {
     public static final int OPT_TRAINING_MINUTES  = 38;  // Thời gian hiệu lực: # phút (0..1000)
     public static final int OPT_WEAR_ATK_PENALTY  = 59;  // Giảm #% Tấn công khi mặc vào
     public static final int OPT_UNWEAR_ATK_BONUS  = 60;  // Tăng #% Tấn công khi tháo ra
-    public static final int OPT_QUALITY           = 124; // Phẩm chất đồ rớt: 0=Trắng, 1=Xanh, 2=Đỏ
+    public static final int OPT_QUALITY           = 124; // Phẩm chất đồ rớt: 0=Trắng, 1=Vàng, 2=Đỏ
 
     // --- 7 Linh Hồn Rồng (#103..#109 = 7 Sao Pha Lê NRO, khớp 100% màu PNG thực tế) ---
     public static final int SOUL_REFLECT      = 103; // Hồng: +5% Phản sát thương

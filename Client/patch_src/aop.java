@@ -506,7 +506,7 @@ public class aop extends aly {
             long baseVal = curBases[idx];
             String valTxt = (statId == 4) ? fmtTenthsPct(baseVal) : fmt(baseVal);
             String rightBadge = "+" + allocPts[idx] + " điểm";
-            row.setRowContent(POT_NAMES[idx] + ": ", COL_GOLD, valTxt, Color.WHITE, rightBadge, COL_GREEN);
+            row.setRowContent(POT_NAMES[idx] + ": ", Color.WHITE, valTxt, COL_GOLD, rightBadge, COL_GREEN);
             row.a(idx == this.selectedPotIdx && this.potModalBackdrop.isVisible());
         }
 
@@ -820,9 +820,9 @@ public class aop extends aly {
             }
             float tx = ix + iconSz + 14.0f;
             float cy = this.getY() + this.getHeight() * 0.5f + 3.0f;
-            GlyphLayout g1 = this.a.a(aeh.g, this.label, tx, cy, acv.d, 29.0f, COL_GOLD);
+            GlyphLayout g1 = this.a.a(aeh.g, this.label, tx, cy, acv.d, 29.0f, Color.WHITE);
             float w1 = g1 != null ? g1.width : 0.0f;
-            this.a.a(aeh.g, this.val, tx + w1 + 2.0f, cy, acv.d, 29.0f, Color.WHITE);
+            this.a.a(aeh.g, this.val, tx + w1 + 2.0f, cy, acv.d, 29.0f, COL_GOLD);
             this.a.d();
         }
     }

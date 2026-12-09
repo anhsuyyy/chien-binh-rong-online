@@ -64,6 +64,7 @@ final class BossPacketBroadcaster {
 
     static void broadcastBossHpUpdate(GameWorld.ZoneInstance z, BossRuntime rt) {
         BossRuntime.syncMetadataMirror(rt);
+        rt.lastHpSyncSentMs = System.currentTimeMillis();
         if (z == null || z.players.isEmpty()) return;
         z.broadcast(52, out -> {
             out.writeByte(5);

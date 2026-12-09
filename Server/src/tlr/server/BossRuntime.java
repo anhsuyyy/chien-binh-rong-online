@@ -273,6 +273,8 @@ public class BossRuntime {
     public boolean isCellJrMinion = false;
     public int parentCellBossPlayerId = -1;
     public long currentDame;
+    public long hpSyncSeq = 0L;
+    public long lastHpSyncSentMs = 0L;
     public float homeX, homeY;
 
     public int targetPlayerId = 0;
