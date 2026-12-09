@@ -236,7 +236,7 @@ public final class NamekSkillExecutor {
                 final byte primType = (byte) (hitBoss ? 1 : 0);
                 final int primId = hitBoss ? bossTarget.actor.playerId : mobTarget.mobId;
 
-                if (hitBoss && bossTarget.spec.immuneCc) {
+                if (hitBoss && BossAiManager.isBossImmuneCc(bossTarget)) {
                     BossAiManager.notifyCcImmuneBoss(z, bossTarget);
                     break;
                 }
@@ -251,9 +251,11 @@ public final class NamekSkillExecutor {
                 schedule(() -> {
                     long tNow = System.currentTimeMillis();
                     if (hitBoss) {
-                        if (!BossAiManager.isBossAttackableInZone(bossTarget, z)) return;
-                        bossTarget.actor.socolaUntilMs = tNow + socolaMs;
-                        bossTarget.actor.socolaBonusPct = bonusPct;
+                        synchronized (BossAiManager.BOSS_LOCK) {
+                            if (!BossAiManager.isBossAttackableInZone(bossTarget, z) || BossAiManager.isBossImmuneCc(bossTarget)) return;
+                            bossTarget.actor.socolaUntilMs = tNow + socolaMs;
+                            bossTarget.actor.socolaBonusPct = bonusPct;
+                        }
                     } else {
                         if (mobTarget.hp <= 0) return;
                         mobTarget.socolaUntilMs = tNow + socolaMs;

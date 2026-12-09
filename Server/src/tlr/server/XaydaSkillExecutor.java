@@ -53,7 +53,13 @@ public final class XaydaSkillExecutor {
                 int bindMs = DataMain.getSkillExtraDurationMs(4, clampedLv, 5000 + learnedLv * 500);
                 BossAiManager.BossRuntime bossTarget = resolveTargetBoss(z, p, targetType, targetId);
                 if (bossTarget != null && (targetType == 1 || resolveTargetMob(z, p, targetType, targetId) == null)) {
-                    bossTarget.actor.bindUntilMs = now + bindMs;
+                    if (BossAiManager.isBossImmuneCc(bossTarget)) {
+                        BossAiManager.notifyCcImmuneBoss(z, bossTarget);
+                        break;
+                    }
+                    synchronized (BossAiManager.BOSS_LOCK) {
+                        bossTarget.actor.bindUntilMs = now + bindMs;
+                    }
                     z.broadcast(18, out -> {
                         out.writeInt(p.playerId);
                         out.writeByte(4);
@@ -356,22 +362,28 @@ public final class XaydaSkillExecutor {
                 final byte primType = (byte) (hitBoss ? 1 : 0);
                 final int primId = hitBoss ? bossTarget.actor.playerId : mobTarget.mobId;
 
-                if (hitBoss && bossTarget.spec.immuneCc) {
+                if (hitBoss && BossAiManager.isBossImmuneCc(bossTarget)) {
                     BossAiManager.notifyCcImmuneBoss(z, bossTarget);
                     break;
                 }
                 // Release any other player's previous Trói on the same target cleanly
                 releaseTroiOnTarget(z, primType, primId);
 
-                p.holdingTroiUntilMs = now + bindMs;
-                p.holdingTroiStartedAtMs = now;
-                p.holdingTroiTargetType = primType;
-                p.holdingTroiTargetId = primId;
-                p.holdingTroiStartX = p.x;
-                p.holdingTroiStartY = p.y;
-
                 if (hitBoss) {
-                    bossTarget.actor.bindUntilMs = now + bindMs;
+                    boolean immune;
+                    boolean attackable;
+                    synchronized (BossAiManager.BOSS_LOCK) {
+                        immune = BossAiManager.isBossImmuneCc(bossTarget);
+                        attackable = !immune && BossAiManager.isBossAttackableInZone(bossTarget, z);
+                        if (attackable) {
+                            bossTarget.actor.bindUntilMs = now + bindMs;
+                        }
+                    }
+                    if (immune) {
+                        BossAiManager.notifyCcImmuneBoss(z, bossTarget);
+                        break;
+                    }
+                    if (!attackable) break;
                     z.broadcast(80, out -> {
                         out.writeByte(6);
                         out.writeByte(0);
@@ -387,6 +399,12 @@ public final class XaydaSkillExecutor {
                         out.writeInt(bindMs);
                     });
                 }
+                p.holdingTroiUntilMs = now + bindMs;
+                p.holdingTroiStartedAtMs = now;
+                p.holdingTroiTargetType = primType;
+                p.holdingTroiTargetId = primId;
+                p.holdingTroiStartX = p.x;
+                p.holdingTroiStartY = p.y;
                 z.broadcast(18, out -> {
                     out.writeInt(p.playerId);
                     out.writeByte(47);

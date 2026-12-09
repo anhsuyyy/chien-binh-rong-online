@@ -38,7 +38,13 @@ public final class FeatureFlags {
     public static final boolean ENABLE_SOCIAL_FRIENDS_PM = true;
 
     /** Hệ thống Boss Thế Giới & Tiểu đội (BossAiManager). */
-    public static final boolean ENABLE_WORLD_BOSSES = false;
+    public static final boolean ENABLE_WORLD_BOSSES = true;
+
+    /** Nhóm 7 Boss giữ Ngọc Rồng Sao Đen (#289..295: Bojack, Super Android 17, Janemba, Golden Frieza, Black Goku, Jiren, Rồng Omega). */
+    public static final boolean ENABLE_BLACK_STAR_BOSSES = false;
+
+    /** Nhóm 2 Boss Broly & Broly Vampa (mở đồng bộ khi bật hệ thống Đệ tử ENABLE_PETS). */
+    public static final boolean ENABLE_BROLY_BOSSES = false;
 
     /** Phó bản Doanh Trại Độc Nhãn 7 phòng (DoanhTraiDungeon). */
     public static final boolean ENABLE_DOANH_TRAI = false;

@@ -27,10 +27,12 @@ public final class EarthSkillExecutor {
                 List<BossAiManager.BossRuntime> rawBosses = BossAiManager.findAttackableBossesNear(z, p.x, p.y, blindRadius);
                 List<BossAiManager.BossRuntime> hitBosses = new ArrayList<>();
                 for (BossAiManager.BossRuntime br : rawBosses) {
-                    if (br.spec.immuneCc) {
+                    if (BossAiManager.isBossImmuneCc(br)) {
                         BossAiManager.notifyCcImmuneBoss(z, br);
                     } else {
-                        br.actor.blindUntilMs = now + blindMs;
+                        synchronized (BossAiManager.BOSS_LOCK) {
+                            br.actor.blindUntilMs = now + blindMs;
+                        }
                         hitBosses.add(br);
                     }
                 }
@@ -355,11 +357,13 @@ public final class EarthSkillExecutor {
                     long raw = computeRawPlayerSkillDamage(p, strikePct, isCrit);
                     long dealt = BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, raw, false, 180, now, 41, false);
                     bossHits.add(new long[]{primId, dealt, isCrit ? 1L : 0L});
-                    if (bossTarget.spec.immuneCc) {
+                    if (BossAiManager.isBossImmuneCc(bossTarget)) {
                         appliedStunMs = 0;
                         BossAiManager.notifyCcImmuneBoss(z, bossTarget);
                     } else if (dealt > 0L && bossTarget.actor.hp > 0L) {
-                        bossTarget.actor.blindUntilMs = Math.max(bossTarget.actor.blindUntilMs, now + stunMs);
+                        synchronized (BossAiManager.BOSS_LOCK) {
+                            bossTarget.actor.blindUntilMs = Math.max(bossTarget.actor.blindUntilMs, now + stunMs);
+                        }
                         z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(primId); out.writeInt(stunMs); });
                     } else {
                         appliedStunMs = 0;
@@ -451,12 +455,14 @@ public final class EarthSkillExecutor {
                 final int primId = hitBoss ? bossTarget.actor.playerId : mobTarget.mobId;
 
                 if (hitBoss) {
-                    if (bossTarget.spec.immuneCc) {
+                    if (BossAiManager.isBossImmuneCc(bossTarget)) {
                         BossAiManager.notifyCcImmuneBoss(z, bossTarget);
                         break;
                     }
-                    bossTarget.actor.sleepUntilMs = now + sleepMs;
-                    bossTarget.actor.sleepWakeBonusPct = 0;
+                    synchronized (BossAiManager.BOSS_LOCK) {
+                        bossTarget.actor.sleepUntilMs = now + sleepMs;
+                        bossTarget.actor.sleepWakeBonusPct = 0;
+                    }
                     z.broadcast(80, out -> { out.writeByte(5); out.writeByte(0); out.writeInt(primId); out.writeInt(sleepMs); });
                 } else {
                     mobTarget.sleepUntilMs = now + sleepMs;

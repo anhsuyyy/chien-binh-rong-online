@@ -31,18 +31,14 @@ public final class MobZoneAiLoop {
                 if (m.isWorldBoss) continue; // Handled by BossAiManager!
                 if (!m.noRespawn && m.hp <= 0 && m.respawnAtMs > 0 && now >= m.respawnAtMs) {
                     m.respawnAtMs = 0L;
-                    if (!m.isWorldBoss) {
-                        DataMain.MobTemplateDef tpl = DataMain.MOBS.get(m.templateId);
-                        byte nextVar = tpl != null ? tpl.defaultVariantId() : 0;
-                        if (nextVar == 0 && m.level >= 5 && tpl != null && tpl.hasVariant(1)) {
-                            int roll = ThreadLocalRandom.current().nextInt(100);
-                            if (roll < 2 && tpl.hasVariant(2)) nextVar = 2;
-                            else if (roll < 7) nextVar = 1;
-                        }
-                        applyMobVariantStats(m, nextVar);
-                    } else {
-                        m.hp = m.maxHp;
+                    DataMain.MobTemplateDef tpl = DataMain.MOBS.get(m.templateId);
+                    byte nextVar = tpl != null ? tpl.defaultVariantId() : 0;
+                    if (nextVar == 0 && m.level >= 5 && tpl != null && tpl.hasVariant(1)) {
+                        int roll = ThreadLocalRandom.current().nextInt(100);
+                        if (roll < 2 && tpl.hasVariant(2)) nextVar = 2;
+                        else if (roll < 7) nextVar = 1;
                     }
+                    applyMobVariantStats(m, nextVar);
                     z.broadcast(92, out -> {
                         out.writeByte(2);
                         out.writeInt(m.mobId);
@@ -89,7 +85,7 @@ public final class MobZoneAiLoop {
                             if (m.hp <= 0L) {
                                 m.mafubaUntilMs = 0L;
                                 m.socolaUntilMs = 0L;
-                                m.respawnAtMs = now + (m.isWorldBoss ? m.bossRespawnMinutes * 60_000L : (m.templateId == 20 ? 3000L : 5000L));
+                                m.respawnAtMs = now + (m.templateId == 20 ? 3000L : 5000L);
                                 z.broadcast(92, out -> { out.writeByte(1); out.writeInt(m.mobId); });
                                 if (caster != null) {
                                     addPlayerExp(caster, Math.max(50L, m.level * 60L));
@@ -110,11 +106,11 @@ public final class MobZoneAiLoop {
                     }
 
                     boolean incapacitated = (now < m.blindUntilMs) || (now < m.bindUntilMs) || (now < m.sleepUntilMs) || (now < m.socolaUntilMs) || (now < m.mafubaUntilMs);
-                    if (!incapacitated && m.templateId != 20 && m.templateId != 95 && now - m.lastAttackMs >= (m.isWorldBoss ? 1900L : 2500L)) {
-                        boolean aggressive = m.isWorldBoss || (m.variantId >= 1 && m.variantId <= 8);
-                        double atkRange = m.isWorldBoss ? 300.0 : (aggressive ? 240.0 : 210.0);
+                    if (!incapacitated && m.templateId != 20 && m.templateId != 95 && now - m.lastAttackMs >= 2500L) {
+                        boolean aggressive = (m.variantId >= 1 && m.variantId <= 8);
+                        double atkRange = aggressive ? 240.0 : 210.0;
                         DataMain.MobTemplateDef mobTpl = DataMain.MOBS.get(m.templateId);
-                        double patrolSpan = (mobTpl != null && !m.isWorldBoss) ? Math.min(110.0, mobTpl.wanderRange * 0.70) : 0.0;
+                        double patrolSpan = (mobTpl != null) ? Math.min(110.0, mobTpl.wanderRange * 0.70) : 0.0;
 
                         PlayerAccount target = null;
                         PlayerAccount targetPetMaster = null;
@@ -168,9 +164,8 @@ public final class MobZoneAiLoop {
 
                         if (targetPetMaster != null) {
                             m.lastAttackMs = now;
-                            long baseAtk = m.isWorldBoss ? (m.level * 65L)
-                                : (m.variantId == 2 ? Math.round(m.level * 34.0)
-                                : (m.variantId == 1 ? (m.level * 24L) : (m.level * 12L)));
+                            long baseAtk = m.variantId == 2 ? Math.round(m.level * 34.0)
+                                : (m.variantId == 1 ? (m.level * 24L) : (m.level * 12L));
                             PetManager.applyMobHitToPet(z, targetPetMaster, m, baseAtk, now);
                         } else if (target != null) {
                             final PlayerAccount victim = target;
@@ -185,9 +180,8 @@ public final class MobZoneAiLoop {
                                 });
                                 continue;
                             }
-                            long baseAtk = m.isWorldBoss ? (m.level * 65L)
-                                : (m.variantId == 2 ? Math.round(m.level * 34.0)
-                                : (m.variantId == 1 ? (m.level * 24L) : (m.level * 12L)));
+                            long baseAtk = m.variantId == 2 ? Math.round(m.level * 34.0)
+                                : (m.variantId == 1 ? (m.level * 24L) : (m.level * 12L));
                             long rawDmg = Math.max(5L, baseAtk - victim.defense);
                             if (m.level - victim.level > 5) {
                                 rawDmg *= 2L; // GDD: Quái cao hơn > 5 cấp gây sát thương gấp đôi!

@@ -1,0 +1,309 @@
+package tlr.server;
+
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Authoritative Boss incoming-damage handler + all 10 Boss passives + Broly power growth.
+ * Synchronizes Boss state mutations on BossAiManager.BOSS_LOCK and runs external EXP/Quest/Drop/Leech callbacks outside lock.
+ */
+final class BossDamagePassiveHandler {
+    private BossDamagePassiveHandler() {}
+
+    static void growBrolyPowerLocked(GameWorld.ZoneInstance z, BossRuntime rt, int pctBoost, long now) {
+        long oldMax = rt.actor.maxHp;
+        if (oldMax >= 50_000_000L) return;
+        long addHp = Math.max(250_000L, (oldMax * pctBoost) / 100L);
+        long newMax = Math.min(50_000_000L, oldMax + addHp);
+        rt.actor.maxHp = newMax;
+        rt.actor.hp = Math.min(newMax, rt.actor.hp + addHp);
+        rt.currentDame = Math.min(280_000L, Math.max(rt.spec.dame, newMax / 100L));
+        rt.actor.attack = rt.currentDame;
+        BossPacketBroadcaster.broadcastBossHpUpdate(z, rt);
+        if (ThreadLocalRandom.current().nextInt(100) < 45) {
+            BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, "Càng đánh ta càng mạnh lên!! Hahaha!!");
+        }
+    }
+
+    static void touchBossPlayerDamageTimerLocked(BossRuntime rt, long now) {
+        if (rt == null) return;
+        rt.lastPlayerDamageAtMs = now;
+        if (rt.isCellJrMinion && rt.parentCellBossPlayerId > 0) {
+            BossRuntime parent = BossSpawnSyncService.RUNTIMES_BY_PLAYER_ID.get(rt.parentCellBossPlayerId);
+            if (parent != null) parent.lastPlayerDamageAtMs = now;
+        }
+        if (rt.spec.squadKey != null) {
+            for (BossRuntime mem : BossSpawnSyncService.getSquadMembers(rt.spec.squadKey)) {
+                mem.lastPlayerDamageAtMs = now;
+            }
+        }
+    }
+
+    static long applyPlayerHitToBoss(
+        GameWorld.ZoneInstance z, PlayerAccount attacker, int attackerActorId, BossRuntime rt,
+        long rawPlayerDmg, boolean isPiercing, int impactDropDelayMs, long now,
+        int skillId, boolean ignoreTargetDebuffs
+    ) {
+        long returnDmg;
+        long tnGain = 0L;
+        boolean grantTn = false;
+        long leechDealt = 0L;
+        long reflectToAttacker = 0L;
+        Runnable deferredReward = null;
+        int hpSyncDelayMs = -1;
+
+        synchronized (BossAiManager.BOSS_LOCK) {
+            if (rt == null || !BossSpawnSyncService.isBossAttackableInZone(rt, z)) return 0L;
+            if (rawPlayerDmg > 0L) touchBossPlayerDamageTimerLocked(rt, now);
+            if (attackerActorId != 0 && rt.targetPlayerId == 0) {
+                rt.targetPlayerId = attackerActorId;
+                rt.roamActive = false;
+                rt.lastCombatActivityMs = now;
+            }
+
+            if (now < rt.actor.sleepUntilMs) {
+                rt.actor.sleepUntilMs = 0L;
+                z.broadcast(80, out -> { out.writeByte(5); out.writeByte(0); out.writeInt(rt.actor.playerId); out.writeInt(0); });
+                z.broadcast(18, out -> {
+                    out.writeInt(rt.actor.playerId); out.writeByte(42); out.writeByte(2);
+                    out.writeByte(1); out.writeInt(rt.actor.playerId);
+                });
+            }
+            if (!ignoreTargetDebuffs && now < rt.actor.socolaUntilMs && rt.actor.socolaBonusPct > 0) {
+                rawPlayerDmg = Math.round(rawPlayerDmg * (1.0 + rt.actor.socolaBonusPct / 100.0));
+            }
+            if (rt.regenUntilMs > now && isPiercing) {
+                rt.regenUntilMs = 0L;
+                z.broadcast(18, out -> { out.writeInt(rt.actor.playerId); out.writeByte(21); out.writeByte(1); });
+            }
+
+            // Trait #1 & #2: Absorb Beam / Immune Beam
+            if (BossRuntime.isBeamPlayerSkill(skillId)) {
+                if (rt.spec.absorbBeamPct > 0) {
+                    long healAmt = Math.max(1L, (rawPlayerDmg * rt.spec.absorbBeamPct) / 100L);
+                    rt.actor.hp = Math.min(rt.actor.maxHp, rt.actor.hp + healAmt);
+                    BossRuntime.syncMetadataMirror(rt);
+                    if (now - rt.lastDodgeChatMs >= 1400L) {
+                        rt.lastDodgeChatMs = now;
+                        BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, "Hahaha!! Năng lượng chưởng ngon quá (+" + healAmt + " HP)!!");
+                    }
+                    scheduleSafeHpSync(z, rt, Math.max(25, impactDropDelayMs + 25));
+                    return 0L;
+                }
+                if (rt.spec.immuneBeam) {
+                    if (now - rt.lastDodgeChatMs >= 1400L) {
+                        rt.lastDodgeChatMs = now;
+                        BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, "Vô ích thôi! Chưởng năng lượng không gây được sát thương lên ta đâu!!");
+                    }
+                    return 0L;
+                }
+            }
+
+            // Energy Shield: reduces hits to -1; > 1.0x MaxHP shatters shield while hit still deals -1
+            if (now < rt.shieldUntilMs) {
+                if (rawPlayerDmg > rt.actor.maxHp) {
+                    rt.shieldUntilMs = 0L;
+                    z.broadcast(18, out -> { out.writeInt(rt.actor.playerId); out.writeByte(16); out.writeByte(1); });
+                    BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, "Cái gì?! Khiên năng lượng bị phá vỡ rồi sao?!");
+                } else if (now - rt.lastDodgeChatMs >= 1800L) {
+                    rt.lastDodgeChatMs = now;
+                    BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, "Vô ích thôi! Khiên năng lượng chắn hết rồi!");
+                }
+                if (rt.actor.hp > 1L) {
+                    rt.actor.hp -= 1L;
+                    BossRuntime.syncMetadataMirror(rt);
+                    scheduleSafeHpSync(z, rt, Math.max(25, impactDropDelayMs + 30));
+                }
+                return 1L;
+            }
+
+            // 8% Dodge on non-piercing hits when not incapacitated
+            if (!isPiercing && !BossRuntime.isBossIncapacitated(rt, now) && ThreadLocalRandom.current().nextInt(100) < 8) {
+                if (now - rt.lastDodgeChatMs >= 1300L) {
+                    rt.lastDodgeChatMs = now;
+                    BossPacketBroadcaster.broadcastBossChat(
+                        z, rt.actor.playerId, BossRuntime.DODGE_CHATS[ThreadLocalRandom.current().nextInt(BossRuntime.DODGE_CHATS.length)]
+                    );
+                }
+                return 0L;
+            }
+
+            long dmg = rawPlayerDmg;
+            if (!isPiercing) {
+                if (rt.isFutureBossTier) dmg = (dmg * 80L) / 100L;
+                long bossDef = Math.max(0L, rt.spec.level * 50L);
+                dmg = Math.max(1L, (dmg / 2L) - bossDef);
+            }
+
+            boolean brolySurgeAfterHit = false;
+            if (rt.isBaseBroly) {
+                if (!isPiercing && dmg < rt.actor.maxHp / 80L) dmg = 1L;
+                long cap = Math.max(50_000L, rt.actor.maxHp / 3L);
+                if (dmg > cap) dmg = cap;
+                rt.brolyHitCount++;
+                if (rt.brolyHitCount >= rt.brolyNextResetHits) {
+                    rt.brolyHitCount = 0;
+                    rt.brolyNextResetHits = ThreadLocalRandom.current().nextInt(10, 16);
+                    brolySurgeAfterHit = true;
+                }
+            }
+
+            // Trait #3 & #4: Fixed damage / Max %HP damage cap
+            if (rt.spec.fixedDmgTaken > 0L) {
+                dmg = rt.spec.fixedDmgTaken;
+            } else if (rt.spec.maxDmgPctHp > 0.0) {
+                long maxCap = Math.max(1L, Math.round(rt.actor.maxHp * (rt.spec.maxDmgPctHp / 100.0)));
+                if (dmg > maxCap) dmg = maxCap;
+            }
+
+            if (attackerActorId != 0 && (rt.targetPlayerId == 0 || ThreadLocalRandom.current().nextInt(100) < 35)) {
+                rt.targetPlayerId = attackerActorId;
+            }
+            if (attackerActorId > 0 && attacker != null) {
+                attacker.lastHitBossId = rt.actor.playerId;
+                attacker.lastHitBossUntilMs = now + 12_000L;
+            }
+            rt.lastCombatActivityMs = now;
+
+            BossRuntime.syncMetadataMirror(rt);
+            if (attackerActorId > 0 && attacker != null) {
+                tnGain = GameWorld.computeNroHitTiemNangPublic(attacker, rt.mob, dmg);
+                grantTn = true;
+            }
+
+            boolean hasNextPhase = (rt.currentPhaseIdx + 1 < rt.phases.size())
+                || (rt.isBaseBroly && rt.currentPhaseIdx == 0 && rt.actor.maxHp >= 12_000_000L);
+            if (rt.actor.hp - dmg <= 0L && hasNextPhase) {
+                returnDmg = Math.max(0L, rt.actor.hp - 1L);
+                rt.actor.hp = 1L;
+                BossRuntime.syncMetadataMirror(rt);
+                deferredReward = BossPhaseDeathManager.triggerNextPhaseEvolutionLocked(z, rt, attacker, impactDropDelayMs, now);
+                hpSyncDelayMs = Math.max(25, impactDropDelayMs + 25);
+            } else {
+                long actualDealt = Math.min(rt.actor.hp, Math.max(1L, dmg));
+                rt.actor.hp = Math.max(0L, rt.actor.hp - actualDealt);
+                returnDmg = actualDealt;
+                leechDealt = actualDealt;
+
+                if (brolySurgeAfterHit && rt.actor.hp > 0L) {
+                    growBrolyPowerLocked(z, rt, 10, now);
+                }
+                if (rt.spec.reflectDmgPct > 0 && actualDealt > 0L && attacker != null && attacker.playerId > 0 && !attacker.isBoss) {
+                    reflectToAttacker = Math.max(1L, (actualDealt * rt.spec.reflectDmgPct) / 100L);
+                }
+                if (rt.actor.hp > 0L && rt.spec.berserkHpPct > 0 && !rt.berserkActive
+                    && rt.actor.hp * 100L <= rt.actor.maxHp * rt.spec.berserkHpPct) {
+                    rt.berserkActive = true;
+                    BossPacketBroadcaster.broadcastBossChat(
+                        z, rt.actor.playerId, "GRAAAA!! Cuồng nộ bùng phát (+" + rt.spec.berserkBonusDmgPct + "% Sức đánh, -40% Hồi chiêu)!!"
+                    );
+                }
+                BossRuntime.syncMetadataMirror(rt);
+
+                if (rt.actor.hp > 0L && rt.spec.summonCellJrAtHalfHp && !rt.checkedCellJr50Pct && rt.actor.hp <= rt.actor.maxHp / 2L) {
+                    rt.checkedCellJr50Pct = true;
+                    if (ThreadLocalRandom.current().nextBoolean()) {
+                        BossPhaseDeathManager.summonSevenCellJuniorsLocked(z, rt, attacker, now);
+                    }
+                }
+                if (rt.actor.hp <= 0L) {
+                    deferredReward = BossPhaseDeathManager.startBossDyingSequenceLocked(z, rt, attacker, impactDropDelayMs, now);
+                } else {
+                    hpSyncDelayMs = Math.max(25, impactDropDelayMs + 30);
+                }
+            }
+        }
+
+        // Run player EXP, leech, reflect, quest/drop rewards, and scheduled HP sync strictly OUTSIDE BOSS_LOCK
+        if (grantTn) {
+            final long finalTn = tnGain;
+            if (impactDropDelayMs > 0) {
+                GameWorld.schedule(() -> {
+                    if (attacker.conn != null && attacker.conn.isConnected()) GameWorld.addPlayerExp(attacker, finalTn);
+                }, impactDropDelayMs);
+            } else {
+                GameWorld.addPlayerExp(attacker, finalTn);
+            }
+        }
+        if (attacker != null && leechDealt > 0L) {
+            GameWorld.applyPlayerLeechOnHit(attacker, leechDealt);
+        }
+        if (reflectToAttacker > 0L && attacker != null && attacker.hp > 1L) {
+            attacker.hp = Math.max(1L, attacker.hp - reflectToAttacker);
+            if (attacker.conn != null) PacketWriter.sendHpMpUpdate(attacker.conn, attacker);
+        }
+        if (deferredReward != null) {
+            if (impactDropDelayMs > 0) GameWorld.schedule(deferredReward, impactDropDelayMs);
+            else deferredReward.run();
+        }
+        if (hpSyncDelayMs >= 0) {
+            scheduleSafeHpSync(z, rt, hpSyncDelayMs);
+        }
+        return returnDmg;
+    }
+
+    private static void scheduleSafeHpSync(GameWorld.ZoneInstance z, BossRuntime rt, int delayMs) {
+        GameWorld.schedule(() -> {
+            synchronized (BossAiManager.BOSS_LOCK) {
+                if (rt.actor.hp > 0L && rt.state != BossRuntime.STATE_DYING && rt.state != BossRuntime.STATE_REST) {
+                    BossPacketBroadcaster.broadcastBossHpUpdate(z, rt);
+                }
+            }
+        }, delayMs);
+    }
+
+    static final class DrainPlan {
+        PlayerAccount victim;
+        long amount;
+        int pct;
+    }
+
+    static DrainPlan tryPlanDrainLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
+        long minD = Math.max(2L, rt.spec.drainMinSec) * 1000L;
+        long maxD = Math.max(minD, rt.spec.drainMaxSec * 1000L);
+        if (rt.nextDrainAtMs <= 0L) {
+            rt.nextDrainAtMs = now + (minD == maxD ? minD : ThreadLocalRandom.current().nextLong(minD, maxD + 1L));
+            return null;
+        }
+        if (now < rt.nextDrainAtMs) return null;
+        rt.nextDrainAtMs = now + (minD == maxD ? minD : ThreadLocalRandom.current().nextLong(minD, maxD + 1L));
+
+        List<PlayerAccount> drainPool = new ArrayList<>();
+        for (PlayerAccount cand : BossMovementAi.collectLivingCombatantsInZone(z)) {
+            if (cand.hp > 1L && Math.hypot(cand.x - rt.actor.x, cand.y - rt.actor.y) <= 850.0) drainPool.add(cand);
+        }
+        if (drainPool.isEmpty()) return null;
+        PlayerAccount picked = drainPool.get(ThreadLocalRandom.current().nextInt(drainPool.size()));
+        long drainAmt = Math.min(picked.hp - 1L, Math.max(1L, (picked.maxHp * rt.spec.drainHpPct) / 100L));
+        if (drainAmt <= 0L) return null;
+        DrainPlan plan = new DrainPlan();
+        plan.victim = picked;
+        plan.amount = drainAmt;
+        plan.pct = rt.spec.drainHpPct;
+        return plan;
+    }
+
+    static void applyDrainOutsideLock(GameWorld.ZoneInstance z, BossRuntime rt, DrainPlan plan) {
+        PlayerAccount picked = plan.victim;
+        if (picked.petOwnerMaster != null) {
+            PlayerAccount m = picked.petOwnerMaster;
+            synchronized (m) {
+                if (m.pet == null || m.pet.hp <= 1L) return;
+                m.pet.hp = Math.max(1L, m.pet.hp - plan.amount);
+                PetManager.syncPetHpMpToZone(z, m);
+                PetManager.sendPetStatsOnly(m.conn, m);
+            }
+        } else {
+            picked.hp = Math.max(1L, picked.hp - plan.amount);
+            PacketWriter.sendHpMpUpdate(picked.conn, picked);
+            PacketWriter.sendToast(picked.conn, rt.actor.name + " vừa hấp thụ " + plan.pct + "% máu của bạn (-" + plan.amount + " HP)!");
+        }
+        synchronized (BossAiManager.BOSS_LOCK) {
+            if (rt.actor.hp > 0L) {
+                rt.actor.hp = Math.min(rt.actor.maxHp, rt.actor.hp + plan.amount);
+                BossPacketBroadcaster.broadcastBossHpUpdate(z, rt);
+                BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, "Hahaha!! Hấp thụ " + plan.pct + "% sinh lực của " + picked.name + "!!");
+            }
+        }
+    }
+}

@@ -147,7 +147,7 @@ public final class UiStageLayerPipeline {
         if (actor instanceof anq) {
             return Z13_QUICK_CHAT_NPC;
         }
-        if (actor instanceof aoa || actor instanceof anz || actor instanceof WorldChatTopHudHelper.HudGroup) {
+        if (actor instanceof aoa || actor instanceof anz || actor instanceof WorldChatTopHudHelper.HudGroup || actor instanceof anr) {
             return Z12_FLOATING_HUD_MARQUEE;
         }
         return Z11_BASE_COMBAT_HUD;

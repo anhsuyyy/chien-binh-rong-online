@@ -29,16 +29,22 @@ public final class LegacyAuxSkillExecutor {
                 // Namếc Skill 9 (#15 Ma phong ba): TLR demon_wave seal pose + NRO Bình Ma Phong Ba (variantId=10) + True HP% DoT!
                 BossAiManager.BossRuntime bossTarget = resolveTargetBoss(z, p, targetType, targetId);
                 if (bossTarget != null && (targetType == 1 || resolveTargetMob(z, p, targetType, targetId) == null)) {
+                    if (BossAiManager.isBossImmuneCc(bossTarget)) {
+                        BossAiManager.notifyCcImmuneBoss(z, bossTarget);
+                        break;
+                    }
                     final int sealMs = 4500;
                     final long trueDot = Math.max(500L, (p.maxHp * (8L + learnedLv * 2L)) / 100L);
                     z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(19); out.writeByte(0); });
                     schedule(() -> {
                         long tNow = System.currentTimeMillis();
-                        if (!BossAiManager.isBossAttackableInZone(bossTarget, z)) return;
-                        bossTarget.mafubaUntilMs = tNow + sealMs;
-                        bossTarget.mafubaCasterId = p.playerId;
-                        bossTarget.mafubaTrueDmgPerSec = trueDot;
-                        bossTarget.nextMafubaTickMs = tNow + 1000L;
+                        synchronized (BossAiManager.BOSS_LOCK) {
+                            if (!BossAiManager.isBossAttackableInZone(bossTarget, z) || BossAiManager.isBossImmuneCc(bossTarget)) return;
+                            bossTarget.mafubaUntilMs = tNow + sealMs;
+                            bossTarget.mafubaCasterId = p.playerId;
+                            bossTarget.mafubaTrueDmgPerSec = trueDot;
+                            bossTarget.nextMafubaTickMs = tNow + 1000L;
+                        }
                         z.broadcast(18, out -> {
                             out.writeInt(p.playerId);
                             out.writeByte(19);
@@ -292,6 +298,10 @@ public final class LegacyAuxSkillExecutor {
                 final int bonusPct = 30 + learnedLv * 5;
                 BossAiManager.BossRuntime bossTarget = resolveTargetBoss(z, p, targetType, targetId);
                 if (bossTarget != null && (targetType == 1 || resolveTargetMob(z, p, targetType, targetId) == null)) {
+                    if (BossAiManager.isBossImmuneCc(bossTarget)) {
+                        BossAiManager.notifyCcImmuneBoss(z, bossTarget);
+                        break;
+                    }
                     final int bId = bossTarget.actor.playerId;
                     z.broadcast(18, out -> {
                         out.writeInt(p.playerId);
@@ -303,9 +313,11 @@ public final class LegacyAuxSkillExecutor {
                     });
                     schedule(() -> {
                         z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(25); out.writeByte(1); });
-                        if (!BossAiManager.isBossAttackableInZone(bossTarget, z)) return;
-                        bossTarget.actor.socolaUntilMs = System.currentTimeMillis() + socolaMs;
-                        bossTarget.actor.socolaBonusPct = bonusPct;
+                        synchronized (BossAiManager.BOSS_LOCK) {
+                            if (!BossAiManager.isBossAttackableInZone(bossTarget, z) || BossAiManager.isBossImmuneCc(bossTarget)) return;
+                            bossTarget.actor.socolaUntilMs = System.currentTimeMillis() + socolaMs;
+                            bossTarget.actor.socolaBonusPct = bonusPct;
+                        }
                     }, 420);
                     break;
                 }
@@ -340,8 +352,14 @@ public final class LegacyAuxSkillExecutor {
                 final int sleepMs = (5 + learnedLv / 2) * 1000;
                 BossAiManager.BossRuntime bossTarget = resolveTargetBoss(z, p, targetType, targetId);
                 if (bossTarget != null && (targetType == 1 || resolveTargetMob(z, p, targetType, targetId) == null)) {
+                    if (BossAiManager.isBossImmuneCc(bossTarget)) {
+                        BossAiManager.notifyCcImmuneBoss(z, bossTarget);
+                        break;
+                    }
                     final int bId = bossTarget.actor.playerId;
-                    bossTarget.actor.sleepUntilMs = now + sleepMs;
+                    synchronized (BossAiManager.BOSS_LOCK) {
+                        bossTarget.actor.sleepUntilMs = now + sleepMs;
+                    }
                     z.broadcast(18, out -> {
                         out.writeInt(p.playerId);
                         out.writeByte(26);
@@ -404,14 +422,20 @@ public final class LegacyAuxSkillExecutor {
                 });
                 final int stunMs = DataMain.getSkillExtraDurationMs(27, clampedLv, 2000 + learnedLv * 200);
                 if (toBoss) {
-                    final int bId = bossTarget.actor.playerId;
-                    bossTarget.actor.blindUntilMs = Math.max(bossTarget.actor.blindUntilMs, now + stunMs);
-                    z.broadcast(80, out -> {
-                        out.writeByte(4);
-                        out.writeByte(0);
-                        out.writeInt(bId);
-                        out.writeInt(stunMs);
-                    });
+                    if (BossAiManager.isBossImmuneCc(bossTarget)) {
+                        BossAiManager.notifyCcImmuneBoss(z, bossTarget);
+                    } else {
+                        final int bId = bossTarget.actor.playerId;
+                        synchronized (BossAiManager.BOSS_LOCK) {
+                            bossTarget.actor.blindUntilMs = Math.max(bossTarget.actor.blindUntilMs, now + stunMs);
+                        }
+                        z.broadcast(80, out -> {
+                            out.writeByte(4);
+                            out.writeByte(0);
+                            out.writeInt(bId);
+                            out.writeInt(stunMs);
+                        });
+                    }
                 } else if (m != null) {
                     m.blindUntilMs = Math.max(m.blindUntilMs, now + stunMs);
                     z.broadcast(80, out -> {

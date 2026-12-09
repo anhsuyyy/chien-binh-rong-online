@@ -45,6 +45,21 @@ public final class StoryQuestSmokeTest {
         for (int i = 0; i < count; i++) QuestManager.onMobKilled(p, m);
     }
 
+    private static void killWorldBossMob(PlayerAccount p, int mapId, int tpl, String bossName) {
+        p.mapId = mapId;
+        GameWorld.LiveMob m = mob(tpl, 0); m.isWorldBoss = true; m.bossDisplayName = bossName;
+        QuestManager.onMobKilled(p, m);
+    }
+
+    private static void killBossPhases(PlayerAccount p, int mapId, String... names) {
+        p.mapId = mapId;
+        for (int i = 0; i < names.length; i++) QuestManager.onBossPhaseDefeated(p, names[i], i + 1);
+    }
+
+    private static void turnIn(PlayerAccount p, int npcId, int nextQ, String msg) {
+        check(QuestManager.handleQuestStepOrTurnIn(p, npcId) != null && p.mainQuestId == nextQ, msg);
+    }
+
     private static int findSlot(PlayerAccount.ItemInst[] arr, int tplId) {
         for (int i = 0; i < arr.length; i++) if (arr[i] != null && arr[i].templateId == tplId) return i;
         return -1;
@@ -73,8 +88,8 @@ public final class StoryQuestSmokeTest {
     public static void verifyAll(Path root) throws Exception {
         check(FeatureFlags.ENABLE_STORY_QUESTS, "ENABLE_STORY_QUESTS phải bật true");
         check(!DataMain.studioUnlockAllMaps, "studioUnlockAllMaps phải tắt để khóa cổng theo Chương hoạt động");
-        check(!FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_DOANH_TRAI && !FeatureFlags.ENABLE_PETS,
-            "Giữ nguyên tắt WorldBoss/DoanhTrại/Đệ tử");
+        check(FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_DOANH_TRAI && !FeatureFlags.ENABLE_PETS,
+            "Phải bật ENABLE_WORLD_BOSSES và giữ nguyên tắt DoanhTrại/Đệ tử");
 
         Path srv = root.resolve("Server").resolve("src").resolve("tlr").resolve("server");
         check(Files.readAllLines(srv.resolve("QuestManager.java")).size() <= 220, "QuestManager.java vượt 220 dòng");
@@ -175,13 +190,11 @@ public final class StoryQuestSmokeTest {
         check(QuestManager.checkMapGateReason(p, 7) == null && QuestManager.checkMapGateReason(p, 8) != null, "NV4 mở #7, khóa #8");
 
         // NV 4 -> NV 9
-        killMany(p, 7, 1, 0, 15);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestId == 5, "NV4->5");
-        killMany(p, 7, 17, 0, 20);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 2) != null && p.mainQuestId == 6, "NV5->6");
+        killMany(p, 7, 1, 0, 15); turnIn(p, 2, 5, "NV4->5");
+        killMany(p, 7, 17, 0, 20); turnIn(p, 2, 6, "NV5->6");
         check(QuestManager.checkMapGateReason(p, 8) == null && QuestManager.checkMapGateReason(p, 9) != null, "NV6 mở #8, khóa #9");
         check(QuestManager.handleQuestStepOrTurnIn(p, 4) != null && p.mainQuestStep == 2, "NV6 B1->2");
-        check(QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 7, "NV6->7");
+        turnIn(p, 11, 7, "NV6->7");
 
         // NV 7 (10 Thịt heo #180), NV 8 (10 Lông vũ #181) & khóa exploit bán/vứt/cất rương thiếu vật phẩm
         p.addItemToBag(new PlayerAccount.ItemInst(180, 10));
@@ -202,16 +215,13 @@ public final class StoryQuestSmokeTest {
         QuestManager.onQuestItemPicked(p, 181);
         assertCollectTurnInBlocked(p, 181, 1, 9, 11);
         check(QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 9 && p.countItemInBag(181) == 0, "NV8->9");
-        killMany(p, 8, 15, 1, 1);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 10, "NV9->10");
+        killMany(p, 8, 15, 1, 1); turnIn(p, 11, 10, "NV9->10");
         check(QuestManager.checkMapGateReason(p, 9) == null && QuestManager.checkMapGateReason(p, 40) == null
             && QuestManager.checkMapGateReason(p, 28) == null && QuestManager.checkMapGateReason(p, 16) != null, "NV10 mở #9/#40/#28");
 
         // NV 10 (25), NV 11 (30), NV 12 (15 Vỏ ốc #177)
-        killMany(p, 9, 15, 0, 25);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 4) != null && p.mainQuestId == 11, "NV10->11");
-        killMany(p, 40, 9, 0, 30);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 7) != null && p.mainQuestId == 12, "NV11->12");
+        killMany(p, 9, 15, 0, 25); turnIn(p, 4, 11, "NV10->11");
+        killMany(p, 40, 9, 0, 30); turnIn(p, 7, 12, "NV11->12");
         p.addItemToBag(new PlayerAccount.ItemInst(177, 15));
         QuestManager.onQuestItemPicked(p, 177);
         BagEquipManager.handleInventoryAction(p, (byte) 6, findSlot(p.bagItems, 177), 0);
@@ -227,7 +237,7 @@ public final class StoryQuestSmokeTest {
         // NV 13 (Bora -> Karin -> Thượng đế) & NV 14 (40 Rừng Karin + 2 Tinh Anh + Lính canh tháp #35 khi !ENABLE_DOANH_TRAI)
         check(QuestManager.handleQuestStepOrTurnIn(p, 14) != null && p.mainQuestStep == 2, "NV13 B1->2");
         check(QuestManager.handleQuestStepOrTurnIn(p, 16) != null && p.mainQuestStep == 3, "NV13 B2->3");
-        check(QuestManager.handleQuestStepOrTurnIn(p, 18) != null && p.mainQuestId == 14, "NV13->14");
+        turnIn(p, 18, 14, "NV13->14");
         killMany(p, 19, 13, 0, 40);
         check(p.mainQuestStep == 2, "NV14 B1->2 sau 40 quái #19");
         killMany(p, 19, 13, 1, 2);
@@ -240,38 +250,28 @@ public final class StoryQuestSmokeTest {
         check(QuestManager.checkMapGateReason(p, 23) == null && QuestManager.checkMapGateReason(p, 71) == null, "NV15 mở Fide");
 
         // NV 15 -> NV 24 (Chiến trường Fide)
-        killMany(p, 23, 46, 0, 80); killMany(p, 23, 47, 0, 80);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 16, "NV15->16");
-        killMany(p, 23, 46, 1, 3);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 17, "NV16->17");
-        killMany(p, 24, 47, 0, 100); killMany(p, 24, 48, 0, 100);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 18, "NV17->18");
-        killMany(p, 25, 48, 2, 3);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 19, "NV18->19");
-        killMany(p, 25, 48, 0, 130); killMany(p, 25, 49, 0, 130);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 20, "NV19->20");
-        killMany(p, 26, 49, 1, 4);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 21, "NV20->21");
-        killMany(p, 26, 82, 0, 160); killMany(p, 27, 83, 0, 160);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 22, "NV21->22");
-        killMany(p, 27, 84, 1, 5);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 23, "NV22->23");
-        killMany(p, 71, 111, 0, 200); killMany(p, 71, 114, 0, 200);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 12) != null && p.mainQuestId == 24, "NV23->24");
-        killMany(p, 71, 111, 2, 6);
-        check(QuestManager.handleQuestStepOrTurnIn(p, 4) != null && p.mainQuestId == 25, "NV24->25");
+        killMany(p, 23, 46, 0, 80); killMany(p, 23, 47, 0, 80); turnIn(p, 12, 16, "NV15->16");
+        killWorldBossMob(p, 23, 140, "Kiwi"); turnIn(p, 12, 17, "NV16->17");
+        killMany(p, 24, 47, 0, 100); killMany(p, 24, 48, 0, 100); turnIn(p, 12, 18, "NV17->18");
+        killWorldBossMob(p, 24, 142, "Dodoria"); turnIn(p, 12, 19, "NV18->19");
+        killMany(p, 25, 48, 0, 130); killMany(p, 25, 49, 0, 130); turnIn(p, 12, 20, "NV19->20");
+        killWorldBossMob(p, 25, 141, "Zarbon"); turnIn(p, 12, 21, "NV20->21");
+        killMany(p, 26, 82, 0, 160); killMany(p, 27, 83, 0, 160); turnIn(p, 12, 22, "NV21->22");
+        killWorldBossMob(p, 26, 35, "Đội trưởng Ginyu"); turnIn(p, 12, 23, "NV22->23");
+        killMany(p, 71, 111, 0, 200); killMany(p, 71, 114, 0, 200); turnIn(p, 12, 24, "NV23->24");
+        killBossPhases(p, 71, "Fide Đại Đế Cấp 1", "Fide Đại Đế Cấp 2", "Fide Đại Đế Cấp 3"); turnIn(p, 4, 25, "NV24->25");
         check(QuestManager.checkMapGateReason(p, 20) == null && QuestManager.checkMapGateReason(p, 30) == null
             && QuestManager.checkMapGateReason(p, 47) == null && QuestManager.checkMapGateReason(p, 54) != null, "NV25 mở City/Manta/Vực U Linh");
 
         // NV 25 -> NV 32
-        killMany(p, 20, 27, 0, 300); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 26, "NV25->26");
-        killMany(p, 20, 28, 1, 5); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 27, "NV26->27");
-        killMany(p, 22, 29, 0, 400); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 28, "NV27->28");
-        killMany(p, 21, 30, 2, 6); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 29, "NV28->29");
-        killMany(p, 33, 65, 0, 450); killMany(p, 30, 63, 0, 450); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 30, "NV29->30");
-        killMany(p, 44, 67, 0, 600); killMany(p, 47, 70, 0, 600); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 31, "NV30->31");
-        killMany(p, 47, 70, 1, 8); check(QuestManager.handleQuestStepOrTurnIn(p, 41) != null && p.mainQuestId == 32, "NV31->32");
-        killMany(p, 48, 69, 2, 6); check(QuestManager.handleQuestStepOrTurnIn(p, 11) != null && p.mainQuestId == 33, "NV32->33");
+        killMany(p, 20, 27, 0, 300); turnIn(p, 41, 26, "NV25->26");
+        killWorldBossMob(p, 20, 94, "APK 20"); turnIn(p, 41, 27, "NV26->27");
+        killMany(p, 22, 29, 0, 400); turnIn(p, 41, 28, "NV27->28");
+        killWorldBossMob(p, 21, 103, "King Kong"); turnIn(p, 41, 29, "NV28->29");
+        killMany(p, 33, 65, 0, 450); killMany(p, 30, 63, 0, 450); turnIn(p, 41, 30, "NV29->30");
+        killMany(p, 44, 67, 0, 600); killMany(p, 47, 70, 0, 600); turnIn(p, 41, 31, "NV30->31");
+        killBossPhases(p, 47, "Xên Bọ Hung Cấp 1", "Xên Bọ Hung Cấp 2", "Xên Hoàn Thiện Cấp 3"); turnIn(p, 41, 32, "NV31->32");
+        killWorldBossMob(p, 48, 108, "Xên Hoàn Thiện"); turnIn(p, 11, 33, "NV32->33");
         check(QuestManager.checkMapGateReason(p, 54) == null && QuestManager.checkMapGateReason(p, 49) != null, "NV33 mở Cold");
 
         // NV 33 -> NV 36 (Cold 1,000..1,500 & thưởng mới)
@@ -282,7 +282,7 @@ public final class StoryQuestSmokeTest {
         killMany(p, 53, 123, 0, 1_200); killMany(p, 56, 127, 0, 1_500);
         check(QuestManager.handleQuestStepOrTurnIn(p, 36) != null && p.mainQuestId == 35 && p.gold - gBefore34 == 95_000_000L, "NV34->35");
         long gBefore35 = p.gold;
-        killMany(p, 55, 121, 1, 10);
+        killBossPhases(p, 56, "Cooler", "Cooler Hoàn Thiện");
         check(QuestManager.handleQuestStepOrTurnIn(p, 36) != null && p.mainQuestId == 36 && p.gold - gBefore35 == 120_000_000L, "NV35->36");
         check(QuestManager.checkMapGateReason(p, 49) == null && QuestManager.checkMapGateReason(p, 60) == null, "NV36 mở Kanassa/Vampa");
 
