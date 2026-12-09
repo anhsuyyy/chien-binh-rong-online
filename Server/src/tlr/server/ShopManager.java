@@ -15,11 +15,10 @@ import static tlr.server.CombatDamageEngine.*;
 public final class ShopManager {
     private ShopManager() {}
 
-    public static void openClassShop(PlayerAccount p) {
-        int planetPodId = WorldConfig.isXaydaClass(p.classId) ? 190 : (WorldConfig.isNamekClass(p.classId) ? 191 : 189);
+    private static List<PlayerAccount.ItemInst> buildClassGearTab(byte classId) {
         List<PlayerAccount.ItemInst> tabClassGear = new ArrayList<>();
         for (DataMain.ItemTemplateDef it : DataMain.ITEMS.values()) {
-            if (it.classId == p.classId && it.type >= 1 && it.type <= 4) {
+            if (it.classId == classId && it.type >= 1 && it.type <= 4) {
                 tabClassGear.add(PlayerAccount.createStandardEquipItem(it.id));
             }
         }
@@ -30,19 +29,35 @@ public final class ShopManager {
             DataMain.ItemTemplateDef d = DataMain.ITEMS.get(a.templateId);
             return d != null ? d.type : 0;
         }));
+        return tabClassGear;
+    }
 
+    static List<PlayerAccount.ItemInst> buildSupportTab(byte classId, boolean extendedShop) {
+        int planetPodId = WorldConfig.isXaydaClass(classId) ? 190 : (WorldConfig.isNamekClass(classId) ? 191 : 189);
+        List<PlayerAccount.ItemInst> list = new ArrayList<>(12);
+        list.add(new PlayerAccount.ItemInst(planetPodId, 5));
+        list.add(new PlayerAccount.ItemInst(192, 1));
+        list.add(new PlayerAccount.ItemInst(193, 5));
+        list.add(new PlayerAccount.ItemInst(195, 5));
+        list.add(new PlayerAccount.ItemInst(197, 5));
+        list.add(new PlayerAccount.ItemInst(200, 5));
+        list.add(new PlayerAccount.ItemInst(207, 5));
+        list.add(new PlayerAccount.ItemInst(235, 1));
+        if (extendedShop) {
+            list.add(new PlayerAccount.ItemInst(224, 5));
+            list.add(new PlayerAccount.ItemInst(373, 5));
+            if (FeatureFlags.ENABLE_PETS) {
+                list.add(new PlayerAccount.ItemInst(374, 1));
+            }
+        }
+        return list;
+    }
+
+    public static void openClassShop(PlayerAccount p) {
+        List<PlayerAccount.ItemInst> tabClassGear = buildClassGearTab(p.classId);
         final int shopSeqId = 100 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
         if (FeatureFlags.STRICT_4_EQUIP_SLOTS) {
-            List<PlayerAccount.ItemInst> tabBasicSupport = Arrays.asList(
-                new PlayerAccount.ItemInst(planetPodId, 5),
-                new PlayerAccount.ItemInst(192, 1),
-                new PlayerAccount.ItemInst(193, 5),
-                new PlayerAccount.ItemInst(195, 5),
-                new PlayerAccount.ItemInst(197, 5),
-                new PlayerAccount.ItemInst(200, 5),
-                new PlayerAccount.ItemInst(207, 5),
-                new PlayerAccount.ItemInst(235, 1)
-            );
+            List<PlayerAccount.ItemInst> tabBasicSupport = buildSupportTab(p.classId, false);
             PacketWriter.send(p.conn, 61, out -> {
                 out.writeInt(shopSeqId);
                 out.writeBoolean(true);
@@ -54,28 +69,9 @@ public final class ShopManager {
             return;
         }
 
-        List<PlayerAccount.ItemInst> tabCostumes = new ArrayList<>();
-        int[] costumeIds = new int[]{404, 405, 406, 407, 408, 152, 154, 155, 156, 157, 212, 253, 263, 303, 304, 455, 456};
-        for (int cid : costumeIds) {
-            if (DataMain.ITEMS.containsKey(cid)) tabCostumes.add(PlayerAccount.createStandardEquipItem(cid));
-        }
-        List<PlayerAccount.ItemInst> tabMountsAcc = new ArrayList<>();
-        int[] mountAccIds = new int[]{213, 179, 217, 266, 272, 248, 249, 274, 309};
-        for (int mid : mountAccIds) {
-            if (DataMain.ITEMS.containsKey(mid)) tabMountsAcc.add(PlayerAccount.createStandardEquipItem(mid));
-        }
-        List<PlayerAccount.ItemInst> tabSupport = Arrays.asList(
-            new PlayerAccount.ItemInst(planetPodId, 5),
-            new PlayerAccount.ItemInst(192, 1),
-            new PlayerAccount.ItemInst(193, 5),
-            new PlayerAccount.ItemInst(195, 5),
-            new PlayerAccount.ItemInst(197, 5),
-            new PlayerAccount.ItemInst(200, 5),
-            new PlayerAccount.ItemInst(224, 5),
-            new PlayerAccount.ItemInst(373, 5),
-            new PlayerAccount.ItemInst(374, 1),
-            new PlayerAccount.ItemInst(207, 5)
-        );
+        List<PlayerAccount.ItemInst> tabCostumes = ExtendedEquipManager.buildShopCostumes();
+        List<PlayerAccount.ItemInst> tabMountsAcc = ExtendedEquipManager.buildShopMountsAndAccs();
+        List<PlayerAccount.ItemInst> tabSupport = buildSupportTab(p.classId, true);
 
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
@@ -89,37 +85,32 @@ public final class ShopManager {
         });
     }
 
+    /** Cửa hàng Làng Jingle tại NPC Suno (#36, map #54): bán Áo khoác mùa đông đúng hệ (#432..#436, 500,000 Vàng). */
+    public static void openJingleColdShop(PlayerAccount p) {
+        int coatId = ExtendedEquipManager.getWinterCoatIdForClass(p.classId);
+        List<PlayerAccount.ItemInst> tabColdCoats = Collections.singletonList(PlayerAccount.createStandardEquipItem(coatId));
+        List<PlayerAccount.ItemInst> tabClassGear = buildClassGearTab(p.classId);
+        List<PlayerAccount.ItemInst> tabBasicSupport = buildSupportTab(p.classId, false);
+        final int shopSeqId = 125 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
+        PacketWriter.send(p.conn, 61, out -> {
+            out.writeInt(shopSeqId);
+            out.writeBoolean(true);
+            out.writeByte(3);
+            writeShopTab(out, "Áo khoác mùa đông", tabColdCoats, 170);
+            writeShopTab(out, "Trang bị", tabClassGear, 170);
+            writeShopTab(out, "Vật phẩm", tabBasicSupport, 170);
+        });
+    }
+
 
     public static void openSatanShop(PlayerAccount p) {
-        int planetPodId = WorldConfig.isXaydaClass(p.classId) ? 190 : (WorldConfig.isNamekClass(p.classId) ? 191 : 189);
         List<PlayerAccount.ItemInst> tabTrainingArmor = Arrays.asList(
             TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER1_10PCT, 0), // #219 Tạ đeo tay (10%)
             TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER2_20PCT, 0), // #221 Mai rùa (20%)
             TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER3_30PCT, 0)  // #220 Giáp luyện tập (30%)
         );
-        List<PlayerAccount.ItemInst> tabClassGear = new ArrayList<>();
-        for (DataMain.ItemTemplateDef it : DataMain.ITEMS.values()) {
-            if (it.classId == p.classId && it.type >= 1 && it.type <= 4) {
-                tabClassGear.add(PlayerAccount.createStandardEquipItem(it.id));
-            }
-        }
-        tabClassGear.sort(Comparator.comparingInt((PlayerAccount.ItemInst a) -> {
-            DataMain.ItemTemplateDef d = DataMain.ITEMS.get(a.templateId);
-            return d != null ? d.levelReq : 0;
-        }).thenComparingInt(a -> {
-            DataMain.ItemTemplateDef d = DataMain.ITEMS.get(a.templateId);
-            return d != null ? d.type : 0;
-        }));
-        List<PlayerAccount.ItemInst> tabBasicSupport = Arrays.asList(
-            new PlayerAccount.ItemInst(planetPodId, 5),
-            new PlayerAccount.ItemInst(192, 1),
-            new PlayerAccount.ItemInst(193, 5),
-            new PlayerAccount.ItemInst(195, 5),
-            new PlayerAccount.ItemInst(197, 5),
-            new PlayerAccount.ItemInst(200, 5),
-            new PlayerAccount.ItemInst(207, 5),
-            new PlayerAccount.ItemInst(235, 1)
-        );
+        List<PlayerAccount.ItemInst> tabClassGear = buildClassGearTab(p.classId);
+        List<PlayerAccount.ItemInst> tabBasicSupport = buildSupportTab(p.classId, false);
         final int shopSeqId = 150 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
@@ -148,7 +139,10 @@ public final class ShopManager {
 
     public static int getItemShopPrice(int templateId, int currencyTplId) {
         if (currencyTplId == 174) {
-            return 50;
+            return ExtendedEquipManager.getShopGemPrice(templateId);
+        }
+        if (ExtendedEquipManager.isWinterCoatId(templateId)) {
+            return ExtendedEquipManager.WINTER_COAT_GOLD_PRICE;
         }
         if (TrainingArmorManager.isTrainingArmorId(templateId)) {
             return TrainingArmorManager.getShopGoldPrice(templateId);
@@ -181,7 +175,41 @@ public final class ShopManager {
         }
     }
 
+    public static boolean isPurchasableInShop(PlayerAccount p, int itemTemplateId) {
+        if (p == null) return false;
+        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(itemTemplateId);
+        if (tpl == null) return false;
+        if (tpl.type >= 1 && tpl.type <= 4 && tpl.classId > 0 && tpl.classId == p.classId) {
+            return true;
+        }
+        for (PlayerAccount.ItemInst it : buildSupportTab(p.classId, !FeatureFlags.STRICT_4_EQUIP_SLOTS)) {
+            if (it.templateId == itemTemplateId) return true;
+        }
+        if (!FeatureFlags.STRICT_4_EQUIP_SLOTS) {
+            for (PlayerAccount.ItemInst it : ExtendedEquipManager.buildShopCostumes()) {
+                if (it.templateId == itemTemplateId) return true;
+            }
+            for (PlayerAccount.ItemInst it : ExtendedEquipManager.buildShopMountsAndAccs()) {
+                if (it.templateId == itemTemplateId) return true;
+            }
+            if (p.mapId == 54 && itemTemplateId == ExtendedEquipManager.getWinterCoatIdForClass(p.classId)) {
+                return true;
+            }
+        }
+        if (FeatureFlags.ENABLE_FORGE) {
+            if (itemTemplateId == TrainingArmorManager.ITEM_TIER1_10PCT
+                    || itemTemplateId == TrainingArmorManager.ITEM_TIER2_20PCT
+                    || itemTemplateId == TrainingArmorManager.ITEM_TIER3_30PCT
+                    || itemTemplateId == ForgeSystem.ITEM_REMOVE_CHARM
+                    || itemTemplateId == ForgeSystem.ITEM_PROTECT_STONE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void handleShopBuy(PlayerAccount p, int tabIndex, int itemTemplateId, int quantity) {
+        if (p == null) return;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(itemTemplateId);
         if (tpl == null) return;
         // Cấm mua bán các loại Đá rớt từ quái (#101, #102, Đá Ngũ Sắc), Linh Hồn Rồng (#103..#109) và đá rác cũ!
@@ -193,13 +221,27 @@ public final class ShopManager {
             PacketWriter.sendToast(p.conn, "Vật phẩm này không bán trong cửa hàng - hãy săn Quái hoặc Boss để thu thập!");
             return;
         }
+        if (itemTemplateId == 374 && !FeatureFlags.ENABLE_PETS) {
+            PacketWriter.sendToast(p.conn, "Tính năng Đệ tử / Bông tai Potara hiện chưa mở!");
+            return;
+        }
+        if (ExtendedEquipManager.isBrolyCostumeId(itemTemplateId) && !FeatureFlags.ENABLE_BROLY_BOSSES) {
+            PacketWriter.sendToast(p.conn, "Cải trang Broly hiện đang tạm khóa!");
+            return;
+        }
+        if (ExtendedEquipManager.isGemEquipItem(itemTemplateId) && FeatureFlags.STRICT_4_EQUIP_SLOTS) {
+            PacketWriter.sendToast(p.conn, "Cửa hàng Trang bị mở rộng hiện chưa mở!");
+            return;
+        }
+        if (!isPurchasableInShop(p, itemTemplateId)) {
+            PacketWriter.sendToast(p.conn, "Vật phẩm này không bán trong cửa hàng!");
+            return;
+        }
         boolean isTrainingArmor = TrainingArmorManager.isTrainingArmorId(itemTemplateId);
-        boolean isSingleEquip = isTrainingArmor || (tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17;
-        int qty = isSingleEquip ? 1 : Math.max(1, quantity);
-        boolean gemTab = !FeatureFlags.STRICT_4_EQUIP_SLOTS
-            && (tpl.type == 6 || tpl.type == 5 || tpl.type == 17
-                || itemTemplateId == 213 || itemTemplateId == 179 || itemTemplateId == 217
-                || itemTemplateId == 266 || itemTemplateId == 272);
+        boolean isWinterCoat = ExtendedEquipManager.isWinterCoatId(itemTemplateId);
+        boolean isSingleEquip = isTrainingArmor || isWinterCoat || (tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17;
+        int qty = isSingleEquip ? 1 : Math.max(1, Math.min(9999, quantity));
+        boolean gemTab = !isWinterCoat && !FeatureFlags.STRICT_4_EQUIP_SLOTS && ExtendedEquipManager.isGemEquipItem(itemTemplateId);
         long unitPrice = getItemShopPrice(itemTemplateId, gemTab ? 174 : 170);
         long total = unitPrice * qty;
         if (gemTab) {
@@ -232,7 +274,7 @@ public final class ShopManager {
         if (soldItem == null) return;
         int soldTplId = soldItem.templateId;
         int soldQty = Math.max(1, soldItem.quantity);
-        long sellGold = (soldTplId == 337 || soldTplId == 466) ? 5_000_000L * soldQty
+        long sellGold = (soldTplId == 337) ? 5_000_000L * soldQty
             : (soldTplId == 338 ? 1_000_000L * soldQty : 500L * soldQty);
         p.bagItems[slotIdx] = null;
         p.gold += sellGold;

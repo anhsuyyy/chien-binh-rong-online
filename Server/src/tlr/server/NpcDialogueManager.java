@@ -191,7 +191,15 @@ public final class NpcDialogueManager {
             return;
         }
 
-        // 7. Default NPCs (Quy lão Kame, Bora, Thượng đế, Suno, Dr. Flappe...)
+        // 6b. NPC Suno (#36) tại Làng Jingle (#54): giới thiệu Áo khoác mùa đông chống lạnh
+        if (npcTemplateId == 36 && p.mapId == 54) {
+            openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                "Làng Jingle tuyết phủ quanh năm! Hãy mua Áo khoác mùa đông (500,000 Vàng) để chống lạnh trên Hành tinh Cold nhé.",
+                withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
+            return;
+        }
+
+        // 7. Default NPCs (Quy lão Kame, Bora, Thượng đế, Dr. Flappe...)
         openNpcMenu(p, npcTemplateId, portraitStr, npcName,
             "Chào chiến binh " + p.name + ", hãy chăm chỉ luyện tập mỗi ngày nhé.",
             withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
@@ -349,6 +357,8 @@ public final class NpcDialogueManager {
             case "Cửa hàng":
                 if (npcId == 25 && FeatureFlags.ENABLE_FORGE) {
                     ShopManager.openSatanShop(p);
+                } else if (npcId == 36 && p.mapId == 54) {
+                    ShopManager.openJingleColdShop(p);
                 } else {
                     ShopManager.openClassShop(p);
                 }

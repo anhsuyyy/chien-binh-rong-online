@@ -1,4 +1,7 @@
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.utils.Array;
 
 /**
@@ -15,23 +18,58 @@ public final class BossEngine {
     public static final int SUB_AUTO_SETTINGS_SYNC = 97;
     public static final int SUB_PLAYER_STUN_STARS = 98;
     public static final int SUB_HUD_BUFF_TIMERS = 99;
+    public static final int COLD_DEBUFF_HUD_SENTINEL_MS = -2;
+    private static final String COLD_DEBUFF_LABEL = "Lạnh -50%";
 
     private static final class HudBuffEntry {
         final int iconId;
         final boolean persistent;
         final long expireAtMs;
+        final String staticLabel;
+        final Color staticColor;
 
-        HudBuffEntry(int iconId, boolean persistent, long expireAtMs) {
+        HudBuffEntry(int iconId, boolean persistent, long expireAtMs, String staticLabel, Color staticColor) {
             this.iconId = iconId;
             this.persistent = persistent;
             this.expireAtMs = expireAtMs;
+            this.staticLabel = staticLabel;
+            this.staticColor = staticColor;
         }
     }
 
     private static final Array<HudBuffEntry> HUD_BUFFS = new Array<HudBuffEntry>(10);
     private static final Color TIMER_TEXT_WHITE = new Color(1.0f, 1.0f, 1.0f, 1.0f);
     private static final Color TIMER_TEXT_WARN = new Color(1.0f, 0.90f, 0.28f, 1.0f);
+    private static final Color TIMER_TEXT_COLD = new Color(0.55f, 0.90f, 1.0f, 1.0f);
     private static acx miniFrameTex;
+
+    public static final class HudBuffActor extends Actor {
+        private final acw graphics;
+        private final ans myHud;
+
+        public HudBuffActor(acw graphics, ans myHud) {
+            this.graphics = graphics;
+            this.myHud = myHud;
+            this.setTouchable(Touchable.disabled);
+        }
+
+        @Override
+        public void draw(Batch batch, float parentAlpha) {
+            if (this.graphics == null || this.myHud == null || !this.myHud.isVisible()) return;
+            Batch prevBatch = this.graphics.j();
+            boolean swapped = (batch != null && prevBatch != batch);
+            if (swapped) {
+                this.graphics.a(batch);
+            }
+            try {
+                drawHudBuffTimers(this.graphics, this.myHud.getX() + 180.0f, this.myHud.getY() - 31.0f);
+            } finally {
+                if (swapped) {
+                    this.graphics.a(prevBatch);
+                }
+            }
+        }
+    }
 
     private BossEngine() {}
 
@@ -133,10 +171,12 @@ public final class BossEngine {
                         int iconId = in.e();
                         int remainMs = in.e();
                         if (iconId <= 0) continue;
-                        if (remainMs < 0) {
-                            HUD_BUFFS.add(new HudBuffEntry(iconId, true, Long.MAX_VALUE));
+                        if (remainMs == COLD_DEBUFF_HUD_SENTINEL_MS) {
+                            HUD_BUFFS.add(new HudBuffEntry(iconId, true, Long.MAX_VALUE, COLD_DEBUFF_LABEL, TIMER_TEXT_COLD));
+                        } else if (remainMs < 0) {
+                            HUD_BUFFS.add(new HudBuffEntry(iconId, true, Long.MAX_VALUE, null, null));
                         } else if (remainMs > 0) {
-                            HUD_BUFFS.add(new HudBuffEntry(iconId, false, now + remainMs));
+                            HUD_BUFFS.add(new HudBuffEntry(iconId, false, now + remainMs, null, null));
                         }
                     }
                 }
@@ -164,6 +204,7 @@ public final class BossEngine {
             final float frameSize = 52.0f;
             final float iconSize = 44.0f;
             final float stepX = 66.0f;
+            float curX = startX;
             int drawnIdx = 0;
 
             for (int i = 0; i < HUD_BUFFS.size; i++) {
@@ -179,7 +220,9 @@ public final class BossEngine {
                     remainSec = Math.max(1, (int) ((remMs + 999L) / 1000L));
                 }
 
-                float cx = startX + drawnIdx * stepX + frameSize * 0.5f;
+                boolean hasStaticLabel = (e.staticLabel != null);
+                float slotW = hasStaticLabel ? 104.0f : stepX;
+                float cx = curX + (hasStaticLabel ? (slotW * 0.5f) : (frameSize * 0.5f));
                 if (miniFrameTex != null && miniFrameTex.d() != null) {
                     g.b(miniFrameTex, cx, iconCenterY, frameSize, frameSize, 0.0f, acv.e);
                 }
@@ -187,7 +230,19 @@ public final class BossEngine {
                 if (iconTex != null && iconTex.d() != null) {
                     g.b(iconTex, cx, iconCenterY, iconSize, iconSize, 0.0f, acv.e);
                 }
-                if (!e.persistent && remainSec > 0) {
+                if (hasStaticLabel) {
+                    HudTextUtil.drawFittedCentered(
+                        g,
+                        HudTextUtil.getTimerFont(),
+                        e.staticLabel,
+                        cx,
+                        iconCenterY - frameSize * 0.5f - 15.0f,
+                        24.5f,
+                        24.0f,
+                        114.0f,
+                        e.staticColor != null ? e.staticColor : TIMER_TEXT_COLD
+                    );
+                } else if (!e.persistent && remainSec > 0) {
                     String label = HudTextUtil.formatCompactDuration(remainSec);
                     Color col = (remainSec <= 5) ? TIMER_TEXT_WARN : TIMER_TEXT_WHITE;
                     HudTextUtil.drawFittedCentered(
@@ -202,6 +257,7 @@ public final class BossEngine {
                         col
                     );
                 }
+                curX += slotW;
                 drawnIdx++;
                 if (drawnIdx >= 9) {
                     break;

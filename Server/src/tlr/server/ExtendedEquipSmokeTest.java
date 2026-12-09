@@ -1,0 +1,343 @@
+package tlr.server;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/**
+ * Kiểm thử hồi quy Trang bị mở rộng (Ô 4/5/6/7), Hành tinh Cold (-50%), Shop Suno (#36),
+ * Miễn KI bay Thú cưỡi & đồng bộ Client HUD/Tooltip/Lọc đồ Linh Hồn (<= 400 dòng).
+ */
+public final class ExtendedEquipSmokeTest {
+    private static int checks = 0;
+
+    private ExtendedEquipSmokeTest() {}
+
+    private static void check(boolean cond, String msg) {
+        if (!cond) {
+            throw new IllegalStateException("EXTENDED_EQUIP_FAIL: " + msg);
+        }
+        checks++;
+    }
+
+    private static DataInputStream buildSelectPacket(byte sub, int arg1, int arg2) throws Exception {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(16);
+        DataOutputStream dos = new DataOutputStream(baos);
+        dos.writeByte(sub);
+        dos.writeInt(arg1);
+        if (arg2 >= 0) dos.writeInt(arg2);
+        dos.flush();
+        return new DataInputStream(new ByteArrayInputStream(baos.toByteArray()));
+    }
+
+    public static int verifyAll(Path root) throws Exception {
+        checks = 0;
+        verifyFeatureFlagsAndSpecs();
+        verifyNpcShopsAndSunoColdShop();
+        verifyColdPlanetDebuffAndProtection();
+        verifyMountsSpeedAndFreeFlight(root);
+        verifyForgeExclusions();
+        verifyStaticAndClientParity(root);
+        return checks;
+    }
+
+    private static void verifyFeatureFlagsAndSpecs() {
+        check(!FeatureFlags.STRICT_4_EQUIP_SLOTS && FeatureFlags.ACTIVE_EQUIP_SLOTS == 8,
+            "Nhánh mở rộng phải đặt STRICT_4_EQUIP_SLOTS=false và ACTIVE_EQUIP_SLOTS=8");
+        check(ExtendedEquipManager.COLD_DEBUFF_HUD_SENTINEL_MS == -2
+            && ExtendedEquipManager.getColdDebuffIconId() == 427432,
+            "Sentinel Cold HUD phải là -2 với icon 427432");
+
+        // 3 bậc Cải trang (+15% / +22% / +28..30%, 80 / 200 / 400..500 Ngọc)
+        ExtendedEquipManager.CostumeSpec t1 = ExtendedEquipManager.getCostumeSpec(157);
+        ExtendedEquipManager.CostumeSpec t2 = ExtendedEquipManager.getCostumeSpec(152);
+        ExtendedEquipManager.CostumeSpec t3a = ExtendedEquipManager.getCostumeSpec(404);
+        ExtendedEquipManager.CostumeSpec t3b = ExtendedEquipManager.getCostumeSpec(455);
+        check(t1.tier == 1 && t1.pctBonus == 15 && t1.gemPrice == 80 && !t1.coldResist, "Sai Bậc 1 #157");
+        check(t2.tier == 2 && t2.pctBonus == 22 && t2.gemPrice == 200 && t2.coldResist, "Sai Bậc 2 #152");
+        check(t3a.tier == 3 && t3a.pctBonus == 28 && t3a.gemPrice == 400 && t3a.coldResist, "Sai Bậc 3A #404");
+        check(t3b.tier == 3 && t3b.pctBonus == 30 && t3b.gemPrice == 500 && t3b.coldResist, "Sai Bậc 3B #455");
+
+        // 4 bậc Phụ kiện (60..350 Ngọc, SĐ/Crit/Né tăng dần)
+        int[] accIds = {248, 249, 274, 309};
+        for (int i = 1; i < accIds.length; i++) {
+            ExtendedEquipManager.AccSpec prev = ExtendedEquipManager.getAccSpec(accIds[i - 1]);
+            ExtendedEquipManager.AccSpec cur = ExtendedEquipManager.getAccSpec(accIds[i]);
+            check(cur.gemPrice > prev.gemPrice && cur.atk > prev.atk
+                && cur.critPct > prev.critPct && cur.dodge > prev.dodge,
+                "Phụ kiện #" + accIds[i] + " phải mạnh và đắt hơn #" + accIds[i - 1]);
+        }
+
+        // Phân bậc Thú cưỡi / Ván bay (80..450..500 Ngọc, moveSpeed/flySpeed tăng dần)
+        int[] mountIds = {213, 179, 217, 272, 266, 453};
+        for (int i = 1; i < mountIds.length; i++) {
+            ExtendedEquipManager.MountSpec prev = ExtendedEquipManager.getMountSpec(mountIds[i - 1]);
+            ExtendedEquipManager.MountSpec cur = ExtendedEquipManager.getMountSpec(mountIds[i]);
+            check(cur.gemPrice > prev.gemPrice && cur.moveSpeed > prev.moveSpeed
+                && cur.flySpeed > prev.flySpeed && cur.hpBonus > prev.hpBonus,
+                "Thú cưỡi #" + mountIds[i] + " phải nhanh và đắt hơn #" + mountIds[i - 1]);
+        }
+
+        // Mọi ItemOpt sinh ra phải hợp lệ trong DataMain.ITEM_OPTIONS
+        for (int id : new int[]{157, 152, 404, 455, 248, 309, 213, 266, 432, 436}) {
+            PlayerAccount.ItemInst inst = PlayerAccount.createStandardEquipItem(id);
+            check(!inst.options.isEmpty(), "Thiếu options cho item #" + id);
+            for (PlayerAccount.ItemOpt op : inst.options) {
+                check(DataMain.ITEM_OPTIONS.containsKey(op.id), "Option ID không hợp lệ: " + op.id + " ở item #" + id);
+            }
+        }
+    }
+
+    private static void verifyNpcShopsAndSunoColdShop() {
+        List<PlayerAccount.ItemInst> costumes = ExtendedEquipManager.buildShopCostumes();
+        List<PlayerAccount.ItemInst> mountsAcc = ExtendedEquipManager.buildShopMountsAndAccs();
+        List<PlayerAccount.ItemInst> support = ShopManager.buildSupportTab((byte) 1, true);
+        check(!costumes.isEmpty() && !mountsAcc.isEmpty(), "Shop Cải trang / Thú cưỡi không được rỗng");
+        if (!FeatureFlags.ENABLE_BROLY_BOSSES) {
+            check(costumes.stream().noneMatch(i -> ExtendedEquipManager.isBrolyCostumeId(i.templateId)),
+                "Không được lộ cải trang Broly khi ENABLE_BROLY_BOSSES=false");
+        }
+        if (!FeatureFlags.ENABLE_PETS) {
+            check(support.stream().noneMatch(i -> i.templateId == 374),
+                "Không được lộ #374 Bông tai Potara khi ENABLE_PETS=false");
+        }
+
+        PlayerAccount buyer = new PlayerAccount();
+        buyer.username = "__smoke_shop_ext__";
+        buyer.initCharacter("ShopExt", 1);
+        buyer.gold = 2_000_000L;
+        buyer.gem = 3_000L;
+
+        // Chặn mua lậu mọi vật phẩm ngoài whitelist 4 cửa hàng (#374, Broly, #337/#338, Boss/Event, vé/hộp quà, #449/#450, Áo khoác sai hệ hoặc ngoài #54)
+        for (int badId : new int[]{374, 155, 216, 337, 338, 466, 475, 204, 205, 275, 162, 449, 450, 433, 432}) {
+            long goldBefore = buyer.gold;
+            long gemBefore = buyer.gem;
+            check(!ShopManager.isPurchasableInShop(buyer, badId), "isPurchasableInShop phải từ chối #" + badId);
+            ShopManager.handleShopBuy(buyer, 0, badId, 1);
+            check(buyer.countItemInBag(badId) == 0 && buyer.gold == goldBefore && buyer.gem == gemBefore,
+                "Phải chặn mua #" + badId + " và không trừ Vàng/Ngọc");
+        }
+
+        // Bán #466 Cải trang Golden Frieza chỉ thu 500 Vàng (không phải 5,000,000 Vàng)
+        int sellSlot = 15;
+        buyer.bagItems[sellSlot] = PlayerAccount.createStandardEquipItem(466);
+        long goldBeforeSell = buyer.gold;
+        ShopManager.handleShopSell(buyer, sellSlot, (byte) 1);
+        check(buyer.bagItems[sellSlot] == null && buyer.gold - goldBeforeSell == 500L,
+            "Bán #466 chỉ được thu 500 Vàng, thực tế: " + (buyer.gold - goldBeforeSell));
+
+        // Mua bằng Ngọc dù client gửi tabIndex=0 và qty=5 giả vẫn trừ đúng giá phân tầng cho 1 món
+        int[][] gemPurchases = {{157, 80}, {152, 200}, {404, 400}, {455, 500}, {248, 60}, {309, 350}, {213, 80}, {266, 450}};
+        for (int[] row : gemPurchases) {
+            long beforeGem = buyer.gem;
+            long beforeGold = buyer.gold;
+            ShopManager.handleShopBuy(buyer, 0, row[0], 5);
+            check(beforeGem - buyer.gem == row[1] && buyer.gold == beforeGold && buyer.countItemInBag(row[0]) == 1,
+                "Mua #" + row[0] + " phải trừ đúng " + row[1] + " Ngọc (không trừ Vàng, qty=1)");
+        }
+
+        // NPC Suno (#36) tại Làng Jingle (#54) bán Áo khoác mùa đông đúng hệ bằng 500,000 Vàng
+        for (int cls = 1; cls <= 5; cls++) {
+            PlayerAccount sp = new PlayerAccount();
+            sp.username = "__smoke_suno_" + cls;
+            sp.initCharacter("Suno" + cls, cls);
+            sp.mapId = 54;
+            sp.gold = 600_000L;
+            sp.gem = 100L;
+            NpcDialogueManager.handleNpcTalk(sp, 36);
+            check(sp.lastNpcMenuOpts != null && Arrays.asList(sp.lastNpcMenuOpts).contains("Cửa hàng"),
+                "Suno (#36) tại #54 phải có nút Cửa hàng");
+            int coatId = ExtendedEquipManager.getWinterCoatIdForClass(cls);
+            check(coatId == 431 + cls, "Sai mã Áo khoác mùa đông cho class " + cls);
+            ShopManager.handleShopBuy(sp, 0, coatId, 1);
+            check(sp.gold == 100_000L && sp.gem == 100L && sp.countItemInBag(coatId) == 1,
+                "Mua Áo khoác #" + coatId + " tại Suno phải trừ đúng 500,000 Vàng và giữ nguyên Ngọc");
+        }
+    }
+
+    private static void verifyColdPlanetDebuffAndProtection() {
+        PlayerAccount p = new PlayerAccount();
+        p.username = "__smoke_cold__";
+        p.initCharacter("ColdHero", 1);
+        p.level = 50;
+        p.mapId = 8; // Trái Đất (không lạnh)
+        p.recalcStats(true);
+        long baseHp = p.maxHp;
+        long baseAtk = p.attack;
+        long now = System.currentTimeMillis();
+        long sigWarm = PacketWriter.computeHudBuffSignature(p, now);
+        check(!ExtendedEquipManager.isColdDebuffActive(p), "Map #8 không được kích hoạt debuff lạnh");
+
+        // Vào Hành tinh Cold (#54 & #56) không đồ chống lạnh -> -50% HP & SĐ + đổi chữ ký HUD
+        for (int coldMap : new int[]{54, 56}) {
+            p.mapId = coldMap;
+            p.recalcStats(true);
+            long sigCold = PacketWriter.computeHudBuffSignature(p, now);
+            check(ExtendedEquipManager.isColdDebuffActive(p), "Map #" + coldMap + " thiếu đồ chống lạnh phải bị đóng băng");
+            check(p.maxHp == baseHp / 2L && p.attack == baseAtk / 2L,
+                "Map #" + coldMap + " phải giảm đúng 50% MaxHP & Attack");
+            check(sigCold != sigWarm, "computeHudBuffSignature phải thay đổi khi bị lạnh ở #" + coldMap);
+        }
+
+        // Mặc Cải trang bậc 1 (#157 Krillin) -> VẪN bị lạnh -50%!
+        p.mapId = 54;
+        p.bodyItems[4] = PlayerAccount.createStandardEquipItem(157);
+        p.recalcStats(true);
+        check(ExtendedEquipManager.isColdDebuffActive(p) && !ExtendedEquipManager.hasColdResist(p),
+            "Cải trang bậc 1 #157 không được chống lạnh");
+        check(p.maxHp < baseHp && p.attack < baseAtk, "Mặc #157 trên Cold vẫn phải bị giảm 50%");
+
+        // Mặc Cải trang bậc 2 (#152) & bậc 3 (#404, #475) -> Hết lạnh 100%, hồi đủ + bonus!
+        for (int cid : new int[]{152, 404, 475}) {
+            p.bodyItems[4] = PlayerAccount.createStandardEquipItem(cid);
+            p.recalcStats(true);
+            check(!ExtendedEquipManager.isColdDebuffActive(p) && ExtendedEquipManager.hasColdResist(p),
+                "Cải trang #" + cid + " phải chống lạnh 100%");
+            check(p.maxHp > baseHp && p.attack > baseAtk, "Hết lạnh với #" + cid + " phải cộng đủ chỉ số dương");
+            check(PacketWriter.computeHudBuffSignature(p, now) == sigWarm,
+                "Hết lạnh với #" + cid + " phải tắt cờ Cold khỏi HUD signature");
+        }
+
+        // Tháo cải trang -> lạnh lại -> mặc Áo khoác mùa đông #432 vào Ô 7 qua BagEquipManager -> hết lạnh 100%
+        p.bodyItems[4] = null;
+        p.recalcStats(true);
+        check(ExtendedEquipManager.isColdDebuffActive(p), "Tháo cải trang tại Cold phải lạnh trở lại");
+        p.bagItems[0] = PlayerAccount.createStandardEquipItem(432);
+        BagEquipManager.handleInventoryAction(p, (byte) 0, 0, 0);
+        check(p.bodyItems[7] != null && p.bodyItems[7].templateId == 432, "Áo khoác #432 phải mặc vào Ô 7");
+        check(!ExtendedEquipManager.isColdDebuffActive(p) && ExtendedEquipManager.hasColdResist(p),
+            "Áo khoác mùa đông #432 phải chống lạnh 100%");
+        check(p.maxHp == baseHp + 300L && p.attack == baseAtk,
+            "Mặc #432 phải hồi đủ SĐ 100% (" + baseAtk + ") & +300 HP (" + p.maxHp + ")");
+        check(PacketWriter.computeHudBuffSignature(p, now) == sigWarm,
+            "Mặc #432 phải tắt cờ Cold khỏi HUD signature");
+    }
+
+    private static void verifyMountsSpeedAndFreeFlight(Path root) throws Exception {
+        PlayerAccount p = new PlayerAccount();
+        p.username = "__smoke_mount__";
+        p.initCharacter("MountFly", 1);
+        p.recalcStats(true);
+        check(!ExtendedEquipManager.isFreeFlightMount(p) && p.moveSpeed == 65L && p.flySpeed == 65L,
+            "Không thú cưỡi phải giữ tốc độ 65/65 và không miễn KI");
+
+        p.bodyItems[6] = PlayerAccount.createStandardEquipItem(213);
+        p.recalcStats(true);
+        long spd213Move = p.moveSpeed, spd213Fly = p.flySpeed;
+        check(ExtendedEquipManager.isFreeFlightMount(p) && spd213Move == 78L && spd213Fly == 84L,
+            "Cân đẩu vân #213 sai tốc độ/miễn KI: " + spd213Move + "/" + spd213Fly);
+
+        p.bodyItems[6] = PlayerAccount.createStandardEquipItem(266);
+        p.recalcStats(true);
+        check(ExtendedEquipManager.isFreeFlightMount(p) && p.moveSpeed == 95L && p.flySpeed == 102L
+            && p.moveSpeed > spd213Move && p.flySpeed > spd213Fly,
+            "Icarus vàng #266 sai tốc độ/miễn KI: " + p.moveSpeed + "/" + p.flySpeed);
+
+        String srvMain = Files.readString(root.resolve("Server/src/tlr/server/TlrServerMain.java"), StandardCharsets.UTF_8);
+        check(srvMain.contains("ExtendedEquipManager.isFreeFlightMount(p)") && srvMain.contains("wantFly && !freeFlight && p.mp <= 0"),
+            "TlrServerMain cmd=79 sub=0 phải miễn KI bay khi đang đeo thú cưỡi");
+
+        // Tháo Thú cưỡi khi đang bay và MP == 0 phải tự hạ cánh (isFlying == false)
+        p.isFlying = true;
+        p.mp = 0L;
+        p.bodyItems[6] = PlayerAccount.createStandardEquipItem(213);
+        BagEquipManager.handleInventoryAction(p, (byte) 1, 6, 0);
+        check(p.bodyItems[6] == null && !p.isFlying,
+            "Tháo Thú cưỡi lúc isFlying && mp==0 phải tự hạ cánh (isFlying=false)");
+    }
+
+    private static void verifyForgeExclusions() throws Exception {
+        PlayerAccount p = new PlayerAccount();
+        p.username = "__smoke_forge_ext__";
+        p.initCharacter("ForgeLock", 1);
+        int[] forbiddenIds = {152, 404, 248, 213, 432};
+        ForgeConfig.ForgeSession s = ForgeConfig.session(p);
+        for (int idx = 0; idx < forbiddenIds.length; idx++) {
+            int id = forbiddenIds[idx];
+            check(!ForgeConfig.isMain4ForgeEquip(id) && !ForgeConfig.isSoulForgeEquip(id),
+                "Item #" + id + " bị cấm Cường hóa, Khảm Đá và Linh Hồn Hóa");
+            p.bagItems[idx] = PlayerAccount.createStandardEquipItem(id);
+            ForgeUpgradeManager.handleCmd46(p, buildSelectPacket((byte) 0, idx, 1));
+            ForgeStoneManager.handleCmd11(p, buildSelectPacket((byte) 0, idx, -1));
+            ForgeSoulManager.handleCmd103(p, buildSelectPacket((byte) 0, idx, -1));
+            ForgeSoulManager.handleCmd1(p, buildSelectPacket((byte) 0, idx, -1));
+            check(s.upEquipIdx == -1 && s.stoneEquipIdx == -1 && s.awakenEquipIdx == -1 && s.soulEquipIdx == -1,
+                "Manager Đập đồ phải từ chối #" + id);
+        }
+    }
+
+    private static void verifyStaticAndClientParity(Path root) throws Exception {
+        Path mgrPath = root.resolve("Server/src/tlr/server/ExtendedEquipManager.java");
+        Path testPath = root.resolve("Server/src/tlr/server/ExtendedEquipSmokeTest.java");
+        check(Files.readAllLines(mgrPath, StandardCharsets.UTF_8).size() <= 400, "ExtendedEquipManager.java vượt 400 dòng");
+        check(Files.readAllLines(testPath, StandardCharsets.UTF_8).size() <= 400, "ExtendedEquipSmokeTest.java vượt 400 dòng");
+        check(Files.isRegularFile(root.resolve("Assets_Game/04_Vat_Pham/27_Tap_luyen/427432.png")),
+            "Thiếu asset 427432.png cho icon Cold HUD");
+
+        Path cli = root.resolve("Client/patch_src");
+        String amcSrc = Files.readString(cli.resolve("amc.java"), StandardCharsets.UTF_8);
+        check(amcSrc.contains("isWinterCoatId") && amcSrc.contains("isSoulEquipItem") && !amcSrc.contains("Pixmap.fillCircle"),
+            "amc.java phải lọc #432..#436 khỏi Linh Hồn Hóa và cấm Pixmap.fillCircle");
+
+        Path tipPath = cli.resolve("ExtendedEquipTooltipHelper.java");
+        check(Files.isRegularFile(tipPath) && Files.readAllLines(tipPath, StandardCharsets.UTF_8).size() <= 400,
+            "ExtendedEquipTooltipHelper.java phải tồn tại và <= 400 dòng");
+        String tipSrc = Files.readString(tipPath, StandardCharsets.UTF_8);
+        check(tipSrc.contains("Không bị lạnh ở Hành tinh Cold") && tipSrc.contains("Bay không tốn KI"),
+            "ExtendedEquipTooltipHelper thiếu text tooltip chống lạnh / bay không tốn KI");
+        check(ExtendedEquipManager.isBrolyCostumeId(216)
+            && ExtendedEquipManager.isColdResistCostumeId(216)
+            && tipSrc.contains("case 216:"),
+            "#216 A-Type Broly phải bị khóa Broly và đồng bộ Cold-resist 1-1 Client/Server");
+        for (DataMain.ItemTemplateDef def : DataMain.ITEMS.values()) {
+            if (def.type == 6) {
+                boolean srvCold = ExtendedEquipManager.isColdResistCostumeId(def.id);
+                boolean cliCold = tipSrc.contains("case " + def.id + ":");
+                check(srvCold == cliCold,
+                    "Lệch danh sách Cold-resist Client/Server ở #" + def.id + " (srv=" + srvCold + ", cli=" + cliCold + ")");
+            }
+        }
+        java.util.regex.Matcher mCase = java.util.regex.Pattern.compile("case\\s+(\\d+)\\s*:").matcher(tipSrc);
+        while (mCase.find()) {
+            int cid = Integer.parseInt(mCase.group(1));
+            check(ExtendedEquipManager.isColdResistCostumeId(cid),
+                "Client ExtendedEquipTooltipHelper thừa case #" + cid + " không có coldResist ở Server");
+        }
+
+        Path bossPath = cli.resolve("BossEngine.java");
+        check(Files.readAllLines(bossPath, StandardCharsets.UTF_8).size() <= 400, "BossEngine.java vượt 400 dòng");
+        String bossSrc = Files.readString(bossPath, StandardCharsets.UTF_8);
+        String anfSrc = Files.readString(cli.resolve("anf.java"), StandardCharsets.UTF_8);
+        String pipeSrc = Files.readString(cli.resolve("UiStageLayerPipeline.java"), StandardCharsets.UTF_8);
+        check(bossSrc.contains("COLD_DEBUFF_HUD_SENTINEL_MS = -2") && bossSrc.contains("\"Lạnh -50%\"")
+            && bossSrc.contains("24.0f") && bossSrc.contains("HudBuffActor")
+            && anfSrc.contains("HudBuffActor") && pipeSrc.contains("HudBuffActor"),
+            "BossEngine / anf / UiStageLayerPipeline thiếu HUD Lạnh -50% font >= 24pt");
+
+        String patchPy = Files.readString(root.resolve("scripts/patch_ady_v2.py"), StandardCharsets.UTF_8);
+        check(patchPy.contains("def patch_atq():") && patchPy.contains("ExtendedEquipTooltipHelper") && patchPy.contains("buildTooltipBody"),
+            "patch_ady_v2.py thiếu hook atq.a(agh) -> ExtendedEquipTooltipHelper");
+
+        Path gameJar = root.resolve("Client/game.jar");
+        if (Files.isRegularFile(gameJar)) {
+            try (ZipFile zf = new ZipFile(gameJar.toFile())) {
+                check(zf.getEntry("ExtendedEquipTooltipHelper.class") != null
+                    && zf.getEntry("BossEngine$HudBuffActor.class") != null,
+                    "Client/game.jar thiếu ExtendedEquipTooltipHelper.class hoặc BossEngine$HudBuffActor.class");
+                ZipEntry atqEntry = zf.getEntry("atq.class");
+                check(atqEntry != null, "Client/game.jar thiếu atq.class");
+                String atqCp = new String(zf.getInputStream(atqEntry).readAllBytes(), StandardCharsets.ISO_8859_1);
+                check(atqCp.contains("ExtendedEquipTooltipHelper") && atqCp.contains("buildTooltipBody"),
+                    "atq.class trong Client/game.jar chưa hook ExtendedEquipTooltipHelper.buildTooltipBody");
+            }
+        }
+    }
+}

@@ -16,6 +16,7 @@ description: >-
 - **Soul Awakening `1 → 5 sao` & 7 Dragon Souls (`207` lines)**: [ForgeSoulManager.java](../../../Server/src/tlr/server/ForgeSoulManager.java) + Client [asu.java](../../../Client/patch_src/asu.java), [asv.java](../../../Client/patch_src/asv.java)
 - **NRO Training Armor `1,000 mins` (`220` lines)**: [TrainingArmorManager.java](../../../Server/src/tlr/server/TrainingArmorManager.java) + Client [aog.java](../../../Client/patch_src/aog.java) (`slot 7 "Giáp LT"`)
 - **Facade & Tooltip Rebuilder (`211` lines)**: [ForgeSystem.java](../../../Server/src/tlr/server/ForgeSystem.java)
+- **Extended Equips (Ô 4/5/6/7, Cold `-50%`, Free-Flight Mounts & Suno `#36`)**: [ExtendedEquipManager.java](../../../Server/src/tlr/server/ExtendedEquipManager.java), [ExtendedEquipSmokeTest.java](../../../Server/src/tlr/server/ExtendedEquipSmokeTest.java) + Client [ExtendedEquipTooltipHelper.java](../../../Client/patch_src/ExtendedEquipTooltipHelper.java), [BossEngine.java](../../../Client/patch_src/BossEngine.java) (`Lạnh -50%`)
 - **Mob Drops, Bag Equip & Shops**: [MobDropPickupManager.java](../../../Server/src/tlr/server/MobDropPickupManager.java), [BagEquipManager.java](../../../Server/src/tlr/server/BagEquipManager.java), [ShopManager.java](../../../Server/src/tlr/server/ShopManager.java), [amc.java](../../../Client/patch_src/amc.java)
 
 ## Core Verified Rules
@@ -35,6 +36,12 @@ description: >-
    - `sub=1`: **2 stones (`50%`)**, fail loses both stones. `sub=4`: **3 stones (`100%`)**. Gold scales by input stone level `{100k, 250k, 500k, 1M, 2.5M, 5M}`.
    - Field drops: `#101` (`30%`), `#102` (`15%`), `5-Color Stone` (`10%`) — Tinh Anh `×2`, Thủ Lĩnh `×3`; dropped stone levels `70% Lv.1 / 17% Lv.2 / 10% Lv.3 / 3% Lv.4`. Boss drops `25%` random Dragon Soul (`#103..#109`).
    - `#10 Bà Hạt Mít` shop ONLY sells `#448` & `#239`; `#8 Quốc Vương Namek` has NO soul shop; duplicate Dragon Souls on the same item ARE allowed.
+4. **Extended Equips (`STRICT_4_EQUIP_SLOTS = false`) & Planet Cold (`#52..#56`)**:
+   - **Slot 4 Costumes (`type == 6`)**: Tier 1 (`80 Gem`, `+15%`, NO cold resist), Tier 2 (`200 Gem`, `+22%`, Cold resist), Tier 3 (`400–500 Gem`, `+28–30%`, Cold resist); Broly `#155/#156` stay hidden while `!ENABLE_BROLY_BOSSES`.
+   - **Slot 5 Accessories (`type == 5`)**: 4 tiers (`#248/#249/#274/#309`, `60..350 Gem`, `+40..220 Atk`, `+3..10% Crit`, `+15..60 Dodge`); `#374 Potara` stays hidden while `!ENABLE_PETS`.
+   - **Slot 6 Mounts/Flyboards (`type == 17`)**: Tiered `moveSpeed/flySpeed` (`78/84` to `96/104`) + **free flight (`0` KI cost, works at `mp <= 0`)**; tooltip shows `Bay không tốn KI`.
+   - **Slot 7 Winter Coats (`#432..#436`, `type == 27`)**: Sold by **Suno (`#36`, map `#54`)** for `500,000 Gold` (`+300 HP`, `+25 Def`, Cold resist). **NOT Training Armor**: strictly excluded from Upgrade, 5-Color Stones, Soul Awakening (`amc.isSoulEquipItem` & `ForgeConfig.isSoulForgeEquip`), and Training Armor penalty.
+   - **Forge Exclusion Lock**: Costumes, Accessories, Mounts, and Winter Coats `#432..#436` CANNOT be Upgraded, Socketed with 5-Color Stones, or Soul Awakened — forging remains strictly limited to the `4` main equips (`#1..#4`) + Training Armor (`#219..#221, #449..#450`).
 
 ## Build & Verify
 - Always run `python scripts/build_client.py` (when touching Client) and `python scripts/verify_game.py` (`VERIFY_GAME_ALL_GREEN`).

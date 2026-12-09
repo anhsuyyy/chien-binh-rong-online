@@ -108,10 +108,10 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
    - **`#1 Quần`** (`type = 2`): `+HP`, `+Hồi phục`
    - **`#2 Găng`** (`type = 3`): `+Sức đánh`, `+% Chí mạng`
    - **`#3 Giày`** (`type = 4`): `+KI`, `+Né đòn`
-   - **`#4 Cải trang`** (`type = 6`): Ngoại hình & `+% HP/KI/SĐ` (trần tối đa `+30%`)
-   - **`#5 Phụ kiện`** (`type = 5`): Đeo lưng / Phụ kiện chiến đấu
-   - **`#6 Thú cưỡi`** (`type = 17`): Tăng tốc độ di chuyển & bay
-   - **`#7 Giáp LT`** (`type = 27`): **Giáp Luyện Tập chuẩn NRO** *(không áp dụng Cường hóa `+1..+10` và không khảm Đá Ngũ Sắc; cho phép Linh Hồn Hóa `1-5 sao` & Ép Linh Hồn Rồng)*.
+   - **`#4 Cải trang`** (`type = 6`): `3` bậc (`+15% / +22% / +28–30% HP/KI/SĐ`, trần `+30%`); bậc `2/3` miễn nhiễm lạnh Hành tinh Cold (`#52..#56`)
+   - **`#5 Phụ kiện`** (`type = 5`): `4` bậc tăng dần Sức đánh, `% Chí mạng`, Né tránh (`#248/#249/#274/#309`)
+   - **`#6 Thú cưỡi`** (`type = 17`): Tăng tốc độ di chuyển/bay phân bậc **+ miễn tiêu hao KI khi bay**
+   - **`#7 Giáp LT / Áo khoác mùa đông`** (`type = 27`): **Giáp Luyện Tập chuẩn NRO** (`#219..#221`: linh hồn hóa `1-5 sao` & Ép Linh Hồn Rồng) hoặc **Áo khoác mùa đông** (`#432..#436`, `500,000 Vàng` tại Suno `#36` ở `#54` để chống lạnh Hành tinh Cold; không áp dụng Đập đồ / Linh Hồn Hóa).
 2. **Không có cơ chế Khóa đồ (`No Item Lock`) & Hộp thoại Xác nhận Đập đồ**:
    - Xóa bỏ hoàn toàn nút/trạng thái `Khóa đồ` trên toàn bộ vật phẩm. Mọi trang bị, đá khảm, nguyên liệu và vật phẩm nằm trong danh mục cho phép đều **tự do giao dịch** giữa người chơi.
    - Mọi thao tác Cường hóa, Linh Hồn Hóa, Ép Linh Hồn Rồng, Khảm/Tháo Đá và Ghép Đá đều bắt buộc bật **hộp thoại xác nhận** trước khi thực hiện.
@@ -242,6 +242,6 @@ Toàn bộ các hệ thống nâng cao dưới đây được mở tuần tự t
 4. **`feature/world-bosses`** *(Đã hoàn thiện trên nhánh tính năng)*: Bật `ENABLE_WORLD_BOSSES = true` với **27/36 Boss** (Early/Mid, Chiến trường Fide, Tiểu đội Ginyu/APK/Pic-Poc-KK/Bardock, Fide 3 Phase, Xên 3 Phase, Xên Hoàn Thiện + 7 Xên Con, Cooler 2 Phase, Android 21), tạm khóa 7 Boss Ngọc Rồng Sao Đen (`ENABLE_BLACK_STAR_BOSSES = false`) & 2 Broly (`ENABLE_BROLY_BOSSES = false`), luật **1A** Last Hit độc quyền nhặt đồ `30s` đầu + chống nhảy cóc Quest N-Phase, tách lõi 10 module Server `<= 400` dòng đồng bộ `BOSS_LOCK`, và nâng cấp thanh ngang **`[BOSS]` `760×96px`** căn giữa đỉnh màn hình tầng `Z12` (`anr.java` chuẩn nét `>= 24pt`, SDF `UiCrispUtil`, Zero-GC 60 FPS).
 5. **`feature/doanh-trai`**: Phó bản Doanh Trại Độc Nhãn `7` phòng liên hoàn giới hạn `30` phút (`ENABLE_DOANH_TRAI`).
 6. **`feature/pet-fusion`**: Hệ thống Đệ tử chiến đấu (`Thường` / `Ưu Tú`), tự động cộng `5` chỉ số & Hợp thể Lưỡng Long Nhất Thể / Bông tai Potara (`ENABLE_PETS`).
-7. **`feature/extended-equips`**: Cải trang chống lạnh Hành tinh Cold (trần chỉ số `+20% → +30%`), Ván bay, Thú cưỡi & Danh hiệu (`STRICT_4_EQUIP_SLOTS = false`).
+7. **`feature/extended-equips`** *(Đã hoàn thiện trên nhánh tính năng)*: Mở `STRICT_4_EQUIP_SLOTS = false` (`8` ô `4×2`), Shop NPC `4` tab phân tầng giá Ngọc (ẩn `#374` & Broly theo cờ), Shop Suno `#36` (`#54`) bán Áo khoác mùa đông `#432..#436` bằng `500,000 Vàng`, Cải trang `3` bậc (`+15/+22/+28..30%`, bậc `2/3` chống lạnh Cold `-50%`), Phụ kiện `4` bậc, Thú cưỡi/Ván bay phân bậc tốc chạy/bay + miễn KI khi bay, kèm cảnh báo HUD `Lạnh -50%` & tooltip trang bị *(Danh hiệu/Pet bay tách sang nhánh sau)*.
 8. **`feature/story-quests` & `feature/quest-items-ram-hardening`** *(Đã hoàn thiện)*: Bật `ENABLE_STORY_QUESTS = true`, tách chuẩn file đơn nhiệm `<= 400` dòng (`QuestManager`, `StoryQuestDefinitions`, `StoryQuestProgressHandler`, `DailyQuestManager`), chuỗi `36` Nhiệm vụ chính tuyến `3` hành tinh với đường cong quái NRO gốc (`5–25` → `80–200` → `300–600` → `1,000–1,500` tại Cold), thích ứng thưởng theo cờ (`NV 12/14 → #204`, `NV 22 → #275`, `NV 35 → #205 ×3`), chống mất thưởng khi đầy túi (chặn trả NV chính & chuyển thưởng NV ngày vào `boxItems`), mở sử dụng `#162 Hỗ trợ nhiệm vụ` & `#275 Vé chiến trường` (bay tới `#49 Kanassa`), khóa kiểm thử RAM `QuestItemsRamSmokeTest` và UI `arr`/`ars`/`aoa`/`amc`.
 9. **`feature/shenron` & `feature/clan`**: Triệu hồi Rồng Thần ước Ngọc Rồng `1–7` sao, Giao dịch người chơi & Bang hội.

@@ -405,6 +405,7 @@ public final class PacketWriter {
             h = (h ^ (iu > now ? (iid * 31L + iu / 500L) : 0L)) * 1099511628211L;
         }
         h = (h ^ (p.levelCapUnlockUntilMs > now ? (p.levelCapUnlockUntilMs / 1000L) : 0L)) * 1099511628211L;
+        h = (h ^ (ExtendedEquipManager.isColdDebuffActive(p) ? 5456L : 0L)) * 1099511628211L;
         return h;
     }
 
@@ -492,6 +493,11 @@ public final class PacketWriter {
                 int remMs = (int) Math.min((long) Integer.MAX_VALUE, Math.max(500L, until - now));
                 entries.add(new int[]{iconId, remMs});
             }
+        }
+
+        // 11. Cảnh báo đóng băng Hành tinh Cold (-50% HP & Sức đánh)
+        if (ExtendedEquipManager.isColdDebuffActive(p)) {
+            entries.add(new int[]{ExtendedEquipManager.getColdDebuffIconId(), ExtendedEquipManager.COLD_DEBUFF_HUD_SENTINEL_MS});
         }
 
         p.lastHudBuffSig = computeHudBuffSignature(p, now);

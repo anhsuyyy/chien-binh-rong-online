@@ -892,9 +892,10 @@ public final class TlrServerMain {
                     boolean wantFly = in.readByte() == 1;
                     boolean wasFlying = p.isFlying;
                     boolean fly = wantFly;
-                    if (wantFly && p.mp <= 0) {
+                    boolean freeFlight = ExtendedEquipManager.isFreeFlightMount(p);
+                    if (wantFly && !freeFlight && p.mp <= 0) {
                         fly = false;
-                    } else if (wantFly && !wasFlying) {
+                    } else if (wantFly && !wasFlying && !freeFlight) {
                         p.mp = Math.max(0L, p.mp - 5L);
                         PacketWriter.sendHpMpUpdate(conn, p);
                     }
