@@ -17,16 +17,55 @@ public final class AdminChatCommandManager {
 
     public static boolean handleChatCommand(PlayerAccount p, String msg) {
         if (msg == null || (!msg.startsWith("/") && !msg.startsWith("!"))) return false;
-        String[] parts = msg.substring(1).trim().split("\\s+");
+        String body = msg.substring(1).trim();
+        String[] parts = body.split("\\s+");
         String cmd = parts[0].toLowerCase(Locale.ROOT);
         try {
             switch (cmd) {
                 case "help":
-                    PacketWriter.sendToast(p.conn, "Lệnh test: /boss [1..24], /reload, /lvskill <1..7>, /cd, /hs, /map <1..71>, /lv <1..150>, /vang, /ngoc");
+                    PacketWriter.sendToast(p.conn, "Lệnh test: /boss [1..36 | tên], /reload, /lvskill <1..7>, /cd, /hs, /map <1..71>, /lv <1..80>, /vang, /ngoc");
                     return true;
                 case "boss": {
-                    int targetBid = parts.length >= 2 ? Math.max(1, Math.min(WorldConfig.WORLD_BOSSES.size(), Integer.parseInt(parts[1]))) : 12; // Default #12 Tiểu đội Ginyu (2-phase)!
-                    BossAiManager.BossRuntime rt = BossAiManager.getRuntimeByWorldBossId(targetBid);
+                    if (!FeatureFlags.ENABLE_WORLD_BOSSES) {
+                        PacketWriter.sendToast(p.conn, "Hệ thống Boss Thế Giới đang tạm tắt (ENABLE_WORLD_BOSSES=false).");
+                        return true;
+                    }
+                    WorldConfig.WorldBossSpec spec = null;
+                    if (parts.length < 2) {
+                        for (WorldConfig.WorldBossSpec bs : WorldConfig.WORLD_BOSSES) {
+                            if (bs.id == 12) { spec = bs; break; }
+                        }
+                    } else {
+                        String arg = body.substring(parts[0].length()).trim();
+                        try {
+                            int targetBid = Integer.parseInt(parts[1]);
+                            for (WorldConfig.WorldBossSpec bs : WorldConfig.WORLD_BOSSES) {
+                                if (bs.id == targetBid) { spec = bs; break; }
+                            }
+                        } catch (NumberFormatException ignored) {
+                            String q = arg.toLowerCase(Locale.ROOT);
+                            for (WorldConfig.WorldBossSpec bs : WorldConfig.WORLD_BOSSES) {
+                                if (bs.displayName != null && bs.displayName.toLowerCase(Locale.ROOT).contains(q)) {
+                                    spec = bs;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (spec == null) {
+                        PacketWriter.sendToast(p.conn, "Không tìm thấy Boss! Dùng /boss [1.." + WorldConfig.WORLD_BOSSES.size() + " | tên Boss].");
+                        return true;
+                    }
+                    if (!BossRuntime.isWorldBossSpecEnabled(spec)) {
+                        String reason = BossRuntime.isBrolyBossSpec(spec)
+                            ? "nhóm Broly đang tạm khóa (ENABLE_BROLY_BOSSES=false)"
+                            : (BossRuntime.isBlackStarBossSpec(spec)
+                                ? "nhóm Ngọc Rồng Sao Đen đang tạm khóa (ENABLE_BLACK_STAR_BOSSES=false)"
+                                : "đang bị khóa cấu hình");
+                        PacketWriter.sendToast(p.conn, "Boss " + spec.displayName + " chưa mở: " + reason + "!");
+                        return true;
+                    }
+                    BossAiManager.BossRuntime rt = BossAiManager.getRuntimeByWorldBossId(spec.id);
                     if (rt != null) {
                         BossAiManager.forceSpawnNow(rt);
                         DataMain.MapDef md = DataMain.MAPS.get(rt.mob.bossMapId);

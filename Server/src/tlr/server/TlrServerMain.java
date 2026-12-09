@@ -424,9 +424,26 @@ public final class TlrServerMain {
             addCors(ex);
             if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) { ex.sendResponseHeaders(204, -1); ex.close(); return; }
             try {
+                if (!FeatureFlags.ENABLE_WORLD_BOSSES) {
+                    sendJson(ex, 403, "{\"ok\":false,\"error\":\"Hệ thống Boss Thế Giới đang tạm tắt (ENABLE_WORLD_BOSSES=false)\"}");
+                    return;
+                }
                 String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 com.badlogic.gdx.utils.JsonValue jv = new com.badlogic.gdx.utils.JsonReader().parse(body);
                 int bossId = jv != null ? jv.getInt("id", 0) : 0;
+                WorldConfig.WorldBossSpec spec = null;
+                for (WorldConfig.WorldBossSpec bs : WorldConfig.WORLD_BOSSES) {
+                    if (bs.id == bossId) { spec = bs; break; }
+                }
+                if (spec != null && !BossRuntime.isWorldBossSpecEnabled(spec)) {
+                    String reason = BossRuntime.isBrolyBossSpec(spec)
+                        ? "Boss Broly đang tạm khóa (ENABLE_BROLY_BOSSES=false)"
+                        : (BossRuntime.isBlackStarBossSpec(spec)
+                            ? "Boss Ngọc Rồng Sao Đen đang tạm khóa (ENABLE_BLACK_STAR_BOSSES=false)"
+                            : "Boss đang bị khóa cờ cấu hình");
+                    sendJson(ex, 403, "{\"ok\":false,\"error\":\"" + reason + "\"}");
+                    return;
+                }
                 BossAiManager.BossRuntime rt = BossAiManager.getRuntimeByWorldBossId(bossId);
                 if (rt == null) {
                     sendJson(ex, 404, "{\"ok\":false,\"error\":\"Không tìm thấy Boss ID #" + bossId + "\"}");
@@ -524,7 +541,7 @@ public final class TlrServerMain {
                 }
             }
             sb.append("],\"allowedSkills\":[");
-            int[] sids = (bs.allowedSkills != null && bs.allowedSkills.length > 0) ? bs.allowedSkills : BossAiManager.ALL_17_TLR_BOSS_SKILLS;
+            int[] sids = (bs.allowedSkills != null && bs.allowedSkills.length > 0) ? bs.allowedSkills : BossAiManager.ALL_19_TLR_BOSS_SKILLS;
             for (int k = 0; k < sids.length; k++) {
                 if (k > 0) sb.append(',');
                 sb.append(sids[k]);

@@ -329,8 +329,8 @@ public class anf extends Table {
     public void a(xy entity) {
         if (entity == null) {
             NroTargetingHelper.onFocusCleared();
-            this.t.a((aat) null);
             this.s.a((abh) null);
+            this.t.a((aat) null);
             return;
         }
         if (!NroTargetingHelper.isPassiveFocusSwitch()) {

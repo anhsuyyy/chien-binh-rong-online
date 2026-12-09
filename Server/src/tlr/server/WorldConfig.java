@@ -775,11 +775,18 @@ public final class WorldConfig {
             }
             for (Map.Entry<Integer, WorldBossSpec> ov : DataMain.studioBossOverrides.entrySet()) {
                 if (DataMain.studioDeletedBossIds.contains(ov.getKey())) continue;
+                WorldBossSpec spec = ov.getValue();
+                spec.spawnLocations.removeIf(loc -> !DataMain.MAPS.containsKey(loc.mapId));
                 Integer existingIdx = idxById.get(ov.getKey());
                 if (existingIdx != null) {
-                    WORLD_BOSSES.set(existingIdx, ov.getValue());
-                } else {
-                    WORLD_BOSSES.add(ov.getValue());
+                    WorldBossSpec base = WORLD_BOSSES.get(existingIdx);
+                    if (!DataMain.MAPS.containsKey(spec.mapId) && DataMain.MAPS.containsKey(base.mapId)) {
+                        spec.mapId = base.mapId;
+                        spec.x = base.x;
+                    }
+                    WORLD_BOSSES.set(existingIdx, spec);
+                } else if (DataMain.MAPS.containsKey(spec.mapId)) {
+                    WORLD_BOSSES.add(spec);
                 }
             }
         }

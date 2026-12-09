@@ -634,8 +634,8 @@
       "id": 21,
       "mobTemplateId": 109,
       "displayName": "Xên Hoàn Thiện",
-      "mapId": 83,
-      "x": 1450,
+      "mapId": 48,
+      "x": 3400,
       "level": 52,
       "dame": 13200,
       "maxHp": 520000,
@@ -671,8 +671,8 @@
       ],
       "spawnLocations": [
         {
-          "mapId": 83,
-          "x": 1450
+          "mapId": 48,
+          "x": 3400
         }
       ],
       "phases": [

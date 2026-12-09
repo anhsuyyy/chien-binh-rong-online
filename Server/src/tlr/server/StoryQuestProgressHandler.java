@@ -60,15 +60,6 @@ public final class StoryQuestProgressHandler {
             advanceKillCounter(killer, 5, "Đã đánh ngã 5 Người rơm! Hãy quay lại báo cáo.");
             return;
         }
-        if (FeatureFlags.ENABLE_WORLD_BOSSES && m.isWorldBoss && m.bossDisplayName != null) {
-            String bn = m.bossDisplayName.toLowerCase();
-            if ((q == 24 && bn.contains("fide") && st >= 1 && st <= 3)
-                    || (q == 31 && (bn.contains("xên") || bn.contains("cell")) && st >= 1 && st <= 3)
-                    || (q == 35 && bn.contains("cooler") && st >= 1 && st <= 2)) {
-                onBossPhaseDefeated(killer, m.bossDisplayName, st);
-                return;
-            }
-        }
         if ((st == 1 || st == 2) && handleDualStepMobKill(killer, q, st, tpl, normalMob, elite)) return;
         if (st == 1) handleSingleStepKill(killer, m, q, tpl, normalMob, elite);
     }
@@ -206,15 +197,15 @@ public final class StoryQuestProgressHandler {
         if (!FeatureFlags.ENABLE_STORY_QUESTS || !FeatureFlags.ENABLE_WORLD_BOSSES || killer == null || bossName == null) return;
         String bn = bossName.toLowerCase();
         int q = killer.mainQuestId, st = killer.mainQuestStep;
-        if (q == 24 && bn.contains("fide") && st == defeatedPhase && defeatedPhase >= 1 && defeatedPhase <= 3) {
+        if (q == 24 && killer.mapId == 71 && bn.contains("fide") && st == defeatedPhase && defeatedPhase >= 1 && defeatedPhase <= 3) {
             advanceBossPhase(killer, defeatedPhase, 3,
                 "Đã hạ Fide Cấp " + defeatedPhase + "! Tiếp tục tiêu diệt Fide Cấp " + (defeatedPhase + 1) + "!",
                 "Đã hạ gục Fide Cấp 3! Hãy quay về Làng Aru gặp Bulma nhận thưởng mở nhánh Thành phố!");
-        } else if (q == 31 && (bn.contains("xên") || bn.contains("cell")) && st == defeatedPhase && defeatedPhase >= 1 && defeatedPhase <= 3) {
+        } else if (q == 31 && killer.mapId == 47 && (bn.contains("xên") || bn.contains("cell")) && st == defeatedPhase && defeatedPhase >= 1 && defeatedPhase <= 3) {
             advanceBossPhase(killer, defeatedPhase, 3,
                 "Đã hạ Xên Bọ Hung Cấp " + defeatedPhase + "! Tiếp tục tiêu diệt Xên Bọ Hung Cấp " + (defeatedPhase + 1) + "!",
                 "Đã hạ gục Xên Hoàn Thiện Cấp 3! Hãy quay về Thành phố phía tây báo cáo Trunks Tương Lai!");
-        } else if (q == 35 && bn.contains("cooler") && st == defeatedPhase && defeatedPhase >= 1 && defeatedPhase <= 2) {
+        } else if (q == 35 && killer.mapId == 56 && bn.contains("cooler") && st == defeatedPhase && defeatedPhase >= 1 && defeatedPhase <= 2) {
             advanceBossPhase(killer, defeatedPhase, 2,
                 "Đã hạ Cooler Thường! Tiếp tục tiêu diệt Cooler Hoàn Thiện!",
                 "Đã hạ gục Cooler Hoàn Thiện! Hãy về Làng Jingle báo cáo Suno!");

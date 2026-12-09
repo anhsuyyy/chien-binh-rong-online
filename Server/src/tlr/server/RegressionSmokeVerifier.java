@@ -137,8 +137,9 @@ public final class RegressionSmokeVerifier {
         // 6. Kiểm tra Trang bị 8 ô (4x2), Không khóa đồ, Giáp Luyện Tập NRO & Hệ thống Đập Đồ (feature/forge-system)
         check(FeatureFlags.ACTIVE_EQUIP_SLOTS == 8, "Bảng nhân vật phải mở đủ 8 ô trang bị (0..7)");
         check(FeatureFlags.ENABLE_FORGE, "Nhánh feature/forge-system phải bật ENABLE_FORGE = true");
-        check(!FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_DOANH_TRAI && FeatureFlags.ENABLE_STORY_QUESTS,
-            "Phải bật ENABLE_STORY_QUESTS và giữ tắt Đệ tử / Boss Thế Giới / Phó bản Doanh Trại");
+        check(FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_DOANH_TRAI
+            && !FeatureFlags.ENABLE_BLACK_STAR_BOSSES && !FeatureFlags.ENABLE_BROLY_BOSSES && FeatureFlags.ENABLE_STORY_QUESTS,
+            "Phải bật ENABLE_WORLD_BOSSES + ENABLE_STORY_QUESTS và giữ tắt Đệ tử / Doanh Trại / Boss Sao Đen / Broly");
 
         long defBeforeArmor = p.defense;
         p.bodyItems[0] = PlayerAccount.createStandardEquipItem(1); // Áo tân thủ Goku (#1, type=1)
@@ -170,12 +171,12 @@ public final class RegressionSmokeVerifier {
                 String fn = jf.getFileName().toString();
                 long lines = Files.readAllLines(jf, java.nio.charset.StandardCharsets.UTF_8).size();
                 long maxAllowed = 550;
-                if (fn.startsWith("Forge") || fn.startsWith("StoryQuest")
+                if (fn.startsWith("Forge") || fn.startsWith("StoryQuest") || fn.startsWith("Boss")
                         || java.util.Set.of("TrainingArmorManager.java", "PlayerPowerRankingManager.java", "WorldChatManager.java",
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
-                            "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java", "NroSkillPvpHelper.java", "NroEightSkillsSmokeTest.java").contains(fn)) maxAllowed = 400;
-                else if ("BossAiManager.java".equals(fn)) maxAllowed = 3000;
+                            "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java", "NroSkillPvpHelper.java", "NroEightSkillsSmokeTest.java",
+                            "DoanhTraiBossSpawner.java", "WorldBossSmokeTest.java").contains(fn)) maxAllowed = 400;
                 else if ("PetManager.java".equals(fn)) maxAllowed = 2400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
                 else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
@@ -191,7 +192,7 @@ public final class RegressionSmokeVerifier {
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
         verifyMonkeyDeathAndClientPatches(root);
-        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root);
+        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root);
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 
@@ -540,7 +541,7 @@ public final class RegressionSmokeVerifier {
             && mp.getCharDataId() == baseCid && mp.maxHp == baseHp && mp.crit == baseCrit && mp.hp == 0L
             && !XaydaSkillExecutor.clearMonkeyOnDeathIfActive(mp), "Chết trong Biến khỉ phải hủy Khỉ & trả chỉ số gốc, giữ hp=0");
         Path srv = rootDir.resolve("Server").resolve("src").resolve("tlr").resolve("server"), cli = rootDir.resolve("Client").resolve("patch_src");
-        for (String f : new String[]{"MobZoneAiLoop.java", "CombatDamageEngine.java", "BossAiManager.java", "XaydaSkillExecutor.java"}) check(Files.readString(srv.resolve(f)).contains("clearMonkeyOnDeathIfActive"), f + " thiếu hook clearMonkeyOnDeathIfActive");
+        for (String f : new String[]{"MobZoneAiLoop.java", "CombatDamageEngine.java", "BossSkillExecutor.java", "XaydaSkillExecutor.java"}) check(Files.readString(srv.resolve(f)).contains("clearMonkeyOnDeathIfActive"), f + " thiếu hook clearMonkeyOnDeathIfActive");
         List<String> aalLines = Files.readAllLines(cli.resolve("aal.java"), java.nio.charset.StandardCharsets.UTF_8);
         String aalSrc = String.join("\n", aalLines), abmSrc = Files.readString(cli.resolve("abm.java")), yjSrc = Files.readString(cli.resolve("yj.java"));
         check(aalLines.size() <= 160 && aalSrc.contains("0.022f") && aalSrc.contains("getVisualTopY") && aalSrc.contains("getTextureData") && aalSrc.contains("disposePixmap") && abmSrc.contains("isDeadOrTomb") && abmSrc.contains("xp.h") && abmSrc.contains("this.d.y - this.y") && yjSrc.contains("aal.getVisualTopY"), "Thiếu fix aal/abm/yj");

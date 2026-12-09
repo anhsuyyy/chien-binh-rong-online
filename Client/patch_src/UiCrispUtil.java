@@ -2,9 +2,11 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.TextureData;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.utils.GdxRuntimeException;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
 /**
@@ -56,7 +58,7 @@ public final class UiCrispUtil {
     }
 
     /**
-     * Tạo TextureRegion khung bo góc khử răng cưa mượt bằng SDF signed distance.
+     * Tạo TextureRegion khung bo góc khử răng cưa mượt bằng SDF signed distance (managed cho Android GL reload).
      */
     public static TextureRegion buildSdfRoundedRegion(
             int w,
@@ -69,6 +71,53 @@ public final class UiCrispUtil {
             Color fillCol,
             Color bottomBandCol,
             int bottomBandH) {
+        int borderRgba = borderCol != null ? Color.rgba8888(borderCol) : 0;
+        boolean hasHilite = hiliteCol != null && hiliteW > 0.0f;
+        int hiliteRgba = hasHilite ? Color.rgba8888(hiliteCol) : 0;
+        int fillRgba = fillCol != null ? Color.rgba8888(fillCol) : 0;
+        boolean hasBottomBand = bottomBandCol != null && bottomBandH > 0;
+        int bottomBandRgba = hasBottomBand ? Color.rgba8888(bottomBandCol) : 0;
+        Texture tex = new Texture(new SdfRoundedTextureData(
+            w, h, radius, borderW, borderRgba,
+            hasHilite, hiliteRgba, hiliteW,
+            fillRgba, hasBottomBand, bottomBandRgba, bottomBandH
+        ));
+        tex.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        return new TextureRegion(tex);
+    }
+
+    private static Pixmap renderSdfPixmap(
+            int w,
+            int h,
+            float radius,
+            float borderW,
+            int borderRgba,
+            boolean hasHilite,
+            int hiliteRgba,
+            float hiliteW,
+            int fillRgba,
+            boolean hasBottomBand,
+            int bottomBandRgba,
+            int bottomBandH) {
+        float bR = ((borderRgba >>> 24) & 0xff) / 255.0f;
+        float bG = ((borderRgba >>> 16) & 0xff) / 255.0f;
+        float bB = ((borderRgba >>> 8) & 0xff) / 255.0f;
+        float bA = (borderRgba & 0xff) / 255.0f;
+
+        float hR = ((hiliteRgba >>> 24) & 0xff) / 255.0f;
+        float hG = ((hiliteRgba >>> 16) & 0xff) / 255.0f;
+        float hB = ((hiliteRgba >>> 8) & 0xff) / 255.0f;
+        float hA = (hiliteRgba & 0xff) / 255.0f;
+
+        float fR = ((fillRgba >>> 24) & 0xff) / 255.0f;
+        float fG = ((fillRgba >>> 16) & 0xff) / 255.0f;
+        float fB = ((fillRgba >>> 8) & 0xff) / 255.0f;
+        float fA = (fillRgba & 0xff) / 255.0f;
+
+        float bbR = ((bottomBandRgba >>> 24) & 0xff) / 255.0f;
+        float bbG = ((bottomBandRgba >>> 16) & 0xff) / 255.0f;
+        float bbB = ((bottomBandRgba >>> 8) & 0xff) / 255.0f;
+
         Pixmap pm = new Pixmap(w, h, Pixmap.Format.RGBA8888);
         pm.setBlending(Pixmap.Blending.None);
         float cx = w * 0.5f;
@@ -76,14 +125,12 @@ public final class UiCrispUtil {
         float hx = w * 0.5f - 0.5f;
         float hy = h * 0.5f - 0.5f;
         float r = Math.min(radius, Math.min(hx, hy));
-        float innerStart = borderW + (hiliteCol != null && hiliteW > 0.0f ? hiliteW : 0.0f);
+        float innerStart = borderW + (hasHilite ? hiliteW : 0.0f);
         float bandStartY = h - innerStart - bottomBandH;
 
         for (int y = 0; y < h; y++) {
             float py = y + 0.5f;
-            float bandT = (bottomBandCol != null && bottomBandH > 0)
-                ? clamp01((py - bandStartY) + 0.5f)
-                : 0.0f;
+            float bandT = hasBottomBand ? clamp01((py - bandStartY) + 0.5f) : 0.0f;
             for (int x = 0; x < w; x++) {
                 float px = x + 0.5f;
                 float qx = Math.abs(px - cx) - (hx - r);
@@ -93,31 +140,24 @@ public final class UiCrispUtil {
                 float edge = r - dist;
                 float outerAlpha = clamp01(edge + 0.5f);
                 if (outerAlpha <= 0.0f) {
-                    pm.drawPixel(x, y, Color.rgba8888(borderCol.r, borderCol.g, borderCol.b, 0.0f));
+                    pm.drawPixel(x, y, borderRgba & 0xffffff00);
                     continue;
                 }
 
-                float cr = borderCol.r;
-                float cg = borderCol.g;
-                float cb = borderCol.b;
-                float ca = borderCol.a;
-
-                float fillR = fillCol.r;
-                float fillG = fillCol.g;
-                float fillB = fillCol.b;
-                float fillA = fillCol.a;
-                if (bandT > 0.0f && bottomBandCol != null) {
-                    fillR = lerp(fillR, bottomBandCol.r, bandT);
-                    fillG = lerp(fillG, bottomBandCol.g, bandT);
-                    fillB = lerp(fillB, bottomBandCol.b, bandT);
+                float cr = bR, cg = bG, cb = bB, ca = bA;
+                float fillR = fR, fillG = fG, fillB = fB, fillA = fA;
+                if (bandT > 0.0f && hasBottomBand) {
+                    fillR = lerp(fillR, bbR, bandT);
+                    fillG = lerp(fillG, bbG, bandT);
+                    fillB = lerp(fillB, bbB, bandT);
                 }
 
-                if (hiliteCol != null && hiliteW > 0.0f) {
+                if (hasHilite) {
                     float t1 = clamp01((edge - borderW) + 0.5f);
-                    cr = lerp(cr, hiliteCol.r, t1);
-                    cg = lerp(cg, hiliteCol.g, t1);
-                    cb = lerp(cb, hiliteCol.b, t1);
-                    ca = lerp(ca, hiliteCol.a, t1);
+                    cr = lerp(cr, hR, t1);
+                    cg = lerp(cg, hG, t1);
+                    cb = lerp(cb, hB, t1);
+                    ca = lerp(ca, hA, t1);
 
                     float t2 = clamp01((edge - (borderW + hiliteW)) + 0.5f);
                     cr = lerp(cr, fillR, t2);
@@ -135,10 +175,119 @@ public final class UiCrispUtil {
                 pm.drawPixel(x, y, Color.rgba8888(cr, cg, cb, ca * outerAlpha));
             }
         }
+        return pm;
+    }
 
-        Texture tex = new Texture(pm);
-        tex.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        pm.dispose();
-        return new TextureRegion(tex);
+    private static final class SdfRoundedTextureData implements TextureData {
+        private final int w;
+        private final int h;
+        private final float radius;
+        private final float borderW;
+        private final int borderRgba;
+        private final boolean hasHilite;
+        private final int hiliteRgba;
+        private final float hiliteW;
+        private final int fillRgba;
+        private final boolean hasBottomBand;
+        private final int bottomBandRgba;
+        private final int bottomBandH;
+        private Pixmap pixmap;
+        private boolean prepared;
+
+        SdfRoundedTextureData(
+                int w,
+                int h,
+                float radius,
+                float borderW,
+                int borderRgba,
+                boolean hasHilite,
+                int hiliteRgba,
+                float hiliteW,
+                int fillRgba,
+                boolean hasBottomBand,
+                int bottomBandRgba,
+                int bottomBandH) {
+            this.w = w;
+            this.h = h;
+            this.radius = radius;
+            this.borderW = borderW;
+            this.borderRgba = borderRgba;
+            this.hasHilite = hasHilite;
+            this.hiliteRgba = hiliteRgba;
+            this.hiliteW = hiliteW;
+            this.fillRgba = fillRgba;
+            this.hasBottomBand = hasBottomBand;
+            this.bottomBandRgba = bottomBandRgba;
+            this.bottomBandH = bottomBandH;
+        }
+
+        @Override
+        public TextureData.TextureDataType getType() {
+            return TextureData.TextureDataType.Pixmap;
+        }
+
+        @Override
+        public boolean isPrepared() {
+            return prepared;
+        }
+
+        @Override
+        public void prepare() {
+            if (prepared) {
+                return;
+            }
+            this.pixmap = renderSdfPixmap(
+                w, h, radius, borderW, borderRgba,
+                hasHilite, hiliteRgba, hiliteW,
+                fillRgba, hasBottomBand, bottomBandRgba, bottomBandH
+            );
+            this.prepared = true;
+        }
+
+        @Override
+        public Pixmap consumePixmap() {
+            if (!prepared || pixmap == null) {
+                throw new GdxRuntimeException("Call prepare() before calling consumePixmap()");
+            }
+            Pixmap pm = pixmap;
+            pixmap = null;
+            prepared = false;
+            return pm;
+        }
+
+        @Override
+        public boolean disposePixmap() {
+            return true;
+        }
+
+        @Override
+        public void consumeCustomData(int target) {
+            throw new GdxRuntimeException("SdfRoundedTextureData does not support consumeCustomData");
+        }
+
+        @Override
+        public int getWidth() {
+            return w;
+        }
+
+        @Override
+        public int getHeight() {
+            return h;
+        }
+
+        @Override
+        public Pixmap.Format getFormat() {
+            return Pixmap.Format.RGBA8888;
+        }
+
+        @Override
+        public boolean useMipMaps() {
+            return false;
+        }
+
+        @Override
+        public boolean isManaged() {
+            return true;
+        }
     }
 }
