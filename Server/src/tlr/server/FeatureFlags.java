@@ -51,4 +51,7 @@ public final class FeatureFlags {
 
     /** Chuỗi Nhiệm vụ chính tuyến khóa cổng & Nhiệm vụ hàng ngày (QuestManager). */
     public static final boolean ENABLE_STORY_QUESTS = true;
+
+    /** Hệ thống chống spam/flood (IP Auth limit, KryoNet PPS/cooldown, Admin HTTP guard, WsTcpBridge cap, gom ghi đĩa bất đồng bộ). */
+    public static final boolean ENABLE_SERVER_ANTI_SPAM = true;
 }

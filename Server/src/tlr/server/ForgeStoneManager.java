@@ -16,7 +16,7 @@ public final class ForgeStoneManager {
     private ForgeStoneManager() {}
 
     private static List<PlayerAccount.ItemInst> ensureStones(PlayerAccount.ItemInst equip) {
-        if (equip.socketStones == null) equip.socketStones = new ArrayList<>();
+        if (equip.socketStones == null) equip.socketStones = new java.util.concurrent.CopyOnWriteArrayList<>();
         return equip.socketStones;
     }
 

@@ -15,7 +15,7 @@ public final class ForgeSoulManager {
     private ForgeSoulManager() {}
 
     private static List<PlayerAccount.ItemInst> ensureSouls(PlayerAccount.ItemInst equip) {
-        if (equip.socketSouls == null) equip.socketSouls = new ArrayList<>();
+        if (equip.socketSouls == null) equip.socketSouls = new java.util.concurrent.CopyOnWriteArrayList<>();
         return equip.socketSouls;
     }
 

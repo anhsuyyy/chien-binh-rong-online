@@ -9,6 +9,7 @@ import static tlr.server.GameWorld.*;
  * Quản lý Rơi Đồ Khi Hạ Quái / Boss & Nhặt Vật Phẩm Dưới Đất.
  */
 public final class MobDropPickupManager {
+    public static final float MAX_PICKUP_RANGE_PX = 340f;
     private static final int[] ELITE_DBS  = { ForgeConfig.DRAGON_BALL_7, ForgeConfig.DRAGON_BALL_6, ForgeConfig.DRAGON_BALL_5 };
     private static final int[] ELITE_PCTS = { 20, 35, 45 };
     private static final int[] LEADER_DBS  = { ForgeConfig.DRAGON_BALL_7, ForgeConfig.DRAGON_BALL_6, ForgeConfig.DRAGON_BALL_5, ForgeConfig.DRAGON_BALL_4 };
@@ -263,10 +264,28 @@ public final class MobDropPickupManager {
         return matches.isEmpty() ? -1 : matches.get(ThreadLocalRandom.current().nextInt(matches.size()));
     }
 
+    public static boolean isWithinPickupRange(PlayerAccount p, GroundDrop d) {
+        if (p == null || d == null) return false;
+        if (!Float.isFinite(p.x) || !Float.isFinite(p.y)) return false;
+        return Math.hypot(p.x - d.x, p.y - d.y) <= MAX_PICKUP_RANGE_PX;
+    }
+
     public static void handlePickItem(PlayerAccount p, int itemMapId) {
+        pickDrop(p, itemMapId, true);
+    }
+
+    static void handleAutoPickItem(PlayerAccount p, int itemMapId) {
+        pickDrop(p, itemMapId, false);
+    }
+
+    private static void pickDrop(PlayerAccount p, int itemMapId, boolean checkRange) {
+        if (p == null) return;
         ZoneInstance z = getZone(p.mapId, p.zoneId);
         GroundDrop d = z.drops.get(itemMapId);
         if (d == null) return;
+        if (checkRange && FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !isWithinPickupRange(p, d)) {
+            return;
+        }
 
         long now = System.currentTimeMillis();
         // 30s đầu chỉ người kết liễu (ownerPlayerId) được nhặt; từ 30s..60s ai cũng nhặt được; sau 60s tự biến mất!

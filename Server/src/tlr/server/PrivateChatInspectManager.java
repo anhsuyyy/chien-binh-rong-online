@@ -60,7 +60,9 @@ public final class PrivateChatInspectManager {
         if (rawText == null) {
             return;
         }
-        String cleanText = rawText.trim();
+        String cleanText = FeatureFlags.ENABLE_SERVER_ANTI_SPAM
+            ? ServerRateLimiter.sanitizeChatText(rawText, ServerRateLimiter.MAX_CHAT_LEN)
+            : rawText.trim();
         if (cleanText.isEmpty()) {
             return;
         }

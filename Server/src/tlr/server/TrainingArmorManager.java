@@ -84,7 +84,7 @@ public final class TrainingArmorManager {
         if (eq.baseOpts != null) eq.baseOpts.clear();
 
         if (eq.socketSouls != null && !eq.socketSouls.isEmpty()) {
-            List<PlayerAccount.ItemInst> cleanSouls = new ArrayList<>();
+            List<PlayerAccount.ItemInst> cleanSouls = new java.util.concurrent.CopyOnWriteArrayList<>();
             for (PlayerAccount.ItemInst sl : eq.socketSouls) {
                 if (sl != null && ForgeConfig.isValidStarSocketGem(sl.templateId) && cleanSouls.size() < 5) {
                     cleanSouls.add(new PlayerAccount.ItemInst(sl.templateId, 1));

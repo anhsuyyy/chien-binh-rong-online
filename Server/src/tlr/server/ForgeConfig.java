@@ -162,7 +162,7 @@ public final class ForgeConfig {
     public static void applyFailBasePenalty10Pct(PlayerAccount.ItemInst eq) {
         if (eq == null || !isMain4ForgeEquip(eq.templateId)) return;
         List<PlayerAccount.ItemOpt> curBases = getEffectiveBaseOptions(eq);
-        List<PlayerAccount.ItemOpt> penalized = new ArrayList<>();
+        List<PlayerAccount.ItemOpt> penalized = new java.util.concurrent.CopyOnWriteArrayList<>();
         for (PlayerAccount.ItemOpt op : curBases) {
             int nextVal = isScalableBaseStatOpt(op.id) ? minus10PctHalfUp(op.param) : op.param;
             penalized.add(new PlayerAccount.ItemOpt(op.id, nextVal));

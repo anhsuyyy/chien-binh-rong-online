@@ -80,6 +80,7 @@ public final class QuestItemsRamSmokeTest {
             for (int tries = 0; tries < 120 && p.countItemInBag(dropTpl) < reqQty; tries++) {
                 MobDropPickupManager.onMobKilled(z, p, m);
                 for (GameWorld.GroundDrop gd : findDrops(z, dropTpl)) {
+                    p.x = gd.x; p.y = gd.y;
                     MobDropPickupManager.handlePickItem(p, gd.dropId);
                     check(!z.drops.containsKey(gd.dropId), "Nhặt #" + dropTpl + " phải xóa khỏi mặt đất");
                 }

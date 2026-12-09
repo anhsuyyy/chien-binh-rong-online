@@ -55,6 +55,7 @@ public final class TlrServerMain {
         DataMain.loadAll(versionsDir, studioJsonPath);
         WorldConfig.buildWorld();
         PlayerAccount.initStorage(baseDir.resolve("data/players"));
+        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) PlayerSaveScheduler.start();
         GameWorld.init();
 
         ResourceSyncService.init(
@@ -136,7 +137,7 @@ public final class TlrServerMain {
                     String connBaseHttp = resolveHttpRootForConnection(p.conn) + "/update-version/";
                     p.syncSkillsWithConfig();
                     p.recalcStats(false);
-                    p.save();
+                    p.saveNow();
                     PacketWriter.send(p.conn, 21, out -> out.writeUTF(connBaseHttp + "version_skill"));
                     if (mapChanged) {
                         PacketWriter.send(p.conn, 36, out -> out.writeUTF(connBaseHttp + "version_map"));
@@ -242,8 +243,11 @@ public final class TlrServerMain {
                 return;
             }
             try {
-                byte[] rawBody = ex.getRequestBody().readNBytes(4096);
-                String body = new String(rawBody, StandardCharsets.UTF_8);
+                long now = System.currentTimeMillis();
+                String clientIp = FeatureFlags.ENABLE_SERVER_ANTI_SPAM ? ServerRateLimiter.resolveHttpClientIp(ex) : "";
+                if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.checkAuthBurstAllowed(clientIp, now)) { sendJson(ex, 429, "{\"ok\":false,\"error\":\"Thao tác quá nhanh, thử lại sau!\"}"); return; }
+                if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.checkRegisterQuotaAllowed(clientIp, now)) { sendJson(ex, 429, "{\"ok\":false,\"error\":\"IP đã đạt giới hạn đăng ký (3 tài khoản/10 phút)!\"}"); return; }
+                String body = new String(ServerRateLimiter.readLimitedBody(ex.getRequestBody(), 4096), StandardCharsets.UTF_8);
                 com.badlogic.gdx.utils.JsonValue jv = new com.badlogic.gdx.utils.JsonReader().parse(body);
                 String user = jv != null ? jv.getString("username", "").trim() : "";
                 String pass = jv != null ? jv.getString("password", "") : "";
@@ -266,8 +270,9 @@ public final class TlrServerMain {
                     acc.password = pass;
                     acc.hasCharacter = false;
                     PlayerAccount.ACCOUNTS.put(key, acc);
-                    acc.save();
+                    acc.saveNow();
                 }
+                if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordRegisterSuccess(clientIp, now);
                 sendJson(ex, 200, "{\"ok\":true,\"username\":\"" + key + "\",\"totalAccounts\":" + PlayerAccount.ACCOUNTS.size() + ",\"message\":\"Đăng ký tài khoản [" + key + "] thành công! Vào game chọn SV Promax để đăng nhập.\"}");
             } catch (Exception e) {
                 sendJson(ex, 500, "{\"ok\":false,\"error\":\"Lỗi xử lý đăng ký: " + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}");
@@ -282,24 +287,26 @@ public final class TlrServerMain {
                 return;
             }
             try {
-                byte[] rawBody = ex.getRequestBody().readNBytes(4096);
-                String body = new String(rawBody, StandardCharsets.UTF_8);
+                long now = System.currentTimeMillis();
+                String clientIp = FeatureFlags.ENABLE_SERVER_ANTI_SPAM ? ServerRateLimiter.resolveHttpClientIp(ex) : "";
+                if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.checkAuthBurstAllowed(clientIp, now)) { sendJson(ex, 429, "{\"ok\":false,\"error\":\"Thao tác quá nhanh, thử lại sau!\"}"); return; }
+                String body = new String(ServerRateLimiter.readLimitedBody(ex.getRequestBody(), 4096), StandardCharsets.UTF_8);
                 com.badlogic.gdx.utils.JsonValue jv = new com.badlogic.gdx.utils.JsonReader().parse(body);
                 String user = jv != null ? jv.getString("username", "").trim().toLowerCase(Locale.ROOT) : "";
                 String oldP = jv != null ? jv.getString("oldPassword", "") : "";
                 String newP = jv != null ? jv.getString("newPassword", "") : "";
-                if (newP == null || newP.length() < 4 || newP.length() > 32) {
-                    sendJson(ex, 400, "{\"ok\":false,\"error\":\"Mật khẩu mới phải từ 4-32 ký tự!\"}");
-                    return;
-                }
+                if (newP == null || newP.length() < 4 || newP.length() > 32) { sendJson(ex, 400, "{\"ok\":false,\"error\":\"Mật khẩu mới phải từ 4-32 ký tự!\"}"); return; }
+                long lockSec = FeatureFlags.ENABLE_SERVER_ANTI_SPAM ? ServerRateLimiter.getLoginLockRemainingSec(clientIp, user, now) : 0L;
+                if (lockSec > 0L) { sendJson(ex, 429, "{\"ok\":false,\"error\":\"Nhập sai quá 5 lần! Thử lại sau " + lockSec + " giây.\"}"); return; }
                 synchronized (PlayerAccount.ACCOUNTS) {
                     PlayerAccount acc = PlayerAccount.ACCOUNTS.get(user);
                     if (acc == null || !acc.password.equals(oldP)) {
+                        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordLoginFailure(clientIp, user, now);
                         sendJson(ex, 401, "{\"ok\":false,\"error\":\"Tài khoản hoặc mật khẩu hiện tại không đúng!\"}");
                         return;
                     }
-                    acc.password = newP;
-                    acc.save();
+                    if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.clearLoginFailure(clientIp, user);
+                    acc.password = newP; acc.saveNow();
                 }
                 sendJson(ex, 200, "{\"ok\":true,\"message\":\"Đổi mật khẩu tài khoản [" + user + "] thành công!\"}");
             } catch (Exception e) {
@@ -315,6 +322,7 @@ public final class TlrServerMain {
         http.createContext("/api/reload", ex -> {
             addCors(ex);
             if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) { ex.sendResponseHeaders(204, -1); ex.close(); return; }
+            if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.isAdminHttpAuthorized(ex)) { sendJson(ex, 403, "{\"ok\":false,\"error\":\"Forbidden\"}"); return; }
             try {
                 reloadServerResourcesAndData("Đã đồng bộ thiết lập và Resource từ Server!");
                 sendJson(ex, 200, "{\"ok\":true,\"reloadedOnline\":" + CONN_PLAYERS.size() + ",\"resourceCount\":" + ResourceSyncService.getAssetCount() + ",\"resourceHash\":\"" + ResourceSyncService.getGlobalHash() + "\"}");
@@ -326,8 +334,9 @@ public final class TlrServerMain {
         http.createContext("/api/account/hot-reload", ex -> {
             addCors(ex);
             if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) { ex.sendResponseHeaders(204, -1); ex.close(); return; }
+            if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.isAdminHttpAuthorized(ex)) { sendJson(ex, 403, "{\"ok\":false,\"error\":\"Forbidden\"}"); return; }
             try {
-                String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                String body = new String(ServerRateLimiter.readLimitedBody(ex.getRequestBody(), 65536), StandardCharsets.UTF_8);
                 com.badlogic.gdx.utils.JsonValue jv = new com.badlogic.gdx.utils.JsonReader().parse(body);
                 String uname = jv != null ? jv.getString("username", "") : "";
                 boolean updatedOnline = false;
@@ -405,7 +414,7 @@ public final class TlrServerMain {
                             }
                         }
                     }
-                    pl.save();
+                    pl.saveNow();
                     if (pl.conn != null && pl.conn.isConnected()) {
                         PacketWriter.sendFullMyPlayerRefresh(pl.conn, pl);
                         PacketWriter.sendCurrencies(pl.conn, pl);
@@ -423,12 +432,13 @@ public final class TlrServerMain {
         http.createContext("/api/boss/force-spawn", ex -> {
             addCors(ex);
             if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) { ex.sendResponseHeaders(204, -1); ex.close(); return; }
+            if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.isAdminHttpAuthorized(ex)) { sendJson(ex, 403, "{\"ok\":false,\"error\":\"Forbidden\"}"); return; }
             try {
                 if (!FeatureFlags.ENABLE_WORLD_BOSSES) {
                     sendJson(ex, 403, "{\"ok\":false,\"error\":\"Hệ thống Boss Thế Giới đang tạm tắt (ENABLE_WORLD_BOSSES=false)\"}");
                     return;
                 }
-                String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                String body = new String(ServerRateLimiter.readLimitedBody(ex.getRequestBody(), 65536), StandardCharsets.UTF_8);
                 com.badlogic.gdx.utils.JsonValue jv = new com.badlogic.gdx.utils.JsonReader().parse(body);
                 int bossId = jv != null ? jv.getInt("id", 0) : 0;
                 WorldConfig.WorldBossSpec spec = null;
@@ -463,7 +473,7 @@ public final class TlrServerMain {
     private static void addCors(HttpExchange ex) {
         ex.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
         ex.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-        ex.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
+        ex.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token");
     }
 
     private static String buildWorldSpawnsJson() {
@@ -598,23 +608,21 @@ public final class TlrServerMain {
         server.addListener(new Listener() {
             @Override
             public void connected(Connection connection) {
-                CONN_CAPTCHA.put(connection.getID(), "1234");
+                if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) { if (!ServerRateLimiter.onConnectionOpened(connection)) { connection.close(); return; } }
+                else CONN_CAPTCHA.put(connection.getID(), "1234");
                 System.out.println("[KryoNet] Client connected: #" + connection.getID() + " from " + connection.getRemoteAddressTCP());
             }
 
             @Override
             public void disconnected(Connection connection) {
                 CONN_CAPTCHA.remove(connection.getID());
+                ServerRateLimiter.onConnectionClosed(connection.getID());
                 PlayerAccount p = CONN_PLAYERS.remove(connection.getID());
-                if (p != null) {
+                if (p != null && p.conn == connection) {
                     long logoutNow = System.currentTimeMillis();
-                    // Freeze remaining milliseconds of consumable item buffs (Cuồng nộ, Bổ huyết...) & wipe all temporary skill buffs!
-                    p.freezeItemBuffTimersOnLogout(logoutNow);
-                    p.clearAllSkillBuffFieldsOnly();
+                    p.freezeItemBuffTimersOnLogout(logoutNow); p.clearAllSkillBuffFieldsOnly();
                     GameWorld.removeFromCurrentZone(p, (byte) 0);
-                    p.recalcStats(false);
-                    p.conn = null;
-                    p.save();
+                    p.recalcStats(false); p.conn = null; p.saveNow();
                     if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) FriendSocialManager.onPlayerOffline(p);
                     System.out.println("[KryoNet] Player disconnected: " + p.name + " (" + p.username + ")");
                 }
@@ -626,7 +634,8 @@ public final class TlrServerMain {
                     if (!(Boolean) isPkt.invoke(null, object)) return;
                     byte cmd = (Byte) getCmd.invoke(null, object);
                     byte[] payload = (byte[]) getData.invoke(null, object);
-                    handlePacket(connection, cmd, new DataInputStream(new ByteArrayInputStream(payload)));
+                    if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.allowKryoPacket(connection, cmd, payload)) return;
+                    handlePacket(connection, cmd, new DataInputStream(new ByteArrayInputStream(payload != null ? payload : new byte[0])));
                 } catch (Exception e) {
                     System.err.println("[KryoNet] Packet error from #" + connection.getID() + ": " + e);
                     e.printStackTrace();
@@ -696,83 +705,88 @@ public final class TlrServerMain {
         }
 
         if (cmd == 72) {
-            String code = String.valueOf(1000 + new Random().nextInt(9000));
-            CONN_CAPTCHA.put(conn.getID(), code);
+            String code = FeatureFlags.ENABLE_SERVER_ANTI_SPAM ? ServerRateLimiter.issueCaptcha(conn.getID(), System.currentTimeMillis()) : String.valueOf(1000 + new Random().nextInt(9000));
+            if (!FeatureFlags.ENABLE_SERVER_ANTI_SPAM) CONN_CAPTCHA.put(conn.getID(), code);
             PacketWriter.sendCaptcha(conn, code);
             return;
         }
 
         if (cmd == 84) {
+            long now = System.currentTimeMillis();
+            String clientIp = FeatureFlags.ENABLE_SERVER_ANTI_SPAM ? ServerRateLimiter.resolveKryoClientIp(conn) : "";
+            if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.checkAuthBurstAllowed(clientIp, now)) { PacketWriter.sendToast(conn, "Thao tác quá nhanh, thử lại sau vài giây!"); return; }
             byte sub = in.readByte();
             if (sub == 0) { // Login
-                String user = in.readUTF().trim();
-                String pass = in.readUTF();
-                if (user.isEmpty()) {
-                    PacketWriter.sendToast(conn, "Vui lòng nhập tài khoản!");
-                    return;
-                }
+                String user = in.readUTF().trim(), pass = in.readUTF();
+                if (user.isEmpty()) { PacketWriter.sendToast(conn, "Vui lòng nhập tài khoản!"); return; }
                 String key = user.toLowerCase(Locale.ROOT);
+                long lockSec = FeatureFlags.ENABLE_SERVER_ANTI_SPAM ? ServerRateLimiter.getLoginLockRemainingSec(clientIp, key, now) : 0L;
+                if (lockSec > 0L) { PacketWriter.sendToast(conn, "Bạn nhập sai quá 5 lần! Thử lại sau " + lockSec + " giây."); return; }
                 PlayerAccount acc = PlayerAccount.ACCOUNTS.get(key);
                 if (acc == null) {
-                    PacketWriter.sendToast(conn, "Tài khoản chưa tồn tại! Hãy đăng ký trên Trang chủ hoặc bấm Đăng ký.");
-                    return;
+                    if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordLoginFailure(clientIp, key, now);
+                    PacketWriter.sendToast(conn, "Tài khoản chưa tồn tại! Hãy đăng ký trên Trang chủ hoặc bấm Đăng ký."); return;
                 } else if (!acc.password.equals(pass)) {
-                    PacketWriter.sendToast(conn, "Tài khoản hoặc mật khẩu không chính xác!");
-                    return;
+                    if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordLoginFailure(clientIp, key, now);
+                    PacketWriter.sendToast(conn, "Tài khoản hoặc mật khẩu không chính xác!"); return;
                 }
-                if (acc.conn != null && acc.conn != conn && acc.conn.isConnected()) {
-                    acc.conn.close();
+                if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.clearLoginFailure(clientIp, key);
+                Connection oldConn = acc.conn;
+                if (oldConn != null && oldConn != conn) {
+                    CONN_PLAYERS.remove(oldConn.getID());
+                    if (acc.hasCharacter) acc.freezeItemBuffTimersOnLogout(now);
                 }
-                acc.conn = conn;
-                CONN_PLAYERS.put(conn.getID(), acc);
-                if (!acc.hasCharacter) {
-                    PacketWriter.send(conn, 77, null);
-                } else {
-                    GameWorld.enterGame(acc, false);
-                }
+                acc.conn = conn; CONN_PLAYERS.put(conn.getID(), acc);
+                if (oldConn != null && oldConn != conn && oldConn.isConnected()) oldConn.close();
+                if (!acc.hasCharacter) PacketWriter.send(conn, 77, null);
+                else GameWorld.enterGame(acc, false);
             } else if (sub == 1) { // Register
-                String user = in.readUTF().trim();
-                String pass = in.readUTF();
-                String cap = in.readUTF().trim();
-                String expected = CONN_CAPTCHA.getOrDefault(conn.getID(), "");
-                if (!expected.isEmpty() && !expected.equalsIgnoreCase(cap)) {
-                    PacketWriter.sendToast(conn, "Mã xác nhận chưa đúng!");
-                    return;
-                }
-                if (user.length() < 2) {
-                    PacketWriter.sendToast(conn, "Tên tài khoản quá ngắn!");
-                    return;
+                String user = in.readUTF().trim(), pass = in.readUTF(), cap = in.readUTF().trim();
+                if (user.length() < 2) { PacketWriter.sendToast(conn, "Tên tài khoản quá ngắn!"); return; }
+                if (pass.isEmpty()) { PacketWriter.sendToast(conn, "Vui lòng nhập mật khẩu!"); return; }
+                if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) {
+                    if (!ServerRateLimiter.checkRegisterQuotaAllowed(clientIp, now)) { PacketWriter.sendToast(conn, "IP này đã đạt giới hạn đăng ký (3 tài khoản/10 phút)!"); return; }
+                    if (!ServerRateLimiter.verifyAndConsumeCaptcha(conn.getID(), cap, now)) {
+                        PacketWriter.sendToast(conn, "Mã xác nhận không đúng hoặc đã hết hạn!");
+                        PacketWriter.sendCaptcha(conn, ServerRateLimiter.issueCaptcha(conn.getID(), now));
+                        return;
+                    }
+                } else {
+                    String expected = CONN_CAPTCHA.getOrDefault(conn.getID(), "");
+                    if (!expected.isEmpty() && !expected.equalsIgnoreCase(cap)) { PacketWriter.sendToast(conn, "Mã xác nhận chưa đúng!"); return; }
                 }
                 String key = user.toLowerCase(Locale.ROOT);
-                if (PlayerAccount.ACCOUNTS.containsKey(key)) {
-                    PacketWriter.sendToast(conn, "Tài khoản đã tồn tại!");
-                    return;
+                synchronized (PlayerAccount.ACCOUNTS) {
+                    if (PlayerAccount.ACCOUNTS.containsKey(key)) {
+                        PacketWriter.sendToast(conn, "Tài khoản đã tồn tại!");
+                        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) {
+                            PacketWriter.sendCaptcha(conn, ServerRateLimiter.issueCaptcha(conn.getID(), now));
+                        }
+                        return;
+                    }
+                    PlayerAccount acc = new PlayerAccount(); acc.username = user; acc.password = pass; acc.hasCharacter = false;
+                    PlayerAccount.ACCOUNTS.put(key, acc); acc.saveNow();
                 }
-                PlayerAccount acc = new PlayerAccount();
-                acc.username = user;
-                acc.password = pass;
-                acc.hasCharacter = false;
-                PlayerAccount.ACCOUNTS.put(key, acc);
-                acc.save();
+                if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordRegisterSuccess(clientIp, now);
                 PacketWriter.sendPopupOk(conn, "Đăng ký tài khoản [" + user + "] thành công! Hãy đăng nhập.");
             } else if (sub == 2) { // Change password
-                String user = in.readUTF().trim().toLowerCase(Locale.ROOT);
-                String oldP = in.readUTF();
-                String newP = in.readUTF();
+                String user = in.readUTF().trim().toLowerCase(Locale.ROOT), oldP = in.readUTF(), newP = in.readUTF();
+                long lockSec = FeatureFlags.ENABLE_SERVER_ANTI_SPAM ? ServerRateLimiter.getLoginLockRemainingSec(clientIp, user, now) : 0L;
+                if (lockSec > 0L) { PacketWriter.sendToast(conn, "Bạn nhập sai quá 5 lần! Thử lại sau " + lockSec + " giây."); return; }
                 PlayerAccount acc = PlayerAccount.ACCOUNTS.get(user);
                 if (acc == null || !acc.password.equals(oldP)) {
-                    PacketWriter.sendToast(conn, "Tài khoản hoặc mật khẩu cũ không đúng!");
-                    return;
+                    if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordLoginFailure(clientIp, user, now);
+                    PacketWriter.sendToast(conn, "Tài khoản hoặc mật khẩu cũ không đúng!"); return;
                 }
-                acc.password = newP;
-                acc.save();
+                if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.clearLoginFailure(clientIp, user);
+                acc.password = newP; acc.saveNow();
                 PacketWriter.sendPopupOk(conn, "Đổi mật khẩu thành công!");
             }
             return;
         }
 
         PlayerAccount p = CONN_PLAYERS.get(conn.getID());
-        if (p == null) return;
+        if (p == null || p.conn != conn) return;
 
         if (cmd == 62) {
             String charName = in.readUTF().trim();
@@ -786,7 +800,7 @@ public final class TlrServerMain {
                 return;
             }
             p.initCharacter(charName, classId);
-            p.save();
+            p.saveNow();
             GameWorld.enterGame(p, true);
             return;
         }
@@ -812,6 +826,7 @@ public final class TlrServerMain {
                     in.readFloat(); // Box2D body.y
                 }
                 DataMain.MapDef curMd = DataMain.MAPS.get(p.mapId);
+                if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.isValidMapCoord(px, py, curMd)) break;
                 if (curMd != null && py < 20.0f) {
                     float safeX = Math.max(80f, Math.min(curMd.pixelW - 80f, px));
                     float safeY = curMd.findGroundY(safeX) + 68f;
@@ -1102,30 +1117,34 @@ public final class TlrServerMain {
                 byte sub = in.readByte();
                 if (sub == 0) {
                     String text = in.readUTF();
-                    if (!GameWorld.handleChatCommand(p, text)) {
+                    if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) { text = ServerRateLimiter.sanitizeChatText(text, 160); if (text.isEmpty()) break; }
+                    final String chatText = text;
+                    if (!GameWorld.handleChatCommand(p, chatText)) {
                         GameWorld.getZone(p.mapId, p.zoneId).broadcast(5, out -> {
                             out.writeByte(0);
                             out.writeInt(p.playerId);
-                            out.writeUTF(text);
+                            out.writeUTF(chatText);
                         });
                         if (FeatureFlags.ENABLE_PETS) {
-                            PetManager.tryHandlePetChatCommand(p, text);
+                            PetManager.tryHandlePetChatCommand(p, chatText);
                         }
                     }
                 } else if (sub == 1 && FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) {
                     PrivateChatInspectManager.handleSendPrivateChat(p, in);
                 } else if (sub == 2) {
                     String text = in.readUTF();
-                    if (!GameWorld.handleChatCommand(p, text)) {
+                    if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) { text = ServerRateLimiter.sanitizeChatText(text, 160); if (text.isEmpty()) break; }
+                    final String worldText = text;
+                    if (!GameWorld.handleChatCommand(p, worldText)) {
                         if (FeatureFlags.ENABLE_WORLD_CHAT_CARD) {
-                            WorldChatManager.tryHandleWorldChat(p, text, CONN_PLAYERS.values());
+                            WorldChatManager.tryHandleWorldChat(p, worldText, CONN_PLAYERS.values());
                         } else {
                             for (PlayerAccount online : CONN_PLAYERS.values()) {
                                 PacketWriter.send(online.conn, 5, out -> {
                                     out.writeByte(2);
                                     out.writeInt(p.playerId);
                                     out.writeUTF(p.name);
-                                    out.writeUTF(text);
+                                    out.writeUTF(worldText);
                                 });
                             }
                         }

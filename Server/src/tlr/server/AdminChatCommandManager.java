@@ -85,13 +85,14 @@ public final class AdminChatCommandManager {
                 case "skilllv": {
                     int targetLv = parts.length >= 2 ? Math.max(1, Math.min(7, Integer.parseInt(parts[1]))) : 7;
                     if (p.level < 60) p.level = 60;
-                    p.skills.clear();
-                    int sIdx = 0;
-                    for (int sid : WorldConfig.defaultSkillsForClass(p.classId)) {
-                        DataMain.SkillTemplateDef st = DataMain.SKILLS.get(sid);
-                        if (st != null) {
-                            int clamped = Math.min(st.maxLevel(), targetLv);
-                            p.skills.put(sid, clamped);
+                    synchronized (p.skills) {
+                        p.skills.clear();
+                        for (int sid : WorldConfig.defaultSkillsForClass(p.classId)) {
+                            DataMain.SkillTemplateDef st = DataMain.SKILLS.get(sid);
+                            if (st != null) {
+                                int clamped = Math.min(st.maxLevel(), targetLv);
+                                p.skills.put(sid, clamped);
+                            }
                         }
                     }
                     int[] defBar = WorldConfig.defaultShortcutsForClass(p.classId);
@@ -218,12 +219,14 @@ public final class AdminChatCommandManager {
                     PetManager.grantOrReplaceDisciple(p, true, false);
                     return true;
                 case "maxskill":
-                    p.skills.clear();
-                    int idx = 0;
-                    for (int sid : WorldConfig.defaultSkillsForClass(p.classId)) {
-                        DataMain.SkillTemplateDef st = DataMain.SKILLS.get(sid);
-                        if (st != null) p.skills.put(sid, st.maxLevel());
-                        if (idx < 7) p.skillShortcuts[idx++] = sid;
+                    synchronized (p.skills) {
+                        p.skills.clear();
+                        int idx = 0;
+                        for (int sid : WorldConfig.defaultSkillsForClass(p.classId)) {
+                            DataMain.SkillTemplateDef st = DataMain.SKILLS.get(sid);
+                            if (st != null) p.skills.put(sid, st.maxLevel());
+                            if (idx < 7) p.skillShortcuts[idx++] = sid;
+                        }
                     }
                     PacketWriter.sendForceSkillListRebuild(p.conn, p);
                     PacketWriter.sendToast(p.conn, "Đã nâng tối đa toàn bộ kỹ năng!");

@@ -126,7 +126,7 @@ public final class ForgeSystem {
         if (!isMain4ForgeEquip(eq.templateId)) return;
 
         if (eq.socketStones != null && !eq.socketStones.isEmpty()) {
-            List<PlayerAccount.ItemInst> cleanStones = new ArrayList<>();
+            List<PlayerAccount.ItemInst> cleanStones = new java.util.concurrent.CopyOnWriteArrayList<>();
             Set<Integer> seenColors = new HashSet<>();
             for (PlayerAccount.ItemInst st : eq.socketStones) {
                 if (st == null) continue;
@@ -140,7 +140,7 @@ public final class ForgeSystem {
             eq.socketStones = cleanStones;
         }
         if (eq.socketSouls != null && !eq.socketSouls.isEmpty()) {
-            List<PlayerAccount.ItemInst> cleanSouls = new ArrayList<>();
+            List<PlayerAccount.ItemInst> cleanSouls = new java.util.concurrent.CopyOnWriteArrayList<>();
             for (PlayerAccount.ItemInst sl : eq.socketSouls) {
                 if (sl != null && isValidStarSocketGem(sl.templateId) && cleanSouls.size() < 5) {
                     cleanSouls.add(new PlayerAccount.ItemInst(sl.templateId, 1));

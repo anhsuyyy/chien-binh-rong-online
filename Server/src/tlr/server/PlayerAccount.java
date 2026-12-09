@@ -9,13 +9,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class PlayerAccount {
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1000);
     public static final Map<String, PlayerAccount> ACCOUNTS = new ConcurrentHashMap<>();
-    private static Path saveDir;
+    static Path saveDir;
+    static boolean hasSaveDir() { return saveDir != null; }
 
     public static class ItemOpt {
         public int id;
@@ -29,10 +31,10 @@ public class PlayerAccount {
         public int quantity = 1;
         public long expireMs = -1L;
         public boolean locked = false;
-        public final List<ItemOpt> options = new ArrayList<>();
-        public List<ItemOpt> baseOpts = new ArrayList<>();      // Chỉ số gốc hiện tại của trang bị (khi bị phạt -10%)
-        public List<ItemInst> socketStones = new ArrayList<>(); // agd.i: 5-color stones
-        public List<ItemInst> socketSouls = new ArrayList<>();  // agd.k: 7 Dragon Souls
+        public final List<ItemOpt> options = new CopyOnWriteArrayList<>();
+        public volatile List<ItemOpt> baseOpts = new CopyOnWriteArrayList<>();      // Chỉ số gốc hiện tại của trang bị (khi bị phạt -10%)
+        public volatile List<ItemInst> socketStones = new CopyOnWriteArrayList<>(); // agd.i: 5-color stones
+        public volatile List<ItemInst> socketSouls = new CopyOnWriteArrayList<>();  // agd.k: 7 Dragon Souls
         public boolean activeTrainingArmor = false;             // Đánh dấu chiếc Giáp LT cuối cùng được cởi ra
 
         public ItemInst() {}
@@ -415,7 +417,7 @@ public class PlayerAccount {
     public final int[] dailyProgress = new int[5];
     public final boolean[] dailyClaimed = new boolean[5];
 
-    public final Map<Integer, Integer> skills = new LinkedHashMap<>();
+    public final Map<Integer, Integer> skills = Collections.synchronizedMap(new LinkedHashMap<>());
     public final int[] skillShortcuts = new int[]{1, -1, -1, -1, -1, -1, -1};
     public int selectedSkillId = 1;
     public final Map<Integer, Long> lastSkillUseMs = new ConcurrentHashMap<>();
@@ -483,7 +485,7 @@ public class PlayerAccount {
     public long moveSpeed = 65L;
     public long flySpeed = 65L;
 
-    public transient com.esotericsoftware.kryonet.Connection conn;
+    public transient volatile com.esotericsoftware.kryonet.Connection conn;
     public transient int lastNpcId = -1;
     public transient String[] lastNpcMenuOpts = null;
     /** Current cmd=89 destination list: {targetMapId, spawnXInt, flags}. */
@@ -580,25 +582,27 @@ public class PlayerAccount {
                 break;
             }
         }
-        Map<Integer, Integer> previousLevels = new HashMap<>(skills);
-        int inheritedMeleeLv = Math.max(1, Math.max(
-            previousLevels.getOrDefault(primaryMelee, 0),
-            Math.max(previousLevels.getOrDefault(1, 0), Math.max(previousLevels.getOrDefault(38, 0), previousLevels.getOrDefault(39, 0)))
-        ));
-        skills.clear();
+        synchronized (skills) {
+            Map<Integer, Integer> previousLevels = new HashMap<>(skills);
+            int inheritedMeleeLv = Math.max(1, Math.max(
+                previousLevels.getOrDefault(primaryMelee, 0),
+                Math.max(previousLevels.getOrDefault(1, 0), Math.max(previousLevels.getOrDefault(38, 0), previousLevels.getOrDefault(39, 0)))
+            ));
+            skills.clear();
 
-        // Always rebuild LinkedHashMap in the exact setup102 slot order (excluding all Boss-exclusive skills)!
-        for (int sid : clsSkills) {
-            if (BossAiManager.isBossExclusiveSkill(sid)) continue;
-            DataMain.SkillTemplateDef st = DataMain.SKILLS.get(sid);
-            if (st == null) continue;
-            if (DataMain.studioUnlockAllSkillsMax) {
-                skills.put(sid, st.maxLevel());
-            } else {
-                boolean isBaseMelee = (sid == primaryMelee);
-                int existing = previousLevels.getOrDefault(sid, isBaseMelee ? inheritedMeleeLv : 0);
-                int clamped = Math.min(st.maxLevel(), isBaseMelee ? Math.max(1, existing) : Math.max(0, existing));
-                skills.put(sid, clamped);
+            // Always rebuild LinkedHashMap in the exact setup102 slot order (excluding all Boss-exclusive skills)!
+            for (int sid : clsSkills) {
+                if (BossAiManager.isBossExclusiveSkill(sid)) continue;
+                DataMain.SkillTemplateDef st = DataMain.SKILLS.get(sid);
+                if (st == null) continue;
+                if (DataMain.studioUnlockAllSkillsMax) {
+                    skills.put(sid, st.maxLevel());
+                } else {
+                    boolean isBaseMelee = (sid == primaryMelee);
+                    int existing = previousLevels.getOrDefault(sid, isBaseMelee ? inheritedMeleeLv : 0);
+                    int clamped = Math.min(st.maxLevel(), isBaseMelee ? Math.max(1, existing) : Math.max(0, existing));
+                    skills.put(sid, clamped);
+                }
             }
         }
 
@@ -677,10 +681,12 @@ public class PlayerAccount {
                 }
             }
         }
-        if (skills.getOrDefault(selectedSkillId, 0) <= 0) {
-            selectedSkillId = skills.getOrDefault(primaryMelee, 0) > 0
-                ? primaryMelee
-                : (skills.isEmpty() ? 1 : skills.keySet().iterator().next());
+        synchronized (skills) {
+            if (skills.getOrDefault(selectedSkillId, 0) <= 0) {
+                selectedSkillId = skills.getOrDefault(primaryMelee, 0) > 0
+                    ? primaryMelee
+                    : (skills.isEmpty() ? 1 : skills.keySet().iterator().next());
+            }
         }
     }
 
@@ -1343,9 +1349,18 @@ public class PlayerAccount {
         acc.save();
     }
 
-    public synchronized void save() {
-        if (this.isBoss || saveDir == null || username == null) return;
+    public void save() {
+        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && PlayerSaveScheduler.isRunning()) PlayerSaveScheduler.markDirty(this);
+        else saveImmediate();
+    }
+    public void saveNow() { PlayerSaveScheduler.saveNow(this); }
+    public synchronized boolean saveImmediate() {
+        if (this.isBoss || saveDir == null || username == null) return true;
         try {
+            final Map<Integer, Integer> skillsSnap;
+            synchronized (skills) { skillsSnap = new LinkedHashMap<>(skills); }
+            ItemInst[] bodySnap = Arrays.copyOf(bodyItems, bodyItems.length), bagSnap = Arrays.copyOf(bagItems, bagItems.length), boxSnap = Arrays.copyOf(boxItems, boxItems.length);
+
             StringBuilder sb = new StringBuilder();
             sb.append("{\n");
             sb.append("  \"username\": ").append(q(username)).append(",\n");
@@ -1381,12 +1396,12 @@ public class PlayerAccount {
             long saveNow = System.currentTimeMillis();
             Map<Integer, Long> remSnapshot = new LinkedHashMap<>();
             if (this.conn != null && !this.itemBuffUntilMs.isEmpty()) {
-                for (Map.Entry<Integer, Long> e : this.itemBuffUntilMs.entrySet()) {
+                for (Map.Entry<Integer, Long> e : new LinkedHashMap<>(this.itemBuffUntilMs).entrySet()) {
                     long rem = e.getValue() - saveNow;
                     if (rem >= 500L) remSnapshot.put(e.getKey(), rem);
                 }
             } else {
-                for (Map.Entry<Integer, Long> e : this.savedItemBuffRemMs.entrySet()) {
+                for (Map.Entry<Integer, Long> e : new LinkedHashMap<>(this.savedItemBuffRemMs).entrySet()) {
                     if (e.getValue() != null && e.getValue() >= 500L) remSnapshot.put(e.getKey(), e.getValue());
                 }
             }
@@ -1416,15 +1431,15 @@ public class PlayerAccount {
             sb.append("  \"selectedSkillId\": ").append(selectedSkillId).append(",\n");
             sb.append("  \"skills\": {");
             boolean first = true;
-            for (Map.Entry<Integer, Integer> e : skills.entrySet()) {
+            for (Map.Entry<Integer, Integer> e : skillsSnap.entrySet()) {
                 if (!first) sb.append(", ");
                 first = false;
                 sb.append(q(String.valueOf(e.getKey()))).append(": ").append(e.getValue());
             }
             sb.append("},\n");
-            sb.append("  \"bodyItems\": ").append(itemsToJson(bodyItems)).append(",\n");
-            sb.append("  \"bagItems\": ").append(itemsToJson(bagItems)).append(",\n");
-            sb.append("  \"boxItems\": ").append(itemsToJson(boxItems)).append(",\n");
+            sb.append("  \"bodyItems\": ").append(itemsToJson(bodySnap)).append(",\n");
+            sb.append("  \"bagItems\": ").append(itemsToJson(bagSnap)).append(",\n");
+            sb.append("  \"boxItems\": ").append(itemsToJson(boxSnap)).append(",\n");
             sb.append("  \"settings\": {\n");
             sb.append("    \"autoRevive\": ").append(autoRevive).append(",\n");
             sb.append("    \"autoPickItem\": ").append(autoPickItem).append(",\n");
@@ -1486,7 +1501,7 @@ public class PlayerAccount {
                 sb.append("    \"fusionUntilMs\": ").append(pet.fusionUntilMs).append(",\n");
                 sb.append("    \"fusionRemMs\": ").append(fusionRemToSave).append(",\n");
                 sb.append("    \"luongLongCdRemMs\": ").append(luongLongCdRemToSave).append(",\n");
-                sb.append("    \"bodyItems\": ").append(itemsToJson(pet.bodyItems)).append(",\n");
+                sb.append("    \"bodyItems\": ").append(itemsToJson(Arrays.copyOf(pet.bodyItems, pet.bodyItems.length))).append(",\n");
                 sb.append("    \"skillSlots\": [");
                 for (int si = 0; si < pet.skillSlots.length; si++) {
                     if (si > 0) sb.append(",");
@@ -1496,10 +1511,38 @@ public class PlayerAccount {
             }
             sb.append("}\n");
             Path out = saveDir.resolve(username.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "_") + ".json");
-            Files.writeString(out, sb.toString(), StandardCharsets.UTF_8);
+            PlayerSaveScheduler.writeAtomicUtf8(out, sb.toString());
+            return true;
         } catch (Exception e) {
             e.printStackTrace();
+            return false;
         }
+    }
+
+    private static void appendOptsJson(StringBuilder sb, String key, List<ItemOpt> list, boolean skipEmpty) {
+        if (list == null || (skipEmpty && list.isEmpty())) { if (!skipEmpty) sb.append(",\"").append(key).append("\":[]"); return; }
+        sb.append(",\"").append(key).append("\":[");
+        boolean first = true;
+        for (ItemOpt op : list) {
+            if (op == null) continue;
+            if (!first) sb.append(",");
+            first = false;
+            sb.append("[").append(op.id).append(",").append(op.param).append("]");
+        }
+        sb.append("]");
+    }
+
+    private static void appendItemIdsJson(StringBuilder sb, String key, List<ItemInst> list) {
+        if (list == null || list.isEmpty()) return;
+        sb.append(",\"").append(key).append("\":[");
+        boolean first = true;
+        for (ItemInst st : list) {
+            if (st == null || st.templateId <= 0) continue;
+            if (!first) sb.append(",");
+            first = false;
+            sb.append(st.templateId);
+        }
+        sb.append("]");
     }
 
     private static String itemsToJson(ItemInst[] arr) {
@@ -1507,57 +1550,19 @@ public class PlayerAccount {
         for (int i = 0; i < arr.length; i++) {
             if (i > 0) sb.append(",");
             ItemInst it = arr[i];
-            if (it == null) sb.append("null");
-            else {
-                sb.append("{\"id\":").append(it.templateId)
-                  .append(",\"q\":").append(it.quantity)
-                  .append(",\"opts\":[");
-                for (int k = 0; k < it.options.size(); k++) {
-                    if (k > 0) sb.append(",");
-                    ItemOpt op = it.options.get(k);
-                    sb.append("[").append(op.id).append(",").append(op.param).append("]");
-                }
-                sb.append("]");
-                if (it.baseOpts != null && !it.baseOpts.isEmpty()) {
-                    sb.append(",\"base\":[");
-                    for (int k = 0; k < it.baseOpts.size(); k++) {
-                        if (k > 0) sb.append(",");
-                        ItemOpt bo = it.baseOpts.get(k);
-                        sb.append("[").append(bo.id).append(",").append(bo.param).append("]");
-                    }
-                    sb.append("]");
-                }
-                if (it.socketStones != null && !it.socketStones.isEmpty()) {
-                    sb.append(",\"stones\":[");
-                    boolean firstSt = true;
-                    for (ItemInst st : it.socketStones) {
-                        if (st == null || st.templateId <= 0) continue;
-                        if (!firstSt) sb.append(",");
-                        firstSt = false;
-                        sb.append(st.templateId);
-                    }
-                    sb.append("]");
-                }
-                if (it.socketSouls != null && !it.socketSouls.isEmpty()) {
-                    sb.append(",\"souls\":[");
-                    boolean firstSl = true;
-                    for (ItemInst sl : it.socketSouls) {
-                        if (sl == null || sl.templateId <= 0) continue;
-                        if (!firstSl) sb.append(",");
-                        firstSl = false;
-                        sb.append(sl.templateId);
-                    }
-                    sb.append("]");
-                }
-                if (it.activeTrainingArmor) sb.append(",\"taActive\":true");
-                sb.append("}");
-            }
+            if (it == null) { sb.append("null"); continue; }
+            sb.append("{\"id\":").append(it.templateId).append(",\"q\":").append(it.quantity);
+            appendOptsJson(sb, "opts", it.options, false);
+            appendOptsJson(sb, "base", it.baseOpts, true);
+            appendItemIdsJson(sb, "stones", it.socketStones);
+            appendItemIdsJson(sb, "souls", it.socketSouls);
+            if (it.activeTrainingArmor) sb.append(",\"taActive\":true");
+            sb.append("}");
         }
-        sb.append("]");
-        return sb.toString();
+        return sb.append("]").toString();
     }
 
-    private static PlayerAccount loadFromJson(Path p) {
+    static PlayerAccount loadFromJson(Path p) {
         try {
             JsonValue r = new JsonReader().parse(Files.readString(p, StandardCharsets.UTF_8));
             PlayerAccount a = new PlayerAccount();

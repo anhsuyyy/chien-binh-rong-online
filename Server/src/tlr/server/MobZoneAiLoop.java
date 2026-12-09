@@ -280,7 +280,7 @@ public final class MobZoneAiLoop {
                         if (gd.ownerPlayerId > 0 && gd.ownerPlayerId != p.playerId && (now - gd.createdAtMs) < 30_000L) continue;
                         if (Math.hypot(gd.x - p.x, gd.y - p.y) <= 640.0) {
                             if (gd.goldAmount > 0L || gd.templateId == 174 || p.canFitInBag(gd.templateId)) {
-                                handlePickItem(p, gd.dropId);
+                                MobDropPickupManager.handleAutoPickItem(p, gd.dropId);
                                 break; // 1 item per 250ms tick for smooth magnet animation!
                             }
                         }
