@@ -744,7 +744,7 @@ public final class WorldConfig {
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  94,  "Android 21",             50, 3450f, 71,  78_000L,  320_000_000L,   15, new int[]{263, 264, 176, 239, 106})
             .withAppearance(146, 147, 114600, 114700)
             .addPhase("Majin Android 21", 147, 114700, 94, 95_000L, 480_000_000L, new int[]{264, 411, 205, 108, 109}));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 33,  32,  "Broly",                  60, 4200f, 74,  55_000L,  15_000_000L,    15, new int[]{155, 205, 365, 245})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 33,  32,  "Broly",                  60, 4200f, 74,  55_000L,  15_000_000L,    15, new int[]{155, 205, 245})
             .withAppearance(128, 127, 112800, 112700)
             .withRandomMaps(new int[]{60, 61, 62}, 4200f)
             .addPhase("Super Broly Huyền Thoại", 127, 112700, 32, 95_000L, 420_000_000L, new int[]{156, 205, 245}));

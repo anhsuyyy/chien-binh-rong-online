@@ -623,6 +623,7 @@ public final class TlrServerMain {
                     p.freezeItemBuffTimersOnLogout(logoutNow); p.clearAllSkillBuffFieldsOnly();
                     GameWorld.removeFromCurrentZone(p, (byte) 0);
                     p.recalcStats(false); p.conn = null; p.saveNow();
+                    PickupAntiSpamGuard.onPlayerRemoved(p.playerId);
                     if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) FriendSocialManager.onPlayerOffline(p);
                     System.out.println("[KryoNet] Player disconnected: " + p.name + " (" + p.username + ")");
                 }

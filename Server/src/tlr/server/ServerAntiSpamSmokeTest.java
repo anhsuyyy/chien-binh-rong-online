@@ -46,7 +46,7 @@ public final class ServerAntiSpamSmokeTest {
         checks = 0;
         runServerChecks();
         verifyAehFontContract(root);
-        return checks;
+        return checks + PickupAntiSpamSmokeTest.runAll(root);
     }
 
     static int runServerChecks() throws Exception {
@@ -95,8 +95,11 @@ public final class ServerAntiSpamSmokeTest {
         int c1 = 880104, c2 = 880105;
         try {
             check(ServerRateLimiter.checkPacket(c1, (byte) 20, (byte) 0, 8, t) == PacketDecision.ALLOW, "cmd=20 lần 1");
-            check(ServerRateLimiter.checkPacket(c1, (byte) 20, (byte) 0, 8, t + 119) == PacketDecision.DROP, "cmd=20 <120ms phải DROP");
-            check(ServerRateLimiter.checkPacket(c1, (byte) 20, (byte) 0, 8, t + 120) == PacketDecision.ALLOW, "cmd=20 >=120ms phải ALLOW");
+            check(ServerRateLimiter.checkPacket(c1, (byte) 20, (byte) 0, 8, t + 199) == PacketDecision.DROP, "cmd=20 <200ms phải DROP");
+            check(ServerRateLimiter.checkPacket(c1, (byte) 20, (byte) 0, 8, t + 200) == PacketDecision.ALLOW, "cmd=20 >=200ms phải ALLOW");
+            check(ServerRateLimiter.checkPacket(c1, (byte) 41, (byte) 0, 8, t) == PacketDecision.ALLOW, "cmd=41 lần 1");
+            check(ServerRateLimiter.checkPacket(c1, (byte) 41, (byte) 0, 8, t + 119) == PacketDecision.DROP, "cmd=41 <120ms phải DROP");
+            check(ServerRateLimiter.checkPacket(c1, (byte) 41, (byte) 0, 8, t + 120) == PacketDecision.ALLOW, "cmd=41 >=120ms phải ALLOW");
 
             check(ServerRateLimiter.checkPacket(c1, (byte) 5, (byte) 0, 12, t) == PacketDecision.ALLOW, "cmd=5 sub=0 lần 1");
             check(ServerRateLimiter.checkPacket(c1, (byte) 5, (byte) 0, 12, t + 799) == PacketDecision.DROP, "cmd=5 <800ms phải DROP");
@@ -265,6 +268,7 @@ public final class ServerAntiSpamSmokeTest {
             check(!z.drops.containsKey(gd.dropId) && p.gold == 500L, "<=340px phải nhặt thành công");
         } finally {
             z.drops.clear();
+            PickupAntiSpamGuard.onPlayerRemoved(880199);
         }
     }
 
@@ -348,11 +352,11 @@ public final class ServerAntiSpamSmokeTest {
         PlayerAccount acc = new PlayerAccount();
         acc.initCharacter("OverrideTest", 1);
         long t0 = 5_000_000L;
-        acc.itemBuffUntilMs.put(371, t0 + 600_000L);
+        acc.itemBuffUntilMs.put(306, t0 + 600_000L);
         acc.levelCapUnlockUntilMs = t0 + 18_000_000L;
         acc.freezeItemBuffTimersOnLogout(t0 + 200_000L);
         acc.resumeItemBuffTimersOnLogin(t0 + 205_000L);
-        long buffRem = acc.itemBuffUntilMs.getOrDefault(371, 0L) - (t0 + 205_000L);
+        long buffRem = acc.itemBuffUntilMs.getOrDefault(306, 0L) - (t0 + 205_000L);
         long capRem = acc.levelCapUnlockUntilMs - (t0 + 205_000L);
         check(buffRem == 400_000L, "Login đè freeze/resume phải giữ đúng 400s buff còn lại (thực tế: " + buffRem + ")");
         check(capRem == 17_800_000L, "Login đè freeze/resume phải giữ đúng 17800s mở cấp (thực tế: " + capRem + ")");

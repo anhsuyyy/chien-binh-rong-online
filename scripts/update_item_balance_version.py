@@ -10,9 +10,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VERSION_ITEM_PATH = ROOT / "Server" / "data" / "versions" / "version_item"
 
-STONE_DESC_PREFIX = "Dùng để khảm vào trang bị chính hoặc ghép lên cấp cao hơn tại Bà Hạt Mít (Đảo Kame).\n"
+STONE_DESC_PREFIX = "Dùng để khảm vào trang bị chính (Nhân vật & Đệ tử) hoặc ghép lên cấp cao hơn tại Bà Hạt Mít (Đảo Kame).\n"
 SOUL_DESC_PREFIX = "Dùng để ép vào lỗ sao trang bị tại Quốc Vương Namek (Đảo Guru).\n"
-PET_STONE_PREFIX = "Bảo thạch dùng để khảm vào trang bị Đệ tử.\n"
 
 # (id) -> (new_name_or_None, new_desc)
 ITEM_UPDATES = {
@@ -71,7 +70,7 @@ ITEM_UPDATES = {
         i: (None, "Thu thập đủ 7 viên Ngọc rồng từ 1 đến 7 sao để triệu hồi Rồng Thần thực hiện điều ước.")
         for i in range(182, 189)
     },
-    # Tàu vũ trụ, Đậu thần, Rương, Sách KN, Giáp LT, Thức ăn/Dược phẩm, Tẩy điểm, Bảo vệ, Đá Đệ tử, Áo lạnh, Bùa gỡ
+    # Tàu vũ trụ, Đậu thần, Rương, Sách KN, Giáp LT, Thức ăn/Dược phẩm, Tẩy điểm, Bảo vệ, Đá cũ ngừng sử dụng, Áo lạnh, Bùa gỡ
     189: (None, "Tàu vũ trụ cỡ nhỏ dùng 1 lần do tập đoàn Capsule chế tạo, giúp bay nhanh liên hành tinh."),
     190: (None, "Tàu vũ trụ cỡ nhỏ dùng 1 lần do tập đoàn Capsule chế tạo, giúp bay nhanh liên hành tinh."),
     191: (None, "Tàu vũ trụ cỡ nhỏ dùng 1 lần do tập đoàn Capsule chế tạo, giúp bay nhanh liên hành tinh."),
@@ -101,11 +100,10 @@ ITEM_UPDATES = {
     318: (None, "Dược phẩm tăng cường nội lực.\n+ 50% KI gốc trong 5 phút."),
     319: (None, "Thần giáp hộ thể tối thượng.\nGiảm 50% sát thương nhận vào trong 5 phút."),
     320: (None, "Dược phẩm kích phát chiến ý.\n+ 10% Sức đánh và + 15% sát thương lên quái trong 5 phút."),
-    365: (None, PET_STONE_PREFIX + "+ 100 ~ 1.500 Sức đánh"),
-    366: (None, PET_STONE_PREFIX + "+ 1.500 ~ 25.000 KI"),
-    368: (None, PET_STONE_PREFIX + "+ 1.500 ~ 25.000 HP"),
-    370: (None, PET_STONE_PREFIX + "+ 0.2% ~ 2.0% Chí mạng"),
-    371: (None, PET_STONE_PREFIX + "+ 0.5% ~ 4.5% Sát thương chí mạng"),
+    **{
+        i: (None, "Đá cũ đã ngừng sử dụng, tự động quy đổi thành Đá Ngũ Sắc cấp 4 tương ứng khi đăng nhập hoặc ghé Bà Hạt Mít.")
+        for i in range(364, 372)
+    },
     373: (None, "Trái cây hồi phục năng lượng cho Đệ tử.\nHồi +100% Thể lực Đệ tử."),
     **{i: (None, "Áo khoác giữ ấm tại Hành tinh Cold: miễn nhiễm hiệu ứng đóng băng -50% HP và Sức đánh.") for i in range(432, 437)},
     448: (None, "Dùng để tháo nguyên vẹn 1 viên Đá Ngũ Sắc đã khảm về Hành trang tại Bà Hạt Mít (Đảo Kame)."),

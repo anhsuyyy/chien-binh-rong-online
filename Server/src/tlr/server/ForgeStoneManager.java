@@ -135,7 +135,6 @@ public final class ForgeStoneManager {
         int color = getStoneColor(templateId);
         int lv = getStoneLevel(templateId);
         if (color < 0 || lv <= 0 || lv >= 7) return -1;
-        if (templateId >= 365 && templateId <= 371) return -1;
         return getStoneTemplateId(color, lv + 1);
     }
 

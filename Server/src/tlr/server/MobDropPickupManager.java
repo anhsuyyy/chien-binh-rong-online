@@ -83,6 +83,9 @@ public final class MobDropPickupManager {
     }
 
     private static void broadcastSpawnedDrops(ZoneInstance z, LiveMob m, List<GroundDrop> spawned, long now) {
+        if (spawned == null) return;
+        spawned.removeIf(d -> d == null || !z.drops.containsKey(d.dropId));
+        if (spawned.isEmpty()) return;
         if (m.isWorldBoss || z.findMob(m.mobId) == null) {
             for (GroundDrop d : spawned) {
                 z.broadcast(20, out -> {
@@ -250,6 +253,9 @@ public final class MobDropPickupManager {
         d.ownerPlayerId = ownerId;
         d.createdAtMs = now;
         d.expireAtMs = now + 60_000L;
+        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) {
+            PickupAntiSpamGuard.enforceZoneDropCap(z, now);
+        }
         z.drops.put(d.dropId, d);
         list.add(d);
         return d;
@@ -280,22 +286,31 @@ public final class MobDropPickupManager {
 
     private static void pickDrop(PlayerAccount p, int itemMapId, boolean checkRange) {
         if (p == null) return;
+        long now = System.currentTimeMillis();
+        boolean guardManual = checkRange && FeatureFlags.ENABLE_SERVER_ANTI_SPAM;
+        if (guardManual && !PickupAntiSpamGuard.allowManualPickup(p.playerId, itemMapId, now)) return;
+
         ZoneInstance z = getZone(p.mapId, p.zoneId);
         GroundDrop d = z.drops.get(itemMapId);
-        if (d == null) return;
-        if (checkRange && FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !isWithinPickupRange(p, d)) {
+        if (d == null || (guardManual && !isWithinPickupRange(p, d))) {
+            if (guardManual) PickupAntiSpamGuard.recordPickupFailure(p.playerId, now);
             return;
         }
 
-        long now = System.currentTimeMillis();
         // 30s đầu chỉ người kết liễu (ownerPlayerId) được nhặt; từ 30s..60s ai cũng nhặt được; sau 60s tự biến mất!
         if (d.ownerPlayerId > 0 && d.ownerPlayerId != p.playerId && (now - d.createdAtMs) < 30_000L) {
-            long secLeft = Math.max(1L, (30_000L - (now - d.createdAtMs) + 999L) / 1000L);
-            PacketWriter.sendToast(p.conn, "Vật phẩm của người khác! Chờ " + secLeft + "s nữa.");
+            if (!guardManual || PickupAntiSpamGuard.shouldSendErrorToast(p.playerId, now)) {
+                long secLeft = Math.max(1L, (30_000L - (now - d.createdAtMs) + 999L) / 1000L);
+                PacketWriter.sendToast(p.conn, "Vật phẩm của người khác! Chờ " + secLeft + "s nữa.");
+            }
+            if (guardManual) PickupAntiSpamGuard.recordPickupFailure(p.playerId, now);
             return;
         }
         if (d.goldAmount <= 0 && d.templateId != 174 && !p.canFitInBag(d.templateId)) {
-            PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
+            if (!guardManual || PickupAntiSpamGuard.shouldSendErrorToast(p.playerId, now)) {
+                PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
+            }
+            if (guardManual) PickupAntiSpamGuard.recordPickupFailure(p.playerId, now);
             return;
         }
         if (!z.drops.remove(itemMapId, d)) return;

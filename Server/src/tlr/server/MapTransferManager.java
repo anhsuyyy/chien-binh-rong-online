@@ -23,6 +23,7 @@ public final class MapTransferManager {
         p.clearAllSkillBuffFieldsOnly();
         p.resumeItemBuffTimersOnLogin(loginNow);
         p.syncSkillsWithConfig();
+        if (FeatureFlags.ENABLE_FORGE && ForgeSystem.sanitizeAllPlayerForgeItems(p)) p.save();
         p.recalcStats(false);
         if (p.hp <= 0) p.hp = p.maxHp;
 

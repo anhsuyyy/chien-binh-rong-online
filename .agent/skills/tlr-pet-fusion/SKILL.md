@@ -29,6 +29,8 @@ description: >-
 4. **Two Mutually-Exclusive Fusions** *(stats computed independently then summed — never cross-multiply Master `%` onto Pet)*:
    - **Lưỡng Long (`fusionType = 1`, `10m`)**: Pet tab / chat `hop the`, VFX `509001..509010` (`zo.java`), icon `#509000`, forms `#190/#192`, persists across death & freezes timer across logout; **10-minute cooldown** (`luongLongCdRemMs`) after unfusing.
    - **Potara (`fusionType = 2`, permanent)**: Bag item `#374` (`400374.png`), VFX `509101..509110` (`zp.java`), icon `#509100`, 5 forms (`#244/#243/#188/#246/#189`). Cannot use while in Lưỡng Long and vice versa.
+5. **Shared 5-Color Stones (`#117..#151`, Lv.1→7)**:
+   - Pets share the exact same 5-color Stones (`Lv.1..7`) as Players (`4` main equips); all `8` deprecated pet-only stones (`#364..#371`) are removed, `#365` is removed from Broly drops, and legacy `#364..#371` auto-convert to corresponding Lv.4 5-color stones on login (`MapTransferManager.enterGame`) or at Bà Hạt Mít (`ForgeSystem`).
 
 ## Build, Verify & New-Feature Rule
 - **New Pet / Fusion Mechanic Rule (`tlr-new-feature`)**: Any new Pet evolution, skill, or fusion variant MUST be placed in a dedicated `<PetFeature>Manager.java` (`<= 400` lines) gated by `FeatureFlags.java` — NEVER dump Pet logic back into `GameWorld.java` or `PlayerAccount.java`.

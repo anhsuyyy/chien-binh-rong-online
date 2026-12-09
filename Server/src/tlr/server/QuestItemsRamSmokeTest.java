@@ -81,6 +81,7 @@ public final class QuestItemsRamSmokeTest {
                 MobDropPickupManager.onMobKilled(z, p, m);
                 for (GameWorld.GroundDrop gd : findDrops(z, dropTpl)) {
                     p.x = gd.x; p.y = gd.y;
+                    PickupAntiSpamGuard.onPlayerRemoved(p.playerId);
                     MobDropPickupManager.handlePickItem(p, gd.dropId);
                     check(!z.drops.containsKey(gd.dropId), "Nhặt #" + dropTpl + " phải xóa khỏi mặt đất");
                 }
@@ -88,6 +89,7 @@ public final class QuestItemsRamSmokeTest {
             check(p.countItemInBag(dropTpl) >= reqQty && p.mainQuestStep == 2,
                 "Hành tinh class=" + cls + " NV" + qId + " map=" + mapId + " mob=" + mobTpl + " không rơi/nhặt đủ #" + dropTpl);
             z.drops.clear();
+            PickupAntiSpamGuard.onPlayerRemoved(p.playerId);
         }
     }
 
