@@ -582,3 +582,160 @@ def patch_ajx():
 
 patch_ajx()
 
+
+def patch_atq():
+    """Hook atq.a(agh) body text -> ExtendedEquipTooltipHelper.buildTooltipBody(agh, StringBuilder)."""
+    with zipfile.ZipFile(jar_path, "r") as zf:
+        atq_raw = bytearray(zf.read("atq.class"))
+
+    pos_t = 8
+    cp_cnt = struct.unpack_from(">H", atq_raw, pos_t)[0]
+    pos_t += 2
+    tcp = [None]
+    idx_t = 1
+    while idx_t < cp_cnt:
+        t = atq_raw[pos_t]
+        pos_t += 1
+        if t == 1:
+            ln_t = struct.unpack_from(">H", atq_raw, pos_t)[0]
+            pos_t += 2
+            s_t = atq_raw[pos_t : pos_t + ln_t].decode("utf-8", errors="surrogatepass")
+            pos_t += ln_t
+            tcp.append((t, s_t))
+        elif t in (3, 4):
+            tcp.append((t, atq_raw[pos_t : pos_t + 4]))
+            pos_t += 4
+        elif t in (5, 6):
+            tcp.append((t, atq_raw[pos_t : pos_t + 8]))
+            pos_t += 8
+            tcp.append(None)
+            idx_t += 1
+        elif t in (7, 8, 16, 19, 20):
+            tcp.append((t, struct.unpack_from(">H", atq_raw, pos_t)[0]))
+            pos_t += 2
+        elif t in (9, 10, 11, 12, 17, 18):
+            a1, a2 = struct.unpack_from(">HH", atq_raw, pos_t)
+            pos_t += 4
+            tcp.append((t, a1, a2))
+        elif t == 15:
+            a1, a2 = struct.unpack_from(">BH", atq_raw, pos_t)
+            pos_t += 3
+            tcp.append((t, a1, a2))
+        else:
+            raise RuntimeError(f"Unknown atq CP tag {t}")
+        idx_t += 1
+
+    tcp_end = pos_t
+    ext_cp = bytearray()
+    ext_next = [cp_cnt]
+
+    def t_utf8(val):
+        b = val.encode("utf-8")
+        ext_cp.append(1)
+        ext_cp.extend(struct.pack(">H", len(b)))
+        ext_cp.extend(b)
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    def t_class(u):
+        ext_cp.append(7)
+        ext_cp.extend(struct.pack(">H", u))
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    def t_nat(ni_u, di_u):
+        ext_cp.append(12)
+        ext_cp.extend(struct.pack(">HH", ni_u, di_u))
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    def t_mref(ci, nati):
+        ext_cp.append(10)
+        ext_cp.extend(struct.pack(">HH", ci, nati))
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    mref_tooltip = t_mref(
+        t_class(t_utf8("ExtendedEquipTooltipHelper")),
+        t_nat(t_utf8("buildTooltipBody"), t_utf8("(Lagh;Ljava/lang/StringBuilder;)Ljava/lang/String;")),
+    )
+
+    tp = tcp_end + 6
+    t_icnt = struct.unpack_from(">H", atq_raw, tp)[0]
+    tp += 2 + 2 * t_icnt
+    t_fcnt = struct.unpack_from(">H", atq_raw, tp)[0]
+    tp += 2
+    for _ in range(t_fcnt):
+        tp += 6
+        f_ac = struct.unpack_from(">H", atq_raw, tp)[0]
+        tp += 2
+        for _ in range(f_ac):
+            tp += 2
+            f_alen = struct.unpack_from(">I", atq_raw, tp)[0]
+            tp += 4 + f_alen
+
+    t_mcnt = struct.unpack_from(">H", atq_raw, tp)[0]
+    tp += 2
+    atq_m_start = tp
+    atq_out_methods = bytearray()
+    patched_a = False
+
+    # Original bytecode @1040..1062 in atq.a(agh): new StringBuilder() + sb.toString() + "\n"
+    expected_tail = bytes.fromhex("bb00c059b7020e1904b60212b602111218b60211b60212")
+    replacement_tail = bytearray([0x2B, 0x19, 0x04, 0xB8, (mref_tooltip >> 8) & 0xFF, mref_tooltip & 0xFF]) + bytearray(17)
+
+    for _ in range(t_mcnt):
+        m0_t = tp
+        _, m_ni, m_di, m_ac = struct.unpack_from(">HHHH", atq_raw, tp)
+        tp += 8
+        m_name = tcp[m_ni][1]
+        m_desc = tcp[m_di][1]
+        if not (m_name == "a" and m_desc == "(Lagh;)V"):
+            for _ in range(m_ac):
+                tp += 2
+                m_alen = struct.unpack_from(">I", atq_raw, tp)[0]
+                tp += 4 + m_alen
+            atq_out_methods.extend(atq_raw[m0_t:tp])
+            continue
+
+        atq_out_methods.extend(atq_raw[m0_t:tp])
+        for _ in range(m_ac):
+            c_ani = struct.unpack_from(">H", atq_raw, tp)[0]
+            tp += 2
+            c_alen = struct.unpack_from(">I", atq_raw, tp)[0]
+            tp += 4
+            c_body = bytearray(atq_raw[tp : tp + c_alen])
+            tp += c_alen
+            if tcp[c_ani][1] != "Code":
+                atq_out_methods.extend(struct.pack(">HI", c_ani, c_alen))
+                atq_out_methods.extend(c_body)
+                continue
+            code_len = struct.unpack_from(">I", c_body, 4)[0]
+            assert code_len == 1079 and bytes(c_body[8 + 1040 : 8 + 1063]) == expected_tail, "Unexpected bytecode in atq.a(agh)"
+            c_body[8 + 1040 : 8 + 1063] = replacement_tail
+            atq_out_methods.extend(struct.pack(">HI", c_ani, len(c_body)))
+            atq_out_methods.extend(c_body)
+            patched_a = True
+
+    assert patched_a, "Failed to patch atq.a(agh)"
+    atq_final = (
+        bytearray(atq_raw[:8])
+        + struct.pack(">H", ext_next[0])
+        + atq_raw[10:tcp_end]
+        + ext_cp
+        + atq_raw[tcp_end:atq_m_start]
+        + atq_out_methods
+        + atq_raw[tp:]
+    )
+    atq_out_path = os.path.join(ROOT, "Client", "patch_classes", "atq.class")
+    with open(atq_out_path, "wb") as f:
+        f.write(atq_final)
+    print(f"Patched {atq_out_path} ({len(atq_final)} bytes)")
+
+
+patch_atq()
+

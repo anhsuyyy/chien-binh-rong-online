@@ -134,8 +134,8 @@ public final class RegressionSmokeVerifier {
             check(dis.readInt() == p.playerId, "Sai playerId trên gói tin");
         }
 
-        // 6. Kiểm tra Trang bị 8 ô (4x2), Không khóa đồ, Giáp Luyện Tập NRO & Hệ thống Đập Đồ (feature/forge-system)
-        check(FeatureFlags.ACTIVE_EQUIP_SLOTS == 8, "Bảng nhân vật phải mở đủ 8 ô trang bị (0..7)");
+        // 6. Kiểm tra Trang bị 8 ô (4x2), Không khóa đồ, Giáp Luyện Tập NRO & Hệ thống Đập Đồ (feature/forge-system + feature/extended-equips)
+        check(!FeatureFlags.STRICT_4_EQUIP_SLOTS && FeatureFlags.ACTIVE_EQUIP_SLOTS == 8, "Phải mở 8 ô (0..7) và STRICT_4_EQUIP_SLOTS = false");
         check(FeatureFlags.ENABLE_FORGE, "Nhánh feature/forge-system phải bật ENABLE_FORGE = true");
         check(FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_DOANH_TRAI
             && !FeatureFlags.ENABLE_BLACK_STAR_BOSSES && !FeatureFlags.ENABLE_BROLY_BOSSES && FeatureFlags.ENABLE_STORY_QUESTS,
@@ -171,7 +171,7 @@ public final class RegressionSmokeVerifier {
                 String fn = jf.getFileName().toString();
                 long lines = Files.readAllLines(jf, java.nio.charset.StandardCharsets.UTF_8).size();
                 long maxAllowed = 550;
-                if (fn.startsWith("Forge") || fn.startsWith("StoryQuest") || fn.startsWith("Boss")
+                if (fn.startsWith("Forge") || fn.startsWith("StoryQuest") || fn.startsWith("Boss") || fn.startsWith("ExtendedEquip")
                         || java.util.Set.of("TrainingArmorManager.java", "PlayerPowerRankingManager.java", "WorldChatManager.java",
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
@@ -192,7 +192,7 @@ public final class RegressionSmokeVerifier {
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
         verifyMonkeyDeathAndClientPatches(root);
-        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root);
+        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root);
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 

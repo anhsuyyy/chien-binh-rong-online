@@ -322,9 +322,9 @@ public final class MapTransferManager {
             if (!FeatureFlags.STRICT_4_EQUIP_SLOTS) {
                 if (nowCold && !wasCold) {
                     if (p.hasColdResistCostume()) {
-                        PacketWriter.sendToast(conn, "Cải trang đang giúp bạn miễn nhiễm cái lạnh của Hành tinh Cold!");
+                        PacketWriter.sendToast(conn, "Trang bị chống lạnh đang giúp bạn miễn nhiễm cái lạnh của Hành tinh Cold!");
                     } else {
-                        PacketWriter.sendToast(conn, "Bạn đã đến Hành tinh Cold! HP và Sức đánh bị giảm 50% vì quá lạnh (mặc Cải trang để chống lạnh).");
+                        PacketWriter.sendToast(conn, "Bạn đã đến Hành tinh Cold! HP và Sức đánh bị giảm 50% vì quá lạnh (mặc Cải trang bậc 2+ hoặc Áo khoác mùa đông để chống lạnh).");
                     }
                 } else if (!nowCold && wasCold && !p.hasColdResistCostume()) {
                     PacketWriter.sendToast(conn, "Bạn đã rời Hành tinh Cold! HP và Sức đánh đã trở lại bình thường.");

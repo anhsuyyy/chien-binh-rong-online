@@ -42,9 +42,11 @@ public class amc extends aly {
         return type >= 1 && type <= 4;
     }
 
-    /** 4 món chính + Giáp luyện tập (#27) đều được Linh Hồn Hóa (1..5 sao) và Ép Linh Hồn Rồng! */
-    public static boolean isSoulEquipType(int type) {
-        return (type >= 1 && type <= 4) || type == 27;
+    /** 4 món chính + Giáp luyện tập (#219..#221, #449..#450) được Linh Hồn Hóa (1..5 sao) và Ép Linh Hồn Rồng (loại #432..#436 Áo khoác mùa đông)! */
+    public static boolean isSoulEquipItem(int type, int tplId) {
+        if (type >= 1 && type <= 4) return true;
+        return type == 27 && !ExtendedEquipTooltipHelper.isWinterCoatId(tplId)
+            && ExtendedEquipTooltipHelper.isTrainingArmorId(tplId);
     }
 
     public static boolean isForgeableEquipType(int type) {
@@ -166,7 +168,7 @@ public class amc extends aly {
                             }
                             case k: { // Khảm 7 Linh Hồn Rồng (cmd=1): 4 món chính + Giáp luyện tập (có xác nhận!)
                                 atq.a act;
-                                if (isSoulEquipType(iType)) {
+                                if (isSoulEquipItem(iType, tplId)) {
                                     act = atq.az; // Chọn trang bị
                                 } else if (tplId >= 103 && tplId <= 109) {
                                     act = new atq.a(ATQ_BTN_ORANGE, "Ép Linh Hồn"){
@@ -332,7 +334,7 @@ public class amc extends aly {
                     @Override
                     public boolean a(agh it) {
                         if (it == null || it.b() || it.c == null) return false;
-                        return isSoulEquipType(it.c.b) || (it.c.a >= 103 && it.c.a <= 109);
+                        return isSoulEquipItem(it.c.b, it.c.a) || (it.c.a >= 103 && it.c.a <= 109);
                     }
                 };
                 break;
@@ -399,7 +401,7 @@ public class amc extends aly {
                 this.i = new a(){
                     @Override
                     public boolean a(agh it) {
-                        return it != null && !it.b() && it.c != null && isSoulEquipType(it.c.b);
+                        return it != null && !it.b() && it.c != null && isSoulEquipItem(it.c.b, it.c.a);
                     }
                 };
                 break;

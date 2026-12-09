@@ -19,8 +19,8 @@ public final class FeatureFlags {
     /** Số ô trang bị mở trên bảng nhân vật (8 ô chuẩn 4x2: Áo, Quần, Găng, Giày, Cải trang, Phụ kiện, Thú cưỡi, Giáp LT). */
     public static final int ACTIVE_EQUIP_SLOTS = 8;
 
-    /** Giữ cửa hàng NPC thường gọn 2 tab cơ bản & tạm tắt debuff lạnh Hành tinh Cold cho tới khi mở nhánh Cải trang. */
-    public static final boolean STRICT_4_EQUIP_SLOTS = true;
+    /** Mở 4 ô trang bị bổ sung (Ô 4 Cải trang, Ô 5 Phụ kiện, Ô 6 Thú cưỡi, Ô 7 Giáp LT / Áo khoác mùa đông) & bật cơ chế lạnh Hành tinh Cold. */
+    public static final boolean STRICT_4_EQUIP_SLOTS = false;
 
     /** Hệ thống Đệ tử chiến đấu (Uub/Pan...) & Hợp thể Lưỡng Long / Bông tai Potara. */
     public static final boolean ENABLE_PETS = false;

@@ -113,9 +113,10 @@ public final class QuestItemsRamSmokeTest {
         check(QuestManager.handleQuestStepOrTurnIn(p12, 7).contains("đầy") && p12.mainQuestId == 12 && p12.countItemInBag(177) == 20,
             "NV12 dư stack #177 (20>15) khi đầy túi phải chặn không trừ đồ");
         p12.bagItems[39].quantity = 15;
+        int q12Reward = FeatureFlags.STRICT_4_EQUIP_SLOTS ? 204 : 248;
         check(QuestManager.handleQuestStepOrTurnIn(p12, 7) != null && p12.mainQuestId == 13
-            && p12.countItemInBag(177) == 0 && p12.countItemInBag(204) == 1,
-            "NV12 có đúng 15 #177 phải trừ sạch giải phóng 1 ô và nhận #204");
+            && p12.countItemInBag(177) == 0 && p12.countItemInBag(q12Reward) == 1,
+            "NV12 có đúng 15 #177 phải trừ sạch giải phóng 1 ô và nhận #" + q12Reward);
 
         // 3. NV 7 đầy túi với 2 ô rời (12+3 -> không trống ô -> chặn; 6+6 -> ô đầu về null trống 1 ô -> nhận #224 x5)
         PlayerAccount p7 = new PlayerAccount();

@@ -43,6 +43,7 @@ public final class BagEquipManager {
                     ItemUseManager.useConsumable(p, idx1, 1);
                     return;
                 }
+                boolean wasFrozen = ExtendedEquipManager.isColdDebuffActive(p);
                 PlayerAccount.ItemInst old = p.bodyItems[bodySlot];
                 p.bodyItems[bodySlot] = item;
                 p.bagItems[idx1] = old;
@@ -53,6 +54,7 @@ public final class BagEquipManager {
                 PacketWriter.sendBodyItems(p.conn, p);
                 PacketWriter.sendBagItems(p.conn, p);
                 PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                ExtendedEquipManager.onEquipOrUnequipColdCheck(p, wasFrozen);
                 broadcastAppearance(z, p);
                 int mountId = p.getMountTemplateId();
                 z.broadcast(79, out -> {
@@ -76,14 +78,21 @@ public final class BagEquipManager {
                     PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
                     return;
                 }
+                boolean wasFrozen = ExtendedEquipManager.isColdDebuffActive(p);
+                boolean wasFreeFlight = ExtendedEquipManager.isFreeFlightMount(p);
                 p.bodyItems[idx1] = null;
                 if (idx1 == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR) {
                     TrainingArmorManager.onUnequipTrainingArmor(p, unequipped);
+                }
+                boolean forcedLand = wasFreeFlight && !ExtendedEquipManager.isFreeFlightMount(p) && p.isFlying && p.mp <= 0;
+                if (forcedLand) {
+                    p.isFlying = false;
                 }
                 p.recalcStats(false);
                 PacketWriter.sendBodyItems(p.conn, p);
                 PacketWriter.sendBagItems(p.conn, p);
                 PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                ExtendedEquipManager.onEquipOrUnequipColdCheck(p, wasFrozen);
                 broadcastAppearance(z, p);
                 int mountId = p.getMountTemplateId();
                 z.broadcast(79, out -> {
@@ -91,6 +100,13 @@ public final class BagEquipManager {
                     out.writeInt(p.playerId);
                     out.writeInt(mountId);
                 });
+                if (forcedLand) {
+                    z.broadcast(79, out -> {
+                        out.writeByte(0);
+                        out.writeInt(p.playerId);
+                        out.writeByte(0);
+                    });
+                }
                 p.save();
                 break;
             }

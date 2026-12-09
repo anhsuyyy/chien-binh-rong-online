@@ -716,32 +716,22 @@ public class PlayerAccount {
                 it.options.add(new ItemOpt(17, 10 * tier));
                 break;
             case 5:
-                it.options.add(new ItemOpt(13, 45 * tier));
-                it.options.add(new ItemOpt(16, 5));
-                it.options.add(new ItemOpt(26, 20));
+            case 6:
+            case 17:
+                ExtendedEquipManager.populateEquipOptions(it, tpl);
                 break;
-            case 6: {
-                // GDD §2A Anti-inflation cap: Cải trang giới hạn +20% -> +30%!
-                int pctBonus = Math.min(30, 18 + tier * 2); // tier 1..5 -> +20%..+28% (or +30% for Lv.60+)
-                if (tpl.levelReq >= 60) pctBonus = 30;
-                it.options.add(new ItemOpt(41, pctBonus)); // +% Max HP
-                it.options.add(new ItemOpt(42, pctBonus)); // +% Max KI
-                it.options.add(new ItemOpt(43, pctBonus)); // +% Sức đánh
-                break;
-            }
-            case 27: { // Giáp luyện tập NRO (tích thời gian tối đa 1,000 phút)
+            case 27: { // Giáp luyện tập NRO hoặc Áo khoác mùa đông (#432..#436)
                 if (TrainingArmorManager.isTrainingArmorId(templateId)) {
                     return TrainingArmorManager.createNewTrainingArmor(templateId, 0);
+                }
+                if (ExtendedEquipManager.isWinterCoatId(templateId)) {
+                    ExtendedEquipManager.populateEquipOptions(it, tpl);
+                    break;
                 }
                 it.options.add(new ItemOpt(15, 25 * tier));
                 it.options.add(new ItemOpt(11, 250 * tier));
                 break;
             }
-            case 17:
-                it.options.add(new ItemOpt(19, 15));
-                it.options.add(new ItemOpt(27, 20));
-                it.options.add(new ItemOpt(11, 500));
-                break;
         }
         return it;
     }
@@ -877,24 +867,9 @@ public class PlayerAccount {
         return refunded;
     }
 
-    /** True if the player is wearing a high-tier/frost Cải trang (slot 4) that grants immunity to Hành tinh Cold's -50% debuff. */
+    /** True if wearing Cải trang chống lạnh (slot 4, tier 2/3) or Áo khoác mùa đông (#432..#436, slot 7). */
     public boolean hasColdResistCostume() {
-        if (bodyItems == null || bodyItems.length <= 4 || bodyItems[4] == null) return false;
-        int id = bodyItems[4].templateId;
-        switch (id) {
-            case 152: case 153: case 154: // Frieza 1..3
-            case 280: case 281:           // Cooler 1..2
-            case 303: case 304:           // Jiren
-            case 310: case 311: case 312: // Broly V2 / Vampa
-            case 329:                     // Janemba
-            case 380:                     // Super Android 17
-            case 404: case 405: case 406: case 407: case 408: case 409: // SSJ4 / Red Piccolo / Omega
-            case 411: case 455: case 456: // Devil 21 / Jiren Hủy Diệt / Zeno
-                return true;
-            default:
-                DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(id);
-                return tpl != null && tpl.levelReq >= 45;
-        }
+        return ExtendedEquipManager.hasColdResist(this);
     }
 
     /** Accumulator for Equipment + Cường hóa (+10%/lv compound Half-Up) + 5 Stones + 7 Dragon Souls + Giáp luyện tập NRO. */
@@ -1033,10 +1008,16 @@ public class PlayerAccount {
         EquipBonus eb = new EquipBonus();
         int maxEquipSlot = Math.min(FeatureFlags.ACTIVE_EQUIP_SLOTS, bodyItems.length);
         for (int sIdx = 0; sIdx < maxEquipSlot; sIdx++) {
-            if (sIdx == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR) continue; // Tính riêng qua TrainingArmorManager bên dưới!
+            if (sIdx == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR
+                    && bodyItems[sIdx] != null
+                    && TrainingArmorManager.isTrainingArmorId(bodyItems[sIdx].templateId)) {
+                continue; // Giáp LT tính riêng qua TrainingArmorManager bên dưới!
+            }
             accumulateEquippedItem(bodyItems[sIdx], eb);
         }
-        if (FeatureFlags.ENABLE_FORGE) {
+        if (FeatureFlags.ENABLE_FORGE && (bodyItems.length <= TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR
+                || bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR] == null
+                || TrainingArmorManager.isTrainingArmorId(bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR].templateId))) {
             TrainingArmorManager.applyToPlayerStats(this, eb);
         }
 
@@ -1149,8 +1130,8 @@ public class PlayerAccount {
         this.maxMp = Math.max(100L, masterFinalMp);
         this.attack = Math.max(10L, masterFinalAtk);
 
-        // Hành tinh Cold freezing debuff (-50% MaxHP & -50% Attack unless wearing a Cải trang chống lạnh — only when Cải trang slot is active)
-        if (!FeatureFlags.STRICT_4_EQUIP_SLOTS && WorldRegions.isColdMap(this.mapId) && !hasColdResistCostume()) {
+        // Hành tinh Cold freezing debuff (-50% MaxHP & -50% Attack unless protected by Cải trang bậc 2/3 or Áo khoác mùa đông)
+        if (ExtendedEquipManager.isColdDebuffActive(this)) {
             this.maxHp = Math.max(100L, this.maxHp / 2L);
             this.attack = Math.max(20L, this.attack / 2L);
         }
@@ -1165,9 +1146,8 @@ public class PlayerAccount {
         this.dodgePct = Math.min(60, Math.max(0, eb.dodgePct));
         this.reflectPct = Math.min(60, Math.max(0, eb.reflectPct));
 
-        boolean hasMountEquipped = FeatureFlags.ACTIVE_EQUIP_SLOTS > 6 && bodyItems.length > 6 && bodyItems[6] != null;
-        long baseMove = hasMountEquipped ? 80L : 65L;
-        long baseFly = hasMountEquipped ? 85L : 65L;
+        long baseMove = ExtendedEquipManager.getMountMoveSpeed(this);
+        long baseFly = ExtendedEquipManager.getMountFlySpeed(this);
         this.moveSpeed = Math.round(baseMove * speedMult);
         this.flySpeed = Math.round(baseFly * speedMult);
 
