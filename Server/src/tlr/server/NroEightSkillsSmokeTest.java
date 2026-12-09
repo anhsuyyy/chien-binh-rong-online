@@ -94,7 +94,7 @@ public final class NroEightSkillsSmokeTest {
         }
         DataMain.SkillLevelDef q1 = DataMain.SKILLS.get(9).getLevel(1), q7 = DataMain.SKILLS.get(9).getLevel(7);
         check(q1.rangeX == 450f && q7.rangeX == 750f && q1.damagePercent == 500 && q7.damagePercent == 1100
-            && q1.desc.contains("người chơi trong khu") && q7.desc.contains("560px"), "Sai #9 QCKK");
+            && q1.desc.contains("mục tiêu trong khu") && !q7.desc.contains("px"), "Sai #9 QCKK");
         DataMain.SkillLevelDef s1 = DataMain.SKILLS.get(16).getLevel(1), s7 = DataMain.SKILLS.get(16).getLevel(7);
         check(s1.desc.contains("15") && !s1.desc.contains("25 giây") && s1.desc.contains("1 HP") && s7.desc.contains("45"),
             "Sai mô tả #16 Khiên NL Lv.1..7");
@@ -104,9 +104,9 @@ public final class NroEightSkillsSmokeTest {
         DataMain.SkillLevelDef h1 = DataMain.SKILLS.get(42).getLevel(1);
         check(h1.manaType == 1 && h1.manaCost == 1500 && h1.rangeX == 340f && h1.rangeY == 245f, "Sai #42 Thôi miên");
         DataMain.SkillLevelDef t7 = DataMain.SKILLS.get(18).getLevel(7);
-        check(t7.rangeX == 320f && t7.rangeY == 220f && t7.desc.contains("900px") && t7.desc.contains("hồi sinh"), "Sai #18 Trị thương");
+        check(t7.rangeX == 320f && t7.rangeY == 220f && !t7.desc.contains("px") && t7.desc.contains("hồi sinh"), "Sai #18 Trị thương");
         DataMain.SkillLevelDef m1 = DataMain.SKILLS.get(22).getLevel(1), m7 = DataMain.SKILLS.get(22).getLevel(7);
-        check(m1.damagePercent == 70 && m7.damagePercent == 130 && m1.rangeX == 950f && m1.rangeY == 550f && m1.manaType == 3, "Sai #22 Makankosappo");
+        check(m1.damagePercent == 70 && m7.damagePercent == 130 && m1.rangeX == 950f && m1.rangeY == 550f && m1.manaType == 3 && !m7.desc.contains("px"), "Sai #22 Makankosappo");
         DataMain.SkillLevelDef e1 = DataMain.SKILLS.get(43).getLevel(1), e7 = DataMain.SKILLS.get(43).getLevel(7);
         check(e1.cooldownMs == 360000 && e1.damagePercent == 30 && !e1.desc.contains("(120s)") && e1.desc.contains("120")
             && e7.cooldownMs == 540000 && e7.damagePercent == 90 && e7.desc.contains("240"), "Sai #43 Đẻ trứng");
@@ -115,9 +115,9 @@ public final class NroEightSkillsSmokeTest {
         DataMain.SkillLevelDef c1 = DataMain.SKILLS.get(45).getLevel(1), c7 = DataMain.SKILLS.get(45).getLevel(7);
         check(c1.desc.contains("30") && !c1.desc.contains("15s") && c7.desc.contains("30") && c7.desc.contains("+40%"), "Sai #45 Sôcôla");
         DataMain.SkillLevelDef b1 = DataMain.SKILLS.get(12).getLevel(1), b7 = DataMain.SKILLS.get(12).getLevel(7);
-        check(b1.rangeX == 430f && b7.rangeX == 610f && b1.damagePercent == 50 && b1.desc.contains("HP hành trang") && b1.desc.contains("HP Khỉ / 2.5"), "Sai #12 Bom");
+        check(b1.rangeX == 430f && b7.rangeX == 610f && b1.damagePercent == 50 && b1.desc.contains("HP tối đa") && !b1.desc.contains("px"), "Sai #12 Bom");
         DataMain.SkillLevelDef hs1 = DataMain.SKILLS.get(46).getLevel(1), tr7 = DataMain.SKILLS.get(47).getLevel(7);
-        check(hs1.manaType == 1 && hs1.manaCost == 500 && hs1.rangeX == 450f && hs1.desc.contains("giải Trói"), "Sai #46 Huýt sáo");
+        check(hs1.manaType == 1 && hs1.manaCost == 500 && hs1.rangeX == 450f && hs1.desc.contains("giải Trói") && !hs1.desc.contains("px"), "Sai #46 Huýt sáo");
         check(tr7.manaType == 1 && tr7.manaCost == 5000 && tr7.rangeX == 320f && tr7.rangeY == 340f && tr7.cooldownMs == 45000, "Sai #47 Trói");
         return 14;
     }

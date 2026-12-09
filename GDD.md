@@ -45,7 +45,7 @@
 - **Đảo Kame (`#28`) — Trung tâm giao thương & rèn đúc Trái Đất**:
   - **Quy Lão Kame (`#17`)**: Hướng dẫn & hồi phục.
   - **Bà Hạt Mít (`#10`)**: Cường hóa trang bị (`+1 → +10`), Khảm/Tháo Đá Ngũ Sắc (`5` ô), Ghép Đá Ngũ Sắc (`2 đá 50%` / `3 đá 100%`), Ghép Đá Cực Quang (`10 → 1`) và Cửa hàng Bảo vệ & Gỡ đá (`#239, #448`).
-  - **Mr. Satan (`#25`)**: Cửa hàng bán **3 cấp Giáp Luyện Tập (`#219, #221, #220`)**, trang bị theo hệ và vật phẩm hỗ trợ.
+  - **Mr. Satan (`#25`)**: Cửa hàng bán **Cải trang**, **Phụ kiện / Ván bay** bằng Ngọc (`#174`) & **3 cấp Giáp Luyện Tập (`#219, #221, #220`)** bằng Vàng (`#170`).
 - **Đảo Guru (`#4`) — Thánh địa Namếc**:
   - **Quốc Vương Namek (`#8`)**: Khai phá giới hạn Level (`50 → 60 → 70 → 80 MAX`), **Linh Hồn Hóa (`1 → 5 sao`)**, **Ép `7` Ngọc Rồng (`#182..#188`) & `7` Linh Hồn Rồng (`#103..#109`)**. *(Không mở shop bán Linh Hồn — Linh Hồn rớt từ Quái/TA/TL/Boss/Rương tím).*
 - **Tháp Karin (`#17`)**: **Thần Mèo Karin (`#16`)** hồi phục thể lực, **đã loại bỏ hoàn toàn cơ chế bán Bùa**.
@@ -267,12 +267,12 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
 | Tiền tệ | Cửa hàng (NPC) | Vật phẩm & Giá chuẩn mới | Giao dịch |
 | :---: | :--- | :--- | :---: |
 | **VÀNG (`#170`)** | **Shop Hệ — Tab Trang bị** | 4 Món chính (Trắng `100%`): `Lv.0: 3k` · `Lv.10: 20k` · `Lv.20: 80k` · `Lv.30: 250k` · `Lv.50: 1,000,000 Vàng` | 🔓 Tự do |
-| **VÀNG (`#170`)** | **Shop Hệ — Tab Vật phẩm** | `#189..#191 Phi thuyền 1 lần (2,000V)` · `#193 Đậu Lv.1 (1,000V)` · `#224 Bánh mì (2,000V)` · `#207 Sách KN (10,000V)` *(ẩn `#373` khi `!ENABLE_PETS`)* | 🔓 Tự do |
+| **VÀNG (`#170`) / NGỌC (`#174`)** | **Shop Hệ — Tab Vật phẩm** | Vàng: `#189..#191 Phi thuyền 1 lần (2,000V)` · `#193 Đậu Lv.1 (1,000V)` · `#224 Bánh mì (2,000V)` · `#207 Sách KN (10,000V)` *(ẩn `#373`)* · Đặc quyền Ngọc (🔒 Khóa): `#192 Chiến thuyền Tenis (50N)` · `#235 Vé tẩy điểm (30N)` *(Mở Đệ tử: `#374 Potara 50N`)* | 🔓 Thường / 🔒 ĐQ |
 | **VÀNG (`#170`)** | **Shop Suno `#36` (`#54`)** | `#432..#436 Áo khoác mùa đông`: **`500,000 Vàng`** | 🔒 Khóa |
-| **VÀNG (`#170`)** | **Shop Mr. Satan `#25`** | `#219 Tạ đeo tay (1,000,000V)` · `#221 Mai rùa (5,000,000V)` · `#220 Giáp LT (20,000,000V)` | 🔒 Khóa |
+| **VÀNG (`#170`)** | **Shop Mr. Satan `#25` — Tab Giáp LT** | `#219 Tạ đeo tay (1,000,000V)` · `#221 Mai rùa (5,000,000V)` · `#220 Giáp LT (20,000,000V)` | 🔒 Khóa |
 | **NGỌC (`#174`)** | **Shop Bà Hạt Mít `#10`** | **`#448 Bùa gỡ đá khảm (15 Ngọc)`** · **`#239 Đá bảo vệ (25 Ngọc)`** | 🔓 Tự do |
-| **NGỌC (`#174`)** | **Shop Hệ — Tab Cải trang** | Toàn bộ Cải trang Shop `3` bậc: **`80 / 200 / 400 / 450–500 Ngọc`** | 🔒 Khóa |
-| **NGỌC (`#174`)** | **Shop Hệ — Tab Đặc quyền** | Phụ kiện **`60 / 120 / 220 / 350N`** · Ván bay **`80 / 150 / 220 / 320 / 400–500N`** · **`#192 Chiến thuyền Tenis (50N)`** · **`#235 Vé tẩy điểm (30N)`** · *(Mở Đệ tử: `#374 Potara 50N`)* | 🔒 Khóa |
+| **NGỌC (`#174`)** | **Shop Mr. Satan `#25` — Tab Cải trang** | Toàn bộ Cải trang Shop `3` bậc: **`80 / 200 / 400 / 450–500 Ngọc`** | 🔒 Khóa |
+| **NGỌC (`#174`)** | **Shop Mr. Satan `#25` — Tab Phụ kiện** | Phụ kiện **`60 / 120 / 220 / 350N`** · Ván bay / Thú cưỡi **`80 / 150 / 220 / 320 / 400–500N`** | 🔒 Khóa |
 | **KHÔNG BÁN** | — | `#101/#102` Đá CQ · `5` Đá Ngũ Sắc · `7` Linh Hồn Rồng · `7` Ngọc Rồng · Thuốc Buff NRO (`#306..#320`) *(Quốc Vương Namek `#8` không bán Linh Hồn)* | 🔓 Tự do |
 
 ---

@@ -265,7 +265,7 @@ public class yk extends ym {
     @Override
     public boolean a() {
         abh me = abh.aa();
-        if (me == null || this.a == null || !this.a.f() || this.a.q() || this.a.j()) {
+        if (me == null || me.u == null || this.a == null || !this.a.f() || this.a.q() || this.a.j()) {
             return true;
         }
         abj atk = me.b(abj.class);
@@ -316,13 +316,14 @@ public class yk extends ym {
         }
         me.i = this.a.e().x < me.e().x;
         aje sk = me.u.a;
-        if (!sk.a()) {
+        if (sk == null || sk.at == null || !sk.a()) {
             return false;
         }
         if (!me.u.c()) {
             return true;
         }
         adz.a().a(sk.at.c, sk.at.a, 0, this.a.a);
+        abj.markAutoCastSent(sk.at.a);
         return true;
     }
 

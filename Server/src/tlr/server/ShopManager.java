@@ -43,13 +43,18 @@ public final class ShopManager {
 
     static List<PlayerAccount.ItemInst> buildSupportTab(byte classId, boolean extendedShop) {
         int planetPodId = WorldConfig.isXaydaClass(classId) ? 190 : (WorldConfig.isNamekClass(classId) ? 191 : 189);
-        List<PlayerAccount.ItemInst> list = new ArrayList<>(5);
+        List<PlayerAccount.ItemInst> list = new ArrayList<>(8);
         list.add(new PlayerAccount.ItemInst(planetPodId, 5));
         list.add(new PlayerAccount.ItemInst(193, 5));
         list.add(new PlayerAccount.ItemInst(224, 5));
         list.add(new PlayerAccount.ItemInst(207, 5));
         if (FeatureFlags.ENABLE_PETS) {
             list.add(new PlayerAccount.ItemInst(373, 5));
+        }
+        list.add(new PlayerAccount.ItemInst(192, 1));
+        list.add(new PlayerAccount.ItemInst(235, 1));
+        if (FeatureFlags.ENABLE_PETS) {
+            list.add(new PlayerAccount.ItemInst(374, 1));
         }
         return list;
     }
@@ -67,37 +72,18 @@ public final class ShopManager {
         return list;
     }
 
+    /** Cửa hàng 3 Hành tinh (Bunma / Dende / Appule): 2 tab Trang bị (Vàng) & Vật phẩm (Vàng + Đặc quyền Ngọc). */
     public static void openClassShop(PlayerAccount p) {
         List<PlayerAccount.ItemInst> tabClassGear = buildClassGearTab(p.classId);
+        List<PlayerAccount.ItemInst> tabBasicSupport = buildSupportTab(p.classId, false);
         final int shopSeqId = 100 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
-        if (FeatureFlags.STRICT_4_EQUIP_SLOTS) {
-            List<PlayerAccount.ItemInst> tabBasicSupport = buildSupportTab(p.classId, false);
-            List<PlayerAccount.ItemInst> tabPrivilege = buildGemPrivilegeTab(false);
-            PacketWriter.send(p.conn, 61, out -> {
-                out.writeInt(shopSeqId);
-                out.writeBoolean(true);
-                out.writeByte(3);
-
-                writeShopTab(out, "Trang bị", tabClassGear, 170);
-                writeShopTab(out, "Vật phẩm", tabBasicSupport, 170);
-                writeShopTab(out, "Đặc quyền", tabPrivilege, 174);
-            });
-            return;
-        }
-
-        List<PlayerAccount.ItemInst> tabCostumes = ExtendedEquipManager.buildShopCostumes();
-        List<PlayerAccount.ItemInst> tabMountsAcc = buildGemPrivilegeTab(true);
-        List<PlayerAccount.ItemInst> tabSupport = buildSupportTab(p.classId, true);
-
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
-            out.writeByte(4);
+            out.writeByte(2);
 
             writeShopTab(out, "Trang bị", tabClassGear, 170);
-            writeShopTab(out, "Cải trang", tabCostumes, 174);
-            writeShopTab(out, "Đặc quyền, Phụ kiện", tabMountsAcc, 174);
-            writeShopTab(out, "Vật phẩm", tabSupport, 170);
+            writeShopTab(out, "Vật phẩm", tabBasicSupport, 170);
         });
     }
 
@@ -118,23 +104,33 @@ public final class ShopManager {
         });
     }
 
-
+    /** Cửa hàng Mr. Satan (#25 tại Đảo Kame): chuyên bán Cải trang, Phụ kiện (Ván bay/Rada) bằng Ngọc & Giáp LT (Vàng). */
     public static void openSatanShop(PlayerAccount p) {
         List<PlayerAccount.ItemInst> tabTrainingArmor = Arrays.asList(
             TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER1_10PCT, 0), // #219 Tạ đeo tay (10%)
             TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER2_20PCT, 0), // #221 Mai rùa (20%)
             TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER3_30PCT, 0)  // #220 Giáp luyện tập (30%)
         );
-        List<PlayerAccount.ItemInst> tabClassGear = buildClassGearTab(p.classId);
-        List<PlayerAccount.ItemInst> tabBasicSupport = buildSupportTab(p.classId, false);
         final int shopSeqId = 150 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
+        if (FeatureFlags.STRICT_4_EQUIP_SLOTS) {
+            PacketWriter.send(p.conn, 61, out -> {
+                out.writeInt(shopSeqId);
+                out.writeBoolean(true);
+                out.writeByte(1);
+                writeShopTab(out, "Giáp LT", tabTrainingArmor, 170);
+            });
+            return;
+        }
+
+        List<PlayerAccount.ItemInst> tabCostumes = ExtendedEquipManager.buildShopCostumes();
+        List<PlayerAccount.ItemInst> tabAccessories = ExtendedEquipManager.buildShopMountsAndAccs();
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
             out.writeByte(3);
-            writeShopTab(out, "Giáp luyện tập", tabTrainingArmor, 170);
-            writeShopTab(out, "Trang bị", tabClassGear, 170);
-            writeShopTab(out, "Vật phẩm", tabBasicSupport, 170);
+            writeShopTab(out, "Cải trang", tabCostumes, 174);
+            writeShopTab(out, "Phụ kiện", tabAccessories, 174);
+            writeShopTab(out, "Giáp LT", tabTrainingArmor, 170);
         });
     }
 
@@ -179,11 +175,12 @@ public final class ShopManager {
         out.writeUTF(title);
         out.writeByte(items.size());
         for (PlayerAccount.ItemInst it : items) {
-            int price = getItemShopPrice(it.templateId, currencyTplId);
+            int itemCurrency = isGemShopItem(it.templateId) ? 174 : currencyTplId;
+            int price = getItemShopPrice(it.templateId, itemCurrency);
             out.writeInt(price);
             out.writeInt(price);
             out.writeBoolean(false);
-            out.writeInt(currencyTplId);
+            out.writeInt(itemCurrency);
             PacketWriter.writeItem(out, it);
         }
     }

@@ -24,7 +24,7 @@ import com.github.tommyettinger.textra.TextraLabel;
 /**
  * Minimalist 50/50 Left-Right Vertical Skill & NRO Potential Tab with Large Crisp Popups:
  *  - Left Column (TIỀM NĂNG): Large 80x80 icon + large vertically centered base stat rows.
- *    Clicking a row opens a wide 1060x298 single-line Potential Upgrade Popup (+20 / +200 / +2000).
+ *    Clicking a row opens a wide 1060x298 single-line Potential Upgrade Popup (+1 / +5 / +10 điểm).
  *  - Right Column (KỸ NĂNG): Large 80x80 icon + large vertically centered skill name + level rows.
  *    Clicking a row opens a spacious 960x545 Skill Info Popup (92x92 Icon + Description + Học / Nâng cấp + Gán phím tắt).
  */
@@ -64,8 +64,8 @@ public class aop extends aly {
     private PotPopupHeader potPopupHeader;
     private PotCostBar potCostBar;
     private a potBtn1;
+    private a potBtn5;
     private a potBtn10;
-    private a potBtn100;
 
     private SubModalBackdrop skillModalBackdrop;
     private aje activePopupSkill;
@@ -236,14 +236,20 @@ public class aop extends aly {
 
         Table btnRow = new Table();
         btnRow.center();
-        this.potBtn1 = new a(this.h, "+20 HP", 24.5f);
-        this.potBtn10 = new a(this.h, "+200 HP", 24.5f);
-        this.potBtn100 = new a(this.h, "+2000 HP", 24.5f);
+        this.potBtn1 = new a(this.h, "+1 điểm (+400 HP)", 24.5f);
+        this.potBtn5 = new a(this.h, "+5 điểm (+2.000 HP)", 24.5f);
+        this.potBtn10 = new a(this.h, "+10 điểm (+4.000 HP)", 24.5f);
 
         this.potBtn1.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
                 if (!potBtn1.isDisabled()) upgradeSelectedPotential(1);
+            }
+        });
+        this.potBtn5.addListener(new ClickListener() {
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                if (!potBtn5.isDisabled()) upgradeSelectedPotential(5);
             }
         });
         this.potBtn10.addListener(new ClickListener() {
@@ -252,16 +258,10 @@ public class aop extends aly {
                 if (!potBtn10.isDisabled()) upgradeSelectedPotential(10);
             }
         });
-        this.potBtn100.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                if (!potBtn100.isDisabled()) upgradeSelectedPotential(100);
-            }
-        });
 
         btnRow.add(this.potBtn1).size(298.0f, 64.0f).padRight(18.0f);
-        btnRow.add(this.potBtn10).size(298.0f, 64.0f).padRight(18.0f);
-        btnRow.add(this.potBtn100).size(298.0f, 64.0f);
+        btnRow.add(this.potBtn5).size(298.0f, 64.0f).padRight(18.0f);
+        btnRow.add(this.potBtn10).size(298.0f, 64.0f);
         card.add(btnRow).expandX().fillX().height(66.0f);
 
         this.potModalBackdrop.add(card).width(1060.0f).height(294.0f);
@@ -319,12 +319,12 @@ public class aop extends aly {
         headerRow.add(closeBtn).size(118.0f, 48.0f).top().right();
         card.add(headerRow).expandX().fillX().height(94.0f).padBottom(14.0f).row();
 
-        // Scrollable description box with larger, comfortable 25px font
+        // Scrollable description box with clean 25px font and tight line spacing
         Table descBox = new Table();
         descBox.setBackground(new NinePatchDrawable(acy.a("mainimg/43", 12).a()));
-        descBox.top().left().pad(16.0f, 20.0f, 16.0f, 20.0f);
+        descBox.top().left().pad(14.0f, 20.0f, 14.0f, 20.0f);
 
-        this.skillPopupDesc = new TextraLabel("", aeh.a(aeh.g, 25, Color.WHITE, 2.7f));
+        this.skillPopupDesc = new TextraLabel("", aeh.a(aeh.g, 25, Color.WHITE, 1.85f));
         this.skillPopupDesc.setAlignment(Align.topLeft);
         this.skillPopupDesc.setWrap(true);
 
@@ -510,28 +510,28 @@ public class aop extends aly {
             this.potPopupHeader.setData(this.selectedPotIdx, POT_NAMES[this.selectedPotIdx] + ": ", valStr);
 
             String gain1;
+            String gain5;
             String gain10;
-            String gain100;
             if (selStatId == 1) {
-                gain1 = "+400 HP"; gain10 = "+4.000 HP"; gain100 = "+40.000 HP";
+                gain1 = "+400 HP"; gain5 = "+2.000 HP"; gain10 = "+4.000 HP";
             } else if (selStatId == 2) {
-                gain1 = "+400 KI"; gain10 = "+4.000 KI"; gain100 = "+40.000 KI";
+                gain1 = "+400 KI"; gain5 = "+2.000 KI"; gain10 = "+4.000 KI";
             } else if (selStatId == 3) {
-                gain1 = "+20 SĐ"; gain10 = "+200 SĐ"; gain100 = "+2.000 SĐ";
+                gain1 = "+20 SĐ"; gain5 = "+100 SĐ"; gain10 = "+200 SĐ";
             } else if (selStatId == 5) {
-                gain1 = "+2 Giáp"; gain10 = "+20 Giáp"; gain100 = "+200 Giáp";
+                gain1 = "+2 Giáp"; gain5 = "+10 Giáp"; gain10 = "+20 Giáp";
             } else {
-                gain1 = "+0.1% CM"; gain10 = "+1.0% CM"; gain100 = "+10.0% CM";
+                gain1 = "+0.1% CM"; gain5 = "+0.5% CM"; gain10 = "+1.0% CM";
             }
 
             this.potBtn1.a("+1 điểm (" + gain1 + ")");
+            this.potBtn5.a("+5 điểm (" + gain5 + ")");
             this.potBtn10.a("+10 điểm (" + gain10 + ")");
-            this.potBtn100.a("+100 điểm (" + gain100 + ")");
+            this.potBtn5.setVisible(true);
             this.potBtn10.setVisible(true);
-            this.potBtn100.setVisible(true);
             this.potBtn1.setDisabled(freePts < 1L);
+            this.potBtn5.setDisabled(freePts < 1L);
             this.potBtn10.setDisabled(freePts < 1L);
-            this.potBtn100.setDisabled(freePts < 1L);
 
             this.potCostBar.setMultiTier(
                 "1 điểm = ", gain1, freePts >= 1L ? COL_GREEN : COL_RED,
@@ -626,14 +626,23 @@ public class aop extends aly {
             learned ? COL_GREEN : COL_RED
         );
 
-        String baseDesc = (sk.at.d != null && !sk.at.d.isEmpty()) ? (sk.at.d + "\n\n") : "";
+        String baseDesc = (sk.at.d != null) ? sk.at.d.replace("\r\n", "\n").replace("\r", "\n").trim() : "";
         String statDesc = "";
         if (learned) {
             statDesc = sk.au.n != null ? sk.au.n : "";
         } else if (sk.at.f != null && sk.at.f.size > 0 && sk.at.f.get(0) != null) {
             statDesc = sk.at.f.get(0).n != null ? sk.at.f.get(0).n : "";
         }
-        this.skillPopupDesc.setText("[#E6D5A8]" + baseDesc + "[reset]" + statDesc);
+        statDesc = statDesc.replace("\r\n", "\n").replace("\r", "\n").trim();
+        StringBuilder descSb = new StringBuilder();
+        if (!baseDesc.isEmpty()) {
+            descSb.append("[#E6D5A8]").append(baseDesc).append("[reset]");
+        }
+        if (!statDesc.isEmpty()) {
+            if (descSb.length() > 0) descSb.append("\n\n");
+            descSb.append(statDesc);
+        }
+        this.skillPopupDesc.setText(descSb.toString());
         this.skillPopupDesc.invalidateHierarchy();
 
         this.hotkeyBtn.setVisible(learned);

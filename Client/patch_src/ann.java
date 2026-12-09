@@ -149,10 +149,7 @@ public final class ann extends akz {
                         adz.a().a(this.g.at.c, 47, -1, -1);
                         break;
                     }
-                    if (screen != null && !canUseOffensiveSkillOnTarget(me, cur)) {
-                        cur = NroTargetingHelper.autoFocusCombatTargetOnly(screen);
-                    }
-                    // Offensive target skills: NEVER run to or interact with NPCs, white-HP Bosses, portals, or drops!
+                    // Offensive target skills: NEVER auto-focus or run to NPCs, white-HP Bosses, portals, or drops!
                     if (screen != null && canUseOffensiveSkillOnTarget(me, cur)) {
                         NroTargetingHelper.markCombatAction();
                         V2SkillEngine.dismissLocalTroi(me);

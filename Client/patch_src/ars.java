@@ -82,7 +82,7 @@ public class ars extends aly {
         detailBox.pad(5.0f);
         rightCol.add(detailBox).height(450.0f).expandX().fill().padBottom(5.0f).row();
 
-        this.detailLabel = new TextraLabel("", aeh.a(aeh.g, 26, 2.0f));
+        this.detailLabel = new TextraLabel("", aeh.a(aeh.g, 26, 1.85f));
         this.detailLabel.setWrap(true);
         this.detailLabel.setAlignment(10);
         Table detailWrap = new Table();
@@ -135,7 +135,7 @@ public class ars extends aly {
         }
         String title = q.b != null ? q.b : "";
         String hint = q.c != null ? q.c : "";
-        this.detailLabel.setText("[#FFF600][%135]" + title + "[reset][%100]\n[reset]Gợi ý: " + hint);
+        this.detailLabel.setText("[#FFF600][%130]" + title + "[reset][%100]\n\n[reset]Gợi ý: " + hint);
 
         agh[] rewards = q.g != null ? q.g : EMPTY_REWARDS;
         if (this.rewardsTable.getChildren().size != rewards.length) {
@@ -203,16 +203,16 @@ public class ars extends aly {
 
         DailyRow(acw graphics) {
             super(graphics);
-            this.top().left().pad(10.0f);
-            this.titleLabel = new TextraLabel("", aeh.a(aeh.g, 26, 2.0f));
+            this.top().left().pad(8.0f, 12.0f, 8.0f, 12.0f);
+            this.titleLabel = new TextraLabel("", aeh.a(aeh.g, 26, 1.85f));
             this.titleLabel.setWrap(true);
             this.titleLabel.setAlignment(10);
-            this.add(this.titleLabel).expand().fill().top().left().padTop(-15.0f).row();
+            this.add(this.titleLabel).expandX().fillX().top().left().padBottom(4.0f).row();
 
-            this.progressLabel = new TextraLabel("", aeh.a(aeh.g, 24, 2.0f));
+            this.progressLabel = new TextraLabel("", aeh.a(aeh.g, 24, 1.85f));
             this.progressLabel.setWrap(true);
             this.progressLabel.setAlignment(10);
-            this.add(this.progressLabel).expand().fill().bottom().left().padTop(0.0f).row();
+            this.add(this.progressLabel).expandX().fillX().top().left();
         }
 
         void setQuest(ail q) {

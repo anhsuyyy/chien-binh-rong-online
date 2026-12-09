@@ -381,10 +381,18 @@ public final class ItemBalanceTradeLockSmokeTest {
             && DataMain.ITEMS.get(239).desc.contains("+5") && DataMain.ITEMS.get(239).desc.contains("+10"),
             "Sai desc mới của #184 / #219 / #239 trong version_item");
 
+        check(ShopManager.buildSupportTab((byte) 1, false).stream().anyMatch(i -> i.templateId == 192)
+            && ShopManager.buildSupportTab((byte) 1, false).stream().anyMatch(i -> i.templateId == 235)
+            && (FeatureFlags.ENABLE_PETS || ShopManager.buildSupportTab((byte) 1, false).stream().noneMatch(i -> i.templateId == 373 || i.templateId == 374)),
+            "buildSupportTab thiếu #192/#235 hoặc lộ #373/#374");
+        String shopSrc = Files.readString(root.resolve("Server/src/tlr/server/ShopManager.java"), StandardCharsets.UTF_8);
+        String aopSrc = Files.readString(root.resolve("Client/patch_src/aop.java"), StandardCharsets.UTF_8);
+        check(!shopSrc.substring(shopSrc.indexOf("openSatanShop("), shopSrc.indexOf("openBabaForgeShop(")).contains("Đặc quyền")
+            && aopSrc.contains("upgradeSelectedPotential(5)") && aopSrc.contains("upgradeSelectedPotential(10)") && !aopSrc.contains("upgradeSelectedPotential(100)"),
+            "openSatanShop còn Đặc quyền hoặc aop.java chưa dùng +5/+10");
         String allSrc = Files.readString(root.resolve("Client/patch_src/all.java"), StandardCharsets.UTF_8);
         String tipSrc = Files.readString(root.resolve("Client/patch_src/ExtendedEquipTooltipHelper.java"), StandardCharsets.UTF_8);
-        check(allSrc.contains("11561") && tipSrc.contains("buildTooltipTitle") && tipSrc.contains("#4DFF88")
-            && tipSrc.contains("#FF4D4D") && tipSrc.contains("Không thể giao dịch") && tipSrc.contains("__TLR_Q__"),
-            "Client all.java / ExtendedEquipTooltipHelper thiếu marker khóa giao dịch hoặc màu tên phẩm chất");
+        check(allSrc.contains("11561") && tipSrc.contains("buildTooltipTitle") && tipSrc.contains("#4DFF88") && tipSrc.contains("#FF4D4D")
+            && tipSrc.contains("Không thể giao dịch") && tipSrc.contains("__TLR_Q__"), "all.java / Tooltip thiếu marker");
     }
 }

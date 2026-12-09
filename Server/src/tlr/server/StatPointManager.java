@@ -22,7 +22,7 @@ public final class StatPointManager {
      *  - statId = 3 (or legacy 6): Sức đánh (+20 SD / điểm)
      *  - statId = 4: Chí mạng (+0.1% CM / điểm)
      *  - statId = 5: Giáp (+2 Giáp / điểm)
-     * Supports encoded rawCode = statId * 1000 + requestedPoints (+1 / +10 / +100 điểm).
+     * Supports encoded rawCode = statId * 1000 + requestedPoints (+1 / +5 / +10 điểm).
      */
     public static void handleUpgradePotential(PlayerAccount p, int rawCode) {
         p.ensureNroStatsMigrated();

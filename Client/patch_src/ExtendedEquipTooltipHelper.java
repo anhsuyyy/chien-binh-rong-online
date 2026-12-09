@@ -116,13 +116,42 @@ public final class ExtendedEquipTooltipHelper {
         return colorTag + rawTitle + "[reset]";
     }
 
+    private static void normalizeNewlines(StringBuilder sb) {
+        for (int i = sb.length() - 1; i >= 0; i--) {
+            if (sb.charAt(i) == '\r') {
+                if (i + 1 < sb.length() && sb.charAt(i + 1) == '\n') sb.deleteCharAt(i);
+                else sb.setCharAt(i, '\n');
+            }
+        }
+    }
+
+    private static void separateDescSection(agh item, StringBuilder sb) {
+        if (item == null || item.c == null || item.c.e == null || item.c.e.trim().isEmpty()) return;
+        String desc = item.c.e.replace("\r\n", "\n").replace('\r', '\n');
+        int end = desc.length();
+        while (end > 0 && desc.charAt(end - 1) == '\n') end--;
+        if (end <= 0 || sb.length() <= end + 1) return;
+        for (int i = 0; i < end; i++) {
+            if (sb.charAt(i) != desc.charAt(i)) return;
+        }
+        if (sb.charAt(end) == '\n' && sb.charAt(end + 1) != '\n') sb.insert(end, '\n');
+    }
+
     /** Called from patched atq.a(agh) before cf.setText(...); uses TypingLabel 26pt outlined aeh.g font. */
     public static String buildTooltipBody(agh item, StringBuilder sb) {
         if (sb == null) return "\n";
+        normalizeNewlines(sb);
         stripHiddenQualityMarkers(sb);
-        appendEquipNotes(item, sb);
-        if (item != null && item.h) {
-            sb.append(LOCKED_TRADE_LINE);
+        separateDescSection(item, sb);
+        boolean hasNotes = isColdResistEquip(item) || isFreeFlightMount(item) || (item != null && item.h);
+        if (hasNotes) {
+            int len = sb.length();
+            if (len > 0) {
+                if (sb.charAt(len - 1) != '\n') sb.append('\n');
+                else if (len >= 2 && sb.charAt(len - 2) == '\n') sb.deleteCharAt(len - 1);
+            }
+            appendEquipNotes(item, sb);
+            if (item != null && item.h) sb.append(LOCKED_TRADE_LINE);
         }
         sb.append('\n');
         return sb.toString();

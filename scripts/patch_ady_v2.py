@@ -690,20 +690,23 @@ def patch_atq():
     patched_a = False
 
     # Original bytecode @1028..1062 (35B) in atq.a(agh): ce.setText(rawTitle) + this.cf + new StringBuilder() + sb.toString() + "\n"
+    # NOTE: StackMapTable @992/@1028 marks locals[1] (agh) as Top (dead), so NEVER emit aload_1 (0x2B) here!
+    # Instead read this.ci.a() (aload_0; getfield #283 ci:Lall; invokevirtual #352 all.a:()Lagh;), identical to @8..12.
     expected_tail = bytes.fromhex("2ab401172cb602082ab40118bb00c059b7020e1904b60212b602111218b60211b60212")
     replacement_tail = bytearray([
         0x2A,
         0xB4, 0x01, 0x17,
-        0x2B,
+        0x2A, 0xB4, 0x01, 0x1B, 0xB6, 0x01, 0x60,
         0x2C,
         0xB8, (mref_title >> 8) & 0xFF, mref_title & 0xFF,
         0xB6, 0x02, 0x08,
         0x2A,
         0xB4, 0x01, 0x18,
-        0x2B,
+        0x2A, 0xB4, 0x01, 0x1B, 0xB6, 0x01, 0x60,
         0x19, 0x04,
         0xB8, (mref_tooltip >> 8) & 0xFF, mref_tooltip & 0xFF,
-    ]) + bytearray(13)
+        0x00,
+    ])
     assert len(expected_tail) == 35 and len(replacement_tail) == 35
 
     for _ in range(t_mcnt):
@@ -756,4 +759,156 @@ def patch_atq():
 
 
 patch_atq()
+
+
+def patch_shop_price_card(class_name, expected_hex, field_g_idx, helper_method):
+    """Hook aqv$a.b() / aqy$a.b() currency icon placement -> ShopPriceIconHelper.<helper_method>(Table, als)."""
+    with zipfile.ZipFile(jar_path, "r") as zf:
+        sraw = bytearray(zf.read(class_name))
+
+    sp = 8
+    cp_cnt = struct.unpack_from(">H", sraw, sp)[0]
+    sp += 2
+    scp = [None]
+    si = 1
+    while si < cp_cnt:
+        t = sraw[sp]
+        sp += 1
+        if t == 1:
+            ln = struct.unpack_from(">H", sraw, sp)[0]
+            sp += 2
+            scp.append((t, sraw[sp : sp + ln].decode("utf-8", errors="surrogatepass")))
+            sp += ln
+        elif t in (3, 4):
+            scp.append((t, sraw[sp : sp + 4]))
+            sp += 4
+        elif t in (5, 6):
+            scp.append((t, sraw[sp : sp + 8]))
+            sp += 8
+            scp.append(None)
+            si += 1
+        elif t in (7, 8, 16, 19, 20):
+            scp.append((t, struct.unpack_from(">H", sraw, sp)[0]))
+            sp += 2
+        elif t in (9, 10, 11, 12, 17, 18):
+            scp.append((t, struct.unpack_from(">HH", sraw, sp)))
+            sp += 4
+        elif t == 15:
+            scp.append((t, struct.unpack_from(">BH", sraw, sp)))
+            sp += 3
+        else:
+            raise RuntimeError(f"Unknown CP tag {t} in {class_name}")
+        si += 1
+
+    scp_end = sp
+    ext_cp = bytearray()
+    ext_next = [cp_cnt]
+
+    def s_utf8(val):
+        b = val.encode("utf-8")
+        ext_cp.append(1)
+        ext_cp.extend(struct.pack(">H", len(b)))
+        ext_cp.extend(b)
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    def s_class(u):
+        ext_cp.append(7)
+        ext_cp.extend(struct.pack(">H", u))
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    def s_nat(nu, du):
+        ext_cp.append(12)
+        ext_cp.extend(struct.pack(">HH", nu, du))
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    def s_mref(ci, nati):
+        ext_cp.append(10)
+        ext_cp.extend(struct.pack(">HH", ci, nati))
+        res = ext_next[0]
+        ext_next[0] += 1
+        return res
+
+    mref_align = s_mref(
+        s_class(s_utf8("ShopPriceIconHelper")),
+        s_nat(s_utf8(helper_method), s_utf8("(Lcom/badlogic/gdx/scenes/scene2d/ui/Table;Lals;)V")),
+    )
+
+    tp = scp_end + 6
+    tp += 2 + 2 * struct.unpack_from(">H", sraw, tp)[0]
+    fcnt = struct.unpack_from(">H", sraw, tp)[0]
+    tp += 2
+    for _ in range(fcnt):
+        tp += 6
+        ac = struct.unpack_from(">H", sraw, tp)[0]
+        tp += 2
+        for _ in range(ac):
+            tp += 2
+            tp += 4 + struct.unpack_from(">I", sraw, tp)[0]
+
+    mcnt = struct.unpack_from(">H", sraw, tp)[0]
+    tp += 2
+    m_start = tp
+    out_m = bytearray()
+    patched = False
+
+    expected_b = bytes.fromhex(expected_hex)
+    replacement_b = bytearray([
+        0x2C,
+        0x2A, 0xB4, (field_g_idx >> 8) & 0xFF, field_g_idx & 0xFF,
+        0xB8, (mref_align >> 8) & 0xFF, mref_align & 0xFF,
+    ]) + bytearray(len(expected_b) - 8)
+    assert len(expected_b) == 27 and len(replacement_b) == 27
+
+    for _ in range(mcnt):
+        m0 = tp
+        _, ni, di, ac = struct.unpack_from(">HHHH", sraw, tp)
+        tp += 8
+        if not (scp[ni][1] == "b" and scp[di][1] == "()V"):
+            for _ in range(ac):
+                tp += 2
+                tp += 4 + struct.unpack_from(">I", sraw, tp)[0]
+            out_m.extend(sraw[m0:tp])
+            continue
+        out_m.extend(sraw[m0:tp])
+        for _ in range(ac):
+            ani = struct.unpack_from(">H", sraw, tp)[0]
+            tp += 2
+            alen = struct.unpack_from(">I", sraw, tp)[0]
+            tp += 4
+            body = bytearray(sraw[tp : tp + alen])
+            tp += alen
+            if scp[ani][1] != "Code":
+                out_m.extend(struct.pack(">HI", ani, alen))
+                out_m.extend(body)
+                continue
+            assert bytes(body[8 + 251 : 8 + 278]) == expected_b, f"Unexpected bytecode in {class_name}.b()"
+            body[8 + 251 : 8 + 278] = replacement_b
+            out_m.extend(struct.pack(">HI", ani, len(body)))
+            out_m.extend(body)
+            patched = True
+
+    assert patched, f"Failed to patch {class_name}.b()"
+    final_bytes = (
+        bytearray(sraw[:8])
+        + struct.pack(">H", ext_next[0])
+        + sraw[10:scp_end]
+        + ext_cp
+        + sraw[scp_end:m_start]
+        + out_m
+        + sraw[tp:]
+    )
+    out_path = os.path.join(ROOT, "Client", "patch_classes", class_name)
+    with open(out_path, "wb") as f:
+        f.write(final_bytes)
+    print(f"Patched {out_path} ({len(final_bytes)} bytes)")
+
+
+patch_shop_price_card("aqv$a.class", "2c2ab40039b600651206b60063b6005ab6005d1203b60060b60062", 0x0039, "addMainPriceIcon")
+patch_shop_price_card("aqy$a.class", "2c2ab4004bb6007b1208b60079b60070b600731203b60076b60078", 0x004B, "addSpecialPriceIcon")
 

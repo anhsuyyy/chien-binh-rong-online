@@ -185,7 +185,14 @@ public class aeh {
 
     public static Font a(BitmapFont font, int size, Color color, float lineHeight) {
         a(font, (float) size, color);
-        Font textraFont = new Font(font).adjustLineHeight(lineHeight);
+        float denom = BASE_SIZE.get(font, 50.0f);
+        float effLineHeight = lineHeight;
+        if (denom > 0.0f && denom < 49.5f && lineHeight > 0.0f) {
+            effLineHeight = lineHeight * (denom / 50.0f);
+            if (effLineHeight < 1.12f) effLineHeight = 1.12f;
+            if (effLineHeight > 1.22f) effLineHeight = 1.22f;
+        }
+        Font textraFont = new Font(font).adjustLineHeight(effLineHeight);
         textraFont.useIntegerPositions(false);
         return textraFont;
     }

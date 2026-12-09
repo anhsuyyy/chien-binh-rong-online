@@ -4,8 +4,9 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 
 /**
  * Patched ButtonAttack (ang in tlr103):
- * Blocks walking up to white-HP non-PK Bosses / non-attackable players when clicking the Fist button,
- * while preserving normal interaction with NPCs, portals, drops, mobs, and active red-name Bosses.
+ *  - Never auto-focuses a target when pressing Attack/ENTER without focus (casts self-buff/heal in place or does nothing).
+ *  - Blocks walking up to white-HP non-PK Bosses / non-attackable players without switching focus away.
+ *  - Preserves normal interaction with NPCs, plants/portals, drops, mobs, and active red-name Bosses.
  */
 public class ang extends akz {
     private acx b = acx.a("mainimg/91");
@@ -26,10 +27,11 @@ public class ang extends akz {
     }
 
     /**
-     * Handles ButtonAttack / ENTER on character targets (abh):
-     *  - Blocks running to white-HP non-PK Bosses / friendly non-PK players.
-     *  - For attackable Bosses / PK players, queues MoveThenAttackAbh so out-of-range skills walk into range & fire!
-     *  - Returns false for Mobs, NPCs, portals, drops, or null target so ajx.c() runs normally.
+     * Handles ButtonAttack / ENTER:
+     *  - With no valid focus: casts active self-buff/AoE (4,6,9) or self-heal (3) in place; otherwise consumes click so ajx.c() never auto-focuses.
+     *  - Blocks running to white-HP non-PK Bosses / friendly non-PK players without switching focus.
+     *  - For attackable Bosses / PK players, queues MoveThenAttackAbh so out-of-range skills walk into range & fire.
+     *  - Returns false for Mobs, NPCs, or plants/portals so ajx.c() handles them normally.
      */
     public static boolean handleAttackAction() {
         ajx screen = xk.a != null ? xk.a.a() : null;
@@ -42,12 +44,31 @@ public class ang extends akz {
         }
         xy cur = screen.c;
         if (cur == null || !cur.f() || cur.q()) {
-            cur = NroTargetingHelper.autoFocusNearestForAttack(screen);
-            if (cur == null) {
-                return true;
+            aje activeSk = (me.u != null) ? me.u.a : null;
+            if (ye.n && !V2SkillEngine.isPlayerStunned(me) && activeSk != null && activeSk.at != null) {
+                int c = activeSk.at.c;
+                int sid = activeSk.at.a;
+                if (c == 4 || c == 6 || c == 9) {
+                    if (sid == 3 || sid == 12 || sid == 20) {
+                        V2SkillEngine.dismissLocalTroi(me);
+                    }
+                    adz.a().a(c, sid, -1, -1);
+                    return true;
+                }
+                if (c == 3) {
+                    V2SkillEngine.dismissLocalTroi(me);
+                    if (me.u.c()) {
+                        adz.a().a(3, sid, 1, me.a);
+                    }
+                    return true;
+                }
             }
+            return true;
         }
         if (cur instanceof aba) {
+            return false;
+        }
+        if (cur instanceof abg) {
             return false;
         }
         if (cur instanceof aaj) {
@@ -61,35 +82,7 @@ public class ang extends akz {
                 && me.u.a.at.c == 3;
             abj atk = me.b(abj.class);
             if (!isHealHuman && (atk == null || !atk.a(targetAbh))) {
-                if (NroTargetingHelper.isManualFocusLocked()) {
-                    return true; // Blocked white-HP Boss / non-PK player
-                }
-                cur = NroTargetingHelper.autoFocusNearestForAttack(screen);
-                if (cur == null) {
-                    return true;
-                }
-                if (cur instanceof aaj) {
-                    MoveThenPickItem.onItemSelected((aaj) cur);
-                    return true;
-                }
-                if (cur instanceof aat) {
-                    NroTargetingHelper.markCombatAction();
-                    if (ye.n && V2SkillEngine.isHoldingTroi(me)) {
-                        V2SkillEngine.dismissLocalTroi(me);
-                    }
-                    return false;
-                }
-                if (cur instanceof abh) {
-                    targetAbh = (abh) cur;
-                    isHealHuman = targetAbh.a < 100_000
-                        && me.u != null && me.u.a != null && me.u.a.at != null
-                        && me.u.a.at.c == 3;
-                    if (!isHealHuman && (atk == null || !atk.a(targetAbh))) {
-                        return true;
-                    }
-                } else {
-                    return true;
-                }
+                return true; // Blocked white-HP Boss / non-PK player without auto-switching focus
             }
             if (ye.n) {
                 NroTargetingHelper.markCombatAction();

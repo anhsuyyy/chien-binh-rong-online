@@ -102,6 +102,7 @@ public class MoveThenAttackAbh extends ym {
             return true;
         }
         adz.a().a(sk.at.c, sk.at.a, 1, this.target.a);
+        abj.markAutoCastSent(sk.at.a);
         return true;
     }
 
