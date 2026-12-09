@@ -170,8 +170,7 @@ public class agh {
     }
 
     /**
-     * Gộp gọn toàn bộ Linh Hồn Rồng đã ép (this.k) thành 1 mục duy nhất:
-     *   "Linh hồn rồng đã ép:" + danh sách chỉ số % cộng gộp bên dưới (không lặp lại tên "Linh hồn luyện tập" 5 lần!).
+     * Gộp gọn toàn bộ Linh Hồn Rồng (#103..#109) & Ngọc Rồng (#182..#188) đã ép (this.k) thành 1 mục duy nhất.
      */
     public Array<agm> d() {
         if (this.l == null) {
@@ -179,8 +178,8 @@ public class agh {
             if (this.k == null) {
                 return this.l;
             }
-            int[] optOrder = new int[7];
-            int[] optSum   = new int[7];
+            int[] optOrder = new int[14];
+            int[] optSum   = new int[14];
             int uniqueCnt  = 0;
             for (int idx = 0; idx < this.k.length; ++idx) {
                 agh sub = this.k[idx];
@@ -188,13 +187,20 @@ public class agh {
                 int optId = -1;
                 int delta = 0;
                 switch (sub.c.a) {
-                    case 103: optId = 28; delta = 5; break; // +5% TNSM & Vàng rơi từ quái
-                    case 104: optId = 41; delta = 5; break; // +5% HP
-                    case 105: optId = 42; delta = 5; break; // +5% KI
-                    case 106: optId = 89; delta = 5; break; // +5% Hút HP & KI
-                    case 107: optId = 88; delta = 2; break; // +2% Né đòn
-                    case 108: optId = 23; delta = 5; break; // +5% Phản sát thương
-                    case 109: optId = 43; delta = 3; break; // +3% Tấn công
+                    case 103: optId = 23;  delta = 5; break; // +5% Phản sát thương
+                    case 104: optId = 117; delta = 5; break; // +5% TNSM khi đánh quái
+                    case 105: optId = 25;  delta = 5; break; // +5% Hút KI
+                    case 106: optId = 24;  delta = 5; break; // +5% Hút HP
+                    case 107: optId = 118; delta = 5; break; // +5% Vàng rơi từ quái
+                    case 108: optId = 119; delta = 5; break; // +5% Xuyên giáp cận chiến
+                    case 109: optId = 120; delta = 5; break; // +5% Xuyên giáp chưởng
+                    case 182: optId = 88;  delta = 2; break; // +2% Né đòn
+                    case 183: optId = 123; delta = 2; break; // +2% Giáp
+                    case 184: optId = 43;  delta = 3; break; // +3% Sức đánh
+                    case 185: optId = 122; delta = 5; break; // Hồi 5% KI mỗi 30 giây
+                    case 186: optId = 121; delta = 5; break; // Hồi 5% HP mỗi 30 giây
+                    case 187: optId = 42;  delta = 5; break; // +5% Max KI
+                    case 188: optId = 41;  delta = 5; break; // +5% Max HP
                 }
                 if (optId < 0) continue;
                 int found = -1;
@@ -210,7 +216,7 @@ public class agh {
                 }
             }
             if (uniqueCnt > 0) {
-                agm entry = new agm("[#FFF600]Linh hồn rồng đã ép:[reset]", true);
+                agm entry = new agm("[#FFF600]Ngọc & Linh hồn đã ép:[reset]", true);
                 for (int u = 0; u < uniqueCnt; u++) {
                     entry.b.add(new agi(optOrder[u], optSum[u]));
                 }
@@ -252,7 +258,7 @@ public class agh {
             for (int idx = 0; idx < this.i.length; ++idx) {
                 agh sub = this.i[idx];
                 if (sub == null || sub.b() || sub.c == null) continue;
-                boolean active = (sub.c.a >= 103 && sub.c.a <= 109) ? ((idx + 1) <= Math.max(stars, idx + 1)) : true;
+                boolean active = ((sub.c.a >= 103 && sub.c.a <= 109) || (sub.c.a >= 182 && sub.c.a <= 188)) ? ((idx + 1) <= Math.max(stars, idx + 1)) : true;
                 agk entry = new agk(sub.c.d, active);
                 if (sub.d != null) {
                     for (agi op : sub.d) {

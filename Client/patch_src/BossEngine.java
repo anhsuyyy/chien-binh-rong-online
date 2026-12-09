@@ -13,6 +13,7 @@ import com.badlogic.gdx.utils.Array;
  *  - sub=99: HUD Buff / Skill / Fusion ItemTime timeline icons & smart compact countdowns
  */
 public final class BossEngine {
+    public static final int SUB_CLEAR_ALL_DEBUFFS = 94;
     public static final int SUB_FUSION_VFX = 95;
     public static final int SUB_MOBME_SHOT = 96;
     public static final int SUB_AUTO_SETTINGS_SYNC = 97;
@@ -97,6 +98,19 @@ public final class BossEngine {
     }
 
     public static void handleCmd92(ajx screen, int sub, aee in) {
+        if (sub == SUB_CLEAR_ALL_DEBUFFS && in != null) {
+            try {
+                int pid = in.e();
+                abh pl = (abh.aa() != null && abh.aa().a == pid)
+                    ? abh.aa()
+                    : (screen != null ? screen.a(pid) : null);
+                if (pl != null) {
+                    V2SkillEngine.clearAllStatusOverlays(pl);
+                }
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
         if (sub == SUB_FUSION_VFX && in != null) {
             try {
                 int pid = in.e();

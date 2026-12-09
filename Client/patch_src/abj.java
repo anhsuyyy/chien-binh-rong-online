@@ -1,21 +1,44 @@
 import com.badlogic.gdx.utils.Array;
+import java.util.Arrays;
 
 /**
  * Patched PlayerAttack (abj in tlr103):
- *  1. Fixes l() to return the true horizontal cast radius (yk.computeEffectiveCastRangeMeters) instead of
- *     vanilla sqrt(rangeX^2 + rangeY^2) which inflated range and stopped players from walking into range!
- *  2. Skips white-HP non-PK Bosses / non-attackable players during Auto-Attack (p()).
- *  3. Uses MoveThenAttackAbh when Auto-Attack targets an attackable Boss/Player out of range.
+ *  1. Fixes l() to return true horizontal cast radius (yk.computeEffectiveCastRangeMeters).
+ *  2. Skips white-HP non-PK Bosses / non-attackable players and dead/invisible/dying entities during Auto-Attack (p()).
+ *  3. Prevents Auto deadlocks: #22 Makankosappo >= 10% MaxKI, no suicide #12, no monkey-recast #7,
+ *     HP > 10% check for Kaioken, Trói guard #47, 2.6s/450ms cast guard, 200ms optimistic switch, and HUD slot priority.
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class abj extends xv {
+    private static final long[] AUTO_CAST_GUARD_UNTIL = new long[64];
+
     private aht i;
     private boolean j = false;
     private boolean k = true;
     private long lastBossAvoidReqMs = 0L;
+    private long lastSkillSwitchMs = 0L;
 
     public abj(abh player) {
         super(player);
+    }
+
+    public static void markAutoCastSent(int skillId) {
+        if (skillId < 0 || skillId >= AUTO_CAST_GUARD_UNTIL.length) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (skillId == 9 || skillId == 22 || skillId == 7 || skillId == 43
+                || skillId == 16 || skillId == 3 || skillId == 46
+                || skillId == 37 || skillId == 21
+                || (skillId >= 28 && skillId <= 32)) {
+            AUTO_CAST_GUARD_UNTIL[skillId] = now + 2600L;
+        } else {
+            AUTO_CAST_GUARD_UNTIL[skillId] = now + 450L;
+        }
+    }
+
+    private static boolean isAutoCastGuarded(int skillId, long now) {
+        return skillId >= 0 && skillId < AUTO_CAST_GUARD_UNTIL.length && now < AUTO_CAST_GUARD_UNTIL[skillId];
     }
 
     @Override
@@ -39,12 +62,16 @@ public class abj extends xv {
         ajx screen = (ajx) me.b;
         abh nearestBoss = null;
         float minBossDist = Float.MAX_VALUE;
-        for (abh other : screen.n()) {
-            if (other == null || other.a < 100_000 || other.q()) continue;
-            float d = other.c((xv) me);
-            if (d < minBossDist) {
-                minBossDist = d;
-                nearestBoss = other;
+        Array<abh> players = screen.n();
+        if (players != null) {
+            for (int idx = 0, n = players.size; idx < n; idx++) {
+                abh other = players.get(idx);
+                if (other == null || other.a < 100_000 || !other.f() || other.q() || other.j()) continue;
+                float d = other.c((xv) me);
+                if (d < minBossDist) {
+                    minBossDist = d;
+                    nearestBoss = other;
+                }
             }
         }
         if (nearestBoss == null) {
@@ -69,9 +96,14 @@ public class abj extends xv {
     }
 
     public void b(boolean autoAttack) {
+        boolean prev = this.j;
         this.j = autoAttack;
         if (((abh) this.b).ad) {
             this.j = false;
+        }
+        if (this.b != null && this.b.equals(abh.aa()) && (!this.j || !prev)) {
+            this.lastSkillSwitchMs = 0L;
+            Arrays.fill(AUTO_CAST_GUARD_UNTIL, 0L);
         }
     }
 
@@ -91,24 +123,65 @@ public class abj extends xv {
         this.k = allowTeleportItem;
     }
 
+    private boolean isAutoSkillEligible(abh me, aje sk, long now) {
+        if (sk == null || sk.at == null || sk.au == null) {
+            return false;
+        }
+        int sid = sk.at.a;
+        if (sk.at.c == 3 || !sk.a() || !this.a(sk) || isAutoCastGuarded(sid, now)) {
+            return false;
+        }
+        switch (sid) {
+            case 12: // Tự phát nổ: không bao giờ tự sát trong Auto
+                return false;
+            case 7: // Hóa Khỉ: tránh spam khi đang hóa khỉ
+                return !me.aa;
+            case 6:
+            case 40: // Kaioken: Server cần HP > 10% MaxHP
+                return me.t.j > Math.max(1L, me.t.o / 10L);
+            case 47: // Trói: không lặp lại khi đang giữ Trói
+                return !V2SkillEngine.isHoldingTroi(me);
+            case 28:
+            case 29:
+            case 30:
+            case 31:
+            case 32: // Biến hình
+                return me.ab == 0;
+            case 21:
+            case 37: // Tái tạo NL
+                return me.t() <= 50.0f;
+            default:
+                return true;
+        }
+    }
+
     private void p() {
         if (!this.j) {
             return;
         }
         abh me = (abh) this.b;
+        if (me == null || me.q() || me.t == null || me.u == null || V2SkillEngine.isPlayerStunned(me) || !(me.b instanceof ajx)) {
+            return;
+        }
         ajx screen = (ajx) me.b;
         // Restore persisted target mob template on map load if needed
         if (this.i == null && AutoSettingsExt.targetMobTemplateId > 0) {
-            for (aat mob : screen.o()) {
-                if (mob != null && mob.aa() != null && mob.aa().a == AutoSettingsExt.targetMobTemplateId) {
-                    this.i = mob.aa();
-                    break;
+            Array<aat> mobs = screen.o();
+            if (mobs != null) {
+                for (int idx = 0, n = mobs.size; idx < n; idx++) {
+                    aat mob = mobs.get(idx);
+                    if (mob != null && mob.aa() != null && mob.aa().a == AutoSettingsExt.targetMobTemplateId) {
+                        this.i = mob.aa();
+                        break;
+                    }
                 }
             }
         }
         xy cur = screen.c;
         if (cur != null) {
-            if (cur.k == xq.g) {
+            if (!cur.f() || cur.q() || cur.j()) {
+                cur = null;
+            } else if (cur.k == xq.g) {
                 cur = null;
             } else if (cur.k == xq.a) {
                 if (!(cur instanceof abh)) {
@@ -116,8 +189,8 @@ public class abj extends xv {
                 } else {
                     abh abhCur = (abh) cur;
                     boolean isBossEntity = (abhCur.a >= 100_000);
-                    if (abhCur.a < 0) {
-                        cur = null; // Never auto-attack Disciples!
+                    if (abhCur.a < 0 || abhCur.ak == 2 || abhCur.s) {
+                        cur = null; // Never auto-attack Disciples, hidden, or vanished players!
                     } else if (isBossEntity && (!AutoSettingsExt.attackBoss || AutoSettingsExt.avoidBoss || !this.a(abhCur))) {
                         cur = null;
                     } else if (!isBossEntity && (aek.af || !this.a(abhCur))) {
@@ -130,49 +203,68 @@ public class abj extends xv {
                 } else if (this.i != null && ((aat) cur).aa() != this.i) {
                     cur = null;
                 }
-            } else if (cur.q()) {
+            } else {
                 cur = null;
             }
         }
-        if (cur == null || (cur.k != xq.j && cur.k != xq.a) || cur.q()) {
+        if (cur == null || !cur.f() || (cur.k != xq.j && cur.k != xq.a) || cur.q() || cur.j()) {
             // 1. Check Bosses (when Đánh Boss is checked and Né Boss is off) OR PK Players (when Không đánh người is unchecked)
+            abh bestOther = null;
             float bestDist = Float.MAX_VALUE;
-            for (abh other : screen.n()) {
-                if (other == null || other.a < 0 || other.q() || other.ah()) continue;
-                boolean isBossEntity = (other.a >= 100_000);
-                if (isBossEntity) {
-                    if (!AutoSettingsExt.attackBoss || AutoSettingsExt.avoidBoss) continue;
-                } else {
-                    if (aek.af) continue;
+            Array<abh> players = screen.n();
+            if (players != null) {
+                for (int idx = 0, n = players.size; idx < n; idx++) {
+                    abh other = players.get(idx);
+                    if (other == null || other.a < 0 || !other.f() || other.q() || other.j()
+                            || other.ak == 2 || other.s || other.ah()) {
+                        continue;
+                    }
+                    boolean isBossEntity = (other.a >= 100_000);
+                    if (isBossEntity) {
+                        if (!AutoSettingsExt.attackBoss || AutoSettingsExt.avoidBoss) continue;
+                    } else {
+                        if (aek.af) continue;
+                    }
+                    float d = other.c((xv) me);
+                    if (d < bestDist && this.a(other)) {
+                        bestDist = d;
+                        bestOther = other;
+                    }
                 }
-                float d = other.c((xv) me);
-                if (this.a(other) && d < bestDist) {
-                    bestDist = d;
-                    cur = other;
-                    other.m();
+            }
+            if (bestOther != null) {
+                cur = bestOther;
+                if (screen.c != cur) {
+                    bestOther.m();
                 }
             }
             // 2. Check Mobs (when Đánh Quái is checked)
             if (cur == null && AutoSettingsExt.attackMob) {
                 Array<aat> mobs = screen.o();
-                if (mobs.isEmpty()) {
+                if (mobs == null || mobs.isEmpty()) {
                     return;
                 }
-                float bestMobDist = 2.14748365E9f;
+                float bestMobDist = Float.MAX_VALUE;
                 aat nearestMob = null;
-                for (aat mob : mobs) {
-                    if (mob.q() || (this.i != null && !mob.aa().equals(this.i))) continue;
-                    float d = mob.c(abh.aa());
+                for (int idx = 0, n = mobs.size; idx < n; idx++) {
+                    aat mob = mobs.get(idx);
+                    if (mob == null || !mob.f() || mob.q() || mob.j()
+                            || (this.i != null && (mob.aa() == null || !mob.aa().equals(this.i)))) {
+                        continue;
+                    }
+                    float d = mob.c(me);
                     if (d <= bestMobDist) {
                         nearestMob = mob;
                         bestMobDist = d;
                     }
                 }
-                if (nearestMob == null || nearestMob.q()) {
+                if (nearestMob == null || !nearestMob.f() || nearestMob.q() || nearestMob.j()) {
                     return;
                 }
-                nearestMob.m();
                 cur = nearestMob;
+                if (screen.c != cur) {
+                    nearestMob.m();
+                }
                 if (this.k && afz.bw > 0) {
                     adz.a().a(
                         nearestMob.e().x + nearestMob.g().width / 2.0f * (float) (nearestMob.e().x < me.e().x ? 1 : -1),
@@ -185,6 +277,7 @@ public class abj extends xv {
             }
         }
 
+        long now = System.currentTimeMillis();
         switch (me.h()) {
             case q:
             case de:
@@ -193,40 +286,28 @@ public class abj extends xv {
             case dc:
             case dd:
             case m: {
-                aje activeSk = abh.aa().u.a;
+                aje activeSk = me.u.a;
                 aje bestReady = null;
+                boolean bestIsBuffOrAoe = false;
                 for (int idx = 0; idx < aek.ae.length; idx++) {
                     if (!aek.ae[idx]) continue;
                     aje sk = this.b(idx);
-                    if (sk == null || !sk.a() || sk.at.c == 3 || !this.a(sk)) continue;
-                    boolean skip = false;
-                    switch (sk.at.a) {
-                        case 28:
-                        case 29:
-                        case 30:
-                        case 31:
-                        case 32:
-                            if (me.ab != 0) skip = true;
-                            break;
-                        case 21:
-                        case 37:
-                            if (me.t() > 50.0f) skip = true;
-                            break;
-                        default:
-                            break;
-                    }
-                    if (skip) continue;
-                    if (bestReady == null || sk.au.l > bestReady.au.l) {
+                    if (!this.isAutoSkillEligible(me, sk, now)) continue;
+                    boolean skIsBuffOrAoe = (sk.at.c == 4 || sk.at.c == 6 || sk.at.c == 9);
+                    if (bestReady == null
+                            || (skIsBuffOrAoe && !bestIsBuffOrAoe)
+                            || (skIsBuffOrAoe == bestIsBuffOrAoe && sk.au.l > bestReady.au.l)) {
                         bestReady = sk;
+                        bestIsBuffOrAoe = skIsBuffOrAoe;
                     }
                 }
 
                 boolean activeEnabledAndReady = false;
-                if (activeSk != null && activeSk.a() && this.a(activeSk)) {
+                if (this.isAutoSkillEligible(me, activeSk, now)) {
                     for (int idx = 0; idx < aek.ae.length; idx++) {
                         if (!aek.ae[idx]) continue;
                         aje sk = this.b(idx);
-                        if (sk != null && sk.equals(activeSk)) {
+                        if (sk != null && (sk.equals(activeSk) || (sk.at != null && activeSk.at != null && sk.at.a == activeSk.at.a))) {
                             activeEnabledAndReady = true;
                             break;
                         }
@@ -234,21 +315,32 @@ public class abj extends xv {
                 }
 
                 if (bestReady != null) {
-                    if (bestReady.at.c == 4 || bestReady.at.c == 6 || bestReady.at.c == 9) {
-                        // Self-buff / Non-target AoE (e.g. #43 Đẻ trứng, #46 Huýt sáo, #3 Thái Dương Hạ San, #16 Khiên NL, #7 Hóa Khỉ):
-                        // Fire directly without switching active attack skill or stalling on target!
+                    if (bestIsBuffOrAoe) {
+                        markAutoCastSent(bestReady.at.a);
                         adz.a().a(bestReady.at.c, bestReady.at.a, -1, -1);
                         return;
                     }
-                    if ((!activeEnabledAndReady || (activeSk != null && bestReady.au.l > activeSk.au.l)) && !bestReady.equals(activeSk)) {
+                    boolean sameAsActive = (activeSk != null && activeSk.at != null
+                        && (bestReady.equals(activeSk) || bestReady.at.a == activeSk.at.a));
+                    boolean shouldSwitch = !sameAsActive
+                        && (!activeEnabledAndReady || (activeSk.au != null && bestReady.au.l > activeSk.au.l));
+                    if (shouldSwitch && (now - this.lastSkillSwitchMs) >= 200L) {
+                        this.lastSkillSwitchMs = now;
+                        me.u.a(bestReady.at.a);
                         adz.a().af(bestReady.at.a);
+                        activeSk = me.u.a;
+                        if (activeSk != null && activeSk.at != null && activeSk.at.a == bestReady.at.a) {
+                            activeEnabledAndReady = true;
+                        }
                     }
                 }
-                if (activeEnabledAndReady && activeSk != null && (activeSk.at.c == 4 || activeSk.at.c == 6 || activeSk.at.c == 9)) {
+                if (activeEnabledAndReady && activeSk != null && activeSk.at != null
+                        && (activeSk.at.c == 4 || activeSk.at.c == 6 || activeSk.at.c == 9)) {
+                    markAutoCastSent(activeSk.at.a);
                     adz.a().a(activeSk.at.c, activeSk.at.a, -1, -1);
                     return;
                 }
-                if (activeEnabledAndReady || bestReady != null) {
+                if (activeEnabledAndReady && activeSk != null) {
                     if (cur != null && cur.k == xq.a && cur instanceof abh) {
                         if (!MoveThenAttackAbh.isTrackingTarget((abh) cur)) {
                             screen.a(new MoveThenAttackAbh((abh) cur));
@@ -447,19 +539,18 @@ public class abj extends xv {
         if (slotIdx < 0) {
             return null;
         }
-        Array<aje> list = abh.aa().u.b;
-        if (list != null && slotIdx < list.size) {
-            aje sk = list.get(slotIdx);
-            if (sk != null) {
-                return sk;
+        ajx screen = (xk.a != null) ? xk.a.a() : null;
+        ye canvas = (screen != null) ? screen.k() : null;
+        anf hud = (canvas != null) ? canvas.bd() : null;
+        if (hud != null && hud.b != null) {
+            if (slotIdx < hud.b.length && hud.b[slotIdx] != null) {
+                return hud.b[slotIdx].a();
             }
+            return null;
         }
-        try {
-            ann[] btns = xk.a.a().k().bd().b;
-            if (btns != null && slotIdx < btns.length && btns[slotIdx] != null) {
-                return btns[slotIdx].a();
-            }
-        } catch (Exception ignored) {
+        abh me = abh.aa();
+        if (me != null && me.u != null && me.u.b != null && slotIdx < me.u.b.size) {
+            return me.u.b.get(slotIdx);
         }
         return null;
     }
@@ -473,6 +564,9 @@ public class abj extends xv {
             return false;
         }
         abh me = (abh) this.b;
+        if (me == null || me.t == null) {
+            return false;
+        }
         long cost = 0L;
         switch (sk.au.d) {
             case 1:
@@ -481,9 +575,11 @@ public class abj extends xv {
             case 2:
                 cost = (me.t.p / 100L) * (long) sk.au.e;
                 break;
-            case 3:
-                cost = me.t.k;
-                break;
+            case 3: {
+                int sid = (sk.at != null) ? sk.at.a : -1;
+                long minNeed = (sid == 22) ? Math.max(10L, me.t.p / 10L) : 1L;
+                return me.t.k >= minNeed;
+            }
             default:
                 break;
         }

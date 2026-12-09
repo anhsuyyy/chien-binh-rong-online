@@ -45,6 +45,7 @@ public final class ExtendedEquipSmokeTest {
         verifyColdPlanetDebuffAndProtection();
         verifyMountsSpeedAndFreeFlight(root);
         verifyForgeExclusions();
+        verifyLegacyMigrationAndCombatContracts();
         verifyStaticAndClientParity(root);
         return checks;
     }
@@ -66,14 +67,12 @@ public final class ExtendedEquipSmokeTest {
         check(t3a.tier == 3 && t3a.pctBonus == 28 && t3a.gemPrice == 400 && t3a.coldResist, "Sai Bậc 3A #404");
         check(t3b.tier == 3 && t3b.pctBonus == 30 && t3b.gemPrice == 500 && t3b.coldResist, "Sai Bậc 3B #455");
 
-        // 4 bậc Phụ kiện (60..350 Ngọc, SĐ/Crit/Né tăng dần)
-        int[] accIds = {248, 249, 274, 309};
-        for (int i = 1; i < accIds.length; i++) {
-            ExtendedEquipManager.AccSpec prev = ExtendedEquipManager.getAccSpec(accIds[i - 1]);
-            ExtendedEquipManager.AccSpec cur = ExtendedEquipManager.getAccSpec(accIds[i]);
-            check(cur.gemPrice > prev.gemPrice && cur.atk > prev.atk
-                && cur.critPct > prev.critPct && cur.dodge > prev.dodge,
-                "Phụ kiện #" + accIds[i] + " phải mạnh và đắt hơn #" + accIds[i - 1]);
+        // 4 bậc Phụ kiện (60..350 Ngọc: +2/4/6/8% CM & +3/6/9/12% HP/KI/SĐ)
+        int[][] accExpected = {{248, 60, 2, 3}, {249, 120, 4, 6}, {274, 220, 6, 9}, {309, 350, 8, 12}};
+        for (int i = 0; i < accExpected.length; i++) {
+            ExtendedEquipManager.AccSpec cur = ExtendedEquipManager.getAccSpec(accExpected[i][0]);
+            check(cur.gemPrice == accExpected[i][1] && cur.critPct == accExpected[i][2] && cur.statPct == accExpected[i][3],
+                "Sai thông số Phụ kiện #" + accExpected[i][0]);
         }
 
         // Phân bậc Thú cưỡi / Ván bay (80..450..500 Ngọc, moveSpeed/flySpeed tăng dần)
@@ -82,7 +81,7 @@ public final class ExtendedEquipSmokeTest {
             ExtendedEquipManager.MountSpec prev = ExtendedEquipManager.getMountSpec(mountIds[i - 1]);
             ExtendedEquipManager.MountSpec cur = ExtendedEquipManager.getMountSpec(mountIds[i]);
             check(cur.gemPrice > prev.gemPrice && cur.moveSpeed > prev.moveSpeed
-                && cur.flySpeed > prev.flySpeed && cur.hpBonus > prev.hpBonus,
+                && cur.flySpeed > prev.flySpeed,
                 "Thú cưỡi #" + mountIds[i] + " phải nhanh và đắt hơn #" + mountIds[i - 1]);
         }
 
@@ -106,8 +105,10 @@ public final class ExtendedEquipSmokeTest {
                 "Không được lộ cải trang Broly khi ENABLE_BROLY_BOSSES=false");
         }
         if (!FeatureFlags.ENABLE_PETS) {
-            check(support.stream().noneMatch(i -> i.templateId == 374),
-                "Không được lộ #374 Bông tai Potara khi ENABLE_PETS=false");
+            List<PlayerAccount.ItemInst> priv = ShopManager.buildGemPrivilegeTab(true);
+            check(support.stream().noneMatch(i -> i.templateId == 373)
+                && priv.stream().noneMatch(i -> i.templateId == 374),
+                "Không được lộ #373 Táo xanh hoặc #374 Bông tai Potara khi ENABLE_PETS=false");
         }
 
         PlayerAccount buyer = new PlayerAccount();
@@ -116,8 +117,8 @@ public final class ExtendedEquipSmokeTest {
         buyer.gold = 2_000_000L;
         buyer.gem = 3_000L;
 
-        // Chặn mua lậu mọi vật phẩm ngoài whitelist 4 cửa hàng (#374, Broly, #337/#338, Boss/Event, vé/hộp quà, #449/#450, Áo khoác sai hệ hoặc ngoài #54)
-        for (int badId : new int[]{374, 155, 216, 337, 338, 466, 475, 204, 205, 275, 162, 449, 450, 433, 432}) {
+        // Chặn mua lậu mọi vật phẩm ngoài whitelist 4 cửa hàng (#373/#374, Broly, #337/#338, Boss/Event, vé/hộp quà, #449/#450, Áo khoác sai hệ hoặc ngoài #54)
+        for (int badId : new int[]{373, 374, 155, 216, 337, 338, 466, 475, 204, 205, 275, 162, 449, 450, 433, 432}) {
             long goldBefore = buyer.gold;
             long gemBefore = buyer.gem;
             check(!ShopManager.isPurchasableInShop(buyer, badId), "isPurchasableInShop phải từ chối #" + badId);
@@ -144,6 +145,14 @@ public final class ExtendedEquipSmokeTest {
                 "Mua #" + row[0] + " phải trừ đúng " + row[1] + " Ngọc (không trừ Vàng, qty=1)");
         }
 
+        // Mua bằng Ngọc các tiện ích đặc quyền & Bà Hạt Mít (#239 25N, #448 15N, #192 50N, #235 30N)
+        for (int[] row : new int[][]{{239, 25}, {448, 15}, {192, 50}, {235, 30}}) {
+            long beforeGem = buyer.gem;
+            long beforeGold = buyer.gold;
+            ShopManager.handleShopBuy(buyer, 0, row[0], 1);
+            check(beforeGem - buyer.gem == row[1] && buyer.gold == beforeGold && buyer.countItemInBag(row[0]) == 1,
+                "Mua #" + row[0] + " phải trừ đúng " + row[1] + " Ngọc (không trừ Vàng)");
+        }
         // NPC Suno (#36) tại Làng Jingle (#54) bán Áo khoác mùa đông đúng hệ bằng 500,000 Vàng
         for (int cls = 1; cls <= 5; cls++) {
             PlayerAccount sp = new PlayerAccount();
@@ -172,6 +181,7 @@ public final class ExtendedEquipSmokeTest {
         p.recalcStats(true);
         long baseHp = p.maxHp;
         long baseAtk = p.attack;
+        long baseDef = p.defense;
         long now = System.currentTimeMillis();
         long sigWarm = PacketWriter.computeHudBuffSignature(p, now);
         check(!ExtendedEquipManager.isColdDebuffActive(p), "Map #8 không được kích hoạt debuff lạnh");
@@ -215,8 +225,8 @@ public final class ExtendedEquipSmokeTest {
         check(p.bodyItems[7] != null && p.bodyItems[7].templateId == 432, "Áo khoác #432 phải mặc vào Ô 7");
         check(!ExtendedEquipManager.isColdDebuffActive(p) && ExtendedEquipManager.hasColdResist(p),
             "Áo khoác mùa đông #432 phải chống lạnh 100%");
-        check(p.maxHp == baseHp + 300L && p.attack == baseAtk,
-            "Mặc #432 phải hồi đủ SĐ 100% (" + baseAtk + ") & +300 HP (" + p.maxHp + ")");
+        check(p.maxHp == baseHp + 6_000L && p.defense == baseDef + 150L && p.attack == baseAtk,
+            "Mặc #432 phải hồi đủ SĐ 100% (" + baseAtk + "), +6,000 HP (" + p.maxHp + ") & +150 Giáp (" + p.defense + ")");
         check(PacketWriter.computeHudBuffSignature(p, now) == sigWarm,
             "Mặc #432 phải tắt cờ Cold khỏi HUD signature");
     }
@@ -226,20 +236,26 @@ public final class ExtendedEquipSmokeTest {
         p.username = "__smoke_mount__";
         p.initCharacter("MountFly", 1);
         p.recalcStats(true);
+        long baseHp = p.maxHp, baseMp = p.maxMp, baseAtk = p.attack;
         check(!ExtendedEquipManager.isFreeFlightMount(p) && p.moveSpeed == 65L && p.flySpeed == 65L,
             "Không thú cưỡi phải giữ tốc độ 65/65 và không miễn KI");
 
         p.bodyItems[6] = PlayerAccount.createStandardEquipItem(213);
         p.recalcStats(true);
         long spd213Move = p.moveSpeed, spd213Fly = p.flySpeed;
-        check(ExtendedEquipManager.isFreeFlightMount(p) && spd213Move == 78L && spd213Fly == 84L,
-            "Cân đẩu vân #213 sai tốc độ/miễn KI: " + spd213Move + "/" + spd213Fly);
+        check(ExtendedEquipManager.isFreeFlightMount(p) && spd213Move == 78L && spd213Fly == 84L
+            && p.maxHp == baseHp && p.maxMp == baseMp && p.attack == baseAtk
+            && ForgeSystem.getOptParam(p.bodyItems[6], 28) == 5,
+            "Cân đẩu vân #213 sai tốc độ/hiệu ứng/0 +HP: " + spd213Move + "/" + spd213Fly);
 
         p.bodyItems[6] = PlayerAccount.createStandardEquipItem(266);
         p.recalcStats(true);
         check(ExtendedEquipManager.isFreeFlightMount(p) && p.moveSpeed == 95L && p.flySpeed == 102L
-            && p.moveSpeed > spd213Move && p.flySpeed > spd213Fly,
-            "Icarus vàng #266 sai tốc độ/miễn KI: " + p.moveSpeed + "/" + p.flySpeed);
+            && p.moveSpeed > spd213Move && p.flySpeed > spd213Fly
+            && p.maxHp == baseHp && p.maxMp == baseMp && p.attack == baseAtk
+            && ForgeSystem.getOptParam(p.bodyItems[6], 28) == 15
+            && ForgeSystem.getOptParam(p.bodyItems[6], 89) == 8,
+            "Icarus vàng #266 sai tốc độ/hiệu ứng/0 +HP: " + p.moveSpeed + "/" + p.flySpeed);
 
         String srvMain = Files.readString(root.resolve("Server/src/tlr/server/TlrServerMain.java"), StandardCharsets.UTF_8);
         check(srvMain.contains("ExtendedEquipManager.isFreeFlightMount(p)") && srvMain.contains("wantFly && !freeFlight && p.mp <= 0"),
@@ -272,6 +288,46 @@ public final class ExtendedEquipSmokeTest {
             check(s.upEquipIdx == -1 && s.stoneEquipIdx == -1 && s.awakenEquipIdx == -1 && s.soulEquipIdx == -1,
                 "Manager Đập đồ phải từ chối #" + id);
         }
+    }
+
+    private static void verifyLegacyMigrationAndCombatContracts() {
+        // (a) M1: migrate đồ mở rộng cũ từ JSON (#248, #213, #432) sang chỉ số mới chuẩn xác
+        PlayerAccount.ItemInst oldAcc = new PlayerAccount.ItemInst(248, 1);
+        oldAcc.options.addAll(Arrays.asList(new PlayerAccount.ItemOpt(13, 500), new PlayerAccount.ItemOpt(17, 100)));
+        ForgeSystem.repairLegacyForgedOptions(oldAcc);
+        check(ForgeSystem.getOptParam(oldAcc, 13) == 0 && ForgeSystem.getOptParam(oldAcc, 17) == 0 && ForgeSystem.getOptParam(oldAcc, 83) == 2
+            && ForgeSystem.getOptParam(oldAcc, 41) == 3 && ForgeSystem.getOptParam(oldAcc, 42) == 3 && ForgeSystem.getOptParam(oldAcc, 43) == 3,
+            "M1: Phụ kiện #248 cũ phải migrate sang +2% CM / +3% HP-KI-SĐ");
+        PlayerAccount.ItemInst oldMount = new PlayerAccount.ItemInst(213, 1);
+        oldMount.options.add(new PlayerAccount.ItemOpt(11, 2000));
+        ForgeSystem.repairLegacyForgedOptions(oldMount);
+        check(ForgeSystem.getOptParam(oldMount, 11) == 0 && ForgeSystem.getOptParam(oldMount, 28) == 5, "M1: Ván bay #213 phải 0 +HP phẳng");
+        PlayerAccount.ItemInst oldCoat = new PlayerAccount.ItemInst(432, 1);
+        oldCoat.options.add(new PlayerAccount.ItemOpt(11, 300));
+        ForgeSystem.repairLegacyForgedOptions(oldCoat);
+        check(ForgeSystem.getOptParam(oldCoat, 11) == 6_000 && ForgeSystem.getOptParam(oldCoat, 15) == 150, "M1: Áo khoác #432 phải +6k HP/+150 Giáp");
+        // (b) L3: applyFailBasePenalty10Pct trên đồ rớt Đỏ giữ opt 124 == 2 và trừ 10% từ baseOpts Đỏ
+        PlayerAccount.ItemInst redGlove = PlayerAccount.createDroppedEquipItem(19, 2);
+        int penBaseSd = ForgeConfig.minus10PctHalfUp(ForgeSystem.getOptParam(redGlove, 13));
+        ForgeSystem.setOptParam(redGlove, ForgeConfig.OPT_UPGRADE_LEVEL, 6);
+        ForgeSystem.repairLegacyForgedOptions(redGlove);
+        ForgeConfig.applyFailBasePenalty10Pct(redGlove);
+        ForgeSystem.repairLegacyForgedOptions(redGlove);
+        check(ForgeSystem.getOptParam(redGlove, ForgeConfig.OPT_QUALITY) == 2 && !redGlove.baseOpts.isEmpty()
+            && redGlove.baseOpts.get(0).param == penBaseSd && ForgeSystem.getOptParam(redGlove, 13) == ForgeConfig.calcCompoundUpgradedStat(penBaseSd, 6),
+            "Phạt -10% trên đồ rớt Đỏ phải giữ opt 124==2 và trừ 10% từ baseOpts Đỏ");
+        // (c) L3: getSkillPiercePct tách riêng #108 (cận chiến) vs #109 (chưởng)
+        PlayerAccount pa = new PlayerAccount();
+        pa.initCharacter("PierceCheck", 1);
+        PlayerAccount.ItemInst arm = PlayerAccount.createStandardEquipItem(17);
+        ForgeSystem.setOptParam(arm, ForgeConfig.OPT_STAR_SLOTS, 1);
+        arm.socketSouls.add(new PlayerAccount.ItemInst(ForgeConfig.SOUL_PIERCE_MELEE, 1));
+        pa.bodyItems[0] = arm;
+        pa.recalcStats(true);
+        check(CombatDamageEngine.getSkillPiercePct(pa, 1) == 5 && CombatDamageEngine.getSkillPiercePct(pa, 2) == 0, "#108 chỉ xuyên giáp cận chiến");
+        arm.socketSouls.set(0, new PlayerAccount.ItemInst(ForgeConfig.SOUL_PIERCE_KI, 1));
+        pa.recalcStats(true);
+        check(CombatDamageEngine.getSkillPiercePct(pa, 1) == 0 && CombatDamageEngine.getSkillPiercePct(pa, 2) == 5, "#109 chỉ xuyên giáp chưởng");
     }
 
     private static void verifyStaticAndClientParity(Path root) throws Exception {

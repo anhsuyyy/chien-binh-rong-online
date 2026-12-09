@@ -64,9 +64,26 @@ public final class CombatDamageEngine {
         return applyActorHitToPlayer(z, attackerActorId, attackerName, victim, rawDmg, isCrit, syncDelayMs, now, notifyVictimPetRevenge, false);
     }
 
+    public static int getSkillPiercePct(PlayerAccount attacker, int skillId) {
+        if (attacker == null || attacker.isBoss) return 0;
+        if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 6 || skillId == 40 || skillId == 41 || skillId == 44) {
+            return Math.min(60, Math.max(0, attacker.pierceMeleePct));
+        }
+        if (BossRuntime.isBeamPlayerSkill(skillId) || skillId == 43) {
+            return Math.min(60, Math.max(0, attacker.pierceKiPct));
+        }
+        return 0;
+    }
+
     public static long applyActorHitToPlayer(ZoneInstance z, int attackerActorId, String attackerName,
                                              PlayerAccount victim, long rawDmg, boolean isCrit, int syncDelayMs,
                                              long now, boolean notifyVictimPetRevenge, boolean fixedPiercing) {
+        return applyActorHitToPlayer(z, attackerActorId, attackerName, victim, rawDmg, isCrit, syncDelayMs, now, notifyVictimPetRevenge, fixedPiercing, 0);
+    }
+
+    public static long applyActorHitToPlayer(ZoneInstance z, int attackerActorId, String attackerName,
+                                             PlayerAccount victim, long rawDmg, boolean isCrit, int syncDelayMs,
+                                             long now, boolean notifyVictimPetRevenge, boolean fixedPiercing, int piercePct) {
         if (z == null || victim == null || victim.hp <= 0L) return 0L;
         if (attackerActorId > 0 && attackerActorId < 100_000 && attackerActorId != victim.playerId) {
             victim.lastPvpAttackerId = attackerActorId;
@@ -91,7 +108,11 @@ public final class CombatDamageEngine {
             if (victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
                 return 0L;
             }
-            dealt = Math.max(1L, rawDmg - Math.max(0L, victim.defense));
+            int clampedPierce = Math.min(60, Math.max(0, piercePct));
+            long effVictimDef = clampedPierce > 0
+                ? Math.round(Math.max(0L, victim.defense) * (100 - clampedPierce) / 100.0)
+                : Math.max(0L, victim.defense);
+            dealt = Math.max(1L, rawDmg - effVictimDef);
             int itemDrPct = victim.getItemDamageReductionPct(now);
             if (itemDrPct > 0) {
                 dealt = Math.max(1L, Math.round(dealt * (100 - itemDrPct) / 100.0));
@@ -343,12 +364,18 @@ public final class CombatDamageEngine {
      */
 
     public static void applyPlayerLeechOnHit(PlayerAccount p, long dealt) {
-        if (p == null || p.isBoss || p.hp <= 0L || p.leechHpKiPct <= 0 || dealt <= 0L) return;
-        long leechAmt = Math.max(1L, Math.round(dealt * (p.leechHpKiPct / 100.0)));
+        if (p == null || p.isBoss || p.hp <= 0L || dealt <= 0L) return;
+        if (p.leechHpPct <= 0 && p.leechKiPct <= 0) return;
         long prevHp = p.hp;
         long prevMp = p.mp;
-        p.hp = Math.min(p.maxHp, p.hp + Math.min(leechAmt, p.maxHp / 5L));
-        p.mp = Math.min(p.maxMp, p.mp + Math.min(leechAmt, p.maxMp / 5L));
+        if (p.leechHpPct > 0) {
+            long leechHp = Math.max(1L, Math.round(dealt * (p.leechHpPct / 100.0)));
+            p.hp = Math.min(p.maxHp, p.hp + Math.min(leechHp, p.maxHp / 5L));
+        }
+        if (p.leechKiPct > 0) {
+            long leechKi = Math.max(1L, Math.round(dealt * (p.leechKiPct / 100.0)));
+            p.mp = Math.min(p.maxMp, p.mp + Math.min(leechKi, p.maxMp / 5L));
+        }
         if ((p.hp != prevHp || p.mp != prevMp) && p.conn != null) {
             PacketWriter.sendHpMpUpdate(p.conn, p);
         }

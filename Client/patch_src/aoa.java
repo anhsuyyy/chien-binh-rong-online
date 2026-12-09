@@ -231,6 +231,7 @@ public class aoa extends Table {
 
         private void a() {
             Table tbl = new Table();
+            tbl.top().left();
             ScrollPane sp = avb.c(tbl, false);
             sp.addListener(new ClickListener() {
                 @Override
@@ -242,24 +243,24 @@ public class aoa extends Table {
             });
             this.add(sp).expand().fill();
 
-            Font fTitle = aeh.a(aeh.g, 25, 3.0f);
-            Font fSub = aeh.a(aeh.g, 24, 3.0f);
-            Font fHint = aeh.a(aeh.g, 24, 3.0f);
+            Font fTitle = aeh.a(aeh.g, 25, 1.85f);
+            Font fSub = aeh.a(aeh.g, 24, 1.85f);
+            Font fHint = aeh.a(aeh.g, 24, 1.85f);
 
             this.a = new TextraLabel("", fTitle);
             this.a.setWrap(true);
             this.a.setAlignment(10);
-            tbl.add(this.a).expand().fill().pad(0.0f, 10.0f, 2.0f, 10.0f).row();
+            tbl.add(this.a).expandX().fillX().top().left().pad(2.0f, 10.0f, 4.0f, 10.0f).row();
 
             this.b = new TextraLabel("", fSub);
             this.b.setWrap(true);
             this.b.setAlignment(10);
-            tbl.add(this.b).expand().fill().pad(0.0f, 10.0f, 2.0f, 10.0f).row();
+            tbl.add(this.b).expandX().fillX().top().left().pad(4.0f, 10.0f, 4.0f, 10.0f).row();
 
             this.c = new TextraLabel("", fHint);
             this.c.setWrap(true);
             this.c.setAlignment(10);
-            tbl.add(this.c).expand().fill().pad(0.0f, 10.0f, 20.0f, 10.0f);
+            tbl.add(this.c).expandX().fillX().top().left().pad(6.0f, 10.0f, 10.0f, 10.0f);
         }
 
         @Override

@@ -94,8 +94,8 @@ public final class EarthSkillExecutor {
                     long raw = computeRawPlayerSkillDamage(p, kaioPct, isCrit);
                     final int bId = bossTarget != null ? bossTarget.actor.playerId : pvpTarget.playerId;
                     long mainDmg = bossTarget != null
-                        ? BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, raw, false, finishDelayMs, now)
-                        : CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, raw, isCrit, finishDelayMs, now, true);
+                        ? BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, raw, false, finishDelayMs, now, skillId, false)
+                        : CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, raw, isCrit, finishDelayMs, now, true, false, getSkillPiercePct(p, skillId));
                     List<long[]> bossHits = new ArrayList<>();
                     bossHits.add(new long[]{bId, mainDmg, isCrit ? 1L : 0L});
                     if (p.mobMeUntilMs > now && p.mobMeLevel > 0) {
@@ -103,9 +103,9 @@ public final class EarthSkillExecutor {
                         long mRaw = computeRawPlayerSkillDamage(p, mobMePct, false);
                         long mobMeDmg = 0L;
                         if (bossTarget != null && BossAiManager.isBossAttackableInZone(bossTarget, z)) {
-                            mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, mRaw, false, finishDelayMs, now);
+                            mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, mRaw, false, finishDelayMs, now, 43, false);
                         } else if (pvpTarget != null && pvpTarget.hp > 0L) {
-                            mobMeDmg = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, mRaw, false, finishDelayMs, now, true);
+                            mobMeDmg = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, mRaw, false, finishDelayMs, now, true, false, getSkillPiercePct(p, 43));
                         }
                         if (mobMeDmg > 0L) bossHits.add(new long[]{bId, mobMeDmg, 0L});
                     }
@@ -378,7 +378,7 @@ public final class EarthSkillExecutor {
                     final boolean pvpHadShield = (now < pvpTarget.shieldUntilMs);
                     boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, pvpTarget.bindUntilMs, now);
                     long raw = computeRawPlayerSkillDamage(p, strikePct, isCrit);
-                    long dealt = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, raw, isCrit, 180, now, true);
+                    long dealt = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, raw, isCrit, 180, now, true, false, getSkillPiercePct(p, 41));
                     bossHits.add(new long[]{primId, dealt, isCrit ? 1L : 0L});
                     if (!pvpHadShield && dealt > 0L && pvpTarget.hp > 0L) {
                         pvpTarget.blindUntilMs = Math.max(pvpTarget.blindUntilMs, now + stunMs);

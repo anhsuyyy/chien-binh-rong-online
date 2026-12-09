@@ -173,8 +173,8 @@ public final class ForgeSoulManager {
                 PacketWriter.sendToast(p.conn, "Hãy đặt trang bị vào ô giữa trước!");
                 return;
             }
-            if (soul == null || soul.templateId < 103 || soul.templateId > 109) {
-                PacketWriter.sendToast(p.conn, "Chỉ được ép 7 loại Linh Hồn Rồng!");
+            if (soul == null || !isValidStarSocketGem(soul.templateId)) {
+                PacketWriter.sendToast(p.conn, "Chỉ được ép 7 Linh Hồn Rồng hoặc 7 Ngọc Rồng (1-7 sao)!");
                 return;
             }
             ForgeSystem.repairLegacyForgedOptions(eq);
@@ -193,7 +193,7 @@ public final class ForgeSoulManager {
             souls.add(new PlayerAccount.ItemInst(sid, 1));
             ForgeSystem.repairLegacyForgedOptions(eq);
             PacketWriter.send(p.conn, 1, out -> out.writeByte(1));
-            PacketWriter.sendToast(p.conn, "Ép Linh Hồn Rồng thành công!");
+            PacketWriter.sendToast(p.conn, isDragonBallSocketId(sid) ? "Ép Ngọc Rồng vào lỗ sao thành công!" : "Ép Linh Hồn Rồng thành công!");
             syncPlayerAfterForge(p);
             sendSocketSoulPreview(p);
         } else if (sub == 3) {

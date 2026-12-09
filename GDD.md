@@ -45,9 +45,9 @@
 - **Đảo Kame (`#28`) — Trung tâm giao thương & rèn đúc Trái Đất**:
   - **Quy Lão Kame (`#17`)**: Hướng dẫn & hồi phục.
   - **Bà Hạt Mít (`#10`)**: Cường hóa trang bị (`+1 → +10`), Khảm/Tháo Đá Ngũ Sắc (`5` ô), Ghép Đá Ngũ Sắc (`2 đá 50%` / `3 đá 100%`), Ghép Đá Cực Quang (`10 → 1`) và Cửa hàng Bảo vệ & Gỡ đá (`#239, #448`).
-  - **Mr. Satan (`#25`)**: Cửa hàng bán **3 cấp Giáp Luyện Tập (`#219, #221, #220`)**, trang bị theo hệ và vật phẩm hỗ trợ.
+  - **Mr. Satan (`#25`)**: Cửa hàng bán **Cải trang**, **Phụ kiện / Ván bay** bằng Ngọc (`#174`) & **3 cấp Giáp Luyện Tập (`#219, #221, #220`)** bằng Vàng (`#170`).
 - **Đảo Guru (`#4`) — Thánh địa Namếc**:
-  - **Quốc Vương Namek (`#8`)**: Khai phá giới hạn Level (`50 → 60 → 70 → 80 MAX`), **Linh Hồn Hóa (`1 → 5 sao`)** và **Ép 7 Linh Hồn Rồng (`#103..#109`)**. *(Không mở shop bán Linh Hồn — Linh Hồn chỉ rớt khi săn Boss).*
+  - **Quốc Vương Namek (`#8`)**: Khai phá giới hạn Level (`50 → 60 → 70 → 80 MAX`), **Linh Hồn Hóa (`1 → 5 sao`)**, **Ép `7` Ngọc Rồng (`#182..#188`) & `7` Linh Hồn Rồng (`#103..#109`)**. *(Không mở shop bán Linh Hồn — Linh Hồn rớt từ Quái/TA/TL/Boss/Rương tím).*
 - **Tháp Karin (`#17`)**: **Thần Mèo Karin (`#16`)** hồi phục thể lực, **đã loại bỏ hoàn toàn cơ chế bán Bùa**.
 
 ---
@@ -85,6 +85,19 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
 | **`Lv.60 → Lv.70`** | `6 giờ` online | `150 Ngọc` |
 | **`Lv.70 → Lv.80 (MAX)`** | `7 giờ` online | `200 Ngọc` |
 
+### 3.4. Công thức tính Chỉ số chuẩn (`Gộp 1 Ngoặc % Duy Nhất`)
+- **Bước 1 — Cộng toàn bộ chỉ số gốc & cộng thẳng (`Base + Flat`)**:
+  - **`Base_HP`** = `HP gốc Tiềm năng (400 × [Lv + allocHp])` + `Quần (+HP, lãi kép +10%/cấp đập)` + `Đá Đỏ (4 món)` + `Áo khoác mùa đông (+HP)`
+  - **`Base_KI`** = `KI gốc Tiềm năng (400 × [Lv + allocKi])` + `Giày (+KI, lãi kép +10%/cấp đập)` + `Đá Xanh dương (4 món)`
+  - **`Base_SĐ`** = `SĐ gốc Tiềm năng (20 × [Lv + allocSd])` + `Găng (+SĐ, lãi kép +10%/cấp đập)` + `Đá Vàng (4 món)`
+  - **`Base_Giáp`** = `Giáp gốc Tiềm năng (2 × [Lv + allocDef])` + `Áo (+Giáp, lãi kép +10%/cấp đập)` + `Áo khoác mùa đông (+Giáp)` + `Biến hình Piccolo (+Giáp phẳng)`
+- **Bước 2 — Cộng dồn TẤT CẢ `%` vào 1 ngoặc duy nhất rồi mới nhân**:
+  $$\text{MaxHP} = \text{Base\_HP} \times \left(1 + \frac{\%_{\text{Cải trang}} + \%_{\text{Phụ kiện}} + \%_{\text{NR 7 sao}} + \%_{\text{Biến hình}} + \%_{\text{Khỉ}} + \%_{\text{Huýt sáo}} + \%_{\text{Thuốc Buff HP}}}{100}\right)$$
+  $$\text{MaxKI} = \text{Base\_KI} \times \left(1 + \frac{\%_{\text{Cải trang}} + \%_{\text{Phụ kiện}} + \%_{\text{NR 6 sao}} + \%_{\text{Biến hình}} + \%_{\text{Thuốc Buff KI}}}{100}\right)$$
+  $$\text{Sức Đánh} = \text{Base\_SĐ} \times \left(1 + \frac{\%_{\text{Cải trang}} + \%_{\text{Phụ kiện}} + \%_{\text{NR 3 sao}} + \%_{\text{Giáp LT}} + \%_{\text{Biến hình}} + \%_{\text{Kaioken}} + \%_{\text{Thuốc Buff SĐ}}}{100}\right)$$
+  $$\text{Giáp} = \text{Base\_Giáp} \times \left(1 + \frac{\%_{\text{NR 2 sao}} + \%_{\text{Biến hình}}}{100}\right)$$
+- **Ngoại lệ & Chỉ số thứ cấp**: Hành tinh Cold (`#52..#56`) không có đồ chống lạnh → `MaxHP / 2` và `Sức Đánh / 2` sau bước nhân `%`. Hợp thể Đệ tử *(nhánh sau)* cộng riêng không nhân chéo `%` Sư phụ lên Đệ tử. Trần: Chí mạng `95%` (`Khỉ 100%`), Né đòn `60%`, Hút HP `50%`, Hút KI `50%`, Phản sát thương `60%`, Xuyên giáp cận chiến / chưởng `60%`.
+
 ---
 
 ## Chương 4. Hệ Thống Kỹ Năng Nhân Vật Chuẩn NRO & Chiến Đấu
@@ -96,25 +109,43 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
 2. **Luật Chênh lệch Cấp độ (`ΔLv ±5`) khi luyện quái**:
    - Đánh quái trong khoảng `|Lv_Người - Lv_Quái| <= 5` nhận `100%` EXP/Tiềm năng tối ưu; đánh quái quá thấp hoặc vượt quá xa cấp bị giảm hiệu suất nhằm định hướng người chơi di chuyển đúng bãi luyện theo cấp.
 3. **Phân hạng Quái trên bản đồ**:
-   - **Quái Thường** (`variantId = 0`) · **Quái Tinh Anh** (`variantId = 1`: máu/công cao hơn, `×3` Vàng, `×2` tỷ lệ rớt nguyên liệu) · **Quái Thủ Lĩnh** (`variantId = 2`: `×6` Vàng, `×3` tỷ lệ rớt nguyên liệu, cơ hội rớt Ngọc xanh `#174`).
+   - **Quái Thường** (`variantId = 0`) · **Quái Tinh Anh** (`variantId = 1`, tỉ lệ xuất hiện `1.5%`: máu/công cao hơn, `×4` Vàng, rớt đá/đồ cao) · **Quái Thủ Lĩnh** (`variantId = 2`, tỉ lệ xuất hiện `0.4%`: `×8` Vàng, cơ hội rớt Ngọc xanh `#174`).
 
 ---
 
-## Chương 5. Hệ Thống Trang Bị 8 Ô, Tự Do Giao Dịch, Đập Đồ & Giáp Luyện Tập NRO
+## Chương 5. Hệ Thống Trang Bị 8 Ô, Phẩm Chất, Khóa Giao Dịch, Đập Đồ & Kinh Tế Chuẩn NRO
 
-### 5.1. Tám Ô Trang Bị Nhân Vật (`4 × 2`) & Nguyên Tắc Không Khóa Đồ
-1. **Bố cục `8` ô trang bị nhân vật (`0 → 7`)** xếp cân đối `4 hàng × 2 cột`:
-   - **`#0 Áo`** (`type = 1`): `+HP`, `+Giáp`
-   - **`#1 Quần`** (`type = 2`): `+HP`, `+Hồi phục`
-   - **`#2 Găng`** (`type = 3`): `+Sức đánh`, `+% Chí mạng`
-   - **`#3 Giày`** (`type = 4`): `+KI`, `+Né đòn`
-   - **`#4 Cải trang`** (`type = 6`): `3` bậc (`+15% / +22% / +28–30% HP/KI/SĐ`, trần `+30%`); bậc `2/3` miễn nhiễm lạnh Hành tinh Cold (`#52..#56`)
-   - **`#5 Phụ kiện`** (`type = 5`): `4` bậc tăng dần Sức đánh, `% Chí mạng`, Né tránh (`#248/#249/#274/#309`)
-   - **`#6 Thú cưỡi`** (`type = 17`): Tăng tốc độ di chuyển/bay phân bậc **+ miễn tiêu hao KI khi bay**
-   - **`#7 Giáp LT / Áo khoác mùa đông`** (`type = 27`): **Giáp Luyện Tập chuẩn NRO** (`#219..#221`: linh hồn hóa `1-5 sao` & Ép Linh Hồn Rồng) hoặc **Áo khoác mùa đông** (`#432..#436`, `500,000 Vàng` tại Suno `#36` ở `#54` để chống lạnh Hành tinh Cold; không áp dụng Đập đồ / Linh Hồn Hóa).
-2. **Không có cơ chế Khóa đồ (`No Item Lock`) & Hộp thoại Xác nhận Đập đồ**:
-   - Xóa bỏ hoàn toàn nút/trạng thái `Khóa đồ` trên toàn bộ vật phẩm. Mọi trang bị, đá khảm, nguyên liệu và vật phẩm nằm trong danh mục cho phép đều **tự do giao dịch** giữa người chơi.
-   - Mọi thao tác Cường hóa, Linh Hồn Hóa, Ép Linh Hồn Rồng, Khảm/Tháo Đá và Ghép Đá đều bắt buộc bật **hộp thoại xác nhận** trước khi thực hiện.
+### 5.1. Tám Ô Trang Bị Nhân Vật (`4 × 2`), Phẩm Chất (`Trắng · Xanh · Đỏ`) & Khóa Giao Dịch (`11561`)
+1. **Bốn Món Trang Bị Chính (`Ô 0..3`, `🔓 Giao dịch tự do`)**:
+   - **Shop NPC**: luôn ra bản chuẩn **`100%` (Trắng)**.
+   - **Rớt từ Quái / Tinh Anh / Thủ Lĩnh / Boss**: **Trắng** (`-5% → +5%`, tên `#FFFFFF`) · **Xanh** (`+6% → +15%`, tên `#4DFF88`) · **Đỏ** (`+16% → +30%`, tên `#FF4D4D`). Nhận diện **chỉ bằng màu tên trong Popup (`atq`)** kèm đánh dấu ẩn `opt 124 (__TLR_Q__#)`.
+
+   | Bậc (`Lv`) | Giá Shop Vàng | `Ô 0` Áo *(Thuần Giáp)* `+0` → `+10` | `Ô 1` Quần *(HP + Hồi HP/5s)* `+0` → `+10` | `Ô 2` Găng *(Thuần SĐ)* `+0` → `+10` | `Ô 3` Giày *(KI + Hồi KI/5s)* `+0` → `+10` |
+   | :---: | :---: | :--- | :--- | :--- | :--- |
+   | **Bậc 1 (`Lv.0`)** | `3,000` | `30` → **`78` Giáp** | `1,000 HP`, `100/5s` → **`2,594 HP`, `259/5s`** | `45` → **`117` SĐ** | `800 KI`, `100/5s` → **`2,075 KI`, `259/5s`** |
+   | **Bậc 2 (`Lv.10`)** | `20,000` | `90` → **`233` Giáp** | `4,000 HP`, `300/5s` → **`10,375 HP`, `778/5s`** | `160` → **`415` SĐ** | `3,200 KI`, `300/5s` → **`8,300 KI`, `778/5s`** |
+   | **Bậc 3 (`Lv.20`)** | `80,000` | `200` → **`519` Giáp** | `10,000 HP`, `700/5s` → **`25,937 HP`, `1,816/5s`** | `420` → **`1,089` SĐ** | `8,000 KI`, `700/5s` → **`20,750 KI`, `1,816/5s`** |
+   | **Bậc 4 (`Lv.30`)** | `250,000` | `380` → **`986` Giáp** | `20,000 HP`, `1,400/5s` → **`51,874 HP`, `3,631/5s`** | `900` → **`2,334` SĐ** | `16,000 KI`, `1,400/5s` → **`41,500 KI`, `3,631/5s`** |
+   | **Bậc 5 (`Lv.50`)** | `1,000,000` | `650` → **`1,686` Giáp** *(Đỏ `+30%`: `2,192`)* | `35,000 HP`, `2,500/5s` → **`90,781 HP`, `6,484/5s`** *(Đỏ: `118,015 HP`)* | `1,700` → **`4,409` SĐ** *(Đỏ: `5,732`)* | `28,000 KI`, `2,500/5s` → **`72,625 KI`, `6,484/5s`** *(Đỏ: `94,412 KI`)* |
+
+2. **Bốn Ô Mở Rộng (`Ô 4..7`, `🔒 KHÓA GIAO DỊCH — Hiện Icon Ổ Khóa 11561`)**:
+   - **`Ô 4` Cải trang (`76` mẫu)**: Bậc 1 (`80N`, `+15%`, không chống lạnh) · Bậc 2 (`200N`, `+22%`, chống lạnh) · Bậc 3A (`400N`, `+28%`, chống lạnh) · Bậc 3B (`450–500N`, **`+30%` trần**, chống lạnh).
+   - **`Ô 5` Phụ kiện — Vai trò Rada NRO (`4` mẫu)**: `#248 Kính mắt quy lão` (`60N` / Thưởng NV 12: `+2% CM · +3% HP/KI/SĐ`) · `#249 Scouter` (`120N` / Boss Raditz: `+4% CM · +6% HP/KI/SĐ`) · `#274 Oatmeal` (`220N`: `+6% CM · +9% HP/KI/SĐ`) · `#309 Tai BA` (`350N`: `+8% CM · +12% HP/KI/SĐ`).
+   - **`Ô 6` Thú cưỡi / Ván bay (`9` mẫu — Miễn KI bay, KHÔNG cộng HP/KI/SĐ phẳng để công bằng cả `3` hành tinh)**:
+     - `#213 Cân đẩu vân` (`80N`, `78/84`): `+5% TNSM & Vàng`
+     - `#179 Phi cơ Độc nhãn` (`150N`, `82/88`): `+8% TNSM & Vàng` · `+300 HP & KI/5s`
+     - `#217 Icarus` (`220N`, `86/92`): `+5% Hút HP & KI` · `+500 HP & KI/5s`
+     - `#272 Frieza Pod` (`320N`, `90/96`): `+10% TNSM & Vàng` · `+5% Hút HP & KI`
+     - `#446 Xe tuần lộc` (`400N SK`, `92/98`): `+12% TNSM & Vàng` · `+800 HP & KI/5s`
+     - `#451 Pod xanh` (`420N SK`, `93/100`): `+10% TNSM & Vàng` · `+8% Hút KI` · `+1,000 KI/5s`
+     - `#266 Icarus vàng` (`450N`, `95/102`): `+15% TNSM & Vàng` · `+8% Hút HP & KI` · `+1,000 HP & KI/5s`
+     - `#452 Pod đỏ` (`460N SK`, `95/102`): `+12% TNSM & Vàng` · `+8% Hút HP` · `+1,000 HP/5s`
+     - `#453 Pod trắng` (`500N SK`, `96/104`): `+15% TNSM & Vàng` · `+10% Hút HP & KI` · `+1,200 HP & KI/5s`
+   - **`Ô 7` Giáp LT & Áo khoác mùa đông**: `#219..#221` (linh hồn hóa `1–5` sao & ép sao) và **Áo khoác mùa đông (`#432..#436`)** (`+6,000 HP`, `+150 Giáp`, chống lạnh Cold `-50%`, không đập đồ / không mở sao).
+3. **Chính sách Khóa Giao Dịch (`ItemTradePolicy.java` + Icon Ổ Khóa `11561` + Tooltip)**:
+   - **🔒 KHÓA (hiện icon ổ khóa `11561` ở góc ô đồ `all.java` + dòng `Không thể giao dịch` trong Popup `atq`)**: Cải trang (`76` mẫu), Phụ kiện (`4` mẫu), Thú cưỡi/Ván bay (`9` mẫu), Giáp Luyện Tập (`#219..#221`), Áo khoác mùa đông (`#432..#436`), Rương quà (`#203..#205`, hộp SK, `#337/#338`), Vật phẩm nhiệm vụ (`type=75` trừ `#448`), `#192 Chiến thuyền Tenis`, Vé phó bản/chiến trường (`#178, #250, #275, #315, #378`), `#235 Vé tẩy điểm`, và các đồ cá nhân mở sau (`Potara, Danh hiệu, Pet bay, Đeo lưng, NR Sao Đen`).
+   - **🔓 TỰ DO (không hiện ổ khóa)**: 4 Món Chính (`Trắng/Xanh/Đỏ`, kể cả đã đập `+1..+10` / Khảm Đá / Ép sao), `#101/#102`, `5` Đá Ngũ Sắc, `7` Linh Hồn Rồng, `7` Ngọc Rồng thường, `#239 Đá bảo vệ`, `#448 Bùa gỡ đá`, `#175 Thỏi vàng`, `#207 Sách KN`, Đậu thần, Phi thuyền 1 lần, Thuốc buff & Thức ăn, Xu, Loa.
+   - Mọi thao tác Cường hóa, Linh Hồn Hóa, Ép sao, Khảm/Tháo Đá và Ghép Đá đều bắt buộc bật **hộp thoại xác nhận (`ato`)**.
 
 ---
 
@@ -126,109 +157,123 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
   $$\text{Stat}_{k} = \left\lfloor \frac{\text{Stat}_{k-1} \times 11 + 5}{10} \right\rfloor$$
   - Ví dụ gốc `1,000`: `[+1] = 1,100` → `[+2] = 1,210` → `[+3] = 1,331` → `[+4] = 1,464` → `[+5] = 1,610` → `[+6] = 1,771` → `[+7] = 1,948` → `[+8] = 2,143` → `[+9] = 2,357` → `[+10] = 2,593`.
   - Ví dụ làm tròn số lẻ `1,005`: `1,005 × 1.1 = 1,105.5` → làm tròn lên **`1,106`**.
-- **Bảng Chi Phí, Đá Cực Quang (`#102`), Tỷ Lệ Giảm Dần & Mốc Rớt `+4` / `+7`**:
+- **Bảng Chi Phí, Đá Cực Quang (`#102`), Tỷ Lệ Giảm Dần & Mốc Rớt `+4` / `+7`** *(độ khó leo bậc NRO kết hợp nguồn đá dồi dào)*:
 
 | Cấp đập | Vàng yêu cầu | `#102 Đá cực quang xanh` | Tỷ lệ thành công | Khi thất bại (Xịt) |
 | :---: | :---: | :---: | :---: | :--- |
-| **`0 → +1`** | `100,000` | `1` viên | **`90%`** | Chỉ mất Vàng & Đá |
-| **`+1 → +2`** | `250,000` | `2` viên | **`80%`** | Chỉ mất Vàng & Đá |
-| **`+2 → +3`** | `500,000` | `3` viên | **`70%`** | Chỉ mất Vàng & Đá |
-| **`+3 → +4`** | `1,000,000` | `5` viên | **`55%`** | Chỉ mất Vàng & Đá |
-| **`+4 → +5`** | `2,500,000` | `7` viên | **`42%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+4` & giảm `-10%` gốc** |
-| **`+5 → +6`** | `5,000,000` | `10` viên | **`32%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+4` & giảm `-10%` gốc** |
-| **`+6 → +7`** | `10,000,000` | `14` viên | **`24%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+4` & giảm `-10%` gốc** |
-| **`+7 → +8`** | `20,000,000` | `18` viên | **`16%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+7` & giảm `-10%` gốc** |
-| **`+8 → +9`** | `35,000,000` | `24` viên | **`10%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+7` & giảm `-10%` gốc** |
-| **`+9 → +10`** | `60,000,000` | `30` viên | **`5%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+7` & giảm `-10%` gốc** |
+| **`0 → +1`** | `50,000` | `2` viên | **`85%`** | Chỉ mất Vàng & Đá |
+| **`+1 → +2`** | `150,000` | `4` viên | **`70%`** | Chỉ mất Vàng & Đá |
+| **`+2 → +3`** | `400,000` | `6` viên | **`55%`** | Chỉ mất Vàng & Đá |
+| **`+3 → +4`** | `800,000` | `9` viên | **`40%`** | Chỉ mất Vàng & Đá |
+| **`+4 → +5`** | `2,000,000` | `12` viên | **`28%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+4` & giảm `-10%` gốc** |
+| **`+5 → +6`** | `4,000,000` | `16` viên | **`20%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+4` & giảm `-10%` gốc** |
+| **`+6 → +7`** | `8,000,000` | `20` viên | **`14%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+4` & giảm `-10%` gốc** |
+| **`+7 → +8`** | `15,000,000` | `26` viên | **`9%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+7` & giảm `-10%` gốc** |
+| **`+8 → +9`** | `28,000,000` | `32` viên | **`5%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+7` & giảm `-10%` gốc** |
+| **`+9 → +10`** | `50,000,000` | `40` viên | **`3%`** | Có `#239`: giữ nguyên · Không `#239`: **về `+7` & giảm `-10%` gốc** |
 
 - **Quy tắc tính lại khi giảm `-10%` chỉ số gốc (`baseOpts`)**:
   $$\text{Base}_{\text{mới}} = \max\!\left(1,\; \left\lfloor \frac{\text{Base}_{\text{cũ}} \times 9 + 5}{10} \right\rfloor\right)$$
-  Sau đó tính lại lãi kép `+10%` từ gốc mới lên mốc cấp trở về (`+4` hoặc `+7`). *(Ví dụ: gốc `1,000` ở `+6` đang là `1,771` → đập lên `+7` xịt không `#239` → trở về `+4`, gốc còn `900` → chỉ số tại `+4` còn **`1,318`**).*
+  Sau đó tính lại lãi kép `+10%` từ gốc mới lên mốc cấp trở về (`+4` hoặc `+7`).
 
 ---
 
 ### 5.3. Khảm & Ghép 5 Loại Đá Ngũ Sắc (`cmd=11, 43, 68` — Bà Hạt Mít `#10`)
-1. **Khảm & Tháo Đá Ngũ Sắc (`cmd=11`)**:
-   - Chỉ áp dụng cho **4 món chính** (`Áo, Quần, Găng, Giày`).
-   - Toàn bộ **5 ô đá mở sẵn miễn phí** (không cần đục sao), tối đa **1 viên cho mỗi màu**:
-     - **Đá Đỏ (`#145 → #151`)**: `+1,500 / 3,500 / 6,500 / 10,000 / 14,000 / 19,000 / 25,000 HP`
-     - **Đá Xanh Dương (`#124 → #130`)**: `+1,500 / 3,500 / 6,500 / 10,000 / 14,000 / 19,000 / 25,000 KI`
-     - **Đá Vàng (`#131 → #137`)**: `+100 / 250 / 450 / 700 / 950 / 1,200 / 1,500 Sức đánh`
-     - **Đá Cam (`#138 → #144`)**: `+0.5% / 1.0% / 1.5% / 2.2% / 3.0% / 3.8% / 4.5% Sát thương chí mạng`
-     - **Đá Xanh Lá (`#117 → #123`)**: `+0.2% / 0.4% / 0.7% / 1.0% / 1.3% / 1.6% / 2.0% Tỉ lệ chí mạng`
-   - Bấm vào viên đá đã khảm để tháo nguyên vẹn về túi bằng `1 × #448 Bùa gỡ đá khảm`.
+1. **Khảm & Tháo Đá Ngũ Sắc (`cmd=11`)** *(chỉ 4 món chính, `5` ô mở sẵn miễn phí, tối đa `1` viên/màu, tháo bằng `1 × #448`)*:
+
+| Màu Đá | Chỉ số | Lv.1 | Lv.2 | Lv.3 | Lv.4 | Lv.5 | Lv.6 | Lv.7 | Max `×4` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Đỏ** (`#145..#151`) | `+HP` | `1,000` | `2,500` | `5,000` | `8,500` | `13,000` | `18,500` | `25,000` | **`+100,000 HP`** |
+| **Xanh dương** (`#124..#130`) | `+KI` | `1,000` | `2,500` | `5,000` | `8,500` | `13,000` | `18,500` | `25,000` | **`+100,000 KI`** |
+| **Vàng** (`#131..#137`) | `+Sức đánh` | `60` | `150` | `300` | `500` | `750` | `1,050` | `1,400` | **`+5,600 SĐ`** |
+| **Cam** (`#138..#144`) | `+% ST Chí mạng` | `+0.5%` | `+1.0%` | `+1.5%` | `+2.2%` | `+3.0%` | `+3.8%` | `+4.5%` | **`+18.0% STCM`** |
+| **Xanh lá** (`#117..#123`) | `+% Chí mạng` | `+0.2%` | `+0.4%` | `+0.7%` | `+1.0%` | `+1.3%` | `+1.6%` | `+2.0%` | **`+8.0% CM`** |
+
 2. **Ghép Đá Ngũ Sắc (`cmd=43`) — Hai Chế Độ Cược & Chắc Chắn**:
    - **`Ghép 2 đá (50%)`**: Tiêu hao `2` viên cùng màu cùng cấp — tỷ lệ thành công **`50%`**, thất bại **mất cả `2` viên**.
    - **`Ghép 3 đá (100%)`**: Tiêu hao `3` viên cùng màu cùng cấp — tỷ lệ thành công **`100%`** chắc chắn lên cấp kế.
-   - **Chi phí Vàng tăng dần theo cấp đá đầu vào**:
-     - `Cấp 1 → 2`: **`100,000` Vàng**
-     - `Cấp 2 → 3`: **`250,000` Vàng**
-     - `Cấp 3 → 4`: **`500,000` Vàng**
-     - `Cấp 4 → 5`: **`1,000,000` Vàng**
-     - `Cấp 5 → 6`: **`2,500,000` Vàng**
-     - `Cấp 6 → 7`: **`5,000,000` Vàng**
+   - **Chi phí Vàng tăng dần theo cấp đá đầu vào**: `1→2`: `100,000` · `2→3`: `250,000` · `3→4`: `500,000` · `4→5`: `1,000,000` · `5→6`: `2,500,000` · `6→7`: `5,000,000` Vàng.
 3. **Ghép Đá Cực Quang (`cmd=68`)**:
-   - `10 × #101 Mảnh đá cực quang xanh + 200,000 Vàng` → `1 × #102 Đá cực quang xanh` (Tỷ lệ `100%`, có nút ghép nhanh toàn bộ).
+   - `10 × #101 Mảnh đá cực quang xanh + 100,000 Vàng` → `1 × #102 Đá cực quang xanh` (Tỷ lệ `100%`, có nút ghép nhanh toàn bộ).
 
 ---
 
-### 5.4. Linh Hồn Hóa (`1 → 5 Sao`) & Ép 7 Linh Hồn Rồng (`cmd=103, 1` — Quốc Vương Namek `#8`)
+### 5.4. Ép `1 → 5` Lỗ Sao Chuẩn NRO: 7 Ngọc Rồng & 7 Linh Hồn Rồng (`cmd=103, 1` — Quốc Vương Namek `#8`)
 - **Phạm vi**: Áp dụng cho cả **4 món chính (`Áo, Quần, Găng, Giày`) VÀ Giáp Luyện Tập (`#219, #221, #220`)**.
 - **Tách biệt giao diện Sao Linh Hồn với Viền Cấp Đồ**:
-  - Linh Hồn Hóa **không làm đổi màu khung viền ô trang bị** (màu khung viền chỉ dành riêng cho cấp Cường hóa `+1..+10`).
-  - Trong popup thông tin trang bị, `1 → 5 sao` đổi màu icon sao tăng dần tương ứng với `5` bậc màu cấp đồ: **`1 sao` Vàng → `2 sao` Xanh lá → `3 sao` Xanh lam → `4 sao` Đỏ/Hồng → `5 sao` Tím**.
-- **Linh Hồn Hóa (`1 → 5 sao`, `cmd=103`)**:
-  - Dùng Vàng để mở từng sao (`1 sao = 1 lỗ Linh Hồn`, tối đa `5 sao`):
-    - `1 sao`: `500,000` Vàng (`80%`) · `2 sao`: `1,500,000` Vàng (`50%`) · `3 sao`: `4,000,000` Vàng (`25%`) · `4 sao`: `10,000,000` Vàng (`10%`) · `5 sao`: `25,000,000` Vàng (`5%`).
-  - Chỉ hiện gọn kết quả thành công / thất bại; **khi lên thành công `4 sao` hoặc `5 sao` sẽ phát thông báo kênh Thế giới**: `"[Nhân vật] đã linh hồn hóa thành công [Trang bị] lên 4(5) sao, mọi người đều ngưỡng mộ!"`.
-- **Ép 7 Linh Hồn Rồng (`cmd=1`) & Hiển thị Popup gọn**:
-  - Tỷ lệ **`100%`**, gắn cố định vĩnh viễn, **cho phép ép trùng nhiều viên cùng loại trên 1 trang bị**.
-  - Trên popup trang bị không lặp tên từng viên Linh Hồn và không ghi dòng `Linh Hồn Hóa: 5/5 lỗ`, chỉ hiển thị gọn mục **`Linh hồn rồng đã ép:`** kèm tổng `%` chỉ số ngay bên dưới:
-    - `#103`: `+5% Tiềm năng sức mạnh & Vàng rơi từ quái`
-    - `#104`: `+5% HP tối đa`
-    - `#105`: `+5% KI tối đa`
-    - `#106`: `+5% Hút HP & KI khi gây sát thương`
-    - `#107`: `+2% Né đòn`
-    - `#108`: `+5% Phản sát thương`
-    - `#109`: `+3% Sức đánh`
+  - Mở lỗ sao **không đổi màu khung viền ô trang bị** (màu khung viền chỉ dành cho `+1..+10`). Trong popup, `1 → 5 sao` đổi màu: **`1 sao` Vàng → `2 sao` Xanh lá → `3 sao` Xanh lam → `4 sao` Đỏ/Hồng → `5 sao` Tím**.
+- **Mở lỗ sao (`1 → 5 sao`, `cmd=103`)**:
+  - `1 sao`: `500,000` Vàng (`80%`) · `2 sao`: `1,500,000` Vàng (`50%`) · `3 sao`: `4,000,000` Vàng (`25%`) · `4 sao`: `10,000,000` Vàng (`10%`) · `5 sao`: `25,000,000` Vàng (`5%`). Lên `4 sao` hoặc `5 sao` phát loa Thế giới.
+- **Ép chung `7` Ngọc Rồng (`#182..#188`) + `7` Linh Hồn Rồng (`#103..#109`) (`cmd=1`)**:
+  - Tỷ lệ **`100%`**, mỗi lỗ chứa `1` viên cố định (không ép đè), **cho phép ép trùng nhiều viên cùng loại trên 1 trang bị**. Popup gộp gọn tổng `%` các dòng đã ép.
+
+#### A. Bảy Viên Ngọc Rồng (`#182..#188`) — Chỉ Số Chiến Đấu Chuẩn TeaMobi NRO
+| Mã ID | Tên | Tác dụng / 1 viên | Nguồn rớt |
+| :---: | :--- | :--- | :--- |
+| **`#188`** | **Ngọc Rồng 7 sao** | **`+5% Max HP`** | Quái Thường `0.15%` · TA `2%` · TL `8%` · Boss Early |
+| **`#187`** | **Ngọc Rồng 6 sao** | **`+5% Max KI`** | Quái Thường `0.10%` · TA `1.5%` · TL `6%` · Boss Early |
+| **`#186`** | **Ngọc Rồng 5 sao** | **`Hồi +5% MaxHP` mỗi 30s** | TA `1%` · TL `3%` · Boss Early–Mid |
+| **`#185`** | **Ngọc Rồng 4 sao** | **`Hồi +5% MaxKI` mỗi 30s** | TL `3%` · Boss Mid |
+| **`#184`** | **Ngọc Rồng 3 sao** | **`+3% Sức đánh`** | Boss Trung–Cao (`Lv.25+`) |
+| **`#183`** | **Ngọc Rồng 2 sao** | **`+2% Giáp`** | Boss Cao (`Lv.40+`) |
+| **`#182`** | **Ngọc Rồng 1 sao** | **`+2% Né đòn`** *(trần tổng `60%`)* | Boss Endgame (`Lv.60+`) |
+
+#### B. Bảy Linh Hồn Rồng (`#103..#109` = **7 Sao Pha Lê NRO** — Khớp 100% Màu Icon PNG `409103..409109.png`)
+| Mã ID | Màu icon PNG | Tên chuẩn (`version_item v162`) | Tác dụng chuẩn Sao Pha Lê NRO |
+| :---: | :---: | :--- | :--- |
+| **`#103`** | **Hồng** (`409103.png`) | **Linh hồn phản kích** | **`+5% Phản sát thương`** *(trần `60%`)* |
+| **`#104`** | **Xanh lá** (`409104.png`) | **Linh hồn luyện tập** | **`+5% Tiềm năng & Sức mạnh (TNSM)`** |
+| **`#105`** | **Xanh dương** (`409105.png`) | **Linh hồn sinh khí** | **`+5% Hút KI`** *(trần `50%`)* |
+| **`#106`** | **Đỏ** (`409106.png`) | **Linh hồn sinh lực** | **`+5% Hút HP`** *(trần `50%`)* |
+| **`#107`** | **Vàng** (`409107.png`) | **Linh hồn tài lộc** | **`+5% Vàng rơi từ quái`** |
+| **`#108`** | **Tím** (`409108.png`) | **Linh hồn phá giáp** | **`+5% Xuyên giáp cận chiến`** *(trần `60%`)* |
+| **`#109`** | **Cam** (`409109.png`) | **Linh hồn phá khí** | **`+5% Xuyên giáp chưởng`** *(trần `60%`)* |
 
 ---
 
-### 5.5. Giáp Luyện Tập Chuẩn NRO (`Tối Đa 1,000 Phút` — Mr. Satan `#25`)
-1. **Ba Cấp Giáp Luyện Tập Cố Định `% Sức Đánh`**:
+### 5.5. Giáp Luyện Tập Chuẩn NRO (`1,000 Phút` — Mr. Satan `#25`) & Áo Khoác Mùa Đông (`#54`)
+1. **Ba Cấp Giáp Luyện Tập Cố Định `% Sức Đánh` (`🔒 Khóa giao dịch`)**:
 
 | Mã Item | Tên vật phẩm | Giá bán tại Mr. Satan (`#25`) | Hiệu ứng khi ĐANG MẶC (`bodyItems[7]`) | Hiệu ứng khi THÁO CẤT TÚI (`phút > 0`) |
 | :---: | :--- | :---: | :---: | :---: |
-| **`#219`** | **Tạ đeo tay** | `500,000` Vàng | Giảm `-10%` Sức đánh (`+1p` / phút online) | Tăng **`+10%`** Sức đánh (`-1p` / phút online) |
-| **`#221`** | **Mai rùa** | `2,500,000` Vàng | Giảm `-20%` Sức đánh (`+1p` / phút online) | Tăng **`+20%`** Sức đánh (`-1p` / phút online) |
-| **`#220`** | **Giáp luyện tập** | `10,000,000` Vàng | Giảm `-30%` Sức đánh (`+1p` / phút online) | Tăng **`+30%`** Sức đánh (`-1p` / phút online) |
+| **`#219`** | **Tạ đeo tay** | `1,000,000` Vàng | Giảm `-10%` Sức đánh (`+1p` / phút online) | Tăng **`+10%`** Sức đánh (`-1p` / phút online) |
+| **`#221`** | **Mai rùa** | `5,000,000` Vàng | Giảm `-20%` Sức đánh (`+1p` / phút online) | Tăng **`+20%`** Sức đánh (`-1p` / phút online) |
+| **`#220`** | **Giáp luyện tập** | `20,000,000` Vàng | Giảm `-30%` Sức đánh (`+1p` / phút online) | Tăng **`+30%`** Sức đánh (`-1p` / phút online) |
 
 2. **Quy tắc Tích & Xả Thời Gian (`0 → 1,000 Phút`)**:
-   - Hiển thị trực tiếp trên dòng thông tin vật phẩm trong Hành trang: `Thời gian hiệu lực: # phút` (`opt 38`). **Không hiển thị icon dưới thanh HUD**; thoát game tự động đóng băng thời gian.
-   - **Khi ĐANG MẶC trên người (`bodyItems[7]`)**:
-     - Chịu phạt `-10% / -20% / -30%` Sức đánh, cứ mỗi `1 phút` online cộng `+1 phút` tích lũy (trần tối đa **`1,000 phút`**).
-     - **Kích hoạt đầy đủ các dòng Linh Hồn Rồng đã ép trên Giáp luyện tập** (ví dụ: mặc Giáp `#220` `-30% SĐ` có ép `5` viên `#109` `+3% SĐ` = `+15% SĐ` → thực tế chỉ bị giảm `-15% SĐ`; hoặc ép `5` viên `#103` để nhận `+25% TNSM/Vàng` khi treo máy tích phút).
-   - **Khi THÁO RA CẤT TRONG HÀNH TRANG (`bodyItems[7] == null`)**:
-     - Hệ thống **chỉ tính duy nhất chiếc Giáp luyện tập cuối cùng vừa được cởi ra** (nếu còn `phút > 0`) để cộng **`+10% / +20% / +30%` Sức đánh**, cứ mỗi `1 phút` online trừ `-1 phút`; khi về `0 phút` tự ngắt cộng `% Sức đánh`. Nếu đem bán chiếc giáp đang kích hoạt vào Shop NPC, hệ thống lập tức hủy trạng thái active và cập nhật lại Sức đánh thực cho nhân vật.
-     - Các chiếc Giáp luyện tập khác đang nằm sẵn trong Hành trang dù còn hiệu lực cũng sẽ **không được tính và không bị trừ phút** cho tới khi được người chơi mặc vào rồi cởi ra lại.
-     - **Tuyệt đối KHÔNG kích hoạt dòng Linh Hồn Rồng ép trên Giáp luyện tập khi đang để trong túi** (ví dụ tháo Giáp `30%` có ép `+15% SĐ` Linh Hồn cất túi thì chỉ nhận đúng `+30% SĐ` gốc của giáp).
+   - Hiển thị trong Hành trang: `Thời gian hiệu lực: # phút` (`opt 38`), không hiện icon HUD, thoát game tự đóng băng.
+   - **Đang mặc (`bodyItems[7]`)**: chịu `-10%/-20%/-30%` SĐ (`+1p`/phút online, tối đa `1,000` phút) và **kích hoạt toàn bộ Ngọc Rồng / Linh Hồn Rồng đã ép trên Giáp LT**.
+   - **Tháo cất túi (`bodyItems[7] == null`)**: **chỉ kích hoạt duy nhất chiếc Giáp LT cuối cùng vừa tháo ra** (`+10%/+20%/+30%` SĐ, `-1p`/phút online, bán Shop hủy active ngay) và **tuyệt đối KHÔNG kích hoạt dòng sao đã ép trên Giáp LT**.
+3. **Áo khoác mùa đông (`#432..#436`, Suno `#36` ở `#54`, `500,000` Vàng, `🔒 Khóa`)**: `+6,000 HP`, `+150 Giáp`, **miễn nhiễm lạnh Cold `-50%`**, không cường hóa / không khảm đá / không mở sao.
 
 ---
 
-### 5.6. Bảng Tỷ Lệ Rơi Nguyên Liệu & Quy Hoạch Cửa Hàng
+### 5.6. Tỉ Lệ Xuất Hiện TA/TL, Bảng Rớt Đồ & Phân Định Cửa Hàng Vàng vs Ngọc Chuẩn NRO
+1. **Xuất hiện Quái Đặc Biệt, Vàng & Đồ Rớt**:
+   - **Tỉ lệ xuất hiện**: **Quái Tinh Anh `1.5%`** · **Quái Thủ Lĩnh `0.4%`**.
+   - **Công thức Vàng rớt chuẩn NRO**: `baseGold = 120 + lv × 150 + rand(100)`, nhân theo hạng (**TA `×4`**, **TL `×8`**, **Boss `×25`**) và `+% Vàng` (`#107 Linh hồn tài lộc` + Ván bay).
+   - **Giới hạn & Bãi yếu**: Quái thường rớt tối đa **`2` món** (+ Đồ NV riêng); đánh bãi yếu (`Lv Quái < Lv - 10`) giảm tỉ lệ rớt đồ/đá xuống còn **`1/3`** (giữ nguyên Đồ NV).
+   - **Phân phối cấp Đá Ngũ Sắc khi rớt**: **Cấp 1: `75%`** · **Cấp 2: `18%`** · **Cấp 3: `6%`** · **Cấp 4: `1%`** *(Cấp 5→7 chỉ có qua ghép tại Bà Hạt Mít)*.
 
-| Nguồn rơi | `#101 Mảnh đá cực quang` | `#102 Đá cực quang xanh` | `Đá Ngũ Sắc` (`5` màu) | `7 Linh Hồn Rồng` (`#103..#109`) |
-| :--- | :---: | :---: | :---: | :---: |
-| **Quái Thường** (`×1`) | **`30%`** | **`15%`** | **`10%`** | `0%` |
-| **Quái Tinh Anh** (`×2`) | **`60%`** | **`30%`** | **`20%`** | `0%` |
-| **Quái Thủ Lĩnh** (`×3`) | **`90%`** | **`45%`** | **`30%`** | `0%` |
-| **Boss Thế Giới** | — | **`100%`** (`2` viên) | — | **`25%`** (`1` viên ngẫu nhiên) |
+| Nguồn | Vàng / Đậu | `#101 Mảnh CQ` | `#102 Đá CQ` | `Đá Ngũ Sắc` *(75/18/6/1%)* | `7 Linh Hồn Rồng` | `Trang bị 4 món` *(Trắng/Xanh/Đỏ)* | `Ngọc Rồng / Boss` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Quái Thường** *(max 2 món)* | Vàng `45%` · Đậu `3%` | **`18%`** | **`5%`** | **`4%`** | **`0.5%`** | **`1.2%`** *(80/18/2%)* | NR 7s `0.15%` · NR 6s `0.10%` |
+| **Quái Tinh Anh** (`1.5%` spawn) | Vàng `100% (×4)` · Đậu `5%` | **`45%`** | **`20%`** | **`18%`** | **`6%`** | **`12%`** *(50/40/10%)* | NR 5–7s (`4.5%` tổng) |
+| **Quái Thủ Lĩnh** (`0.4%` spawn) | Vàng `100% (×8)` | — | **`60%` (`1–2v`)** | **`35%`** | **`18%`** | **`35%`** *(25/50/25%)* | NR 4–7s (`20%`) · Ngọc `#174`: `25%` (`1–2v`) |
+| **Boss Thế Giới** | Vàng `100% (×25)` | — | `100%` (`3v`) | — | **`30%`** | **`40%`** *(0/65/35%)* | NR theo cấp Boss `25%` · Đồ/CT Boss `25%` · Ngọc `5–15v` *(Lv.40+: `15%` `#175`)* |
 
-- **Phân phối cấp độ viên Đá Ngũ Sắc khi rớt từ quái**:
-  - **Cấp 1**: **`70%`** · **Cấp 2**: **`17%`** · **Cấp 3**: **`10%`** · **Cấp 4**: **`3%`** *(từ Cấp 5 → Cấp 7 bắt buộc người chơi ghép lên tại Bà Hạt Mít)*.
-- **Nguyên tắc chống lạm phát Cửa hàng**:
-  - Cửa hàng **Bà Hạt Mít (`#10`)**: Chỉ bán `#448 Bùa gỡ đá khảm` (`500,000` Vàng) và `#239 Đá bảo vệ` (`3,000,000` Vàng). Không bán bất kỳ loại đá nguyên liệu hay đá khảm nào.
-  - **Quốc Vương Namek (`#8`)**: Không bán Linh Hồn Rồng bằng Ngọc/Vàng.
+2. **Phân Định Cửa Hàng Chuẩn NRO (`Vàng #170` vs `Ngọc #174`)**:
+
+| Tiền tệ | Cửa hàng (NPC) | Vật phẩm & Giá chuẩn mới | Giao dịch |
+| :---: | :--- | :--- | :---: |
+| **VÀNG (`#170`)** | **Shop Hệ — Tab Trang bị** | 4 Món chính (Trắng `100%`): `Lv.0: 3k` · `Lv.10: 20k` · `Lv.20: 80k` · `Lv.30: 250k` · `Lv.50: 1,000,000 Vàng` | 🔓 Tự do |
+| **VÀNG (`#170`) / NGỌC (`#174`)** | **Shop Hệ — Tab Vật phẩm** | Vàng: `#189..#191 Phi thuyền 1 lần (2,000V)` · `#193 Đậu Lv.1 (1,000V)` · `#224 Bánh mì (2,000V)` · `#207 Sách KN (10,000V)` *(ẩn `#373`)* · Đặc quyền Ngọc (🔒 Khóa): `#192 Chiến thuyền Tenis (50N)` · `#235 Vé tẩy điểm (30N)` *(Mở Đệ tử: `#374 Potara 50N`)* | 🔓 Thường / 🔒 ĐQ |
+| **VÀNG (`#170`)** | **Shop Suno `#36` (`#54`)** | `#432..#436 Áo khoác mùa đông`: **`500,000 Vàng`** | 🔒 Khóa |
+| **VÀNG (`#170`)** | **Shop Mr. Satan `#25` — Tab Giáp LT** | `#219 Tạ đeo tay (1,000,000V)` · `#221 Mai rùa (5,000,000V)` · `#220 Giáp LT (20,000,000V)` | 🔒 Khóa |
+| **NGỌC (`#174`)** | **Shop Bà Hạt Mít `#10`** | **`#448 Bùa gỡ đá khảm (15 Ngọc)`** · **`#239 Đá bảo vệ (25 Ngọc)`** | 🔓 Tự do |
+| **NGỌC (`#174`)** | **Shop Mr. Satan `#25` — Tab Cải trang** | Toàn bộ Cải trang Shop `3` bậc: **`80 / 200 / 400 / 450–500 Ngọc`** | 🔒 Khóa |
+| **NGỌC (`#174`)** | **Shop Mr. Satan `#25` — Tab Phụ kiện** | Phụ kiện **`60 / 120 / 220 / 350N`** · Ván bay / Thú cưỡi **`80 / 150 / 220 / 320 / 400–500N`** | 🔒 Khóa |
+| **KHÔNG BÁN** | — | `#101/#102` Đá CQ · `5` Đá Ngũ Sắc · `7` Linh Hồn Rồng · `7` Ngọc Rồng · Thuốc Buff NRO (`#306..#320`) *(Quốc Vương Namek `#8` không bán Linh Hồn)* | 🔓 Tự do |
 
 ---
 
@@ -242,6 +287,7 @@ Toàn bộ các hệ thống nâng cao dưới đây được mở tuần tự t
 4. **`feature/world-bosses`** *(Đã hoàn thiện trên nhánh tính năng)*: Bật `ENABLE_WORLD_BOSSES = true` với **27/36 Boss** (Early/Mid, Chiến trường Fide, Tiểu đội Ginyu/APK/Pic-Poc-KK/Bardock, Fide 3 Phase, Xên 3 Phase, Xên Hoàn Thiện + 7 Xên Con, Cooler 2 Phase, Android 21), tạm khóa 7 Boss Ngọc Rồng Sao Đen (`ENABLE_BLACK_STAR_BOSSES = false`) & 2 Broly (`ENABLE_BROLY_BOSSES = false`), luật **1A** Last Hit độc quyền nhặt đồ `30s` đầu + chống nhảy cóc Quest N-Phase, tách lõi 10 module Server `<= 400` dòng đồng bộ `BOSS_LOCK`, và nâng cấp thanh ngang **`[BOSS]` `760×96px`** căn giữa đỉnh màn hình tầng `Z12` (`anr.java` chuẩn nét `>= 24pt`, SDF `UiCrispUtil`, Zero-GC 60 FPS).
 5. **`feature/doanh-trai`**: Phó bản Doanh Trại Độc Nhãn `7` phòng liên hoàn giới hạn `30` phút (`ENABLE_DOANH_TRAI`).
 6. **`feature/pet-fusion`**: Hệ thống Đệ tử chiến đấu (`Thường` / `Ưu Tú`), tự động cộng `5` chỉ số & Hợp thể Lưỡng Long Nhất Thể / Bông tai Potara (`ENABLE_PETS`).
-7. **`feature/extended-equips`** *(Đã hoàn thiện trên nhánh tính năng)*: Mở `STRICT_4_EQUIP_SLOTS = false` (`8` ô `4×2`), Shop NPC `4` tab phân tầng giá Ngọc (ẩn `#374` & Broly theo cờ), Shop Suno `#36` (`#54`) bán Áo khoác mùa đông `#432..#436` bằng `500,000 Vàng`, Cải trang `3` bậc (`+15/+22/+28..30%`, bậc `2/3` chống lạnh Cold `-50%`), Phụ kiện `4` bậc, Thú cưỡi/Ván bay phân bậc tốc chạy/bay + miễn KI khi bay, kèm cảnh báo HUD `Lạnh -50%` & tooltip trang bị *(Danh hiệu/Pet bay tách sang nhánh sau)*.
+7. **`feature/extended-equips`** *(Đã hoàn thiện & gộp vào `main`)*: Mở `STRICT_4_EQUIP_SLOTS = false` (`8` ô `4×2`), Shop NPC `4` tab phân tầng giá Ngọc (ẩn `#374` & Broly theo cờ), Shop Suno `#36` (`#54`) bán Áo khoác mùa đông `#432..#436` bằng `500,000 Vàng`, Cải trang `3` bậc (`+15/+22/+28..30%`, bậc `2/3` chống lạnh Cold `-50%`), Phụ kiện `4` bậc, Thú cưỡi/Ván bay phân bậc tốc chạy/bay + miễn KI khi bay, kèm cảnh báo HUD `Lạnh -50%` & tooltip trang bị *(Danh hiệu/Pet bay tách sang nhánh sau)*.
 8. **`feature/story-quests` & `feature/quest-items-ram-hardening`** *(Đã hoàn thiện)*: Bật `ENABLE_STORY_QUESTS = true`, tách chuẩn file đơn nhiệm `<= 400` dòng (`QuestManager`, `StoryQuestDefinitions`, `StoryQuestProgressHandler`, `DailyQuestManager`), chuỗi `36` Nhiệm vụ chính tuyến `3` hành tinh với đường cong quái NRO gốc (`5–25` → `80–200` → `300–600` → `1,000–1,500` tại Cold), thích ứng thưởng theo cờ (`NV 12/14 → #204`, `NV 22 → #275`, `NV 35 → #205 ×3`), chống mất thưởng khi đầy túi (chặn trả NV chính & chuyển thưởng NV ngày vào `boxItems`), mở sử dụng `#162 Hỗ trợ nhiệm vụ` & `#275 Vé chiến trường` (bay tới `#49 Kanassa`), khóa kiểm thử RAM `QuestItemsRamSmokeTest` và UI `arr`/`ars`/`aoa`/`amc`.
-9. **`feature/shenron` & `feature/clan`**: Triệu hồi Rồng Thần ước Ngọc Rồng `1–7` sao, Giao dịch người chơi & Bang hội.
+9. **`feature/item-balance-tradelock`** *(Đang triển khai trên nhánh tính năng)*: Chuẩn hóa công thức chỉ số 1 ngoặc `%`, tách `hpRegen`/`mpRegen`, 4 món chính (`Áo/Quần/Găng/Giày`) Shop trắng `100%` và rớt 3 phẩm chất **Trắng / Xanh / Đỏ** (`opt 124`), Phụ kiện Rada & `9` Ván bay cân bằng 3 hành tinh, Áo khoác mùa đông `+6,000 HP / +150 Giáp`, bảng Cường hóa `+1..+10` & `5` Đá Ngũ Sắc mới, ép `1..5` lỗ sao chung `7` Ngọc Rồng (`#182..#188`) + `7` Linh Hồn Rồng (`#103..#109` chuẩn màu PNG), hạ spawn TA `1.5%` / TL `0.4%` + max `2` món + bãi yếu `1/3`, phân định Vàng vs Ngọc, cập nhật `version_item v162` và chính sách Khóa giao dịch (`ItemTradePolicy.java`, icon `11561` trong `all.java`, `ItemBalanceTradeLockSmokeTest.java`).
+10. **`feature/shenron` & `feature/clan`**: Triệu hồi Rồng Thần ước Ngọc Rồng `1–7` sao, Giao dịch người chơi & Bang hội.

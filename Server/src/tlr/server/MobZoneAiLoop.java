@@ -26,7 +26,7 @@ public final class MobZoneAiLoop {
         for (ZoneInstance z : ZONES.values()) {
             if (z.players.isEmpty()) continue;
 
-            // 1. Respawn dead mobs (rolling 5% Tinh Anh / 2% Thủ Lĩnh) & Passive/Aggressive AI (cmd=92 sub=4)
+            // 1. Respawn dead mobs (rolling 1.5% Tinh Anh / 0.4% Thủ Lĩnh) & Passive/Aggressive AI (cmd=92 sub=4)
             for (LiveMob m : z.mobs) {
                 if (m.isWorldBoss) continue; // Handled by BossAiManager!
                 if (!m.noRespawn && m.hp <= 0 && m.respawnAtMs > 0 && now >= m.respawnAtMs) {
@@ -34,9 +34,9 @@ public final class MobZoneAiLoop {
                     DataMain.MobTemplateDef tpl = DataMain.MOBS.get(m.templateId);
                     byte nextVar = tpl != null ? tpl.defaultVariantId() : 0;
                     if (nextVar == 0 && m.level >= 5 && tpl != null && tpl.hasVariant(1)) {
-                        int roll = ThreadLocalRandom.current().nextInt(100);
-                        if (roll < 2 && tpl.hasVariant(2)) nextVar = 2;
-                        else if (roll < 7) nextVar = 1;
+                        int roll = ThreadLocalRandom.current().nextInt(1000);
+                        if (roll < 4 && tpl.hasVariant(2)) nextVar = 2;
+                        else if (roll >= 4 && roll < 19) nextVar = 1;
                     }
                     applyMobVariantStats(m, nextVar);
                     z.broadcast(92, out -> {
@@ -483,6 +483,23 @@ public final class MobZoneAiLoop {
                     p.hp = Math.min(p.maxHp, p.hp + p.hpRegen);
                     p.mp = Math.min(p.maxMp, p.mp + p.mpRegen);
                     PacketWriter.sendHpMpUpdate(p.conn, p);
+                }
+                if (p.hp > 0 && (p.regen30sHpPct > 0 || p.regen30sKiPct > 0)) {
+                    if (p.last30sRegenMs == 0L) {
+                        p.last30sRegenMs = now;
+                    } else if (now - p.last30sRegenMs >= 30_000L) {
+                        p.last30sRegenMs = now;
+                        long addHp = (p.regen30sHpPct > 0) ? Math.round(p.maxHp * p.regen30sHpPct / 100.0) : 0L;
+                        long addMp = (p.regen30sKiPct > 0) ? Math.round(p.maxMp * p.regen30sKiPct / 100.0) : 0L;
+                        long prevHp = p.hp;
+                        long prevMp = p.mp;
+                        p.hp = Math.min(p.maxHp, p.hp + addHp);
+                        p.mp = Math.min(p.maxMp, p.mp + addMp);
+                        if (p.hp != prevHp || p.mp != prevMp) {
+                            PacketWriter.sendHpMpUpdate(p.conn, p);
+                            PacketWriter.syncPlayerHpMpToZone(p);
+                        }
+                    }
                 }
                 if (PacketWriter.computeHudBuffSignature(p, now) != p.lastHudBuffSig) {
                     PacketWriter.sendHudBuffTimers(p);

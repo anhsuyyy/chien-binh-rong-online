@@ -1,143 +1,96 @@
 package tlr.server;
 
-import com.esotericsoftware.kryonet.Connection;
-
-import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.*;
 
 import static tlr.server.GameWorld.*;
-import static tlr.server.CombatDamageEngine.*;
 
 /**
  * Quản lý Rơi Đồ Khi Hạ Quái / Boss & Nhặt Vật Phẩm Dưới Đất.
  */
 public final class MobDropPickupManager {
+    private static final int[] ELITE_DBS  = { ForgeConfig.DRAGON_BALL_7, ForgeConfig.DRAGON_BALL_6, ForgeConfig.DRAGON_BALL_5 };
+    private static final int[] ELITE_PCTS = { 20, 35, 45 };
+    private static final int[] LEADER_DBS  = { ForgeConfig.DRAGON_BALL_7, ForgeConfig.DRAGON_BALL_6, ForgeConfig.DRAGON_BALL_5, ForgeConfig.DRAGON_BALL_4 };
+    private static final int[] LEADER_PCTS = { 80, 140, 170, 200 };
+
     private MobDropPickupManager() {}
 
-    /** Tỷ lệ cấp Đá Ngũ Sắc khi rớt từ quái: Cấp 1 (70%) · Cấp 2 (17%) · Cấp 3 (10%) · Cấp 4 (3%). */
+    /** Tỷ lệ cấp Đá Ngũ Sắc khi rớt từ quái: Cấp 1 (75%) · Cấp 2 (18%) · Cấp 3 (6%) · Cấp 4 (1%). */
     public static int rollDroppedStoneLevel(int roll0To99) {
-        if (roll0To99 < 70) return 1;
-        if (roll0To99 < 87) return 2;
-        if (roll0To99 < 97) return 3;
+        if (roll0To99 < 75) return 1;
+        if (roll0To99 < 93) return 2;
+        if (roll0To99 < 99) return 3;
         return 4;
     }
 
+    /** Phẩm chất trang bị rớt: 0=Trắng (-5..+5%), 1=Xanh (+6..+15%), 2=Đỏ (+16..+30%). */
+    public static int rollDroppedEquipQuality(int variantId, boolean isWorldBoss, int roll0To99) {
+        if (isWorldBoss) return roll0To99 < 65 ? 1 : 2;
+        if (variantId == 2) return roll0To99 < 25 ? 0 : (roll0To99 < 75 ? 1 : 2);
+        if (variantId == 1) return roll0To99 < 50 ? 0 : (roll0To99 < 90 ? 1 : 2);
+        return roll0To99 < 80 ? 0 : (roll0To99 < 98 ? 1 : 2);
+    }
+
+    /** Chọn Ngọc Rồng theo bậc cấp World Boss (Roll Index 0..2). */
+    public static int rollBossDragonBallId(int bossLevel, int rollIndex) {
+        int[] pool = bossLevel >= 60 ? new int[]{182, 183, 184}
+            : (bossLevel >= 40 ? new int[]{183, 184, 185}
+            : (bossLevel >= 25 ? new int[]{184, 185, 186} : new int[]{186, 187, 188}));
+        return pool[Math.floorMod(rollIndex, pool.length)];
+    }
+
     static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) {
-        // CombatDamageEngine already awards full EXP (with Elite/Leader multiplier) on the killing hit.
-        // Only send the World Boss kill announcement here; never double-award EXP on kill!
         if (m.isWorldBoss) {
             DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
-            PacketWriter.sendToast(killer.conn, "Chiến công hiển hách! Bạn đã hạ gục Boss " + (m.bossDisplayName != null ? m.bossDisplayName : "") + " tại " + (md != null ? md.name : "") + "!");
+            PacketWriter.sendToast(killer.conn, "Chiến công hiển hách! Bạn đã hạ gục Boss "
+                + (m.bossDisplayName != null ? m.bossDisplayName : "") + " tại " + (md != null ? md.name : "") + "!");
         }
-
-        if (FeatureFlags.ENABLE_STORY_QUESTS) {
-            QuestManager.onMobKilled(killer, m);
-        }
+        if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.onMobKilled(killer, m);
         if (m.templateId == 20 || m.templateId == 95) return;
 
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
         float dropX = m.x;
-        // Drop onto the exact horizontal block right beneath the mob (upper ledge stays on upper ledge; flying mob drops onto highest block below!)
         float dropY = (md != null ? md.findSurfaceBelow(dropX, m.y) : m.y) + 22f;
         double dMult = DataMain.studioDropMultiplier;
         long now = System.currentTimeMillis();
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+
+        boolean weakZone = !m.isWorldBoss && (killer.level - m.level > 10);
+        double dropScale = dMult * (weakZone ? (1.0 / 3.0) : 1.0);
+        long goldMult = m.isWorldBoss ? 25L : (m.variantId == 2 ? 8L : (m.variantId == 1 ? 4L : 1L));
+        long baseGold = (120L + (long) m.level * 150L + rng.nextInt(100)) * goldMult;
+        double goldBonusMult = 1.0 + Math.max(0, killer.bonusGoldPct) / 100.0;
+        if (weakZone) baseGold = Math.max(10L, baseGold / 2L);
+        long finalGold = Math.max(1L, Math.round(baseGold * dMult * goldBonusMult));
 
         List<GroundDrop> spawned = new ArrayList<>();
-
-        // 1. Gold drop (3x for Tinh Anh, 6x for Thủ Lĩnh, 25x for World Boss + #103 Linh hồn luyện tập +% Vàng!)
-        long goldMult = m.isWorldBoss ? 25L : (m.variantId == 2 ? 6L : (m.variantId == 1 ? 3L : 1L));
-        long baseGold = (180L + (long) m.level * 160L + ThreadLocalRandom.current().nextInt(140)) * goldMult;
-        double soulGoldMult = 1.0 + Math.max(0, killer.bonusExpGoldPct) / 100.0;
-        spawnDrop(z, spawned, baseGold >= 5000 ? 172 : 170, 1, Math.round(baseGold * dMult * soulGoldMult), dropX, dropY, killer.playerId, now);
-
-        // 2. Active Quest Item drop (#180 Thịt heo rừng, #181 Lông vũ, #177 Vỏ ốc anh vũ)
-        if (FeatureFlags.ENABLE_STORY_QUESTS) {
+        if (FeatureFlags.ENABLE_STORY_QUESTS) { // Vật phẩm NV giữ 100% ở mọi bãi
             int questItem = QuestManager.rollQuestItemDrop(killer, m);
             if (questItem > 0 && DataMain.ITEMS.containsKey(questItem)) {
                 spawnDrop(z, spawned, questItem, 1, 0L, dropX - 30f, dropY, killer.playerId, now);
             }
         }
 
-        // 3. Senzu & Nguyên liệu Đập Đồ chuẩn (#101: 30%, #102: 15%, Đá Ngũ Sắc: 10% — Tinh Anh x2, Thủ Lĩnh x3; Boss 25% Linh Hồn Rồng)
-        if (ThreadLocalRandom.current().nextInt(100) < Math.min(90, (int) (22 * dMult))) {
-            int beanId = m.level >= 60 ? 196 : m.level >= 30 ? 195 : 193;
-            spawnDrop(z, spawned, beanId, 1, 0L, dropX + 28f, dropY, killer.playerId, now);
-        }
-        if (FeatureFlags.ENABLE_FORGE) {
-            if (m.isWorldBoss) {
-                spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_STONE, 2, 0L, dropX + 52f, dropY, killer.playerId, now);
-                int soulChance = Math.min(100, (int) Math.round(25 * dMult));
-                if (ThreadLocalRandom.current().nextInt(100) < soulChance) {
-                    int soulId = ForgeConfig.ALL_DRAGON_SOULS[ThreadLocalRandom.current().nextInt(ForgeConfig.ALL_DRAGON_SOULS.length)];
-                    spawnDrop(z, spawned, soulId, 1, 0L, dropX - 28f, dropY, killer.playerId, now);
-                }
-            } else {
-                int rankMult = (m.variantId == 2) ? 3 : (m.variantId == 1 ? 2 : 1);
-                int shardChance  = Math.min(100, (int) Math.round(30 * rankMult * dMult));
-                int auroraChance = Math.min(100, (int) Math.round(15 * rankMult * dMult));
-                int colorChance  = Math.min(100, (int) Math.round(10 * rankMult * dMult));
-                if (ThreadLocalRandom.current().nextInt(100) < shardChance) {
-                    spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_SHARD, 1, 0L, dropX + 46f, dropY, killer.playerId, now);
-                }
-                if (ThreadLocalRandom.current().nextInt(100) < auroraChance) {
-                    spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_STONE, 1, 0L, dropX + 68f, dropY, killer.playerId, now);
-                }
-                if (ThreadLocalRandom.current().nextInt(100) < colorChance) {
-                    int color = ThreadLocalRandom.current().nextInt(5);
-                    int stoneLv = rollDroppedStoneLevel(ThreadLocalRandom.current().nextInt(100));
-                    int stoneId = ForgeConfig.getStoneTemplateId(color, stoneLv);
-                    spawnDrop(z, spawned, stoneId, 1, 0L, dropX - 50f, dropY, killer.playerId, now);
-                }
-            }
-        }
+        if (m.isWorldBoss) dropWorldBossLoot(z, spawned, killer, m, finalGold, dMult, dropX, dropY, now, rng);
+        else if (m.variantId == 2) dropLeaderLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
+        else if (m.variantId == 1) dropEliteLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
+        else dropRegularLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
 
-        // 4. Equipment / Gem / Boss Signature drops
-        if (m.isWorldBoss) {
-            // Gem pile (#174) + Lucky Coin (#245) + 2 signature boss items
-            spawnDrop(z, spawned, 174, Math.max(10, m.level / 2), 0L, dropX - 52f, dropY, killer.playerId, now);
-            spawnDrop(z, spawned, 245, 2, 0L, dropX + 74f, dropY, killer.playerId, now);
-            if (m.bossSpecialDrops != null && m.bossSpecialDrops.length > 0) {
-                int s1 = m.bossSpecialDrops[ThreadLocalRandom.current().nextInt(m.bossSpecialDrops.length)];
-                if (DataMain.ITEMS.containsKey(s1)) {
-                    spawnDrop(z, spawned, s1, 1, 0L, dropX - 76f, dropY, killer.playerId, now);
-                }
-                if (m.bossSpecialDrops.length > 1 && ThreadLocalRandom.current().nextInt(100) < Math.min(100, (int) (45 * dMult))) {
-                    int s2 = m.bossSpecialDrops[ThreadLocalRandom.current().nextInt(m.bossSpecialDrops.length)];
-                    if (DataMain.ITEMS.containsKey(s2)) {
-                        spawnDrop(z, spawned, s2, 1, 0L, dropX + 96f, dropY, killer.playerId, now);
-                    }
-                }
-            }
-        } else if (m.variantId >= 1) {
-            if (m.variantId == 2 && ThreadLocalRandom.current().nextInt(100) < Math.min(100, (int) (55 * dMult))) {
-                spawnDrop(z, spawned, 174, 5, 0L, dropX + 76f, dropY, killer.playerId, now);
-            }
-            int gearId = rollClassEquipForLevel(killer.classId, m.level);
-            if (gearId > 0 && ThreadLocalRandom.current().nextInt(100) < Math.min(100, (int) ((m.variantId == 2 ? 50 : 25) * dMult))) {
-                spawnDrop(z, spawned, gearId, 1, 0L, dropX - 72f, dropY, killer.playerId, now);
-            }
-        } else if (ThreadLocalRandom.current().nextInt(100) < Math.min(80, (int) (5 * dMult))) {
-            int gearId = rollClassEquipForLevel(killer.classId, m.level);
-            if (gearId > 0) spawnDrop(z, spawned, gearId, 1, 0L, dropX - 48f, dropY, killer.playerId, now);
-        }
+        if (FeatureFlags.ENABLE_DOANH_TRAI) DoanhTraiDungeon.onDungeonMobKilled(z, killer, m, spawned, now);
+        broadcastSpawnedDrops(z, m, spawned, now);
+    }
 
-        if (FeatureFlags.ENABLE_DOANH_TRAI) {
-            DoanhTraiDungeon.onDungeonMobKilled(z, killer, m, spawned, now);
-        }
-
-        // Character-Bosses (m.isWorldBoss / abh) have no LiveMob aat in Client GameScreen.d(mobId),
-        // so cmd=92 sub=5 is ignored on Client! Spawn ground drops directly via cmd=20 sub=0 so they appear immediately!
+    private static void broadcastSpawnedDrops(ZoneInstance z, LiveMob m, List<GroundDrop> spawned, long now) {
         if (m.isWorldBoss || z.findMob(m.mobId) == null) {
             for (GroundDrop d : spawned) {
-                final GroundDrop dropRef = d;
                 z.broadcast(20, out -> {
                     out.writeByte(0);
-                    out.writeInt(dropRef.dropId);
-                    out.writeInt(dropRef.templateId);
-                    out.writeFloat(dropRef.x);
-                    out.writeFloat(dropRef.y);
-                    out.writeInt((int) Math.max(1000L, dropRef.expireAtMs - now));
+                    out.writeInt(d.dropId);
+                    out.writeInt(d.templateId);
+                    out.writeFloat(d.x);
+                    out.writeFloat(d.y);
+                    out.writeInt((int) Math.max(1000L, d.expireAtMs - now));
                 });
             }
         } else {
@@ -156,7 +109,136 @@ public final class MobDropPickupManager {
         }
     }
 
+    private static void dropRegularLoot(ZoneInstance z, List<GroundDrop> spawned, PlayerAccount killer, LiveMob m,
+                                        long finalGold, double dropScale, float dropX, float dropY, long now, ThreadLocalRandom rng) {
+        int r1 = rng.nextInt(100);
+        if (r1 < 45) spawnGoldDrop(z, spawned, finalGold, dropX, dropY, killer.playerId, now);
+        else if (r1 < 48) spawnBeanDrop(z, spawned, m.level, dropX + 28f, dropY, killer.playerId, now);
+
+        int r2 = rng.nextInt(10000);
+        int cursor = 0;
+        if (FeatureFlags.ENABLE_FORGE) {
+            cursor += (int) Math.round(1800 * dropScale);
+            if (r2 < cursor) { spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_SHARD, 1, 0L, dropX + 46f, dropY, killer.playerId, now); return; }
+            cursor += (int) Math.round(500 * dropScale);
+            if (r2 < cursor) { spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_STONE, 1, 0L, dropX + 68f, dropY, killer.playerId, now); return; }
+            cursor += (int) Math.round(400 * dropScale);
+            if (r2 < cursor) { spawnColorStone(z, spawned, dropX - 50f, dropY, killer.playerId, now, rng); return; }
+        }
+        cursor += (int) Math.round(120 * dropScale);
+        if (r2 < cursor) { spawnDroppedClassEquip(z, spawned, killer, m, dropX - 48f, dropY, now, rng); return; }
+        if (FeatureFlags.ENABLE_FORGE) {
+            cursor += (int) Math.round(50 * dropScale);
+            if (r2 < cursor) { spawnRandomSoul(z, spawned, dropX - 28f, dropY, killer.playerId, now, rng); return; }
+        }
+        cursor += (int) Math.round(15 * dropScale);
+        if (r2 < cursor) { spawnDrop(z, spawned, ForgeConfig.DRAGON_BALL_7, 1, 0L, dropX - 66f, dropY, killer.playerId, now); return; }
+        cursor += (int) Math.round(10 * dropScale);
+        if (r2 < cursor) spawnDrop(z, spawned, ForgeConfig.DRAGON_BALL_6, 1, 0L, dropX - 66f, dropY, killer.playerId, now);
+    }
+
+    private static void dropEliteLoot(ZoneInstance z, List<GroundDrop> spawned, PlayerAccount killer, LiveMob m,
+                                      long finalGold, double dropScale, float dropX, float dropY, long now, ThreadLocalRandom rng) {
+        spawnGoldDrop(z, spawned, finalGold, dropX, dropY, killer.playerId, now);
+        if (rng.nextInt(100) < 5) spawnBeanDrop(z, spawned, m.level, dropX + 28f, dropY, killer.playerId, now);
+        if (FeatureFlags.ENABLE_FORGE) {
+            if (rollPer1000(rng, 450 * dropScale)) spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_SHARD, 1, 0L, dropX + 46f, dropY, killer.playerId, now);
+            if (rollPer1000(rng, 200 * dropScale)) spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_STONE, 1, 0L, dropX + 68f, dropY, killer.playerId, now);
+            if (rollPer1000(rng, 180 * dropScale)) spawnColorStone(z, spawned, dropX - 50f, dropY, killer.playerId, now, rng);
+            if (rollPer1000(rng, 60 * dropScale))  spawnRandomSoul(z, spawned, dropX - 28f, dropY, killer.playerId, now, rng);
+        }
+        if (rollPer1000(rng, 120 * dropScale)) spawnDroppedClassEquip(z, spawned, killer, m, dropX - 72f, dropY, now, rng);
+        spawnTieredDragonBall(z, spawned, dropX + 86f, dropY, killer.playerId, now, rng, dropScale, ELITE_PCTS, ELITE_DBS);
+    }
+
+    private static void dropLeaderLoot(ZoneInstance z, List<GroundDrop> spawned, PlayerAccount killer, LiveMob m,
+                                       long finalGold, double dropScale, float dropX, float dropY, long now, ThreadLocalRandom rng) {
+        spawnGoldDrop(z, spawned, finalGold, dropX, dropY, killer.playerId, now);
+        if (FeatureFlags.ENABLE_FORGE) {
+            if (rollPer1000(rng, 600 * dropScale)) spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_STONE, 1 + rng.nextInt(2), 0L, dropX + 52f, dropY, killer.playerId, now);
+            if (rollPer1000(rng, 350 * dropScale)) spawnColorStone(z, spawned, dropX - 50f, dropY, killer.playerId, now, rng);
+            if (rollPer1000(rng, 180 * dropScale)) spawnRandomSoul(z, spawned, dropX - 28f, dropY, killer.playerId, now, rng);
+        }
+        if (rollPer1000(rng, 350 * dropScale)) spawnDroppedClassEquip(z, spawned, killer, m, dropX - 72f, dropY, now, rng);
+        spawnTieredDragonBall(z, spawned, dropX + 86f, dropY, killer.playerId, now, rng, dropScale, LEADER_PCTS, LEADER_DBS);
+        if (rollPer1000(rng, 250 * dropScale)) spawnDrop(z, spawned, 174, 1 + rng.nextInt(2), 0L, dropX + 76f, dropY, killer.playerId, now);
+    }
+
+    private static void dropWorldBossLoot(ZoneInstance z, List<GroundDrop> spawned, PlayerAccount killer, LiveMob m,
+                                          long finalGold, double dMult, float dropX, float dropY, long now, ThreadLocalRandom rng) {
+        spawnGoldDrop(z, spawned, finalGold, dropX, dropY, killer.playerId, now);
+        int gemQty = Math.max(5, Math.min(15, 5 + m.level / 7));
+        spawnDrop(z, spawned, 174, gemQty, 0L, dropX - 52f, dropY, killer.playerId, now);
+        if (FeatureFlags.ENABLE_FORGE) {
+            spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_STONE, 3, 0L, dropX + 52f, dropY, killer.playerId, now);
+            if (rollPer1000(rng, 300 * dMult)) spawnRandomSoul(z, spawned, dropX - 28f, dropY, killer.playerId, now, rng);
+        }
+        if (rollPer1000(rng, 400 * dMult)) spawnDroppedClassEquip(z, spawned, killer, m, dropX - 72f, dropY, now, rng);
+        if (rollPer1000(rng, 250 * dMult)) {
+            int dbId = rollBossDragonBallId(m.level, rng.nextInt(3));
+            if (DataMain.ITEMS.containsKey(dbId)) spawnDrop(z, spawned, dbId, 1, 0L, dropX + 84f, dropY, killer.playerId, now);
+        }
+        if (m.bossSpecialDrops != null && m.bossSpecialDrops.length > 0 && rollPer1000(rng, 250 * dMult)) {
+            int s1 = m.bossSpecialDrops[rng.nextInt(m.bossSpecialDrops.length)];
+            if (DataMain.ITEMS.containsKey(s1)) {
+                GroundDrop sd = addDrop(z, spawned, s1, 1, 0L, dropX - 76f, dropY, killer.playerId, now);
+                DataMain.ItemTemplateDef stpl = DataMain.ITEMS.get(s1);
+                if (stpl != null && stpl.type >= 1 && stpl.type <= 4) {
+                    sd.equipQuality = rollDroppedEquipQuality(m.variantId, true, rng.nextInt(100));
+                }
+            }
+        }
+        if (m.level >= 40 && rollPer1000(rng, 150 * dMult)) spawnDrop(z, spawned, 175, 1, 0L, dropX + 74f, dropY, killer.playerId, now);
+    }
+
+    private static void spawnTieredDragonBall(ZoneInstance z, List<GroundDrop> spawned, float x, float y, int ownerId,
+                                              long now, ThreadLocalRandom rng, double dropScale, int[] thresholds, int[] ids) {
+        int roll = rng.nextInt(1000);
+        for (int i = 0; i < thresholds.length; i++) {
+            if (roll < Math.round(thresholds[i] * dropScale)) {
+                spawnDrop(z, spawned, ids[i], 1, 0L, x, y, ownerId, now);
+                return;
+            }
+        }
+    }
+
+    private static boolean rollPer1000(ThreadLocalRandom rng, double threshold) {
+        return rng.nextInt(1000) < Math.min(1000L, Math.round(threshold));
+    }
+
+    private static void spawnGoldDrop(ZoneInstance z, List<GroundDrop> spawned, long gold, float x, float y, int ownerId, long now) {
+        spawnDrop(z, spawned, gold >= 5000 ? 172 : 170, 1, gold, x, y, ownerId, now);
+    }
+
+    private static void spawnBeanDrop(ZoneInstance z, List<GroundDrop> spawned, int mobLv, float x, float y, int ownerId, long now) {
+        int beanId = mobLv >= 60 ? 196 : (mobLv >= 30 ? 195 : 193);
+        spawnDrop(z, spawned, beanId, 1, 0L, x, y, ownerId, now);
+    }
+
+    private static void spawnRandomSoul(ZoneInstance z, List<GroundDrop> spawned, float x, float y, int ownerId, long now, ThreadLocalRandom rng) {
+        int soulId = ForgeConfig.ALL_DRAGON_SOULS[rng.nextInt(ForgeConfig.ALL_DRAGON_SOULS.length)];
+        spawnDrop(z, spawned, soulId, 1, 0L, x, y, ownerId, now);
+    }
+
+    private static void spawnColorStone(ZoneInstance z, List<GroundDrop> spawned, float x, float y, int ownerId, long now, ThreadLocalRandom rng) {
+        int stoneId = ForgeConfig.getStoneTemplateId(rng.nextInt(5), rollDroppedStoneLevel(rng.nextInt(100)));
+        spawnDrop(z, spawned, stoneId, 1, 0L, x, y, ownerId, now);
+    }
+
+    private static void spawnDroppedClassEquip(ZoneInstance z, List<GroundDrop> spawned, PlayerAccount killer, LiveMob m,
+                                               float x, float y, long now, ThreadLocalRandom rng) {
+        int gearId = rollClassEquipForLevel(killer.classId, m.level);
+        if (gearId > 0) {
+            GroundDrop d = addDrop(z, spawned, gearId, 1, 0L, x, y, killer.playerId, now);
+            d.equipQuality = rollDroppedEquipQuality(m.variantId, m.isWorldBoss, rng.nextInt(100));
+        }
+    }
+
     static void spawnDrop(ZoneInstance z, List<GroundDrop> list, int tplId, int qty, long goldAmt, float x, float y, int ownerId, long now) {
+        addDrop(z, list, tplId, qty, goldAmt, x, y, ownerId, now);
+    }
+
+    private static GroundDrop addDrop(ZoneInstance z, List<GroundDrop> list, int tplId, int qty, long goldAmt, float x, float y, int ownerId, long now) {
         GroundDrop d = new GroundDrop();
         d.dropId = NEXT_DROP_ID.getAndIncrement();
         d.templateId = tplId;
@@ -169,18 +251,16 @@ public final class MobDropPickupManager {
         d.expireAtMs = now + 60_000L;
         z.drops.put(d.dropId, d);
         list.add(d);
+        return d;
     }
 
     private static int rollClassEquipForLevel(int classId, int mobLevel) {
         int targetTier = mobLevel >= 55 ? 50 : mobLevel >= 35 ? 30 : mobLevel >= 22 ? 20 : mobLevel >= 10 ? 10 : 0;
         List<Integer> matches = new ArrayList<>();
         for (DataMain.ItemTemplateDef it : DataMain.ITEMS.values()) {
-            if (it.classId == classId && it.type >= 1 && it.type <= 4 && it.levelReq == targetTier) {
-                matches.add(it.id);
-            }
+            if (it.classId == classId && it.type >= 1 && it.type <= 4 && it.levelReq == targetTier) matches.add(it.id);
         }
-        if (matches.isEmpty()) return -1;
-        return matches.get(ThreadLocalRandom.current().nextInt(matches.size()));
+        return matches.isEmpty() ? -1 : matches.get(ThreadLocalRandom.current().nextInt(matches.size()));
     }
 
     public static void handlePickItem(PlayerAccount p, int itemMapId) {
@@ -195,37 +275,34 @@ public final class MobDropPickupManager {
             PacketWriter.sendToast(p.conn, "Vật phẩm của người khác! Chờ " + secLeft + "s nữa.");
             return;
         }
-
         if (d.goldAmount <= 0 && d.templateId != 174 && !p.canFitInBag(d.templateId)) {
             PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
             return;
         }
-
         if (!z.drops.remove(itemMapId, d)) return;
 
-        z.broadcast(20, out -> {
-            out.writeByte(2);
-            out.writeInt(d.dropId);
-            out.writeInt(p.playerId);
-        });
-
+        z.broadcast(20, out -> { out.writeByte(2); out.writeInt(d.dropId); out.writeInt(p.playerId); });
         QuestManager.incrementDaily(p, 3, 1);
 
         if (d.goldAmount > 0) {
             p.gold += d.goldAmount;
             PacketWriter.sendCurrencies(p.conn, p);
             PacketWriter.sendToast(p.conn, "+" + d.goldAmount + " Vàng");
-        } else if (d.templateId == 174) { // Ngọc!
+        } else if (d.templateId == 174) {
             p.gem += d.quantity;
             PacketWriter.sendCurrencies(p.conn, p);
             PacketWriter.sendToast(p.conn, "+" + d.quantity + " Ngọc!");
         } else {
             DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(d.templateId);
-            PlayerAccount.ItemInst inst = (tpl != null && (tpl.type >= 1 && tpl.type <= 6 || tpl.type == 17 || tpl.type == 27))
-                ? PlayerAccount.createStandardEquipItem(d.templateId)
-                : new PlayerAccount.ItemInst(d.templateId, d.quantity);
-            int slot = p.addItemToBag(inst);
-            if (slot >= 0) {
+            PlayerAccount.ItemInst inst;
+            if (tpl != null && tpl.type >= 1 && tpl.type <= 4 && d.equipQuality >= 0) {
+                inst = PlayerAccount.createDroppedEquipItem(d.templateId, d.equipQuality);
+            } else if (tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27)) {
+                inst = PlayerAccount.createStandardEquipItem(d.templateId);
+            } else {
+                inst = new PlayerAccount.ItemInst(d.templateId, d.quantity);
+            }
+            if (p.addItemToBag(inst) >= 0) {
                 PacketWriter.sendBagItems(p.conn, p);
                 PacketWriter.sendItemShortcuts(p.conn, p);
                 PacketWriter.sendToast(p.conn, "Nhặt được " + d.quantity + " " + (tpl != null ? tpl.name : "vật phẩm"));

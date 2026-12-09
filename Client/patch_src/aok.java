@@ -190,7 +190,8 @@ public class aok extends aly {
         int rawBc5 = (src.bc != null && src.bc.length > 5) ? src.bc[5] : 0;
         int levelCap = inferLevelCap(src.t, rawBc3);
         int expGoldPct = (rawBc3 >>> 16) & 0xFFFF;
-        int leechPct = rawBc4 & 0xFFFF;
+        int hpLeechPct = rawBc4 & 0xFF;
+        int kiLeechPct = (rawBc4 >>> 8) & 0xFF;
         int reflectPct = (rawBc4 >>> 16) & 0xFFFF;
         int dodgePct = rawBc5 & 0xFFFF;
 
@@ -211,7 +212,7 @@ public class aok extends aly {
         this.d.get(9).a("- Chí mạng", aop.fmtTenthsPct(src.al));
         this.d.get(10).a("- Sát thương chí mạng", aop.fmtTenthsPct(src.ao));
         this.d.get(11).a("- Né tránh", dodgeText);
-        this.d.get(12).a("- Hút HP, KI", leechPct + "%");
+        this.d.get(12).a("- Hút HP / KI", hpLeechPct + "% / " + kiLeechPct + "%");
         this.d.get(13).a("- Phản sát thương", reflectPct + "%");
         this.d.get(14).a("- Tốc độ chạy / bay", src.ap + " / " + src.aq);
         this.d.get(15).a("- Hồi phục", regenText);

@@ -14,10 +14,10 @@ public final class ForgeConfig {
 
     // --- Cường hóa (+1 -> +10): 2 cấp đổi 1 màu viền; +1..+4 xịt không sao; từ +4 xịt về +4 & -10% gốc; từ +7 xịt về +7 & -10% gốc ---
     public static final int[] UPGRADE_GOLD = {
-        0, 100_000, 250_000, 500_000, 1_000_000, 2_500_000, 5_000_000, 10_000_000, 20_000_000, 35_000_000, 60_000_000
+        0, 50_000, 150_000, 400_000, 800_000, 2_000_000, 4_000_000, 8_000_000, 15_000_000, 28_000_000, 50_000_000
     };
-    public static final int[] UPGRADE_STONE_QTY = { 0, 1, 2, 3, 5, 7, 10, 14, 18, 24, 30 };
-    public static final int[] UPGRADE_RATE      = { 0, 90, 80, 70, 55, 42, 32, 24, 16, 10, 5 }; // %
+    public static final int[] UPGRADE_STONE_QTY = { 0, 2, 4, 6, 9, 12, 16, 20, 26, 32, 40 };
+    public static final int[] UPGRADE_RATE      = { 0, 85, 70, 55, 40, 28, 20, 14, 9, 5, 3 }; // %
 
     // --- Linh Hồn Hóa (1 -> 5 sao / lỗ Linh Hồn) ---
     public static final int[] SOUL_SLOT_GOLD = { 0, 500_000, 1_500_000, 4_000_000, 10_000_000, 25_000_000 };
@@ -35,16 +35,55 @@ public final class ForgeConfig {
     public static final int OPT_TRAINING_MINUTES  = 38;  // Thời gian hiệu lực: # phút (0..1000)
     public static final int OPT_WEAR_ATK_PENALTY  = 59;  // Giảm #% Tấn công khi mặc vào
     public static final int OPT_UNWEAR_ATK_BONUS  = 60;  // Tăng #% Tấn công khi tháo ra
+    public static final int OPT_QUALITY           = 124; // Phẩm chất đồ rớt: 0=Trắng, 1=Xanh, 2=Đỏ
 
-    // --- 7 Linh Hồn Rồng (#103..#109 — chỉ rớt từ Boss Thế Giới tỉ lệ 25%) ---
-    public static final int SOUL_EXP_GOLD = 103; // +5% TNSM & Vàng
-    public static final int SOUL_HP       = 104; // +5% Max HP
-    public static final int SOUL_KI       = 105; // +5% Max KI
-    public static final int SOUL_LEECH    = 106; // +5% Hút HP & KI
-    public static final int SOUL_DODGE    = 107; // +2% Né đòn
-    public static final int SOUL_REFLECT  = 108; // +5% Phản sát thương
-    public static final int SOUL_DMG      = 109; // +3% Sức đánh
+    // --- 7 Linh Hồn Rồng (#103..#109 = 7 Sao Pha Lê NRO, khớp 100% màu PNG thực tế) ---
+    public static final int SOUL_REFLECT      = 103; // Hồng: +5% Phản sát thương
+    public static final int SOUL_EXP          = 104; // Xanh lá: +5% TNSM
+    public static final int SOUL_LEECH_KI     = 105; // Xanh dương: +5% Hút KI
+    public static final int SOUL_LEECH_HP     = 106; // Đỏ: +5% Hút HP
+    public static final int SOUL_GOLD         = 107; // Vàng: +5% Vàng rơi từ quái
+    public static final int SOUL_PIERCE_MELEE = 108; // Tím: +5% Xuyên giáp cận chiến
+    public static final int SOUL_PIERCE_KI    = 109; // Cam: +5% Xuyên giáp chưởng
     public static final int[] ALL_DRAGON_SOULS = { 103, 104, 105, 106, 107, 108, 109 };
+
+    // --- 7 Ngọc Rồng thường (#182..#188) dùng ép lỗ sao (1..5 sao) ---
+    public static final int DRAGON_BALL_1 = 182; // +2% Né đòn
+    public static final int DRAGON_BALL_2 = 183; // +2% Giáp
+    public static final int DRAGON_BALL_3 = 184; // +3% Sức đánh
+    public static final int DRAGON_BALL_4 = 185; // Hồi +5% MaxKI mỗi 30s
+    public static final int DRAGON_BALL_5 = 186; // Hồi +5% MaxHP mỗi 30s
+    public static final int DRAGON_BALL_6 = 187; // +5% Max KI
+    public static final int DRAGON_BALL_7 = 188; // +5% Max HP
+
+    public static boolean isDragonBallSocketId(int id) {
+        return id >= DRAGON_BALL_1 && id <= DRAGON_BALL_7;
+    }
+
+    public static boolean isValidStarSocketGem(int id) {
+        return (id >= SOUL_REFLECT && id <= SOUL_PIERCE_KI) || isDragonBallSocketId(id);
+    }
+
+    /** Cộng dồn chỉ số của 1 viên Linh Hồn Rồng (#103..#109) hoặc Ngọc Rồng (#182..#188) vào EquipBonus. */
+    public static void accumulateStarGem(int gemId, PlayerAccount.EquipBonus eb) {
+        if (eb == null) return;
+        switch (gemId) {
+            case SOUL_REFLECT:      eb.reflectPct += 5; break;
+            case SOUL_EXP:          eb.expPct += 5; break;
+            case SOUL_LEECH_KI:     eb.leechKiPct += 5; break;
+            case SOUL_LEECH_HP:     eb.leechHpPct += 5; break;
+            case SOUL_GOLD:         eb.goldPct += 5; break;
+            case SOUL_PIERCE_MELEE: eb.pierceMeleePct += 5; break;
+            case SOUL_PIERCE_KI:    eb.pierceKiPct += 5; break;
+            case DRAGON_BALL_1:     eb.dodgePct += 2; break;
+            case DRAGON_BALL_2:     eb.pctDef += 2; break;
+            case DRAGON_BALL_3:     eb.pctAtk += 3; break;
+            case DRAGON_BALL_4:     eb.regen30sKiPct += 5; break;
+            case DRAGON_BALL_5:     eb.regen30sHpPct += 5; break;
+            case DRAGON_BALL_6:     eb.pctMp += 5; break;
+            case DRAGON_BALL_7:     eb.pctHp += 5; break;
+        }
+    }
 
     // --- Nguyên liệu & Tiện ích chuẩn ---
     public static final int ITEM_AURORA_SHARD  = 101;
@@ -98,7 +137,7 @@ public final class ForgeConfig {
     }
 
     public static boolean isScalableBaseStatOpt(int optId) {
-        return optId == 11 || optId == 12 || optId == 13 || optId == 15 || optId == 17 || optId == 20;
+        return optId == 11 || optId == 12 || optId == 13 || optId == 15 || optId == 17 || optId == 20 || optId == 21;
     }
 
     /** Lấy danh sách chỉ số gốc hiện tại của trang bị (ưu tiên eq.baseOpts nếu đã từng bị phạt giảm gốc). */
@@ -201,9 +240,9 @@ public final class ForgeConfig {
     public static int[] getStoneStat(int color, int lv) {
         int idx = Math.max(1, Math.min(7, lv)) - 1;
         switch (color) {
-            case 0: return new int[] { 11, new int[]{ 1500, 3500, 6500, 10000, 14000, 19000, 25000 }[idx] };
-            case 1: return new int[] { 12, new int[]{ 1500, 3500, 6500, 10000, 14000, 19000, 25000 }[idx] };
-            case 2: return new int[] { 13, new int[]{ 100, 250, 450, 700, 950, 1200, 1500 }[idx] };
+            case 0: return new int[] { 11, new int[]{ 1000, 2500, 5000, 8500, 13000, 18500, 25000 }[idx] };
+            case 1: return new int[] { 12, new int[]{ 1000, 2500, 5000, 8500, 13000, 18500, 25000 }[idx] };
+            case 2: return new int[] { 13, new int[]{ 60, 150, 300, 500, 750, 1050, 1400 }[idx] };
             case 3: return new int[] { 103 + idx, new int[]{ 5, 10, 15, 22, 30, 38, 45 }[idx] };
             case 4: return new int[] { 110 + idx, new int[]{ 2, 4, 7, 10, 13, 16, 20 }[idx] };
             default: return null;

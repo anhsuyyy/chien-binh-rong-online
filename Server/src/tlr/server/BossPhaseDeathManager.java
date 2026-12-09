@@ -29,6 +29,47 @@ final class BossPhaseDeathManager {
         return snap;
     }
 
+    /** Xóa sạch toàn bộ debuff/khống chế & trạng thái chiến đấu cũ của Boss trên cả Server lẫn Client (cmd=80 & cmd=92 sub=94). */
+    static void clearAllBossStatusDebuffsLocked(GameWorld.ZoneInstance z, BossRuntime rt) {
+        if (rt == null || rt.actor == null) return;
+        PlayerAccount a = rt.actor;
+        if (rt.kaiokenUntilMs > 0L) {
+            rt.kaiokenUntilMs = 0L;
+            if (z != null) {
+                z.broadcast(18, out -> {
+                    out.writeInt(a.playerId);
+                    out.writeByte(6);
+                    out.writeByte(1);
+                });
+            }
+        }
+        rt.shieldUntilMs = 0L;
+        rt.regenUntilMs = 0L;
+        rt.mafubaUntilMs = 0L;
+        rt.mafubaCasterId = -1;
+        rt.mafubaTrueDmgPerSec = 0L;
+        rt.nextMafubaTickMs = 0L;
+        rt.berserkActive = false;
+
+        a.blindUntilMs = 0L;
+        a.bindUntilMs = 0L;
+        a.sleepUntilMs = 0L;
+        a.socolaUntilMs = 0L;
+        a.socolaBonusPct = 0;
+        a.skillLockUntilMs = 0L;
+
+        if (z != null) {
+            GameWorld.releaseTroiOnTarget(z, (byte) 1, a.playerId);
+            z.broadcast(80, out -> { out.writeByte(0); out.writeByte(0); out.writeInt(a.playerId); out.writeInt(0); });
+            z.broadcast(80, out -> { out.writeByte(5); out.writeByte(0); out.writeInt(a.playerId); out.writeInt(0); });
+            z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(a.playerId); out.writeInt(0); });
+            z.broadcast(92, out -> {
+                out.writeByte(94);
+                out.writeInt(a.playerId);
+            });
+        }
+    }
+
     /**
      * Transitions Boss into STATE_TRANSFORMING under BOSS_LOCK and returns the reward/quest Runnable
      * to be executed or scheduled OUTSIDE BOSS_LOCK (avoids holding lock across disk I/O).
@@ -42,18 +83,7 @@ final class BossPhaseDeathManager {
         rt.state = BossRuntime.STATE_TRANSFORMING;
         rt.stateUntilMs = now + Math.max(0, impactDropDelayMs) + 850L;
         rt.castLockUntilMs = rt.stateUntilMs + 100L;
-        if (rt.kaiokenUntilMs > 0L) {
-            rt.kaiokenUntilMs = 0L;
-            z.broadcast(18, out -> {
-                out.writeInt(rt.actor.playerId);
-                out.writeByte(6);
-                out.writeByte(1);
-            });
-        }
-        rt.shieldUntilMs = 0L;
-        rt.regenUntilMs = 0L;
-        rt.actor.bindUntilMs = 0L;
-        GameWorld.releaseTroiOnTarget(z, (byte) 1, rt.actor.playerId);
+        clearAllBossStatusDebuffsLocked(z, rt);
         rt.transformTriggerAttacker = attacker;
         BossPacketBroadcaster.setBossPkType(z, rt, (byte) 0);
 
@@ -124,6 +154,7 @@ final class BossPhaseDeathManager {
             out.writeInt(a.playerId);
             out.writeUTF(a.name);
         });
+        clearAllBossStatusDebuffsLocked(z, rt);
         BossPacketBroadcaster.broadcastBossHpUpdate(z, rt);
         BossPacketBroadcaster.setBossPkType(z, rt, (byte) 0);
         rt.state = BossRuntime.STATE_PHASE_TALK;
@@ -236,18 +267,7 @@ final class BossPhaseDeathManager {
         rt.state = BossRuntime.STATE_DYING;
         rt.stateUntilMs = now + Math.max(0, impactDropDelayMs) + 650L;
         rt.finalKiller = killer;
-        if (rt.kaiokenUntilMs > 0L) {
-            rt.kaiokenUntilMs = 0L;
-            z.broadcast(18, out -> {
-                out.writeInt(rt.actor.playerId);
-                out.writeByte(6);
-                out.writeByte(1);
-            });
-        }
-        rt.shieldUntilMs = 0L;
-        rt.regenUntilMs = 0L;
-        rt.actor.bindUntilMs = 0L;
-        GameWorld.releaseTroiOnTarget(z, (byte) 1, rt.actor.playerId);
+        clearAllBossStatusDebuffsLocked(z, rt);
         rt.targetPlayerId = 0;
         BossPacketBroadcaster.setBossPkType(z, rt, (byte) 0);
 

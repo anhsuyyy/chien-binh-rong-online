@@ -6,8 +6,11 @@
  *  - Syncs 1:1 with Server ExtendedEquipManager & TrainingArmorManager IDs.
  */
 public final class ExtendedEquipTooltipHelper {
+    private static final int OPT_QUALITY = 124;
+    private static final String QUALITY_MARKER_PREFIX = "__TLR_Q__";
     private static final String COLD_RESIST_LINE = "\n[#8CE6FF]Không bị lạnh ở Hành tinh Cold[reset]";
     private static final String FREE_FLIGHT_LINE = "\n[#8CE6FF]Bay không tốn KI[reset]";
+    private static final String LOCKED_TRADE_LINE = "\n[#FF8066]Không thể giao dịch[reset]";
 
     private ExtendedEquipTooltipHelper() {}
 
@@ -65,10 +68,91 @@ public final class ExtendedEquipTooltipHelper {
         }
     }
 
+    private static int resolveQualityTier(agh item) {
+        if (item == null || item.d == null) return 0;
+        for (int i = 0; i < item.d.size; i++) {
+            agi op = item.d.get(i);
+            if (op != null && op.a != null && op.a.a == OPT_QUALITY) {
+                return op.b;
+            }
+        }
+        return 0;
+    }
+
+    private static void stripHiddenQualityMarkers(StringBuilder sb) {
+        int idx;
+        while ((idx = sb.indexOf(QUALITY_MARKER_PREFIX)) >= 0) {
+            int start = idx;
+            boolean hadLeadingNl = false;
+            if (start > 0 && sb.charAt(start - 1) == '\n') {
+                start--;
+                hadLeadingNl = true;
+            }
+            int end = idx + QUALITY_MARKER_PREFIX.length();
+            while (end < sb.length()) {
+                char ch = sb.charAt(end);
+                if (ch == '\n' || ch == '\r') break;
+                end++;
+            }
+            if (!hadLeadingNl && end < sb.length() && sb.charAt(end) == '\n') {
+                end++;
+            }
+            sb.delete(start, end);
+        }
+    }
+
+    /** Called from patched atq.a(agh) before ce.setText(...); tints base item name for Green/Red drop quality. */
+    public static String buildTooltipTitle(agh item, String rawTitle) {
+        if (rawTitle == null) return "";
+        int quality = resolveQualityTier(item);
+        if (quality != 1 && quality != 2) {
+            return rawTitle;
+        }
+        String colorTag = (quality == 2) ? "[#FF4D4D]" : "[#4DFF88]";
+        int upIdx = rawTitle.indexOf(" [purple][[+");
+        if (upIdx >= 0) {
+            return colorTag + rawTitle.substring(0, upIdx) + "[reset]" + rawTitle.substring(upIdx);
+        }
+        return colorTag + rawTitle + "[reset]";
+    }
+
+    private static void normalizeNewlines(StringBuilder sb) {
+        for (int i = sb.length() - 1; i >= 0; i--) {
+            if (sb.charAt(i) == '\r') {
+                if (i + 1 < sb.length() && sb.charAt(i + 1) == '\n') sb.deleteCharAt(i);
+                else sb.setCharAt(i, '\n');
+            }
+        }
+    }
+
+    private static void separateDescSection(agh item, StringBuilder sb) {
+        if (item == null || item.c == null || item.c.e == null || item.c.e.trim().isEmpty()) return;
+        String desc = item.c.e.replace("\r\n", "\n").replace('\r', '\n');
+        int end = desc.length();
+        while (end > 0 && desc.charAt(end - 1) == '\n') end--;
+        if (end <= 0 || sb.length() <= end + 1) return;
+        for (int i = 0; i < end; i++) {
+            if (sb.charAt(i) != desc.charAt(i)) return;
+        }
+        if (sb.charAt(end) == '\n' && sb.charAt(end + 1) != '\n') sb.insert(end, '\n');
+    }
+
     /** Called from patched atq.a(agh) before cf.setText(...); uses TypingLabel 26pt outlined aeh.g font. */
     public static String buildTooltipBody(agh item, StringBuilder sb) {
         if (sb == null) return "\n";
-        appendEquipNotes(item, sb);
+        normalizeNewlines(sb);
+        stripHiddenQualityMarkers(sb);
+        separateDescSection(item, sb);
+        boolean hasNotes = isColdResistEquip(item) || isFreeFlightMount(item) || (item != null && item.h);
+        if (hasNotes) {
+            int len = sb.length();
+            if (len > 0) {
+                if (sb.charAt(len - 1) != '\n') sb.append('\n');
+                else if (len >= 2 && sb.charAt(len - 2) == '\n') sb.deleteCharAt(len - 1);
+            }
+            appendEquipNotes(item, sb);
+            if (item != null && item.h) sb.append(LOCKED_TRADE_LINE);
+        }
         sb.append('\n');
         return sb.toString();
     }

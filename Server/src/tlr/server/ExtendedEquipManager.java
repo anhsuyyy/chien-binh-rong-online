@@ -31,15 +31,13 @@ public final class ExtendedEquipManager {
 
     public static final class AccSpec {
         public final int gemPrice;
-        public final int atk;
         public final int critPct;
-        public final int dodge;
+        public final int statPct;
 
-        AccSpec(int gemPrice, int atk, int critPct, int dodge) {
+        AccSpec(int gemPrice, int critPct, int statPct) {
             this.gemPrice = gemPrice;
-            this.atk = atk;
             this.critPct = critPct;
-            this.dodge = dodge;
+            this.statPct = statPct;
         }
     }
 
@@ -47,23 +45,34 @@ public final class ExtendedEquipManager {
         public final int gemPrice;
         public final long moveSpeed;
         public final long flySpeed;
-        public final int hpBonus;
         public final int optMove;
         public final int optFly;
+        public final int expGoldPct;
+        public final int leechBothPct;
+        public final int leechHpPct;
+        public final int leechKiPct;
+        public final int hpRegen5s;
+        public final int mpRegen5s;
 
-        MountSpec(int gemPrice, long moveSpeed, long flySpeed, int hpBonus, int optMove, int optFly) {
+        MountSpec(int gemPrice, long moveSpeed, long flySpeed, int optMove, int optFly,
+                  int expGoldPct, int leechBothPct, int leechHpPct, int leechKiPct, int hpRegen5s, int mpRegen5s) {
             this.gemPrice = gemPrice;
             this.moveSpeed = moveSpeed;
             this.flySpeed = flySpeed;
-            this.hpBonus = hpBonus;
             this.optMove = optMove;
             this.optFly = optFly;
+            this.expGoldPct = expGoldPct;
+            this.leechBothPct = leechBothPct;
+            this.leechHpPct = leechHpPct;
+            this.leechKiPct = leechKiPct;
+            this.hpRegen5s = hpRegen5s;
+            this.mpRegen5s = mpRegen5s;
         }
     }
 
     private static final CostumeSpec DEFAULT_COSTUME = new CostumeSpec(1, 15, 80, false);
-    private static final AccSpec DEFAULT_ACC = new AccSpec(60, 40, 3, 15);
-    private static final MountSpec DEFAULT_MOUNT = new MountSpec(80, 78L, 84L, 500, 12, 18);
+    private static final AccSpec DEFAULT_ACC = new AccSpec(60, 2, 3);
+    private static final MountSpec DEFAULT_MOUNT = new MountSpec(80, 78L, 84L, 12, 18, 5, 0, 0, 0, 0, 0);
 
     private static final Map<Integer, CostumeSpec> COSTUME_SPECS = new HashMap<>();
     private static final Map<Integer, AccSpec> ACC_SPECS = new HashMap<>();
@@ -88,22 +97,22 @@ public final class ExtendedEquipManager {
         regCostumes(3, 30, 480, true, 304);
         regCostumes(3, 30, 500, true, 455, 456, 465, 466, 467, 476, 480, 481, 482);
 
-        // Phụ kiện 4 bậc (type == 5, Ô 5): opt 13 (SĐ), opt 16 (% Chí mạng nguyên -> x10 tenths), opt 17 (Né tránh)
-        ACC_SPECS.put(248, new AccSpec(60, 40, 3, 15));
-        ACC_SPECS.put(249, new AccSpec(120, 80, 5, 25));
-        ACC_SPECS.put(274, new AccSpec(220, 140, 7, 40));
-        ACC_SPECS.put(309, new AccSpec(350, 220, 10, 60));
+        // Phụ kiện 4 bậc (type == 5, Ô 5): opt 83 (+% Chí mạng), opt 41/42/43 (+% HP/KI/SĐ)
+        ACC_SPECS.put(248, new AccSpec(60, 2, 3));
+        ACC_SPECS.put(249, new AccSpec(120, 4, 6));
+        ACC_SPECS.put(274, new AccSpec(220, 6, 9));
+        ACC_SPECS.put(309, new AccSpec(350, 8, 12));
 
-        // Thú cưỡi / Ván bay (type == 17, Ô 6): opt 19 (Tốc chạy), opt 27 (Tốc bay), opt 11 (HP), tất cả miễn KI bay
-        MOUNT_SPECS.put(213, new MountSpec(80, 78L, 84L, 500, 12, 18));
-        MOUNT_SPECS.put(179, new MountSpec(150, 82L, 88L, 1000, 16, 22));
-        MOUNT_SPECS.put(217, new MountSpec(220, 86L, 92L, 1500, 20, 26));
-        MOUNT_SPECS.put(272, new MountSpec(320, 90L, 96L, 2500, 24, 30));
-        MOUNT_SPECS.put(446, new MountSpec(400, 92L, 98L, 3000, 25, 32));
-        MOUNT_SPECS.put(451, new MountSpec(420, 93L, 100L, 3500, 27, 34));
-        MOUNT_SPECS.put(266, new MountSpec(450, 95L, 102L, 4000, 28, 36));
-        MOUNT_SPECS.put(452, new MountSpec(460, 95L, 102L, 4000, 29, 36));
-        MOUNT_SPECS.put(453, new MountSpec(500, 96L, 104L, 4500, 31, 39));
+        // Thú cưỡi / Ván bay (type == 17, Ô 6): KHÔNG cộng HP/KI/SĐ phẳng; chỉ cộng hiệu ứng đa dụng & miễn KI bay
+        MOUNT_SPECS.put(213, new MountSpec(80,  78L, 84L,  12, 18,  5,  0, 0, 0,    0,    0));
+        MOUNT_SPECS.put(179, new MountSpec(150, 82L, 88L,  16, 22,  8,  0, 0, 0,  300,  300));
+        MOUNT_SPECS.put(217, new MountSpec(220, 86L, 92L,  20, 26,  0,  5, 0, 0,  500,  500));
+        MOUNT_SPECS.put(272, new MountSpec(320, 90L, 96L,  24, 30, 10,  5, 0, 0,    0,    0));
+        MOUNT_SPECS.put(446, new MountSpec(400, 92L, 98L,  25, 32, 12,  0, 0, 0,  800,  800));
+        MOUNT_SPECS.put(451, new MountSpec(420, 93L, 100L, 27, 34, 10,  0, 0, 8,    0, 1000));
+        MOUNT_SPECS.put(266, new MountSpec(450, 95L, 102L, 28, 36, 15,  8, 0, 0, 1000, 1000));
+        MOUNT_SPECS.put(452, new MountSpec(460, 95L, 102L, 29, 36, 12,  0, 8, 0, 1000,    0));
+        MOUNT_SPECS.put(453, new MountSpec(500, 96L, 104L, 31, 39, 15, 10, 0, 0, 1200, 1200));
     }
 
     private static void regCostumes(int tier, int pctBonus, int gemPrice, boolean coldResist, int... ids) {
@@ -159,6 +168,14 @@ public final class ExtendedEquipManager {
     }
 
     public static int getShopGemPrice(int templateId) {
+        switch (templateId) {
+            case 239: return 25;
+            case 448: return 15;
+            case 192: return 50;
+            case 235: return 30;
+            case 374: return 50;
+            default: break;
+        }
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(templateId);
         int type = tpl != null ? tpl.type : 0;
         if (type == 6 || (type == 0 && COSTUME_SPECS.containsKey(templateId))) {
@@ -179,9 +196,10 @@ public final class ExtendedEquipManager {
         switch (tpl.type) {
             case 5: {
                 AccSpec a = getAccSpec(tpl.id);
-                it.options.add(new PlayerAccount.ItemOpt(13, a.atk));
-                it.options.add(new PlayerAccount.ItemOpt(16, a.critPct));
-                it.options.add(new PlayerAccount.ItemOpt(17, a.dodge));
+                it.options.add(new PlayerAccount.ItemOpt(83, a.critPct));
+                it.options.add(new PlayerAccount.ItemOpt(41, a.statPct));
+                it.options.add(new PlayerAccount.ItemOpt(42, a.statPct));
+                it.options.add(new PlayerAccount.ItemOpt(43, a.statPct));
                 break;
             }
             case 6: {
@@ -195,13 +213,18 @@ public final class ExtendedEquipManager {
                 MountSpec m = getMountSpec(tpl.id);
                 it.options.add(new PlayerAccount.ItemOpt(19, m.optMove));
                 it.options.add(new PlayerAccount.ItemOpt(27, m.optFly));
-                it.options.add(new PlayerAccount.ItemOpt(11, m.hpBonus));
+                if (m.expGoldPct > 0)   it.options.add(new PlayerAccount.ItemOpt(28, m.expGoldPct));
+                if (m.leechBothPct > 0) it.options.add(new PlayerAccount.ItemOpt(89, m.leechBothPct));
+                if (m.leechHpPct > 0)   it.options.add(new PlayerAccount.ItemOpt(24, m.leechHpPct));
+                if (m.leechKiPct > 0)   it.options.add(new PlayerAccount.ItemOpt(25, m.leechKiPct));
+                if (m.hpRegen5s > 0)    it.options.add(new PlayerAccount.ItemOpt(20, m.hpRegen5s));
+                if (m.mpRegen5s > 0)    it.options.add(new PlayerAccount.ItemOpt(21, m.mpRegen5s));
                 break;
             }
             case 27: {
                 if (isWinterCoatId(tpl.id)) {
-                    it.options.add(new PlayerAccount.ItemOpt(11, 300));
-                    it.options.add(new PlayerAccount.ItemOpt(15, 25));
+                    it.options.add(new PlayerAccount.ItemOpt(11, 6000));
+                    it.options.add(new PlayerAccount.ItemOpt(15, 150));
                 }
                 break;
             }

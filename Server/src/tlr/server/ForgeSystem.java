@@ -19,13 +19,13 @@ public final class ForgeSystem {
     public static final int OPT_SOUL_SLOTS    = ForgeConfig.OPT_SOUL_SLOTS;
     public static final int OPT_SOUL_USED     = ForgeConfig.OPT_SOUL_USED;
 
-    public static final int SOUL_EXP_GOLD     = ForgeConfig.SOUL_EXP_GOLD;
-    public static final int SOUL_HP           = ForgeConfig.SOUL_HP;
-    public static final int SOUL_KI           = ForgeConfig.SOUL_KI;
-    public static final int SOUL_LEECH        = ForgeConfig.SOUL_LEECH;
-    public static final int SOUL_DODGE        = ForgeConfig.SOUL_DODGE;
     public static final int SOUL_REFLECT      = ForgeConfig.SOUL_REFLECT;
-    public static final int SOUL_DMG          = ForgeConfig.SOUL_DMG;
+    public static final int SOUL_EXP          = ForgeConfig.SOUL_EXP;
+    public static final int SOUL_LEECH_KI     = ForgeConfig.SOUL_LEECH_KI;
+    public static final int SOUL_LEECH_HP     = ForgeConfig.SOUL_LEECH_HP;
+    public static final int SOUL_GOLD         = ForgeConfig.SOUL_GOLD;
+    public static final int SOUL_PIERCE_MELEE = ForgeConfig.SOUL_PIERCE_MELEE;
+    public static final int SOUL_PIERCE_KI    = ForgeConfig.SOUL_PIERCE_KI;
 
     public static final int ITEM_AURORA_SHARD  = ForgeConfig.ITEM_AURORA_SHARD;
     public static final int ITEM_AURORA_STONE  = ForgeConfig.ITEM_AURORA_STONE;
@@ -83,18 +83,6 @@ public final class ForgeSystem {
         return Math.max(0, Math.min(5, best));
     }
 
-    public static void applySoulOptionTooltip(PlayerAccount.ItemInst eq, int soulTplId) {
-        switch (soulTplId) {
-            case SOUL_EXP_GOLD: addOptParam(eq, 28, 5); break;
-            case SOUL_HP:       addOptParam(eq, 41, 5); break;
-            case SOUL_KI:       addOptParam(eq, 42, 5); break;
-            case SOUL_LEECH:    addOptParam(eq, 89, 5); break;
-            case SOUL_DODGE:    addOptParam(eq, 88, 2); break;
-            case SOUL_REFLECT:  addOptParam(eq, 23, 5); break;
-            case SOUL_DMG:      addOptParam(eq, 43, 3); break;
-        }
-    }
-
     public static void applyStoneOptionTooltip(PlayerAccount.ItemInst eq, int stoneTplId, boolean adding) {
         int color = getStoneColor(stoneTplId);
         int lv = getStoneLevel(stoneTplId);
@@ -111,8 +99,9 @@ public final class ForgeSystem {
     private static boolean isForgedGeneratedOption(int optId) {
         if (optId == OPT_UPGRADE_LEVEL || optId == OPT_LEGACY_UPGRADE_LV || optId == OPT_STAR_SLOTS
                 || optId == OPT_SOUL_SLOTS || optId == OPT_SOUL_USED) return true;
-        if (optId >= 103 && optId <= 116) return true;
-        return optId == 28 || optId == 41 || optId == 42 || optId == 89 || optId == 88 || optId == 23 || optId == 43;
+        if (optId >= 103 && optId <= 123) return true; // Stone (103..116) & Soul/DB tooltip opts (117..123); keep OPT_QUALITY (124)
+        return optId == 28 || optId == 41 || optId == 42 || optId == 89 || optId == 88 || optId == 23 || optId == 43
+                || optId == 24 || optId == 25;
     }
 
     /** Chuẩn hóa tooltip & chỉ số hiển thị của cả 4 món chính (Lãi kép +10%/cấp từ baseOpts) lẫn Giáp luyện tập NRO! */
@@ -123,6 +112,15 @@ public final class ForgeSystem {
         }
         if (TrainingArmorManager.isTrainingArmorId(eq.templateId)) {
             TrainingArmorManager.rebuildTrainingArmorOptions(eq, -1);
+            return;
+        }
+        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(eq.templateId);
+        if (tpl != null && (tpl.type == 5 || tpl.type == 6 || tpl.type == 17 || ExtendedEquipManager.isWinterCoatId(eq.templateId))) {
+            List<int[]> customOpts = DataMain.studioItemOptionConfigs.get(eq.templateId);
+            if (customOpts == null || customOpts.isEmpty()) {
+                eq.options.clear();
+                ExtendedEquipManager.populateEquipOptions(eq, tpl);
+            }
             return;
         }
         if (!isMain4ForgeEquip(eq.templateId)) return;
@@ -144,7 +142,7 @@ public final class ForgeSystem {
         if (eq.socketSouls != null && !eq.socketSouls.isEmpty()) {
             List<PlayerAccount.ItemInst> cleanSouls = new ArrayList<>();
             for (PlayerAccount.ItemInst sl : eq.socketSouls) {
-                if (sl != null && sl.templateId >= 103 && sl.templateId <= 109 && cleanSouls.size() < 5) {
+                if (sl != null && isValidStarSocketGem(sl.templateId) && cleanSouls.size() < 5) {
                     cleanSouls.add(new PlayerAccount.ItemInst(sl.templateId, 1));
                 }
             }

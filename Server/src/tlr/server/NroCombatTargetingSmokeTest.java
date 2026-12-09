@@ -79,15 +79,16 @@ public final class NroCombatTargetingSmokeTest {
             "aeq.java phải gọi NroTargetingHelper.switchTarget và ang.handleAttackAction");
 
         String angSrc = Files.readString(cli.resolve("ang.java"), StandardCharsets.UTF_8);
-        check(angSrc.contains("autoFocusNearestForAttack(") && angSrc.contains("markCombatAction()")
-            && angSrc.contains("cur instanceof aba") && angSrc.contains("MoveThenPickItem.onItemSelected(")
+        check(!angSrc.contains("autoFocusNearestForAttack") && angSrc.contains("markCombatAction()")
+            && angSrc.contains("cur instanceof aba") && angSrc.contains("cur instanceof abg")
+            && angSrc.contains("MoveThenPickItem.onItemSelected(")
             && angSrc.contains("MoveThenAttackAbh.isTrackingTarget("),
-            "ang.java thiếu chuẩn xử lý Attack/Enter/NPC/Item/Boss");
+            "ang.java phải tắt autoFocusNearestForAttack và giữ chuẩn Attack/Enter/NPC/Item/Boss");
 
         String annSrc = Files.readString(cli.resolve("ann.java"), StandardCharsets.UTF_8);
-        check(annSrc.contains("adz.a().af(") && annSrc.contains("autoFocusCombatTargetOnly(")
+        check(annSrc.contains("adz.a().af(") && !annSrc.contains("autoFocusCombatTargetOnly")
             && annSrc.contains("markCombatAction()") && annSrc.contains("canUseOffensiveSkillOnTarget("),
-            "ann.java thiếu logic đổi ô lần 1 / auto-focus combat target lần 2");
+            "ann.java phải tắt autoFocusCombatTargetOnly và giữ logic đổi ô lần 1 / đánh mục tiêu đã focus lần 2");
         return 7;
     }
 
@@ -98,16 +99,18 @@ public final class NroCombatTargetingSmokeTest {
         String ykHot = ykHotIdx > 0 ? ykSrc.substring(ykHotIdx) : ykSrc;
         check(ykSrc.contains("computeEffectiveCastRangeX(") && ykSrc.contains("computeEffectiveCastRangeY(")
             && ykSrc.contains("resolveOverlapNudgeX(") && ykSrc.contains("isTrackingTarget(")
+            && ykSrc.contains("abj.markAutoCastSent(")
             && ykSrc.contains("2500L") && ykSrc.contains("0.52f") && ykSrc.contains("0.20f")
             && countOcc(ykSrc, "new RayCastCallback()") == 4 && ykHotIdx > 0
             && !ykHot.contains("new ") && ykSrc.contains("CB_SOLID_TOP"),
-            "yk.java thiếu tách tầm X/Y, nhích mép, chống kẹt 2.5s hoặc Zero-GC RayCast");
+            "yk.java thiếu tách tầm X/Y, nhích mép, markAutoCastSent, chống kẹt 2.5s hoặc Zero-GC RayCast");
 
         String mtaSrc = Files.readString(cli.resolve("MoveThenAttackAbh.java"), StandardCharsets.UTF_8);
         check(mtaSrc.contains("computeEffectiveCastRangeX(") && mtaSrc.contains("computeEffectiveCastRangeY(")
             && mtaSrc.contains("isTrackingTarget(") && mtaSrc.contains("resolveOverlapNudgeX(")
+            && mtaSrc.contains("abj.markAutoCastSent(")
             && mtaSrc.contains("2500L"),
-            "MoveThenAttackAbh.java thiếu tầm X/Y, isTrackingTarget, nhích mép hoặc chống kẹt 2.5s");
+            "MoveThenAttackAbh.java thiếu tầm X/Y, isTrackingTarget, markAutoCastSent, nhích mép hoặc chống kẹt 2.5s");
 
         String abxSrc = Files.readString(cli.resolve("abx.java"), StandardCharsets.UTF_8);
         check(abxSrc.contains("autoFlyGraceUntilMs") && abxSrc.contains("350L")
@@ -118,8 +121,11 @@ public final class NroCombatTargetingSmokeTest {
             "abx.java thiếu auto-fly vượt tường, grace 350ms chống tụt KI hoặc Auto 5s dash");
 
         String abjSrc = Files.readString(cli.resolve("abj.java"), StandardCharsets.UTF_8);
-        check(abjSrc.contains("MoveThenAttackAbh.isTrackingTarget(") && abjSrc.contains("yk.isTrackingTarget("),
-            "abj.java phải kiểm tra isTrackingTarget để không spam task mỗi frame");
+        check(abjSrc.contains("MoveThenAttackAbh.isTrackingTarget(") && abjSrc.contains("yk.isTrackingTarget(")
+            && abjSrc.contains("markAutoCastSent(") && abjSrc.contains("AUTO_CAST_GUARD_UNTIL")
+            && abjSrc.contains("me.t.p / 10L") && abjSrc.contains("me.aa")
+            && abjSrc.contains("me.u.a(") && abjSrc.contains("!mob.f()") && abjSrc.contains("mob.j()"),
+            "abj.java thiếu isTrackingTarget hoặc các fix chống kẹt Auto (cast guard, #22 10% KI, #7 khỉ, đổi chiêu, lọc mob chết)");
 
         String aqtSrc = Files.readString(cli.resolve("aqt.java"), StandardCharsets.UTF_8);
         check(aqtSrc.contains("this.innerRoot.add(this.chkAttackBoss)")

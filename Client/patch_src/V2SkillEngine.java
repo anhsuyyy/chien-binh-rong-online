@@ -2033,6 +2033,28 @@ public final class V2SkillEngine {
         }
     }
 
+    public static void clearAllStatusOverlays(xy target) {
+        if (target == null) return;
+        V2StatusOverlayComponent ov = target.b(V2StatusOverlayComponent.class);
+        if (ov != null) {
+            ov.clearKind(STATUS_BLIND);
+            ov.clearKind(STATUS_SLEEP);
+            ov.clearKind(STATUS_SOCOLA);
+            ov.clearKind(STATUS_TROI);
+        }
+        if (target instanceof abh) {
+            abh pl = (abh) target;
+            if (pl.v != null) {
+                pl.v.b = false;
+                pl.v.d = 0;
+            }
+            setEntityBaseModelVisible(pl, true);
+            if (!pl.q() && pl.h() == xp.m) {
+                pl.a(pl.x ? xp.de : xp.db);
+            }
+        }
+    }
+
     private static void setEntityBaseModelVisible(xy entity, boolean visible) {
         if (entity == null) return;
         if (entity instanceof abh) {
@@ -2868,7 +2890,13 @@ public final class V2SkillEngine {
             float step = 14.0f * dt;
             if (dist <= step + 0.20f) {
                 done = true;
-                attachStatusOverlay(target, STATUS_SOCOLA, socolaMs);
+                boolean bossNonPk = (target instanceof abh)
+                    && ((abh) target).a >= 100_000
+                    && ((abh) target).t != null && ((abh) target).t.d != null
+                    && ((abh) target).t.d.f == 0;
+                if (!bossNonPk) {
+                    attachStatusOverlay(target, STATUS_SOCOLA, socolaMs);
+                }
                 if (this.b instanceof ajx) {
                     ((ajx) this.b).a((xv) new V2ExplosionEffect((ajx) this.b, tmpT.x, tmpT.y, 0.55f));
                 }
@@ -2931,7 +2959,13 @@ public final class V2SkillEngine {
             float step = 12.5f * dt;
             if (dist <= step + 0.22f) {
                 done = true;
-                attachStatusOverlay(target, STATUS_SLEEP, sleepMs);
+                boolean bossNonPk = (target instanceof abh)
+                    && ((abh) target).a >= 100_000
+                    && ((abh) target).t != null && ((abh) target).t.d != null
+                    && ((abh) target).t.d.f == 0;
+                if (!bossNonPk) {
+                    attachStatusOverlay(target, STATUS_SLEEP, sleepMs);
+                }
                 if (caster != null && !caster.q()) caster.a(caster.x ? xp.de : xp.db);
                 this.aa();
                 return;

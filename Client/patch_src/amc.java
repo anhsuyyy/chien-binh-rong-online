@@ -42,11 +42,16 @@ public class amc extends aly {
         return type >= 1 && type <= 4;
     }
 
-    /** 4 món chính + Giáp luyện tập (#219..#221, #449..#450) được Linh Hồn Hóa (1..5 sao) và Ép Linh Hồn Rồng (loại #432..#436 Áo khoác mùa đông)! */
+    /** 4 món chính + Giáp luyện tập (#219..#221, #449..#450) được Linh Hồn Hóa (1..5 sao) và Ép Linh Hồn Rồng / Ngọc Rồng (loại #432..#436 Áo khoác mùa đông)! */
     public static boolean isSoulEquipItem(int type, int tplId) {
         if (type >= 1 && type <= 4) return true;
         return type == 27 && !ExtendedEquipTooltipHelper.isWinterCoatId(tplId)
             && ExtendedEquipTooltipHelper.isTrainingArmorId(tplId);
+    }
+
+    /** 7 Linh Hồn Rồng (#103..#109) và 7 Ngọc Rồng (#182..#188) dùng cho tab Ép sao (cmd=1). */
+    public static boolean isStarSocketOrbId(int tplId) {
+        return (tplId >= 103 && tplId <= 109) || (tplId >= 182 && tplId <= 188);
     }
 
     public static boolean isForgeableEquipType(int type) {
@@ -166,16 +171,16 @@ public class amc extends aly {
                                 atq.a().a(pickUpgrade, (Actor) slot, slot.a(), ATQ_MODE_C, pickUpgrade);
                                 break;
                             }
-                            case k: { // Khảm 7 Linh Hồn Rồng (cmd=1): 4 món chính + Giáp luyện tập (có xác nhận!)
+                            case k: { // Ép Sao Trang bị (cmd=1): 4 món chính + Giáp LT + 7 Linh Hồn Rồng (#103..#109) & 7 Ngọc Rồng (#182..#188)
                                 atq.a act;
                                 if (isSoulEquipItem(iType, tplId)) {
                                     act = atq.az; // Chọn trang bị
-                                } else if (tplId >= 103 && tplId <= 109) {
-                                    act = new atq.a(ATQ_BTN_ORANGE, "Ép Linh Hồn"){
+                                } else if (isStarSocketOrbId(tplId)) {
+                                    act = new atq.a(ATQ_BTN_ORANGE, "Ép sao"){
                                         @Override
                                         public void a(final agh chosen) {
                                             if (chosen == null || chosen.c == null) return;
-                                            ato.a().a("Xác nhận ép " + chosen.c.d + " vào trang bị (cố định vĩnh viễn)?", null, new ato.c(){
+                                            ato.a().a("Xác nhận ép " + chosen.c.d + " vào lỗ sao trang bị (cố định vĩnh viễn, không ép đè)?", null, new ato.c(){
                                                 @Override
                                                 public void a(Object o) {
                                                     adz.a().aw(chosen.b);
@@ -329,12 +334,12 @@ public class amc extends aly {
                 };
                 break;
             }
-            case k: { // Khảm 7 Linh Hồn Rồng: 4 món chính + Giáp luyện tập + 7 viên Linh Hồn Rồng (#103..#109)!
+            case k: { // Ép sao trang bị: 4 món chính + Giáp luyện tập + 7 Linh Hồn Rồng (#103..#109) & 7 Ngọc Rồng (#182..#188)!
                 this.i = new a(){
                     @Override
                     public boolean a(agh it) {
                         if (it == null || it.b() || it.c == null) return false;
-                        return isSoulEquipItem(it.c.b, it.c.a) || (it.c.a >= 103 && it.c.a <= 109);
+                        return isSoulEquipItem(it.c.b, it.c.a) || isStarSocketOrbId(it.c.a);
                     }
                 };
                 break;

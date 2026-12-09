@@ -108,10 +108,10 @@ public final class WorldBossSmokeTest {
             check(dmg1 == 49_999L && fide.actor.hp == 1L && fide.state == BossRuntime.STATE_TRANSFORMING, "Phase 1 chết phải vào TRANSFORMING ở 1 HP");
             check(killer.mainQuestId == 24 && killer.mainQuestStep == 2, "Hạ Fide Phase 1 phải lên đúng bước 2 (cấm nhảy cóc sang 3), actual=" + killer.mainQuestStep);
 
-            // Kiểm tra 1A: đồ rơi thuộc killer 30s đầu, người khác bị chặn, hết 30s nhặt tự do (lọc đúng drop qty=2)
+            // Kiểm tra 1A: đồ rơi thuộc killer 30s đầu, người khác bị chặn, hết 30s nhặt tự do (lọc đúng drop qty=3)
             GameWorld.GroundDrop auroraDrop = null;
             for (GameWorld.GroundDrop d : z71.drops.values()) {
-                if (!beforeDrops.contains(d) && d.templateId == ForgeConfig.ITEM_AURORA_STONE && d.quantity == 2) {
+                if (!beforeDrops.contains(d) && d.templateId == ForgeConfig.ITEM_AURORA_STONE && d.quantity == 3) {
                     auroraDrop = d;
                     break;
                 }
@@ -155,6 +155,24 @@ public final class WorldBossSmokeTest {
             check(killer.mainQuestStep == 2, "NV35 Cooler Phase 1 phải lên bước 2");
             QuestManager.onBossPhaseDefeated(killer, "Cooler Hoàn Thiện", 2);
             check(killer.mainQuestStep == 3 && killer.mainQuestProgress == 1, "NV35 Cooler Phase 2 phải lên bước 3");
+
+            // Kiểm tra Boss rớt #102 qty == 3 (100%) và bossSpecialDrops không bắt buộc rơi 100%
+            GameWorld.ZoneInstance zDrop = new GameWorld.ZoneInstance(71, (byte) 9);
+            GameWorld.LiveMob fakeBoss = new GameWorld.LiveMob();
+            fakeBoss.mobId = 99999; fakeBoss.templateId = 155; fakeBoss.level = 50;
+            fakeBoss.isWorldBoss = true; fakeBoss.bossDisplayName = "Fide";
+            fakeBoss.bossSpecialDrops = new int[]{205};
+            int aurora3Cnt = 0, specialCnt = 0;
+            for (int r = 0; r < 50; r++) {
+                zDrop.drops.clear();
+                MobDropPickupManager.onMobKilled(zDrop, killer, fakeBoss);
+                for (GameWorld.GroundDrop d : zDrop.drops.values()) {
+                    if (d.templateId == ForgeConfig.ITEM_AURORA_STONE && d.quantity == 3) aurora3Cnt++;
+                    if (d.templateId == 205) specialCnt++;
+                }
+            }
+            check(aurora3Cnt == 50 && specialCnt < 50,
+                "Boss phải rớt #102 qty=3 100% và bossSpecialDrops không rơi 100% (special=" + specialCnt + "/50)");
         } finally {
             z71.players.removeAll(Arrays.asList(killer, other));
             z71.drops.clear();
@@ -224,6 +242,33 @@ public final class WorldBossSmokeTest {
                 check(s2 == 1L && m3.actor.hp == 9_999_998L && m3.shieldUntilMs == 0L, "Đòn > MaxHP làm vỡ khiên nhưng vẫn chỉ trừ 1 HP");
             } finally {
                 m3.spec.immuneCc = oldImmune;
+            }
+
+            // Xác nhận chuyển Phase xóa sạch 100% debuff/khống chế (TDHS/Trói/Thôi miên/Sôcôla/Mafuba/Berserk) từ Phase trước
+            BossAiManager.BossRuntime fideRt = findRuntimeByMapAndName(71, "Fide");
+            check(fideRt != null && fideRt.phases.size() >= 2, "Thiếu Fide đa phase tại #71");
+            GameWorld.ZoneInstance z71 = GameWorld.getZone(71, fideRt.actor.zoneId);
+            synchronized (BossAiManager.BOSS_LOCK) {
+                fideRt.currentPhaseIdx = 0;
+                fideRt.state = BossRuntime.STATE_ACTIVE; fideRt.actor.pkType = 3;
+                fideRt.actor.blindUntilMs = now + 15_000L;
+                fideRt.actor.bindUntilMs = now + 15_000L;
+                fideRt.actor.sleepUntilMs = now + 15_000L;
+                fideRt.actor.socolaUntilMs = now + 30_000L;
+                fideRt.actor.socolaBonusPct = 20;
+                fideRt.mafubaUntilMs = now + 15_000L;
+                fideRt.berserkActive = true;
+                fideRt.shieldUntilMs = now + 15_000L;
+                BossPhaseDeathManager.triggerNextPhaseEvolutionLocked(z71, fideRt, hero, 0, now);
+                check(fideRt.actor.blindUntilMs == 0L && fideRt.actor.bindUntilMs == 0L
+                    && fideRt.actor.sleepUntilMs == 0L && fideRt.actor.socolaUntilMs == 0L
+                    && fideRt.actor.socolaBonusPct == 0 && fideRt.mafubaUntilMs == 0L
+                    && !fideRt.berserkActive && fideRt.shieldUntilMs == 0L,
+                    "triggerNextPhaseEvolutionLocked phải xóa sạch toàn bộ debuff/CC phase trước");
+                BossPhaseDeathManager.completeNextPhaseEvolutionLocked(z71, fideRt, now + 1000L);
+                check(fideRt.currentPhaseIdx == 1 && fideRt.actor.socolaUntilMs == 0L
+                    && fideRt.actor.socolaBonusPct == 0 && fideRt.actor.blindUntilMs == 0L,
+                    "Boss Phase 2 không được còn dính bất kỳ debuff nào từ Phase 1");
             }
 
             // Xên Hoàn Thiện 50% HP gọi 7 Xên Con

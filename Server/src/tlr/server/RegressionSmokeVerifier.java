@@ -176,7 +176,7 @@ public final class RegressionSmokeVerifier {
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
                             "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java", "NroSkillPvpHelper.java", "NroEightSkillsSmokeTest.java",
-                            "DoanhTraiBossSpawner.java", "WorldBossSmokeTest.java").contains(fn)) maxAllowed = 400;
+                            "DoanhTraiBossSpawner.java", "WorldBossSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java").contains(fn)) maxAllowed = 400;
                 else if ("PetManager.java".equals(fn)) maxAllowed = 2400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
                 else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
@@ -192,7 +192,7 @@ public final class RegressionSmokeVerifier {
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
         verifyMonkeyDeathAndClientPatches(root);
-        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root);
+        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll();
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 
@@ -235,11 +235,11 @@ public final class RegressionSmokeVerifier {
         }
         check(ForgeConfig.getMergeGoldForStoneLevel(1) == 100_000 && ForgeConfig.getMergeGoldForStoneLevel(6) == 5_000_000,
             "Sai mức Vàng nội suy ghép Đá Ngũ Sắc");
-        check(MobDropPickupManager.rollDroppedStoneLevel(0) == 1 && MobDropPickupManager.rollDroppedStoneLevel(69) == 1
-            && MobDropPickupManager.rollDroppedStoneLevel(70) == 2 && MobDropPickupManager.rollDroppedStoneLevel(86) == 2
-            && MobDropPickupManager.rollDroppedStoneLevel(87) == 3 && MobDropPickupManager.rollDroppedStoneLevel(96) == 3
-            && MobDropPickupManager.rollDroppedStoneLevel(97) == 4 && MobDropPickupManager.rollDroppedStoneLevel(99) == 4,
-            "Sai phân phối cấp Đá Ngũ Sắc 70% / 17% / 10% / 3%");
+        check(MobDropPickupManager.rollDroppedStoneLevel(0) == 1 && MobDropPickupManager.rollDroppedStoneLevel(74) == 1
+            && MobDropPickupManager.rollDroppedStoneLevel(75) == 2 && MobDropPickupManager.rollDroppedStoneLevel(92) == 2
+            && MobDropPickupManager.rollDroppedStoneLevel(93) == 3 && MobDropPickupManager.rollDroppedStoneLevel(98) == 3
+            && MobDropPickupManager.rollDroppedStoneLevel(99) == 4,
+            "Sai phân phối cấp Đá Ngũ Sắc 75% / 18% / 6% / 1%");
 
         // C. Giáp Luyện Tập NRO (#219=10%, #221=20%, #220=30%, tối đa 1000 phút, quy tắc kích hoạt Linh Hồn)
         check(!ForgeConfig.isMain4ForgeEquip(220) && ForgeConfig.isSoulForgeEquip(220),
@@ -254,7 +254,7 @@ public final class RegressionSmokeVerifier {
         PlayerAccount.ItemInst armor30 = TrainingArmorManager.createNewTrainingArmor(220, 120); // Giáp 30%, sẵn 120 phút
         ForgeSystem.setOptParam(armor30, ForgeConfig.OPT_STAR_SLOTS, 5);
         for (int i = 0; i < 5; i++) {
-            armor30.socketSouls.add(new PlayerAccount.ItemInst(ForgeConfig.SOUL_DMG, 1)); // 5 x +3% SĐ = +15% SĐ
+            armor30.socketSouls.add(new PlayerAccount.ItemInst(ForgeConfig.DRAGON_BALL_3, 1)); // 5 x +3% SĐ = +15% SĐ
         }
         TrainingArmorManager.rebuildTrainingArmorOptions(armor30, 120);
 

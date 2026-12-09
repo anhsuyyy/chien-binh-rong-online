@@ -269,6 +269,7 @@ final class BossSpawnSyncService {
         a.sleepUntilMs = 0L;
         a.socolaUntilMs = 0L;
         a.socolaBonusPct = 0;
+        a.skillLockUntilMs = 0L;
 
         rt.homeX = sx;
         rt.homeY = groundY;
@@ -291,6 +292,10 @@ final class BossSpawnSyncService {
         rt.shieldUntilMs = 0L;
         rt.regenUntilMs = 0L;
         rt.mafubaUntilMs = 0L;
+        rt.mafubaCasterId = -1;
+        rt.mafubaTrueDmgPerSec = 0L;
+        rt.nextMafubaTickMs = 0L;
+        rt.berserkActive = false;
         rt.transformTriggerAttacker = null;
         rt.finalKiller = null;
         rt.lastPlayerDamageAtMs = now;
