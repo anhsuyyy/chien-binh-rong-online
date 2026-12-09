@@ -1,3 +1,4 @@
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
 import java.util.Arrays;
 
@@ -11,15 +12,91 @@ import java.util.Arrays;
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class abj extends xv {
     private static final long[] AUTO_CAST_GUARD_UNTIL = new long[64];
+    private static final int MAX_SKIP = 16;
+    private static final int[] SKIP_TARGET_IDS = new int[MAX_SKIP];
+    private static final long[] SKIP_TARGET_UNTIL = new long[MAX_SKIP];
+    private static final long[] SKIP_TARGET_AT = new long[MAX_SKIP];
 
     private aht i;
     private boolean j = false;
     private boolean k = true;
     private long lastBossAvoidReqMs = 0L;
     private long lastSkillSwitchMs = 0L;
+    private final Vector2 tmpTeleTarget = new Vector2();
 
     public abj(abh player) {
         super(player);
+    }
+
+    private static int skipKey(xq kind, int entityId) {
+        return ((kind != null ? kind.ordinal() : 0) << 24) ^ (entityId & 0x00FFFFFF);
+    }
+
+    public static void markTargetUnreachable(xy target, long durationMs) {
+        if (target == null || durationMs <= 0L || (target.k != xq.j && target.k != xq.a)) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long until = now + durationMs;
+        int id = skipKey(target.k, target.a);
+        int bestIdx = 0;
+        long oldestUntil = Long.MAX_VALUE;
+        for (int i = 0; i < MAX_SKIP; i++) {
+            if (SKIP_TARGET_UNTIL[i] > now && SKIP_TARGET_IDS[i] == id) {
+                SKIP_TARGET_UNTIL[i] = until;
+                SKIP_TARGET_AT[i] = now;
+                return;
+            }
+            if (SKIP_TARGET_UNTIL[i] <= now) {
+                bestIdx = i;
+                oldestUntil = -1L;
+                break;
+            }
+            if (SKIP_TARGET_UNTIL[i] < oldestUntil) {
+                oldestUntil = SKIP_TARGET_UNTIL[i];
+                bestIdx = i;
+            }
+        }
+        SKIP_TARGET_IDS[bestIdx] = id;
+        SKIP_TARGET_UNTIL[bestIdx] = until;
+        SKIP_TARGET_AT[bestIdx] = now;
+    }
+
+    public static boolean isTargetSkipped(xq kind, int entityId, long now) {
+        int key = skipKey(kind, entityId);
+        for (int i = 0; i < MAX_SKIP; i++) {
+            if (SKIP_TARGET_UNTIL[i] > now && SKIP_TARGET_IDS[i] == key) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int findSkipSlot(xq kind, int entityId, long now) {
+        int key = skipKey(kind, entityId);
+        for (int i = 0; i < MAX_SKIP; i++) {
+            if (SKIP_TARGET_UNTIL[i] > now && SKIP_TARGET_IDS[i] == key) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static void clearSkippedTarget(xq kind, int entityId) {
+        int key = skipKey(kind, entityId);
+        for (int i = 0; i < MAX_SKIP; i++) {
+            if (SKIP_TARGET_IDS[i] == key && SKIP_TARGET_UNTIL[i] > 0L) {
+                SKIP_TARGET_UNTIL[i] = 0L;
+                SKIP_TARGET_AT[i] = 0L;
+                SKIP_TARGET_IDS[i] = Integer.MIN_VALUE;
+            }
+        }
+    }
+
+    public static void clearSkippedTargets() {
+        Arrays.fill(SKIP_TARGET_IDS, Integer.MIN_VALUE);
+        Arrays.fill(SKIP_TARGET_UNTIL, 0L);
+        Arrays.fill(SKIP_TARGET_AT, 0L);
     }
 
     public static void markAutoCastSent(int skillId) {
@@ -34,6 +111,10 @@ public class abj extends xv {
             AUTO_CAST_GUARD_UNTIL[skillId] = now + 2600L;
         } else {
             AUTO_CAST_GUARD_UNTIL[skillId] = now + 450L;
+        }
+        abh me = abh.aa();
+        if (me != null && me.ad() != null) {
+            me.ad().resetAutoStuckState();
         }
     }
 
@@ -104,6 +185,10 @@ public class abj extends xv {
         if (this.b != null && this.b.equals(abh.aa()) && (!this.j || !prev)) {
             this.lastSkillSwitchMs = 0L;
             Arrays.fill(AUTO_CAST_GUARD_UNTIL, 0L);
+            clearSkippedTargets();
+            if (((abh) this.b).ad() != null) {
+                ((abh) this.b).ad().resetAutoStuckState();
+            }
         }
     }
 
@@ -164,6 +249,7 @@ public class abj extends xv {
             return;
         }
         ajx screen = (ajx) me.b;
+        long now = System.currentTimeMillis();
         // Restore persisted target mob template on map load if needed
         if (this.i == null && AutoSettingsExt.targetMobTemplateId > 0) {
             Array<aat> mobs = screen.o();
@@ -178,6 +264,10 @@ public class abj extends xv {
             }
         }
         xy cur = screen.c;
+        if (cur != null && isTargetSkipped(cur.k, cur.a, now)) {
+            cur = null;
+            screen.g();
+        }
         if (cur != null) {
             if (!cur.f() || cur.q() || cur.j()) {
                 cur = null;
@@ -216,7 +306,7 @@ public class abj extends xv {
                 for (int idx = 0, n = players.size; idx < n; idx++) {
                     abh other = players.get(idx);
                     if (other == null || other.a < 0 || !other.f() || other.q() || other.j()
-                            || other.ak == 2 || other.s || other.ah()) {
+                            || other.ak == 2 || other.s || other.ah() || isTargetSkipped(xq.a, other.a, now)) {
                         continue;
                     }
                     boolean isBossEntity = (other.a >= 100_000);
@@ -246,6 +336,10 @@ public class abj extends xv {
                 }
                 float bestMobDist = Float.MAX_VALUE;
                 aat nearestMob = null;
+                aat fallbackMob = null;
+                long earliestSkipUntil = Long.MAX_VALUE;
+                long fallbackSkippedAt = 0L;
+                float fallbackDist = Float.MAX_VALUE;
                 for (int idx = 0, n = mobs.size; idx < n; idx++) {
                     aat mob = mobs.get(idx);
                     if (mob == null || !mob.f() || mob.q() || mob.j()
@@ -253,10 +347,25 @@ public class abj extends xv {
                         continue;
                     }
                     float d = mob.c(me);
+                    int skipSlot = findSkipSlot(xq.j, mob.a, now);
+                    if (skipSlot >= 0) {
+                        long skipUntil = SKIP_TARGET_UNTIL[skipSlot];
+                        if (skipUntil < earliestSkipUntil || (skipUntil == earliestSkipUntil && d < fallbackDist)) {
+                            earliestSkipUntil = skipUntil;
+                            fallbackSkippedAt = SKIP_TARGET_AT[skipSlot];
+                            fallbackMob = mob;
+                            fallbackDist = d;
+                        }
+                        continue;
+                    }
                     if (d <= bestMobDist) {
                         nearestMob = mob;
                         bestMobDist = d;
                     }
+                }
+                if (nearestMob == null && fallbackMob != null && (now - fallbackSkippedAt) >= 1500L) {
+                    clearSkippedTarget(xq.j, fallbackMob.a);
+                    nearestMob = fallbackMob;
                 }
                 if (nearestMob == null || !nearestMob.f() || nearestMob.q() || nearestMob.j()) {
                     return;
@@ -266,10 +375,12 @@ public class abj extends xv {
                     nearestMob.m();
                 }
                 if (this.k && afz.bw > 0) {
-                    adz.a().a(
+                    this.tmpTeleTarget.set(
                         nearestMob.e().x + nearestMob.g().width / 2.0f * (float) (nearestMob.e().x < me.e().x ? 1 : -1),
                         nearestMob.e().y - nearestMob.g().height / 2.0f + me.g().height / 2.0f
                     );
+                    TerrainFloorGuard.clampTeleportTarget(me, screen.h(), this.tmpTeleTarget);
+                    adz.a().a(this.tmpTeleTarget.x, this.tmpTeleTarget.y);
                 }
             }
             if (cur == null) {
@@ -277,7 +388,6 @@ public class abj extends xv {
             }
         }
 
-        long now = System.currentTimeMillis();
         switch (me.h()) {
             case q:
             case de:

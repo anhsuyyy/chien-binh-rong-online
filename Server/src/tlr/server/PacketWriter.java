@@ -110,10 +110,16 @@ public final class PacketWriter {
             out.writeLong(p.mp);             // MP
             out.writeLong(p.maxMp);          // Max MP
             out.writeLong(p.attack);         // Sức đánh
-            out.writeLong(0L);               // unused wire slot
+            out.writeLong(Math.max(0L, p.mpRegen)); // Hồi KI / 5s (aga.aj)
             out.writeLong(p.defense);        // Giáp
-            out.writeLong(0L);               // unused wire slot
-            out.writeLong(0L);               // unused wire slot
+            long packedCombatPct = ((long) (Math.max(0, Math.min(0xFFFF, p.bonusExpPct)) & 0xFFFF))
+                    | (((long) (Math.max(0, Math.min(0xFFFF, p.bonusGoldPct)) & 0xFFFF)) << 16)
+                    | (((long) (Math.max(0, Math.min(0xFFFF, p.pierceMeleePct)) & 0xFFFF)) << 32)
+                    | (((long) (Math.max(0, Math.min(0xFFFF, p.pierceKiPct)) & 0xFFFF)) << 48);
+            out.writeLong(packedCombatPct);  // aga.at: Exp%/Gold%/PierceMelee%/PierceKi%
+            long packedRegen30s = ((long) (Math.max(0, Math.min(0xFFFF, p.regen30sHpPct)) & 0xFFFF))
+                    | (((long) (Math.max(0, Math.min(0xFFFF, p.regen30sKiPct)) & 0xFFFF)) << 16);
+            out.writeLong(packedRegen30s);   // aga.an: Regen30s HP%/KI%
             out.writeLong(p.dodge);          // Né tránh
             out.writeLong(p.crit);           // Chí mạng
             out.writeLong(p.critDmgPct);     // Sát thương chí mạng %

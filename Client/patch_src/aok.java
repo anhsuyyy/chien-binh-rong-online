@@ -8,7 +8,7 @@ import com.badlogic.gdx.utils.Array;
  * Displays complete active NRO/DBZ character identity, level cap, power, EXP, combat & forging stats.
  */
 public class aok extends aly {
-    private static final int ROW_COUNT = 16;
+    private static final int ROW_COUNT = 21;
 
     private abh a;
     private aga b;
@@ -108,12 +108,15 @@ public class aok extends aly {
             this.liveCopy.al = this.b.al;
             this.liveCopy.ao = this.b.ao;
             this.liveCopy.ak = this.b.ak;
-            this.liveCopy.am = this.b.am;
             this.liveCopy.ap = this.b.ap;
             this.liveCopy.aq = this.b.aq;
             this.liveCopy.ar = this.b.ar;
+            this.liveCopy.aj = this.b.aj;
+            this.liveCopy.at = this.b.at;
+            this.liveCopy.an = this.b.an;
             this.liveCopy.av = this.b.av;
             this.liveCopy.ax = this.b.ax;
+            java.util.Arrays.fill(this.liveCopy.bc, 0);
             if (this.b.bc != null) {
                 for (int i = 0; i < this.liveCopy.bc.length && i < this.b.bc.length; i++) {
                     this.liveCopy.bc[i] = this.b.bc[i];
@@ -121,22 +124,44 @@ public class aok extends aly {
             }
             if (this.a != null && this.a.t != null) {
                 aih t = this.a.t;
-                if (t.o > 0L) {
-                    this.liveCopy.ae = t.j;
-                    this.liveCopy.ag = t.o;
-                }
-                if (t.p > 0L) {
-                    this.liveCopy.af = t.k;
-                    this.liveCopy.ah = t.p;
-                }
-                if (t.q > 0L) {
-                    this.liveCopy.ai = t.q;
-                }
-                if (t.ae > 0L) {
-                    this.liveCopy.ax = t.ae;
-                }
-                if (t.ac > 0L) {
-                    this.liveCopy.av = t.ac;
+                boolean syncLiveFull = (this.b.f >= 0 || this.a == abh.aa());
+                if (syncLiveFull) {
+                    if (t.o > 0L) {
+                        this.liveCopy.ae = t.j;
+                        this.liveCopy.ag = t.o;
+                        this.liveCopy.ak = t.r;
+                        this.liveCopy.al = t.s;
+                        this.liveCopy.ao = t.v;
+                        this.liveCopy.ap = t.w;
+                        this.liveCopy.aq = t.x;
+                        this.liveCopy.ar = t.y;
+                        this.liveCopy.aj = t.z;
+                        this.liveCopy.at = t.aa;
+                        this.liveCopy.an = t.u;
+                        this.liveCopy.ax = t.ae;
+                        if (t.aj != null) {
+                            for (int i = 1; i <= 5 && i < this.liveCopy.bc.length && i < t.aj.length; i++) {
+                                this.liveCopy.bc[i] = t.aj[i];
+                            }
+                        }
+                    }
+                    if (t.p > 0L) {
+                        this.liveCopy.af = t.k;
+                        this.liveCopy.ah = t.p;
+                    }
+                    if (t.q > 0L) {
+                        this.liveCopy.ai = t.q;
+                    }
+                    if (t.ac > 0L) {
+                        this.liveCopy.av = t.ac;
+                    }
+                } else {
+                    if (t.o > 0L && t.o == this.b.ag) {
+                        this.liveCopy.ae = t.j;
+                    }
+                    if (t.p > 0L && t.p == this.b.ah) {
+                        this.liveCopy.af = t.k;
+                    }
                 }
             }
             src = this.liveCopy;
@@ -158,12 +183,15 @@ public class aok extends aly {
             this.liveCopy.al = t.s;
             this.liveCopy.ao = t.v;
             this.liveCopy.ak = t.r;
-            this.liveCopy.am = t.t;
             this.liveCopy.ap = t.w;
             this.liveCopy.aq = t.x;
             this.liveCopy.ar = t.y;
+            this.liveCopy.aj = t.z;
+            this.liveCopy.at = t.aa;
+            this.liveCopy.an = t.u;
             this.liveCopy.av = t.ac;
             this.liveCopy.ax = t.ae;
+            java.util.Arrays.fill(this.liveCopy.bc, 0);
             if (t.aj != null) {
                 for (int i = 0; i < this.liveCopy.bc.length && i < t.aj.length; i++) {
                     this.liveCopy.bc[i] = t.aj[i];
@@ -194,11 +222,26 @@ public class aok extends aly {
         int kiLeechPct = (rawBc4 >>> 8) & 0xFF;
         int reflectPct = (rawBc4 >>> 16) & 0xFFFF;
         int dodgePct = rawBc5 & 0xFFFF;
+        int bc5Gold = (rawBc5 >>> 16) & 0xFFFF;
+
+        long packedCombat = src.at;
+        int bonusExpPct = (int) (packedCombat & 0xFFFFL);
+        if (bonusExpPct == 0 && expGoldPct > 0) bonusExpPct = expGoldPct;
+        int bonusGoldPct = (int) ((packedCombat >>> 16) & 0xFFFFL);
+        if (bonusGoldPct == 0 && bc5Gold > 0) bonusGoldPct = bc5Gold;
+        int pierceMeleePct = (int) ((packedCombat >>> 32) & 0xFFFFL);
+        int pierceKiPct = (int) ((packedCombat >>> 48) & 0xFFFFL);
+
+        long packedRegen30s = src.an;
+        int regen30sHpPct = (int) (packedRegen30s & 0xFFFFL);
+        int regen30sKiPct = (int) ((packedRegen30s >>> 16) & 0xFFFFL);
+        long hpRegen5s = Math.max(0L, src.ar);
+        long kiRegen5s = Math.max(0L, src.aj);
 
         String lvText = (src.f < 0) ? ("Lv." + Math.max(1, src.t) + " / 80") : ("Lv." + Math.max(1, src.t) + " / " + levelCap);
         String expText = (src.t >= 80) ? "Tối đa" : (fmt(Math.max(0L, src.u)) + " / " + fmt(Math.max(1L, src.v)));
-        String dodgeText = dodgePct > 0 ? (fmt(src.am) + " (+" + dodgePct + "%)") : fmt(src.am);
-        String regenText = expGoldPct > 0 ? (fmt(src.ar) + " HP/5s (+" + expGoldPct + "% TN)") : (fmt(src.ar) + " HP/5s");
+        String hpRegenText = fmt(hpRegen5s) + "/5s" + (regen30sHpPct > 0 ? " (+" + regen30sHpPct + "%/30s)" : "");
+        String kiRegenText = fmt(kiRegen5s) + "/5s" + (regen30sKiPct > 0 ? " (+" + regen30sKiPct + "%/30s)" : "");
 
         this.d.get(0).a("- Nhân vật", resolveCharacterLabel(src));
         this.d.get(1).a("- Cấp độ", lvText);
@@ -211,10 +254,15 @@ public class aok extends aly {
         this.d.get(8).a("- Giáp", fmt(src.ak));
         this.d.get(9).a("- Chí mạng", aop.fmtTenthsPct(src.al));
         this.d.get(10).a("- Sát thương chí mạng", aop.fmtTenthsPct(src.ao));
-        this.d.get(11).a("- Né tránh", dodgeText);
-        this.d.get(12).a("- Hút HP / KI", hpLeechPct + "% / " + kiLeechPct + "%");
-        this.d.get(13).a("- Phản sát thương", reflectPct + "%");
-        this.d.get(14).a("- Tốc độ chạy / bay", src.ap + " / " + src.aq);
-        this.d.get(15).a("- Hồi phục", regenText);
+        this.d.get(11).a("- Né tránh", dodgePct + "%");
+        this.d.get(12).a("- Xuyên giáp", pierceMeleePct + "%");
+        this.d.get(13).a("- Xuyên chưởng", pierceKiPct + "%");
+        this.d.get(14).a("- Hút HP / KI", hpLeechPct + "% / " + kiLeechPct + "%");
+        this.d.get(15).a("- Phản sát thương", reflectPct + "%");
+        this.d.get(16).a("- Hồi HP", hpRegenText);
+        this.d.get(17).a("- Hồi KI", kiRegenText);
+        this.d.get(18).a("- TNSM", "+" + bonusExpPct + "%");
+        this.d.get(19).a("- Vàng rớt từ quái", "+" + bonusGoldPct + "%");
+        this.d.get(20).a("- Tốc độ chạy / bay", src.ap + " / " + src.aq);
     }
 }

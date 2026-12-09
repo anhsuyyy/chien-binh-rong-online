@@ -17,6 +17,25 @@ public final class MobDropPickupManager {
 
     private MobDropPickupManager() {}
 
+    /** Cấp nhấp nháy đồ rớt: 0=Trắng (mặc định & đồ thường), 1=Vàng (+6..+15%), 2=Đỏ (+16..+30%). */
+    public static int resolveDropGlowTier(GroundDrop d) {
+        if (d == null) return 0;
+        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(d.templateId);
+        if (tpl != null && tpl.type >= 1 && tpl.type <= 4) {
+            if (d.equipQuality == 2) return 2;
+            if (d.equipQuality == 1) return 1;
+            return 0;
+        }
+        return 0;
+    }
+
+    /** Đóng gói thời gian tồn tại (ms) kèm chữ số cuối là cấp nhấp nháy (0/1/2). */
+    public static int encodeDropTimeWithTier(GroundDrop d, long now) {
+        long rem = (d != null) ? Math.max(1000L, d.expireAtMs - now) : 1000L;
+        int baseMs = (int) Math.min((long) (Integer.MAX_VALUE - 10), (rem / 10L) * 10L);
+        return Math.max(1000, baseMs) + resolveDropGlowTier(d);
+    }
+
     /** Tỷ lệ cấp Đá Ngũ Sắc khi rớt từ quái: Cấp 1 (75%) · Cấp 2 (18%) · Cấp 3 (6%) · Cấp 4 (1%). */
     public static int rollDroppedStoneLevel(int roll0To99) {
         if (roll0To99 < 75) return 1;
@@ -94,7 +113,7 @@ public final class MobDropPickupManager {
                     out.writeInt(d.templateId);
                     out.writeFloat(d.x);
                     out.writeFloat(d.y);
-                    out.writeInt((int) Math.max(1000L, d.expireAtMs - now));
+                    out.writeInt(encodeDropTimeWithTier(d, now));
                 });
             }
         } else {
@@ -107,7 +126,7 @@ public final class MobDropPickupManager {
                     out.writeInt(d.templateId);
                     out.writeFloat(d.x);
                     out.writeFloat(d.y);
-                    out.writeInt((int) Math.max(1000L, d.expireAtMs - now));
+                    out.writeInt(encodeDropTimeWithTier(d, now));
                 }
             });
         }

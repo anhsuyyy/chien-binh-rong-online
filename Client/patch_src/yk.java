@@ -193,6 +193,11 @@ public class yk extends ym {
         return Float.NaN;
     }
 
+    private static float clampCombatDestY(aar mapComp, float chosenX, float destY, float meHalfH) {
+        float floorTop = TerrainFloorGuard.getBottomFloorTopM(mapComp, chosenX);
+        return (floorTop > 0.0f) ? Math.max(destY, floorTop + meHalfH + 0.02f) : destY;
+    }
+
     public static void navigateToCombatTarget(
         abh me, float targetX, float targetHalfW, float targetFootY, float effRange
     ) {
@@ -200,6 +205,7 @@ public class yk extends ym {
         float meHalfH = me.g().height * 0.5f;
         float meFootY = me.e().y - meHalfH;
         float destY = targetFootY + meHalfH;
+        aar mapComp = (me.b instanceof ajx) ? ((ajx) me.b).h() : null;
 
         float prefSide = (targetX < meX) ? 1.0f : -1.0f;
         float minStand = (effRange > 1.80f) ? 0.52f : 0.22f;
@@ -226,7 +232,7 @@ public class yk extends ym {
             boolean onSolidCliff = (solidUnderMe > -9000.0f && (meFootY - solidUnderMe) <= 0.38f && solidUnderMe > targetFootY + 0.45f);
             if (!onSolidCliff && hasOneWayRightUnderFeet(me, meX, meFootY)) {
                 me.ad().m();
-                me.ad().a(destX, destY, false);
+                me.ad().a(destX, clampCombatDestY(mapComp, destX, destY, meHalfH), false);
                 return;
             }
             if (onSolidCliff) {
@@ -254,12 +260,12 @@ public class yk extends ym {
                 }
                 if (!Float.isNaN(bestClearX)) {
                     if (!me.x) me.c(true);
-                    me.ad().a(bestClearX, destY, false);
+                    me.ad().a(bestClearX, clampCombatDestY(mapComp, bestClearX, destY, meHalfH), false);
                     return;
                 }
             }
         }
-        me.ad().a(destX, destY, false);
+        me.ad().a(destX, clampCombatDestY(mapComp, destX, destY, meHalfH), false);
     }
 
     @Override

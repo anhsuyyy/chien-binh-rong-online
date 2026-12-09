@@ -116,9 +116,10 @@ public final class NroCombatTargetingSmokeTest {
         check(abxSrc.contains("autoFlyGraceUntilMs") && abxSrc.contains("350L")
             && abxSrc.contains("this.l(0.14f)") && abxSrc.contains("blockedWallDir")
             && abxSrc.contains("this.blockedWallDir == wantDir")
-            && abxSrc.contains("target.y <= pl.e().y + 0.05f") && abxSrc.contains("5000")
+            && abxSrc.contains("target.y <= pl.e().y + 0.05f") && abxSrc.contains("3000L")
+            && abxSrc.contains("2500L") && abxSrc.contains("8000L")
             && abxSrc.contains("autoProgressMs"),
-            "abx.java thiếu auto-fly vượt tường, grace 350ms chống tụt KI hoặc Auto 5s dash");
+            "abx.java thiếu auto-fly vượt tường, grace 350ms chống tụt KI hoặc Auto 3s teleport / 2.5s đổi quái");
 
         String abjSrc = Files.readString(cli.resolve("abj.java"), StandardCharsets.UTF_8);
         check(abjSrc.contains("MoveThenAttackAbh.isTrackingTarget(") && abjSrc.contains("yk.isTrackingTarget(")

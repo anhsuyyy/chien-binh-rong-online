@@ -43,6 +43,10 @@ public class abx extends xv<abh> {
     private long autoFlyGraceUntilMs = 0L;
     private long autoProgressMs = 0L;
     private final Vector2 autoProgressPos = new Vector2(-999.0f, -999.0f);
+    private int autoStuckTargetId = Integer.MIN_VALUE;
+    private xq autoStuckTargetKind = null;
+    private boolean autoTeleportedForTarget = false;
+    private long autoTeleportedAtMs = 0L;
     private int blockedWallDir = 0;
     private boolean rayHit;
     private float rayDir;
@@ -200,28 +204,26 @@ public class abx extends xv<abh> {
             return false;
         }
         this.blockedWallDir = 0;
+        aar mapComp = (pl.b instanceof ajx) ? ((ajx) pl.b).h() : null;
         // 1. Freeze physics & clear isSensor while map Box2D floor is loading (aar.s == false) or right on map switch!
-        if (pl.b instanceof ajx) {
-            aar mapComp = ((ajx) pl.b).h();
-            if (mapComp != null) {
-                if (!mapComp.s || mapComp.t) {
-                    this.l = false;
-                    this.dropThroughElapsed = 0.0f;
-                    pl.b(false);
+        if (mapComp != null) {
+            if (!mapComp.s || mapComp.t) {
+                this.l = false;
+                this.dropThroughElapsed = 0.0f;
+                pl.b(false);
+                pl.k().setLinearVelocity(0.0f, 0.0f);
+                pl.k().setGravityScale(0.0f);
+                this.b(0);
+                return true;
+            }
+            if (mapComp.j != this.lastSafeMapId) {
+                this.lastSafeMapId = mapComp.j;
+                this.l = false;
+                this.dropThroughElapsed = 0.0f;
+                pl.b(false);
+                Vector2 v0 = pl.k().getLinearVelocity();
+                if (v0.y != 0.0f) {
                     pl.k().setLinearVelocity(0.0f, 0.0f);
-                    pl.k().setGravityScale(0.0f);
-                    this.b(0);
-                    return true;
-                }
-                if (mapComp.j != this.lastSafeMapId) {
-                    this.lastSafeMapId = mapComp.j;
-                    this.l = false;
-                    this.dropThroughElapsed = 0.0f;
-                    pl.b(false);
-                    Vector2 v0 = pl.k().getLinearVelocity();
-                    if (v0.y != 0.0f) {
-                        pl.k().setLinearVelocity(0.0f, 0.0f);
-                    }
                 }
             }
         }
@@ -257,6 +259,16 @@ public class abx extends xv<abh> {
                     vel.x = 0.0f;
                     pl.k().setLinearVelocity(0.0f, vel.y);
                 }
+            }
+        }
+
+        if (TerrainFloorGuard.enforceLocalPlayerAboveGround(pl, mapComp)) {
+            pos = pl.k().getPosition();
+            vel = pl.k().getLinearVelocity();
+            footY = pos.y - halfH;
+            if (!pl.x) {
+                this.l = false;
+                this.dropThroughElapsed = 0.0f;
             }
         }
 
@@ -758,6 +770,9 @@ public class abx extends xv<abh> {
             if (!isServerGlidedActor(pl)) {
                 this.b(2);
             }
+            if (pl.equals(abh.aa())) {
+                this.autoProgressMs = 0L;
+            }
             return;
         }
         if (isServerGlidedActor(pl)) {
@@ -766,50 +781,99 @@ public class abx extends xv<abh> {
         }
         abj localAtk = pl.equals(abh.aa()) ? pl.b(abj.class) : null;
         boolean isAuto = localAtk != null && localAtk.n();
+        boolean stunned = pl.equals(abh.aa()) && V2SkillEngine.isPlayerStunned(pl);
         long nowMs = System.currentTimeMillis();
-        if (!this.p.epsilonEquals(-1.0f, -1.0f)) {
-            if (isAuto) {
-                if (this.autoProgressMs == 0L || pl.e().dst(this.autoProgressPos) >= 0.25f) {
+        if (!this.p.epsilonEquals(-1.0f, -1.0f) && !pl.ag() && avc.b(this.o, 400)) {
+            if (pl.e().dst(this.p) > 0.8f) {
+                aab afterImg = new aab((ajx) pl.b);
+                afterImg.a(pl.e().x, pl.e().y, 0.0f);
+                ((ajx) pl.b).a((xv) afterImg);
+            }
+            this.tmpTarget.set(this.p);
+            pl.a(this.tmpTarget, 0.0f);
+            pl.k().setLinearVelocity(Vector2.Zero);
+            this.b(3);
+            return;
+        }
+        if (pl.equals(abh.aa())) {
+            xy curTarget = (isAuto && (pl.b instanceof ajx)) ? ((ajx) pl.b).c : null;
+            boolean validAutoTarget = isAuto && curTarget != null && (curTarget.k == xq.j || curTarget.k == xq.a);
+            if (validAutoTarget && !stunned) {
+                int curTid = curTarget.a;
+                xq curKind = curTarget.k;
+                if (curTid != this.autoStuckTargetId || curKind != this.autoStuckTargetKind) {
+                    this.autoStuckTargetId = curTid;
+                    this.autoStuckTargetKind = curKind;
+                    this.autoTeleportedForTarget = false;
+                    this.autoTeleportedAtMs = 0L;
                     this.autoProgressPos.set(pl.e());
                     this.autoProgressMs = nowMs;
+                } else {
+                    boolean trackingCur = (curKind == xq.j && curTarget instanceof aat && yk.isTrackingTarget((aat) curTarget))
+                            || (curKind == xq.a && curTarget instanceof abh && MoveThenAttackAbh.isTrackingTarget((abh) curTarget));
+                    boolean hasNavDest = !this.p.epsilonEquals(-1.0f, -1.0f);
+                    boolean outOfRange = (pl.d(curTarget) > yk.computeEffectiveCastRangeX(pl)
+                            || pl.e(curTarget) > yk.computeEffectiveCastRangeY(pl));
+                    if (this.autoTeleportedForTarget) {
+                        if (this.autoTeleportedAtMs > 0L
+                                && (trackingCur || hasNavDest || outOfRange)
+                                && (nowMs - this.autoTeleportedAtMs) >= 2500L) {
+                            abj.markTargetUnreachable(curTarget, 8000L);
+                            if (pl.b instanceof ajx) {
+                                ((ajx) pl.b).a((ym) null);
+                                ((ajx) pl.b).g();
+                            }
+                            this.resetAutoStuckState();
+                            this.b(3);
+                            return;
+                        }
+                    } else if (hasNavDest || outOfRange) {
+                        if (this.autoProgressMs == 0L || pl.e().dst(this.autoProgressPos) >= 0.25f) {
+                            this.autoProgressPos.set(pl.e());
+                            this.autoProgressMs = nowMs;
+                        } else if ((nowMs - this.autoProgressMs) >= 3000L) {
+                            aar mapComp = (pl.b instanceof ajx) ? ((ajx) pl.b).h() : null;
+                            if (hasNavDest) {
+                                this.tmpTarget.set(this.p);
+                            } else {
+                                this.tmpTarget.set(curTarget.e().x, curTarget.e().y);
+                            }
+                            snapTargetToGroundSurface(pl, this.tmpTarget);
+                            TerrainFloorGuard.clampTeleportTarget(pl, mapComp, this.tmpTarget);
+                            if (pl.e().dst(this.tmpTarget) > 0.8f && (pl.b instanceof ajx)) {
+                                aab afterImg = new aab((ajx) pl.b);
+                                afterImg.a(pl.e().x, pl.e().y, 0.0f);
+                                ((ajx) pl.b).a((xv) afterImg);
+                            }
+                            pl.a(this.tmpTarget, 0.0f);
+                            pl.k().setLinearVelocity(Vector2.Zero);
+                            if (isTargetNearGroundSurface(pl, mapComp, this.tmpTarget)) {
+                                if (pl.x) {
+                                    pl.c(false);
+                                }
+                                pl.b(false);
+                            } else {
+                                if (!pl.x) {
+                                    pl.c(true);
+                                }
+                                pl.k().setGravityScale(0.0f);
+                            }
+                            this.autoTeleportedForTarget = true;
+                            this.autoTeleportedAtMs = nowMs;
+                            this.autoProgressPos.set(this.tmpTarget);
+                            this.autoProgressMs = nowMs;
+                            this.p.set(-1.0f, -1.0f);
+                            return;
+                        }
+                    } else {
+                        this.autoProgressMs = 0L;
+                    }
                 }
+            } else if (!validAutoTarget) {
+                this.resetAutoStuckState();
             } else {
                 this.autoProgressMs = 0L;
             }
-            if ((!pl.ag() && avc.b(this.o, 400))
-                    || (isAuto && (avc.b(this.o, 5000) || (this.autoProgressMs > 0L && nowMs - this.autoProgressMs >= 5000L)))) {
-                if (pl.e().dst(this.p) > 0.8f) {
-                    aab afterImg = new aab((ajx) pl.b);
-                    afterImg.a(pl.e().x, pl.e().y, 0.0f);
-                    ((ajx) pl.b).a((xv) afterImg);
-                }
-                this.tmpTarget.set(this.p);
-                if (pl.equals(abh.aa())) {
-                    snapTargetToGroundSurface(pl, this.tmpTarget);
-                    if (pl.b instanceof ajx && ((ajx) pl.b).h() != null) {
-                        aar mapComp = ((ajx) pl.b).h();
-                        if (mapComp.m > 0 && mapComp.n > 0) {
-                            float mapW = ((float) mapComp.m) / xk.f;
-                            float mapH = ((float) mapComp.n) / xk.f;
-                            Rectangle b = pl.g();
-                            float halfW = (b != null && b.width > 0.05f) ? (b.width * 0.5f) : 0.30f;
-                            float halfH = (b != null && b.height > 0.1f) ? (b.height * 0.5f) : 0.675f;
-                            float minX = halfW + 0.1f;
-                            float maxX = Math.max(minX, mapW - halfW - 0.1f);
-                            float minY = halfH + 0.1f;
-                            float maxY = Math.max(minY, mapH - halfH - 0.1f);
-                            this.tmpTarget.x = Math.max(minX, Math.min(maxX, this.tmpTarget.x));
-                            this.tmpTarget.y = Math.max(minY, Math.min(maxY, this.tmpTarget.y));
-                        }
-                    }
-                }
-                pl.a(this.tmpTarget, 0.0f);
-                pl.k().setLinearVelocity(Vector2.Zero);
-                this.b(3);
-                return;
-            }
-        } else {
-            this.autoProgressMs = 0L;
         }
         if (pl.x) {
             this.i(dt);
@@ -880,15 +944,16 @@ public class abx extends xv<abh> {
     }
 
     private void snapTargetToGroundSurface(final abh pl, final Vector2 target) {
-        if (pl == null || pl.l() == null || pl.l().f() == null) {
+        if (pl == null || pl.l() == null || pl.l().f() == null || target == null) {
             return;
         }
-        float origY = this.p.y;
+        float origX = target.x;
+        float origY = target.y;
         float halfH = pl.g().height * 0.5f;
         this.rayBestFloat = -9999.0f;
         this.rayMaxY = origY + 0.35f;
-        this.x[0].set(this.p.x, origY + 0.90f);
-        this.x[1].set(this.p.x, origY - 0.55f);
+        this.x[0].set(origX, origY + 0.90f);
+        this.x[1].set(origX, origY - 0.55f);
         pl.l().f().rayCast(this.cbSnapGround, this.x[0], this.x[1]);
         if (this.rayBestFloat > -9000.0f) {
             float liftedY = this.rayBestFloat + halfH;
@@ -896,6 +961,24 @@ public class abx extends xv<abh> {
                 target.set(target.x, liftedY);
             }
         }
+    }
+
+    private boolean isTargetNearGroundSurface(final abh pl, final aar mapComp, final Vector2 pos) {
+        float halfH = (pl.g() != null && pl.g().height > 0.1f) ? (pl.g().height * 0.5f) : 0.675f;
+        float footY = pos.y - halfH;
+        float floorTop = TerrainFloorGuard.getBottomFloorTopM(mapComp, pos.x);
+        if (floorTop > 0.0f && footY <= floorTop + 0.30f) {
+            return true;
+        }
+        if (pl.l() == null || pl.l().f() == null) {
+            return false;
+        }
+        this.rayBestFloat = -9999.0f;
+        this.rayMaxY = footY + 0.30f;
+        this.x[0].set(pos.x, footY + 0.40f);
+        this.x[1].set(pos.x, footY - 0.30f);
+        pl.l().f().rayCast(this.cbSnapGround, this.x[0], this.x[1]);
+        return this.rayBestFloat > -9000.0f && Math.abs(footY - this.rayBestFloat) <= 0.30f;
     }
 
     private void j(float dt) {
@@ -1086,8 +1169,14 @@ public class abx extends xv<abh> {
                 break;
             }
         }
+        if (allowAfterImage && destX != -1.0f && destY != -1.0f && pl.equals(abh.aa()) && (pl.b instanceof ajx)) {
+            this.tmpTarget.set(destX, destY);
+            TerrainFloorGuard.clampTeleportTarget(pl, ((ajx) pl.b).h(), this.tmpTarget);
+            destX = this.tmpTarget.x;
+            destY = this.tmpTarget.y;
+        }
         // Never trigger sonic afterimage (aab) on Character Boss or Disciple movement updates!
-        if (!isServerGlidedActor(pl) && allowAfterImage && destX != -1.0f && destY != 1.0f && Math.abs(destX - pl.e().x) >= 220.0f / xk.f) {
+        if (!isServerGlidedActor(pl) && allowAfterImage && destX != -1.0f && destY != -1.0f && Math.abs(destX - pl.e().x) >= 220.0f / xk.f) {
             aab afterImg = new aab((ajx) pl.b);
             afterImg.a(pl.e().x, pl.e().y, 0.0f);
             ((ajx) pl.b).a((xv) afterImg);
@@ -1120,22 +1209,41 @@ public class abx extends xv<abh> {
                 break;
             }
         }
-        if (!isServerGlidedActor(pl) && allowAfterImage && dest.x != -1.0f && dest.y != 1.0f && pl.e().dst(dest) >= 2.2f) {
+        float dx = dest.x;
+        float dy = dest.y;
+        if (allowAfterImage && dx != -1.0f && dy != -1.0f && pl.equals(abh.aa()) && (pl.b instanceof ajx)) {
+            this.tmpTarget.set(dx, dy);
+            TerrainFloorGuard.clampTeleportTarget(pl, ((ajx) pl.b).h(), this.tmpTarget);
+            dx = this.tmpTarget.x;
+            dy = this.tmpTarget.y;
+        }
+        if (!isServerGlidedActor(pl) && allowAfterImage && dx != -1.0f && dy != -1.0f && pl.e().dst(dx, dy) >= 2.2f) {
             aab afterImg = new aab((ajx) pl.b);
             afterImg.a(pl.e().x, pl.e().y, 0.0f);
             ((ajx) pl.b).a((xv) afterImg);
-            pl.a(dest.x, dest.y, 0.0f);
+            pl.a(dx, dy, 0.0f);
         }
-        if (!this.p.epsilonEquals(dest)) {
+        if (!this.p.epsilonEquals(dx, dy)) {
             this.o = System.currentTimeMillis();
         }
-        this.p.set(dest);
+        this.p.set(dx, dy);
+    }
+
+    public void resetAutoStuckState() {
+        this.autoProgressMs = 0L;
+        this.autoProgressPos.set(-999.0f, -999.0f);
+        this.autoTeleportedForTarget = false;
+        this.autoTeleportedAtMs = 0L;
+        this.autoStuckTargetId = Integer.MIN_VALUE;
+        this.autoStuckTargetKind = null;
     }
 
     protected void b(int reason) {
         this.p.set(-1.0f, -1.0f);
-        this.autoProgressMs = 0L;
-        this.autoProgressPos.set(-999.0f, -999.0f);
+        if (reason != 5 && reason != 8) {
+            this.autoProgressMs = 0L;
+            this.autoProgressPos.set(-999.0f, -999.0f);
+        }
     }
 
     private boolean u() {

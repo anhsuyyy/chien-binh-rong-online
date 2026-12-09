@@ -319,7 +319,8 @@ public final class ServerRateLimiter {
         }
     }
 
-    private static long cooldownMsFor(byte cmd, byte sub) {
+    static long cooldownMsFor(int cmd) { return cooldownMsFor((byte) cmd, (byte) 0); }
+    static long cooldownMsFor(byte cmd, byte sub) {
         switch (cmd) {
             case 20: return 200L;
             case 41: return 120L;
@@ -328,6 +329,7 @@ public final class ServerRateLimiter {
             case 46: case 103: case 1: case 11: case 43: case 68: return 250L;
             case 28: return (sub == 2 || sub == 3 || sub == 4) ? 80L : ((sub == 0 || sub == 1) ? 60L : 0L);
             case 54: case 63: return 200L;
+            case 56: return 500L;
             case 31: case 89: return 800L;
             case 76: case 110: case 48: case 53: return 300L;
             case 67: return (sub == 1 || sub == 2 || sub == 3) ? 0L : 300L;

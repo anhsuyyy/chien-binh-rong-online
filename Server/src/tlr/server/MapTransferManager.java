@@ -230,7 +230,7 @@ public final class MapTransferManager {
                 out.writeInt(d.templateId);
                 out.writeFloat(d.x);
                 out.writeFloat(d.y);
-                out.writeInt((int) Math.max(1000L, d.expireAtMs - mapJoinNow));
+                out.writeInt(MobDropPickupManager.encodeDropTimeWithTier(d, mapJoinNow));
             }
 
             out.writeByte(0);

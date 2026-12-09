@@ -624,6 +624,7 @@ public final class TlrServerMain {
                     GameWorld.removeFromCurrentZone(p, (byte) 0);
                     p.recalcStats(false); p.conn = null; p.saveNow();
                     PickupAntiSpamGuard.onPlayerRemoved(p.playerId);
+                    TerrainAntiUndergroundGuard.onPlayerRemoved(p.playerId);
                     if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) FriendSocialManager.onPlayerOffline(p);
                     System.out.println("[KryoNet] Player disconnected: " + p.name + " (" + p.username + ")");
                 }
@@ -734,8 +735,11 @@ public final class TlrServerMain {
                 if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.clearLoginFailure(clientIp, key);
                 Connection oldConn = acc.conn;
                 if (oldConn != null && oldConn != conn) {
-                    CONN_PLAYERS.remove(oldConn.getID());
+                    PlayerAccount oldP = CONN_PLAYERS.remove(oldConn.getID());
                     if (acc.hasCharacter) acc.freezeItemBuffTimersOnLogout(now);
+                    int kickedPid = (oldP != null) ? oldP.playerId : acc.playerId;
+                    PickupAntiSpamGuard.onPlayerRemoved(kickedPid);
+                    TerrainAntiUndergroundGuard.onPlayerRemoved(kickedPid);
                 }
                 acc.conn = conn; CONN_PLAYERS.put(conn.getID(), acc);
                 if (oldConn != null && oldConn != conn && oldConn.isConnected()) oldConn.close();
@@ -828,17 +832,18 @@ public final class TlrServerMain {
                 }
                 DataMain.MapDef curMd = DataMain.MAPS.get(p.mapId);
                 if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.isValidMapCoord(px, py, curMd)) break;
-                if (curMd != null && py < 20.0f) {
-                    float safeX = Math.max(80f, Math.min(curMd.pixelW - 80f, px));
-                    float safeY = curMd.findGroundY(safeX) + 68f;
-                    p.x = safeX;
-                    p.y = safeY;
+                float[] safeXY = new float[2];
+                if (curMd != null && TerrainAntiUndergroundGuard.sanitizePlayerPosition(curMd, px, py, safeXY)) {
+                    p.x = safeXY[0];
+                    p.y = safeXY[1];
                     p.isFlying = false;
-                    GameWorld.getZone(p.mapId, p.zoneId).broadcast(16, out -> {
-                        out.writeInt(p.playerId);
-                        out.writeFloat(safeX);
-                        out.writeFloat(safeY);
-                    });
+                    if (TerrainAntiUndergroundGuard.allowRescueBroadcast(p.playerId, System.currentTimeMillis())) {
+                        GameWorld.getZone(p.mapId, p.zoneId).broadcast(16, out -> {
+                            out.writeInt(p.playerId);
+                            out.writeFloat(safeXY[0]);
+                            out.writeFloat(safeXY[1]);
+                        });
+                    }
                     break;
                 }
                 // Authentic NRO movement sync: never drop cmd=82 movement packets on the Server (zero post-cast rubber-banding!)
@@ -1164,12 +1169,24 @@ public final class TlrServerMain {
                 if (sub == 2) {
                     float tx = in.readFloat();
                     float ty = in.readFloat();
-                    p.x = tx;
-                    p.y = ty;
+                    long now = System.currentTimeMillis();
+                    if (p.hp <= 0L || p.isCrowdControlled(now) || now < p.socolaUntilMs
+                            || now < p.holdingTroiUntilMs || p.countItemInBag(241) <= 0) break;
+                    DataMain.MapDef curMd = DataMain.MAPS.get(p.mapId);
+                    if (!ServerRateLimiter.isValidMapCoord(tx, ty, curMd)) break;
+                    float[] safeXY = new float[2];
+                    if (curMd != null) {
+                        TerrainAntiUndergroundGuard.sanitizeTeleportPosition(curMd, tx, ty, safeXY);
+                    } else {
+                        safeXY[0] = tx;
+                        safeXY[1] = ty;
+                    }
+                    p.x = safeXY[0];
+                    p.y = safeXY[1];
                     GameWorld.getZone(p.mapId, p.zoneId).broadcast(16, out -> {
                         out.writeInt(p.playerId);
-                        out.writeFloat(tx);
-                        out.writeFloat(ty);
+                        out.writeFloat(safeXY[0]);
+                        out.writeFloat(safeXY[1]);
                     });
                 }
                 break;
@@ -1238,6 +1255,7 @@ public final class TlrServerMain {
                         PacketWriter.sendToast(conn, "Không tìm thấy người chơi này!");
                         break;
                     }
+                    targetPl.recalcStats(false);
                     final PlayerAccount viewPl = targetPl;
                     PacketWriter.send(conn, 53, out -> {
                         PacketWriter.writePlayerDataDivery(out, viewPl, true, (byte) 0);
