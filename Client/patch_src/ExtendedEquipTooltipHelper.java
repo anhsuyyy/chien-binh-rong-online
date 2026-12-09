@@ -1,16 +1,18 @@
 /**
- * Client-side equip tooltip notes & soul-forge filter helper (<= 150 lines):
- *  - Appends ice-blue "[#8CE6FF]Không bị lạnh ở Hành tinh Cold[reset]" on Cold-resist Cải trang (tier 2/3)
- *    & Áo khoác mùa đông (#432..#436).
- *  - Appends "[#8CE6FF]Bay không tốn KI[reset]" on Thú cưỡi / Ván bay (type == 17).
- *  - Syncs 1:1 with Server ExtendedEquipManager & TrainingArmorManager IDs.
+ * Client-side equip tooltip notes & color/scale formatting helper:
+ *  - Uses UiPalette tags (#FFE040 gold, #FFFFFF white, #7CFF5B green, #7AE8FF ice, #FF6B5B red).
+ *  - Tints drop quality names (#4DFF88 rare, #FF5555 mythic) and +N enhance (#D68FFF).
+ *  - Wraps item description in [#FFFFFF]...[reset] (uniform 27pt in single-label atq.cf; never [%90]), formats Cấp độ yêu cầu in White+Gold or Red.
  */
 public final class ExtendedEquipTooltipHelper {
     private static final int OPT_QUALITY = 124;
     private static final String QUALITY_MARKER_PREFIX = "__TLR_Q__";
-    private static final String COLD_RESIST_LINE = "\n[#8CE6FF]Không bị lạnh ở Hành tinh Cold[reset]";
-    private static final String FREE_FLIGHT_LINE = "\n[#8CE6FF]Bay không tốn KI[reset]";
-    private static final String LOCKED_TRADE_LINE = "\n[#FF8066]Không thể giao dịch[reset]";
+    private static final String COLD_RESIST_LINE =
+        "\n" + UiPalette.DESC_SCALE_TAG + UiPalette.TAG_ICE + "Không bị lạnh ở Hành tinh Cold" + UiPalette.RESET_SCALE_TAG;
+    private static final String FREE_FLIGHT_LINE =
+        "\n" + UiPalette.DESC_SCALE_TAG + UiPalette.TAG_ICE + "Bay không tốn KI" + UiPalette.RESET_SCALE_TAG;
+    private static final String LOCKED_TRADE_LINE =
+        "\n" + UiPalette.DESC_SCALE_TAG + UiPalette.TAG_RED + "Không thể giao dịch" + UiPalette.RESET_SCALE_TAG;
 
     private ExtendedEquipTooltipHelper() {}
 
@@ -101,19 +103,20 @@ public final class ExtendedEquipTooltipHelper {
         }
     }
 
-    /** Called from patched atq.a(agh) before ce.setText(...); tints base item name for Green/Red drop quality. */
+    /** Called from patched atq.a(agh) before ce.setText(...); tints drop quality & +N enhance. */
     public static String buildTooltipTitle(agh item, String rawTitle) {
         if (rawTitle == null) return "";
+        String baseTitle = rawTitle.replace(" [purple][[+", " " + UiPalette.TAG_ENHANCE_PURPLE + "[[+");
         int quality = resolveQualityTier(item);
         if (quality != 1 && quality != 2) {
-            return rawTitle;
+            return baseTitle;
         }
-        String colorTag = (quality == 2) ? "[#FF4D4D]" : "[#4DFF88]";
-        int upIdx = rawTitle.indexOf(" [purple][[+");
+        String colorTag = (quality == 2) ? UiPalette.TAG_QUAL_MYTHIC : UiPalette.TAG_QUAL_RARE;
+        int upIdx = baseTitle.indexOf(" " + UiPalette.TAG_ENHANCE_PURPLE + "[[+");
         if (upIdx >= 0) {
-            return colorTag + rawTitle.substring(0, upIdx) + "[reset]" + rawTitle.substring(upIdx);
+            return colorTag + baseTitle.substring(0, upIdx) + "[reset]" + baseTitle.substring(upIdx);
         }
-        return colorTag + rawTitle + "[reset]";
+        return colorTag + baseTitle + "[reset]";
     }
 
     private static void normalizeNewlines(StringBuilder sb) {
@@ -125,24 +128,57 @@ public final class ExtendedEquipTooltipHelper {
         }
     }
 
-    private static void separateDescSection(agh item, StringBuilder sb) {
-        if (item == null || item.c == null || item.c.e == null || item.c.e.trim().isEmpty()) return;
+    private static boolean startsWithRange(StringBuilder sb, String prefix, int len) {
+        for (int i = 0; i < len; i++) {
+            if (sb.charAt(i) != prefix.charAt(i)) return false;
+        }
+        return true;
+    }
+
+    private static int formatDescSection(agh item, StringBuilder sb) {
+        if (item == null || item.c == null || item.c.e == null || item.c.e.trim().isEmpty()) return 0;
         String desc = item.c.e.replace("\r\n", "\n").replace('\r', '\n');
         int end = desc.length();
         while (end > 0 && desc.charAt(end - 1) == '\n') end--;
-        if (end <= 0 || sb.length() <= end + 1) return;
-        for (int i = 0; i < end; i++) {
-            if (sb.charAt(i) != desc.charAt(i)) return;
+        if (end <= 0 || sb.length() < end || !startsWithRange(sb, desc, end)) return 0;
+        if (sb.length() > end && sb.charAt(end) != '\n') return 0;
+        String wrapped = UiPalette.wrapDesc(desc.substring(0, end));
+        sb.replace(0, end, wrapped);
+        int bodyOffset = wrapped.length();
+        if (bodyOffset + 1 < sb.length() && sb.charAt(bodyOffset) == '\n' && sb.charAt(bodyOffset + 1) != '\n') {
+            sb.insert(bodyOffset, '\n');
+            bodyOffset++;
         }
-        if (sb.charAt(end) == '\n' && sb.charAt(end + 1) != '\n') sb.insert(end, '\n');
+        return bodyOffset;
     }
 
-    /** Called from patched atq.a(agh) before cf.setText(...); uses TypingLabel 26pt outlined aeh.g font. */
+    private static void replaceInRange(StringBuilder sb, int start, String target, String replacement) {
+        int idx = start;
+        while ((idx = sb.indexOf(target, idx)) >= 0) {
+            sb.replace(idx, idx + target.length(), replacement);
+            idx += replacement.length();
+        }
+    }
+
+    private static void normalizeBodyTags(StringBuilder sb, int start) {
+        replaceInRange(sb, start, "[#85ff4d]Cấp độ yêu cầu: ", UiPalette.TAG_WHITE + "Cấp độ yêu cầu: " + UiPalette.TAG_GOLD);
+        replaceInRange(sb, start, "[red]Cấp độ yêu cầu: ", UiPalette.TAG_RED + "Cấp độ yêu cầu: ");
+        replaceInRange(sb, start, "[red]Yêu cầu cấp độ: ", UiPalette.TAG_RED + "Yêu cầu cấp độ: ");
+        replaceInRange(sb, start, "[#fff600]", UiPalette.TAG_GOLD);
+        replaceInRange(sb, start, "[#FFF600]", UiPalette.TAG_GOLD);
+        replaceInRange(sb, start, "[yellow]", UiPalette.TAG_GOLD);
+        replaceInRange(sb, start, "[#ffffff]", UiPalette.TAG_WHITE);
+        replaceInRange(sb, start, "[#85ff4d]", UiPalette.TAG_GREEN);
+        replaceInRange(sb, start, "[red]", UiPalette.TAG_RED);
+    }
+
+    /** Called from patched atq.a(agh) before cf.setText(...); uses TypingLabel 27pt outlined aeh.g font. */
     public static String buildTooltipBody(agh item, StringBuilder sb) {
         if (sb == null) return "\n";
         normalizeNewlines(sb);
         stripHiddenQualityMarkers(sb);
-        separateDescSection(item, sb);
+        int bodyOffset = formatDescSection(item, sb);
+        normalizeBodyTags(sb, bodyOffset);
         boolean hasNotes = isColdResistEquip(item) || isFreeFlightMount(item) || (item != null && item.h);
         if (hasNotes) {
             int len = sb.length();

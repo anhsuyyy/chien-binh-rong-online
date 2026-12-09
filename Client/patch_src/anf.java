@@ -109,12 +109,12 @@ public class anf extends Table {
     private void r() {
         this.aa = new aoc(this.d.m);
         this.aa.setSize(420.0f, 140.0f);
-        this.aa.setPosition(10.0f, (float) (ye.j - 170), 10);
+        this.aa.setPosition(10.0f, (float) (ye.j - 190), 10);
         this.addActor(this.aa);
 
         this.ab = new aob(this.d.m);
         this.ab.setSize(420.0f, 140.0f);
-        this.ab.setPosition(10.0f, (float) (ye.j - 170), 10);
+        this.ab.setPosition(10.0f, (float) (ye.j - 190), 10);
         this.ab.setVisible(false);
         this.addActor(this.ab);
     }
@@ -122,12 +122,12 @@ public class anf extends Table {
     private void s() {
         this.z = new anw(this.d.m);
         this.z.setSize(60.0f, 180.0f);
-        this.z.setPosition(450.0f, (float) ye.j, 12);
+        this.z.setPosition(514.0f, (float) ye.j, 12);
         this.addActor(this.z);
 
         this.w = new anv(this.d.m);
         this.w.setSize(60.0f, 60.0f);
-        this.w.setPosition(450.0f, (float) (ye.j - 5), 10);
+        this.w.setPosition(514.0f, (float) (ye.j - 5), 10);
         this.addActor(this.w);
         this.w.addListener(new ClickListener() {
             @Override
@@ -241,7 +241,7 @@ public class anf extends Table {
 
     private void ae() {
         this.c = new ans(this.d.m);
-        this.c.setSize(431.0f, 151.0f);
+        this.c.setSize(496.0f, 174.0f);
         this.c.setPosition(4.0f, (float) (ye.j - 4) - this.c.getHeight());
         this.addActor(this.c);
         this.addActor(new BossEngine.HudBuffActor(this.d.m, this.c));
@@ -255,8 +255,8 @@ public class anf extends Table {
 
         this.s = new ant(this.d.m);
         this.s.setVisible(false);
-        this.s.setSize(431.0f, 151.0f);
-        this.s.setPosition(749.0f, (float) (ye.j - 4) - this.s.getHeight());
+        this.s.setSize(496.0f, 174.0f);
+        this.s.setPosition(((float) ye.i - 496.0f) * 0.5f, (float) (ye.j - 4) - this.s.getHeight());
         this.addActor(this.s);
     }
 

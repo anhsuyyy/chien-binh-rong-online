@@ -56,6 +56,23 @@ public final class FpsThermalPerfSmokeTest {
             "auy.resolveAssetsGameFile tuyệt đối không được gọi ensureAssetsGameIndexed(true) khi cache miss");
         checks += 2;
 
+        String aehSrc = Files.readString(cli.resolve("aeh.java"), StandardCharsets.UTF_8);
+        check(aehSrc.contains("1.32f") && aehSrc.contains("1.42f"),
+            "aeh.java phải kẹp giãn dòng chuẩn [1.32f, 1.42f]");
+        String palSrc = Files.readString(cli.resolve("UiPalette.java"), StandardCharsets.UTF_8);
+        check(palSrc.contains("DESC_SCALE_TAG = \"\"") && !palSrc.contains("\"[%90]\"")
+            && palSrc.contains("#FFE040") && palSrc.contains("#7CFF5B") && palSrc.contains("#7AE8FF") && palSrc.contains("#FF6B5B"),
+            "UiPalette.java phải giữ 6 nhóm màu chuẩn và cấm \"[%90]\"");
+        String aljSrc = Files.readString(cli.resolve("alj.java"), StandardCharsets.UTF_8);
+        String allSrc = Files.readString(cli.resolve("all.java"), StandardCharsets.UTF_8);
+        check(aljSrc.contains("Align.center") && !aljSrc.contains("setAlignment(2)")
+            && allSrc.contains("Align.center") && !allSrc.contains("padBottom(25.0f)"),
+            "alj.java và all.java bắt buộc dùng Align.center và bỏ padBottom(25.0f)");
+        String anrSrc = Files.readString(cli.resolve("anr.java"), StandardCharsets.UTF_8);
+        check(anrSrc.contains("buildSdfGlossGradientRegion("),
+            "anr.java phải dùng nền cam bóng buildSdfGlossGradientRegion đồng bộ HUD nhân vật");
+        checks += 4;
+
         String friendCardsSrc = Files.readString(cli.resolve("SocialFriendRowCards.java"), StandardCharsets.UTF_8);
         check(friendCardsSrc.contains("ui/ingame/Frame_Avatar") && !friendCardsSrc.contains("ui/ingame/frame_avatar"),
             "SocialFriendRowCards phải dùng đúng tên hoa thường ui/ingame/Frame_Avatar");

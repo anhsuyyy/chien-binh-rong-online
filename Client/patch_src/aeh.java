@@ -211,8 +211,8 @@ public class aeh {
         float effLineHeight = lineHeight;
         if (denom > 0.0f && denom < 49.5f && lineHeight > 0.0f) {
             effLineHeight = lineHeight * (denom / 50.0f);
-            if (effLineHeight < 1.12f) effLineHeight = 1.12f;
-            if (effLineHeight > 1.22f) effLineHeight = 1.22f;
+            if (effLineHeight < 1.32f) effLineHeight = 1.32f;
+            if (effLineHeight > 1.42f) effLineHeight = 1.42f;
         }
         Font textraFont = new Font(font).adjustLineHeight(effLineHeight);
         textraFont.useIntegerPositions(false);

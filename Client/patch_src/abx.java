@@ -333,10 +333,7 @@ public class abx extends xv<abh> {
             pl.k().setLinearVelocity(0.0f, 0.0f);
             pl.k().setGravityScale(0.0f);
             if (pl.equals(abh.aa())) {
-                abj atk = pl.b(abj.class);
-                if (atk != null) {
-                    atk.b(false);
-                }
+                // Pause movement during stun WITHOUT disabling Auto-Attack (abj.p() already guards isPlayerStunned)!
                 this.b(0);
             }
             if (pl.h() != xp.m) {
@@ -427,7 +424,7 @@ public class abx extends xv<abh> {
         this.g(dt);
         this.s();
         this.k(dt);
-        if (V2SkillEngine.isHoldingTroi(pl) && (!pl.equals(abh.aa()) || this.m.epsilonEquals(Vector2.Zero))) {
+        if (V2SkillEngine.isHoldingTroi(pl) && (!pl.equals(abh.aa()) || !this.hasManualMoveInput())) {
             pl.k().setLinearVelocity(0.0f, 0.0f);
             pl.k().setGravityScale(0.0f);
         } else if (isDiscipleActor(pl) && !this.p.epsilonEquals(-1.0f, -1.0f)) {
@@ -466,7 +463,7 @@ public class abx extends xv<abh> {
             return;
         }
         if (pl.b(abj.class).n() || !this.p.epsilonEquals(-1.0f, -1.0f)) {
-            if (!this.m.epsilonEquals(Vector2.Zero)) {
+            if (this.hasManualMoveInput()) {
                 this.b(1);
                 pl.b(abj.class).b(false);
             }
@@ -574,10 +571,10 @@ public class abx extends xv<abh> {
         abh pl = (abh) this.b;
         if (pl.equals(abh.aa())) {
             this.m.set(aeq.a().a("Horizontal"), aeq.a().a("Vertical")).add(aeq.a().b);
-            if (aeq.a().b.x != 0.0f) {
+            if (Math.abs(aeq.a().b.x) > 0.08f) {
                 pl.i = aeq.a().b.x < 0.0f;
             }
-            if (!this.m.epsilonEquals(Vector2.Zero)) {
+            if (this.hasManualMoveInput()) {
                 ((ajx) pl.b).a((ym) null);
                 if (V2SkillEngine.isHoldingTroi(pl)) {
                     V2SkillEngine.dismissLocalTroi(pl);
@@ -629,8 +626,9 @@ public class abx extends xv<abh> {
     private void f(float dt) {
         abh pl = (abh) this.b;
         float horiz = aeq.a().a("Horizontal");
-        this.n.set(horiz + aeq.a().b.x, 0.0f).nor().scl(this.r);
-        if (!this.n.epsilonEquals(Vector2.Zero)) {
+        float rawHoriz = horiz + aeq.a().b.x;
+        this.n.set(rawHoriz, 0.0f).nor().scl(this.r);
+        if (Math.abs(rawHoriz) > 0.08f) {
             pl.b(abj.class).b(false);
         }
         this.n.set(this.n.x, pl.k().getLinearVelocity().y);
@@ -1056,7 +1054,7 @@ public class abx extends xv<abh> {
     }
 
     public boolean hasManualMoveInput() {
-        return !this.m.epsilonEquals(Vector2.Zero);
+        return Math.abs(this.m.x) > 0.08f || Math.abs(this.m.y) > 0.08f;
     }
 
     public void a(float destX, float destY, boolean allowAfterImage) {

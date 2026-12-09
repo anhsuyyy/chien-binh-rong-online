@@ -709,13 +709,18 @@ def patch_atq():
     ])
     assert len(expected_tail) == 35 and len(replacement_tail) == 35
 
+    # Original bytecode @328..337 in atq.d(): getstatic aeh.g; bipush 26 (0x1A -> 0x1B = 27pt); ldc 2.5f; invokestatic aeh.a
+    expected_d_cf = bytes.fromhex("b200cd101a1205b8014e")
+
     for _ in range(t_mcnt):
         m0_t = tp
         _, m_ni, m_di, m_ac = struct.unpack_from(">HHHH", atq_raw, tp)
         tp += 8
         m_name = tcp[m_ni][1]
         m_desc = tcp[m_di][1]
-        if not (m_name == "a" and m_desc == "(Lagh;)V"):
+        is_method_a = (m_name == "a" and m_desc == "(Lagh;)V")
+        is_method_d = (m_name == "d" and m_desc == "()V")
+        if not (is_method_a or is_method_d):
             for _ in range(m_ac):
                 tp += 2
                 m_alen = struct.unpack_from(">I", atq_raw, tp)[0]
@@ -736,11 +741,15 @@ def patch_atq():
                 atq_out_methods.extend(c_body)
                 continue
             code_len = struct.unpack_from(">I", c_body, 4)[0]
-            assert code_len == 1079 and bytes(c_body[8 + 1028 : 8 + 1063]) == expected_tail, "Unexpected bytecode in atq.a(agh)"
-            c_body[8 + 1028 : 8 + 1063] = replacement_tail
+            if is_method_d:
+                assert code_len == 461 and bytes(c_body[8 + 328 : 8 + 338]) == expected_d_cf, "Unexpected bytecode in atq.d()"
+                c_body[8 + 332] = 0x1B  # bipush 27 (cf body 27pt so stat lines pop & match UiPalette.SIZE_STAT)
+            else:
+                assert code_len == 1079 and bytes(c_body[8 + 1028 : 8 + 1063]) == expected_tail, "Unexpected bytecode in atq.a(agh)"
+                c_body[8 + 1028 : 8 + 1063] = replacement_tail
+                patched_a = True
             atq_out_methods.extend(struct.pack(">HI", c_ani, len(c_body)))
             atq_out_methods.extend(c_body)
-            patched_a = True
 
     assert patched_a, "Failed to patch atq.a(agh)"
     atq_final = (

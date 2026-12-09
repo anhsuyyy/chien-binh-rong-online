@@ -1,6 +1,7 @@
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 /**
  * Shared crisp typography & number formatting helpers for top HUD bars (ans, ant, anr).
@@ -152,5 +153,22 @@ public final class HudTextUtil {
             size = Math.max(minSize, size * (maxWidth / MEASURE.width));
         }
         g.a(font, text, centerX, centerY, acv.e, size, color);
+    }
+
+    /** Draws a clipped horizontal HUD fill bar scaled cleanly without stretching texture UV. */
+    public static void drawScaledBar(acw g, acx barTex, float bx, float by, float fullW, float barH, float ratio) {
+        if (g == null || barTex == null || ratio <= 0.0f) return;
+        TextureRegion reg = barTex.d();
+        if (reg == null) return;
+        float clamped = Math.max(0.0f, Math.min(1.0f, ratio));
+        int srcW = Math.max(1, Math.round((float) reg.getRegionWidth() * clamped));
+        g.j().draw(
+            reg.getTexture(),
+            bx, by,
+            fullW * clamped, barH,
+            reg.getRegionX(), reg.getRegionY(),
+            srcW, reg.getRegionHeight(),
+            reg.isFlipX(), reg.isFlipY()
+        );
     }
 }

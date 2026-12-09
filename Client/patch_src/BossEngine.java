@@ -63,7 +63,7 @@ public final class BossEngine {
                 this.graphics.a(batch);
             }
             try {
-                drawHudBuffTimers(this.graphics, this.myHud.getX() + 180.0f, this.myHud.getY() - 31.0f);
+                drawHudBuffTimers(this.graphics, this.myHud.getX() + 185.0f, this.myHud.getY() - 31.0f);
             } finally {
                 if (swapped) {
                     this.graphics.a(prevBatch);

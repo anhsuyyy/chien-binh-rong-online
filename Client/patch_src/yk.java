@@ -316,8 +316,11 @@ public class yk extends ym {
         }
         me.i = this.a.e().x < me.e().x;
         aje sk = me.u.a;
-        if (sk == null || sk.at == null || !sk.a()) {
-            return false;
+        if (sk == null || sk.at == null || sk.at.c == 4 || sk.at.c == 6 || sk.at.c == 9) {
+            return true;
+        }
+        if (!sk.a()) {
+            return atk.n();
         }
         if (!me.u.c()) {
             return true;

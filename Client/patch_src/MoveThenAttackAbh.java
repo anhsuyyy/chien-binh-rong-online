@@ -92,8 +92,11 @@ public class MoveThenAttackAbh extends ym {
             me.k().setLinearVelocity(0.0f, me.k().getLinearVelocity().y);
         }
         me.i = this.target.e().x < me.e().x;
+        if (sk.at.c == 4 || sk.at.c == 6 || sk.at.c == 9) {
+            return true;
+        }
         if (!sk.a()) {
-            return false;
+            return atk.n();
         }
         if (!isHeal && !atk.b(this.target)) {
             return true;

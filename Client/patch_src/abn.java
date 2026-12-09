@@ -4,7 +4,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.math.Vector3;
 
 /**
- * Overhead Player & Boss Name renderer synced to original tlr103 abn.class (aeh.g, 30.0f):
+ * Overhead Player & Boss Name renderer synced to original tlr103 abn.class (aeh.g, upgraded to 34.0f):
  *  - Strips leading '#' prefix on Boss/Disciple names cleanly.
  *  - Uses vivid Red name when Boss (id >= 100_000) is in active combat (pkInfo.f == 3) without colliding 11214 icon.
  *  - Hides Boss overhead name as soon as Boss dies before vanish puff.
@@ -49,7 +49,7 @@ public class abn extends xv<abh> {
         String disp = cleanDisplayName();
         if (this.m == null || !disp.equals(this.lastMeasuredName)) {
             this.lastMeasuredName = disp;
-            aeh.a(this.j, 30.0f, Color.WHITE);
+            aeh.a(this.j, 34.0f, Color.WHITE);
             if (this.m == null) {
                 this.m = new GlyphLayout(this.j, disp);
             } else {
@@ -107,7 +107,7 @@ public class abn extends xv<abh> {
         g.b(this.k);
         g.b();
         String disp = cleanDisplayName();
-        GlyphLayout drawn = g.a(this.j, disp, this.k.x, this.k.y, acv.e, 30.0f, this.l);
+        GlyphLayout drawn = g.a(this.j, disp, this.k.x, this.k.y, acv.e, 34.0f, this.l);
         float textW = (drawn != null) ? drawn.width : (this.m != null ? this.m.width : 80.0f);
 
         switch (pl.t.d.f) {

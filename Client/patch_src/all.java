@@ -39,14 +39,14 @@ public class all extends akz {
     private boolean p;
     private boolean q = true;
     private boolean r = true;
-    private TextraLabel s = new TextraLabel("", aeh.a(aeh.e, 24, 2.5f));
+    private TextraLabel s = new TextraLabel("", aeh.a(aeh.e, (int) UiPalette.SIZE_SLOT, 1.32f));
     private alp t;
 
     public all(acw acw2) {
         super(acw2);
         this.s.setWrap(true);
-        this.s.setAlignment(2);
-        this.add(this.s).expandX().fill().padBottom(25.0f);
+        this.s.setAlignment(com.badlogic.gdx.utils.Align.center);
+        this.add(this.s).expand().fill().center();
     }
 
     public void a(alp alp2) {

@@ -63,13 +63,10 @@ ITEM_UPDATES = {
     150: (None, "+18.500 HP"),
     151: (None, "+25.000 HP"),
     # 7 Ngọc Rồng (#182..#188)
-    182: (None, "Ngọc rồng 1 sao. Ép vào lỗ sao trang bị: +2% Né đòn (tối đa 60%)."),
-    183: (None, "Ngọc rồng 2 sao. Ép vào lỗ sao trang bị: +2% Giáp."),
-    184: (None, "Ngọc rồng 3 sao. Ép vào lỗ sao trang bị: +3% Sức đánh."),
-    185: (None, "Ngọc rồng 4 sao. Ép vào lỗ sao trang bị: Hồi +5% KI mỗi 30 giây."),
-    186: (None, "Ngọc rồng 5 sao. Ép vào lỗ sao trang bị: Hồi +5% HP mỗi 30 giây."),
-    187: (None, "Ngọc rồng 6 sao. Ép vào lỗ sao trang bị: +5% Max KI."),
-    188: (None, "Ngọc rồng 7 sao. Ép vào lỗ sao trang bị: +5% Max HP."),
+    **{
+        i: (None, "Thu thập đủ 7 viên Ngọc rồng từ 1 đến 7 sao để triệu hồi Rồng Thần thực hiện điều ước.")
+        for i in range(182, 189)
+    },
     # Tàu vũ trụ, Đậu thần, Rương, Giáp LT, Tẩy điểm, Bảo vệ, Áo lạnh, Bùa gỡ
     189: (None, "Tàu vũ trụ cỡ nhỏ dùng 1 lần do tập đoàn Capsule chế tạo, giúp bay nhanh liên hành tinh."),
     190: (None, "Tàu vũ trụ cỡ nhỏ dùng 1 lần do tập đoàn Capsule chế tạo, giúp bay nhanh liên hành tinh."),

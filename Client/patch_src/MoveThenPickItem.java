@@ -31,9 +31,8 @@ public class MoveThenPickItem extends ym {
     }
 
     public static void cancelIfActive() {
+        if (activeTask == null) return;
         activeTask = null;
-        ajx screen = xk.a != null ? xk.a.a() : null;
-        if (screen != null) screen.b();
     }
 
     public static void onItemSelected(aaj item) {
@@ -49,7 +48,6 @@ public class MoveThenPickItem extends ym {
         }
         MoveThenPickItem task = new MoveThenPickItem(item);
         activeTask = task;
-        screen.b();
         screen.a(task);
         navigateStep(me, item);
     }
