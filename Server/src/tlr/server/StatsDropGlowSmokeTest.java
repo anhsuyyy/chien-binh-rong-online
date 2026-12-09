@@ -200,13 +200,17 @@ public final class StatsDropGlowSmokeTest {
             "aga.java chưa đồng bộ aj/at/an sang aih");
         check(aajSrc.contains("getDropQualityTier()") && aajSrc.contains("this.u % 10"),
             "aaj.java thiếu getDropQualityTier()");
-        check(aalLines.size() <= 160 && aalSrc.contains("DropGlowHelper.renderDropGlow"),
-            "aal.java vượt 160 dòng hoặc thiếu DropGlowHelper.renderDropGlow");
-        check(glowLines.size() <= 140 && glowSrc.contains("isManaged()") && glowSrc.contains("return true")
+        check(aalLines.size() <= 160 && aalSrc.contains("DropGlowHelper.renderDropGlow")
+            && aalSrc.contains("DropGlowHelper.renderDropOverlay"),
+            "aal.java vượt 160 dòng hoặc thiếu DropGlowHelper.renderDropGlow / renderDropOverlay");
+        check(glowLines.size() <= 300 && glowSrc.contains("isManaged()") && glowSrc.contains("return true")
             && glowSrc.contains("disposePixmap()") && glowSrc.contains("acx.a(113)")
             && glowSrc.contains("builtFromRealAsset") && glowSrc.contains("nextUpgradeCheckMs")
-            && glowSrc.contains("loadedRealAsset") && glowSrc.contains("tier == 2") && glowSrc.contains("0.16f"),
-            "DropGlowHelper.java thiếu managed TextureData, tự nâng cấp 700113.png hoặc tách 3 cấp");
+            && glowSrc.contains("loadedRealAsset") && glowSrc.contains("tier == 2") && glowSrc.contains("0.16f")
+            && glowSrc.contains("renderDropOverlay") && glowSrc.contains("GL20.GL_ONE")
+            && glowSrc.contains("setBlendFunctionSeparate") && glowSrc.contains("beamAcx")
+            && glowSrc.contains("sparkleAcx"),
+            "DropGlowHelper.java thiếu managed TextureData, Additive/LootBeam/FrontSparkle, tự nâng cấp 700113.png hoặc vượt 300 dòng");
         String mainSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/TlrServerMain.java"), StandardCharsets.UTF_8);
         check(mainSrc.contains("targetPl.recalcStats(false)"),
             "TlrServerMain.java fallback cmd=53 thiếu targetPl.recalcStats(false)");
