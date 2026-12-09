@@ -396,7 +396,7 @@ public final class LegacyAuxSkillExecutor {
                 }
                 p.x = destX;
                 p.y = destY;
-                p.dcttNextHitDouble = true;
+                p.dcttNextHitCrit = true;
                 z.broadcast(16, out -> {
                     out.writeInt(p.playerId);
                     out.writeFloat(p.x);

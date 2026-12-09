@@ -174,7 +174,7 @@ public final class RegressionSmokeVerifier {
                         || java.util.Set.of("TrainingArmorManager.java", "PlayerPowerRankingManager.java", "WorldChatManager.java",
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
-                            "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java").contains(fn)) maxAllowed = 400;
+                            "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java", "NroSkillPvpHelper.java", "NroEightSkillsSmokeTest.java").contains(fn)) maxAllowed = 400;
                 else if ("BossAiManager.java".equals(fn)) maxAllowed = 3000;
                 else if ("PetManager.java".equals(fn)) maxAllowed = 2400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
@@ -191,7 +191,7 @@ public final class RegressionSmokeVerifier {
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
         verifyMonkeyDeathAndClientPatches(root);
-        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root);
+        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root);
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 

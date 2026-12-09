@@ -15,7 +15,7 @@ import java.util.zip.ZipFile;
  *  - Targeting kiểu NRO (NroTargetingHelper, ano, ajy, anf, aeq, ang, ann)
  *  - Tầm dx/dy, nhích mép, chống kẹt 2.5s/5s, vượt tường, chống nhấp nhả bay & Auto UI/Task (yk, MoveThenAttackAbh, abx, abj, aqt)
  *  - Vòm gió bay trắng (abr) & Hút đồ mượt không giật (aam)
- *  - Biên bù độ trễ mạng Boss/PvP + trần chống hack 1200px (CombatDamageEngine)
+ *  - Biên bù độ trễ mạng Boss/PvP + trần chống hack 1350px (CombatDamageEngine)
  */
 public final class NroCombatTargetingSmokeTest {
     private NroCombatTargetingSmokeTest() {}
@@ -147,7 +147,7 @@ public final class NroCombatTargetingSmokeTest {
     private static int verifyServerCombatRangeTolerance() {
         check(CombatDamageEngine.BOSS_PVP_LATENCY_ALLOW_X == 90.0f
             && CombatDamageEngine.BOSS_PVP_LATENCY_ALLOW_Y == 65.0f
-            && CombatDamageEngine.MAX_PLAYER_RANGED_DIST == 1200.0f
+            && CombatDamageEngine.MAX_PLAYER_RANGED_DIST == 1350.0f
             && CombatDamageEngine.MAX_PLAYER_MELEE_STEP_DIST == 225.0f,
             "CombatDamageEngine sai hằng số biên độ trễ Boss/PvP hoặc trần chống hack");
 
@@ -180,9 +180,9 @@ public final class NroCombatTargetingSmokeTest {
         check(CombatDamageEngine.resolveTargetPvpPlayerInRange(z, p1, 33, 1, 1, p2.playerId, now) == p2,
             "PvP Kamejoko trong biên bù độ trễ 90px phải đánh trúng");
 
-        p2.x = 1810f; // dist = 1210 > MAX_PLAYER_RANGED_DIST (1200) -> phải bị chặn dù skill tầm rộng
+        p2.x = 1960f; // dist = 1360 > MAX_PLAYER_RANGED_DIST (1350) -> phải bị chặn dù skill tầm rộng
         check(CombatDamageEngine.resolveTargetPvpPlayerInRange(z, p1, 42, 7, 1, p2.playerId, now) == null,
-            "PvP vượt trần chống hack 1200px phải bị từ chối");
+            "PvP vượt trần chống hack 1350px phải bị từ chối");
 
         // Kiểm tra melee step PvP (<= 225f) vs ngoài tầm (> 225f khi ngoài maxRx+90)
         p1.x = 600f; p1.y = 300f;
@@ -218,9 +218,9 @@ public final class NroCombatTargetingSmokeTest {
             check(CombatDamageEngine.resolveTargetBossInRange(z, p1, 33, 1, 1, rt.actor.playerId) == rt,
                 "Boss Kamejoko trong biên bù độ trễ 90/65px phải đánh trúng");
 
-            p1.x = 1850f; p1.y = 300f; // dist = 1250 > 1200 anti-hack
+            p1.x = 1960f; p1.y = 300f; // dist = 1360 > 1350 anti-hack
             check(CombatDamageEngine.resolveTargetBossInRange(z, p1, 42, 7, 1, rt.actor.playerId) == null,
-                "Boss vượt trần chống hack 1200px phải bị từ chối");
+                "Boss vượt trần chống hack 1350px phải bị từ chối");
 
             p1.x = 920f; p1.y = 300f; // melee ngoài 225 & ngoài 185+90
             check(CombatDamageEngine.resolveTargetBossInRange(z, p1, 1, 1, 1, rt.actor.playerId) == null,

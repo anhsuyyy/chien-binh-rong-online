@@ -1529,7 +1529,7 @@ public final class BossAiManager {
         return Math.max(95f, Math.min(md.pixelW - 95f, x));
     }
 
-    /** Balanced Boss damage formula (fixed skill %, gentle 1.35x crit, +15% Kaioken, Shield -1 & >1.5x MaxHP shatter)! */
+    /** Balanced Boss damage formula (fixed skill %, gentle 1.35x crit, +15% Kaioken, Shield -1 & >1.0x MaxHP shatter)! */
     private static long[] computeBossHitDamage(BossRuntime rt, PlayerAccount victim, int skillDmgPercent, boolean ignoreDefense) {
         // #107 Linh hồn nhanh nhẹn (+2% Né đòn mỗi viên): chance to dodge Boss strike!
         if (!ignoreDefense && victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
@@ -1557,8 +1557,7 @@ public final class BossAiManager {
         }
 
         if (victim.shieldUntilMs > now) {
-            long breakThreshold = Math.round(victim.maxHp * 1.5);
-            if (dealt > breakThreshold) {
+            if (dealt > victim.maxHp) {
                 victim.shieldUntilMs = 0L;
                 if (victim.petOwnerMaster != null && victim.petOwnerMaster.pet != null) {
                     victim.petOwnerMaster.pet.shieldUntilMs = 0L;
@@ -1575,24 +1574,24 @@ public final class BossAiManager {
                 if (victim.petOwnerMaster == null) {
                     PacketWriter.sendHudBuffTimers(victim);
                     if (victim.conn != null) {
-                        PacketWriter.sendToast(victim.conn, "Khiên năng lượng đã vỡ vì sát thương vượt quá 1.5 lần HP tổng!");
+                        PacketWriter.sendToast(victim.conn, "Khiên năng lượng đã vỡ vì sát thương vượt quá 100% HP tối đa!");
                     }
                 }
-            } else {
-                // Shield absorbs hit and shows -1 instead of dodge!
-                return new long[]{1L, 0L, 1L};
             }
+            // Shield absorbs hit and shows -1 even on shield-breaking strike!
+            return new long[]{1L, 0L, 1L};
         }
         return new long[]{dealt, isCrit ? 1L : 0L, 0L};
     }
 
-    private static void applyCommittedDamageToPlayer(GameWorld.ZoneInstance z, BossRuntime rt, PlayerAccount victim, long dealt, int syncDelayMs) {
+    private static void applyCommittedDamageToPlayer(GameWorld.ZoneInstance z, BossRuntime rt, PlayerAccount victim,
+                                                     long dealt, int syncDelayMs, boolean shieldAbsorbed) {
         if (victim == null || victim.hp <= 0L) return;
         if (dealt <= 0L) return;
         // Disciple combatant target: apply Boss skill damage, burn KI, reflect, and death soul directly onto Master's Pet!
         if (victim.petOwnerMaster != null) {
             long prevBossHp = rt.actor.hp;
-            boolean petDied = PetManager.applyBossSkillDamageToPet(z, victim.petOwnerMaster, rt, dealt, System.currentTimeMillis());
+            boolean petDied = PetManager.applyBossSkillDamageToPet(z, victim.petOwnerMaster, rt, dealt, System.currentTimeMillis(), shieldAbsorbed);
             if (rt.actor.hp != prevBossHp) {
                 syncMetadataMirror(rt);
                 broadcastBossHpUpdate(z, rt);
@@ -1603,7 +1602,7 @@ public final class BossAiManager {
             return;
         }
         // Authentic NRO: normal damage does NOT interrupt Tái tạo năng lượng (#37) — only CC or death does!
-        if (dealt == 1L && victim.shieldUntilMs > System.currentTimeMillis()) {
+        if (shieldAbsorbed || (dealt == 1L && victim.shieldUntilMs > System.currentTimeMillis())) {
             victim.hp = Math.max(1L, victim.hp - 1L);
         } else {
             victim.hp = Math.max(0L, victim.hp - dealt);
@@ -1778,7 +1777,7 @@ public final class BossAiManager {
                         long[] res = computeBossHitDamage(rt, curVic, perVolleyPct, false);
                         long dealt = res[0];
                         byte crit = (byte) res[1];
-                        applyCommittedDamageToPlayer(z, rt, curVic, dealt, 220);
+                        applyCommittedDamageToPlayer(z, rt, curVic, dealt, 220, res[2] == 1L);
                         z.broadcast(18, out -> {
                             out.writeInt(bossId);
                             out.writeByte(23);
@@ -1800,7 +1799,7 @@ public final class BossAiManager {
                         PlayerAccount curVic = findCombatantInZone(z, victimId);
                         if (rt.actor.hp <= 0L || curVic == null || curVic.hp <= 0L) return;
                         long[] res = computeBossHitDamage(rt, curVic, perMissilePct, false);
-                        applyCommittedDamageToPlayer(z, rt, curVic, res[0], 540);
+                        applyCommittedDamageToPlayer(z, rt, curVic, res[0], 540, res[2] == 1L);
                         z.broadcast(18, out -> {
                             out.writeInt(bossId);
                             out.writeByte(15);
@@ -1824,7 +1823,7 @@ public final class BossAiManager {
                         PlayerAccount curVic = findCombatantInZone(z, victimId);
                         if (rt.actor.hp <= 0L || curVic == null || curVic.hp <= 0L) return;
                         long[] res = computeBossHitDamage(rt, curVic, perBlastPct, false);
-                        applyCommittedDamageToPlayer(z, rt, curVic, res[0], 520);
+                        applyCommittedDamageToPlayer(z, rt, curVic, res[0], 520, res[2] == 1L);
                         z.broadcast(18, out -> {
                             out.writeInt(bossId);
                             out.writeByte(13);
@@ -1859,7 +1858,7 @@ public final class BossAiManager {
                     }
                     long[] res = computeBossHitDamage(rt, curVic, slot.dmgPercent, true);
                     long dealt = res[0];
-                    applyCommittedDamageToPlayer(z, rt, curVic, dealt, 280);
+                    applyCommittedDamageToPlayer(z, rt, curVic, dealt, 280, res[2] == 1L);
                     z.broadcast(18, out -> {
                         out.writeInt(bossId);
                         out.writeByte(5);
@@ -1892,7 +1891,7 @@ public final class BossAiManager {
                     if (curVic != null && curVic.hp > 0L) {
                         long[] res = computeBossHitDamage(rt, curVic, slot.dmgPercent, true);
                         long dealt = res[0];
-                        applyCommittedDamageToPlayer(z, rt, curVic, dealt, 220);
+                        applyCommittedDamageToPlayer(z, rt, curVic, dealt, 220, res[2] == 1L);
                         z.broadcast(18, out -> {
                             out.writeInt(bossId);
                             out.writeByte(25);
@@ -1928,7 +1927,7 @@ public final class BossAiManager {
                     }
                     long[] res = computeBossHitDamage(rt, curVic, slot.dmgPercent, true);
                     long dealt = res[0];
-                    applyCommittedDamageToPlayer(z, rt, curVic, dealt, 220);
+                    applyCommittedDamageToPlayer(z, rt, curVic, dealt, 220, res[2] == 1L);
                     z.broadcast(18, out -> {
                         out.writeInt(bossId);
                         out.writeByte(22);
@@ -1958,7 +1957,7 @@ public final class BossAiManager {
                     for (PlayerAccount pl : collectLivingCombatantsInZone(z)) {
                         if (Math.hypot(pl.x - rt.actor.x, pl.y - rt.actor.y) <= 420.0) {
                             long[] res = computeBossHitDamage(rt, pl, slot.dmgPercent, false);
-                            applyCommittedDamageToPlayer(z, rt, pl, res[0], 180);
+                            applyCommittedDamageToPlayer(z, rt, pl, res[0], 180, res[2] == 1L);
                             playerHits.add(new long[]{pl.playerId, res[0], res[1]});
                         }
                     }
@@ -1994,7 +1993,7 @@ public final class BossAiManager {
                         for (PlayerAccount pl : collectLivingCombatantsInZone(z)) {
                             if (Math.hypot(pl.x - rt.actor.x, pl.y - rt.actor.y) <= 460.0) {
                                 long[] res = computeBossHitDamage(rt, pl, perWavePct, false);
-                                applyCommittedDamageToPlayer(z, rt, pl, res[0], 200);
+                                applyCommittedDamageToPlayer(z, rt, pl, res[0], 200, res[2] == 1L);
                                 playerHits.add(new long[]{pl.playerId, res[0], res[1]});
                             }
                         }
@@ -2043,7 +2042,7 @@ public final class BossAiManager {
                     for (PlayerAccount pl : collectLivingCombatantsInZone(z)) {
                         if (Math.hypot(pl.x - curVic.x, pl.y - curVic.y) <= 450.0) {
                             long[] res = computeBossHitDamage(rt, pl, slot.dmgPercent, true);
-                            applyCommittedDamageToPlayer(z, rt, pl, res[0], 550);
+                            applyCommittedDamageToPlayer(z, rt, pl, res[0], 550, res[2] == 1L);
                             playerHits.add(new long[]{pl.playerId, res[0], res[1]});
                         }
                     }
@@ -2087,7 +2086,7 @@ public final class BossAiManager {
                 }
                 int syncDelay = (cmdSkill == 1) ? 220 : 480;
                 long[] res = computeBossHitDamage(rt, victim, slot.dmgPercent, false);
-                applyCommittedDamageToPlayer(z, rt, victim, res[0], syncDelay);
+                applyCommittedDamageToPlayer(z, rt, victim, res[0], syncDelay, res[2] == 1L);
                 z.broadcast(18, out -> {
                     out.writeInt(bossId);
                     out.writeByte(cmdSkill);
@@ -2205,13 +2204,9 @@ public final class BossAiManager {
             rt.lastCombatActivityMs = now;
         }
 
-        // Wake up sleep on hit (+50%..+110% wake-up bonus unless ignoreTargetDebuffs is true!)
+        // Wake up sleep on hit (0% wake-up bonus damage per NRO standard)
         if (now < rt.actor.sleepUntilMs) {
-            int wakePct = Math.max(50, rt.actor.sleepWakeBonusPct);
             rt.actor.sleepUntilMs = 0L;
-            if (!ignoreTargetDebuffs) {
-                rawPlayerDmg = Math.round(rawPlayerDmg * (1.0 + wakePct / 100.0));
-            }
             z.broadcast(80, out -> {
                 out.writeByte(5);
                 out.writeByte(0);
@@ -2266,10 +2261,9 @@ public final class BossAiManager {
             }
         }
 
-        // 1. Energy Shield reduces hits to -1, and shatters immediately if incoming damage > 1.5x MaxHP!
+        // 1. Energy Shield reduces hits to -1; incoming damage > 1.0x MaxHP shatters shield while hit still deals -1!
         if (now < rt.shieldUntilMs) {
-            long breakThreshold = Math.round(rt.actor.maxHp * 1.5);
-            if (rawPlayerDmg > breakThreshold) {
+            if (rawPlayerDmg > rt.actor.maxHp) {
                 rt.shieldUntilMs = 0L;
                 z.broadcast(18, out -> {
                     out.writeInt(rt.actor.playerId);
@@ -2277,22 +2271,20 @@ public final class BossAiManager {
                     out.writeByte(1);
                 });
                 broadcastBossChat(z, rt.actor.playerId, "Cái gì?! Khiên năng lượng bị phá vỡ rồi sao?!");
-            } else {
-                if (now - rt.lastDodgeChatMs >= 1800L) {
-                    rt.lastDodgeChatMs = now;
-                    broadcastBossChat(z, rt.actor.playerId, "Vô ích thôi! Khiên năng lượng chắn hết rồi!");
-                }
-                if (rt.actor.hp > 1L) {
-                    rt.actor.hp -= 1L;
-                    syncMetadataMirror(rt);
-                    GameWorld.schedule(() -> {
-                        if (rt.actor.hp > 0L && rt.state != STATE_DYING && rt.state != STATE_REST) {
-                            broadcastBossHpUpdate(z, rt);
-                        }
-                    }, Math.max(25, impactDropDelayMs + 30));
-                }
-                return 1L;
+            } else if (now - rt.lastDodgeChatMs >= 1800L) {
+                rt.lastDodgeChatMs = now;
+                broadcastBossChat(z, rt.actor.playerId, "Vô ích thôi! Khiên năng lượng chắn hết rồi!");
             }
+            if (rt.actor.hp > 1L) {
+                rt.actor.hp -= 1L;
+                syncMetadataMirror(rt);
+                GameWorld.schedule(() -> {
+                    if (rt.actor.hp > 0L && rt.state != STATE_DYING && rt.state != STATE_REST) {
+                        broadcastBossHpUpdate(z, rt);
+                    }
+                }, Math.max(25, impactDropDelayMs + 30));
+            }
+            return 1L;
         }
 
         // 2. NRO Boss 8% Dodge ("Xí hụt") on non-piercing attacks when not stunned/bound

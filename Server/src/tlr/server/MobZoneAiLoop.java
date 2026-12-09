@@ -198,8 +198,7 @@ public final class MobZoneAiLoop {
                             }
                             boolean shieldHeld = false;
                             if (now < victim.shieldUntilMs) {
-                                long breakThreshold = Math.round(victim.maxHp * 1.5);
-                                if (rawDmg > breakThreshold) {
+                                if (rawDmg > victim.maxHp) {
                                     victim.shieldUntilMs = 0L;
                                     final int vid = victim.playerId;
                                     z.broadcast(18, out -> {
@@ -209,12 +208,11 @@ public final class MobZoneAiLoop {
                                     });
                                     PacketWriter.sendHudBuffTimers(victim);
                                     if (victim.conn != null) {
-                                        PacketWriter.sendToast(victim.conn, "Khiên năng lượng đã vỡ vì sát thương vượt quá 1.5 lần HP tổng!");
+                                        PacketWriter.sendToast(victim.conn, "Khiên năng lượng đã vỡ vì sát thương vượt quá 100% HP tối đa!");
                                     }
-                                } else {
-                                    rawDmg = 1L; // Khiên năng lượng: hiện -1 chứ không phải né!
-                                    shieldHeld = true;
                                 }
+                                rawDmg = 1L; // Khiên năng lượng: đòn giữ hoặc làm vỡ khiên đều chỉ mất 1 HP!
+                                shieldHeld = true;
                             }
                             final long dealt = rawDmg;
                             boolean wasAlive = victim.hp > 0;
@@ -363,6 +361,10 @@ public final class MobZoneAiLoop {
                     p.huytSaoUntilMs = 0L;
                     p.huytSaoHpBonusPct = 0;
                     statsChanged = true;
+                }
+                if (p.socolaUntilMs > 0 && now >= p.socolaUntilMs) {
+                    p.socolaUntilMs = 0L;
+                    p.socolaBonusPct = 0;
                 }
                 if (p.isMonkey && p.monkeyUntilMs > 0 && now >= p.monkeyUntilMs) {
                     p.isMonkey = false;

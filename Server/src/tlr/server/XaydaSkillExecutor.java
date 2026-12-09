@@ -116,13 +116,21 @@ public final class XaydaSkillExecutor {
                 break;
             }
             case 12: {
-                // NRO Tự phát nổ (Bom Hi Sinh): strictly HP hành trang (equipMaxHp) * (100%->130%), NO buffs/debuffs/crit!
+                // NRO Tự phát nổ (Bom Hi Sinh): 50% HP hành trang (khi Hóa Khỉ: HP Khỉ hành trang / 2.5), bán kính 430..610px, hỗ trợ PvP!
                 final int boomLv = Math.max(1, Math.min(7, learnedLv));
                 final int chargeMs = 2000 + boomLv;
                 float defBoomRad = (lvDef != null && lvDef.rangeX > 0f) ? lvDef.rangeX : (400f + boomLv * 30f);
                 final float boomRadius = DataMain.getSkillExtraRadiusPx(12, boomLv, defBoomRad);
-                final int boomPct = (lvDef != null && lvDef.damagePercent > 0) ? lvDef.damagePercent : DataMain.getSkillExtraEffectPct(12, boomLv, 95 + boomLv * 5);
-                final long rawBoomDmg = Math.max(100L, Math.round(p.equipMaxHp * (boomPct / 100.0)));
+                final long rawBoomDmg;
+                if (p.isMonkey) {
+                    int mkLv = Math.max(1, Math.min(7, p.monkeySkillLevel));
+                    int mkHpPct = DataMain.getSkillExtraEffectPct(7, mkLv, (mkLv + 3) * 10);
+                    double monkeyEquipHp = p.equipMaxHp * (1.0 + mkHpPct / 100.0);
+                    rawBoomDmg = Math.max(100L, Math.round(monkeyEquipHp / 2.5));
+                } else {
+                    int boomPct = (lvDef != null && lvDef.damagePercent > 0) ? lvDef.damagePercent : DataMain.getSkillExtraEffectPct(12, boomLv, 50);
+                    rawBoomDmg = Math.max(100L, Math.round(p.equipMaxHp * (boomPct / 100.0)));
+                }
                 final long bomMpCost = mpCost;
                 p.skillLockUntilMs = now + 2000L;
                 z.broadcast(18, out -> {
@@ -187,6 +195,8 @@ public final class XaydaSkillExecutor {
                             }
                         }
                     }
+                    List<long[]> pvpHits = new ArrayList<>();
+                    NroSkillPvpHelper.applyBomPvpBlast(z, p, boomRadius, rawBoomDmg, nowBoom, pvpHits);
                     final long selfSacrifice = Math.max(1L, p.hp + p.maxHp);
                     p.hp = 0L;
                     clearMonkeyOnDeathIfActive(p);
@@ -202,7 +212,12 @@ public final class XaydaSkillExecutor {
                             out.writeLong(e.getValue());
                             out.writeByte(0);
                         }
-                        out.writeByte(1);
+                        out.writeByte(pvpHits.size() + 1);
+                        for (long[] r : pvpHits) {
+                            out.writeInt((int) r[0]);
+                            out.writeLong(r[1]);
+                            out.writeByte(0);
+                        }
                         out.writeInt(p.playerId);
                         out.writeLong(selfSacrifice);
                         out.writeByte(0);
@@ -281,14 +296,21 @@ public final class XaydaSkillExecutor {
                 break;
             }
             case 46: {
-                // #46 Huýt sáo (Xayda, NRO tid=21): +40% -> +100% MaxHP for 30s on self & allies within 450px!
+                // #46 Huýt sáo (Xayda, NRO tid=21): +40% -> +100% MaxHP 30s cho bản thân & đồng đội (450px) và giải Trói (không +Crit)!
                 final int durMs = DataMain.getSkillExtraDurationMs(46, clampedLv, 30_000);
                 final int hpBonusPct = DataMain.getSkillExtraEffectPct(46, clampedLv, (clampedLv + 3) * 10);
                 final float radPx = DataMain.getSkillExtraRadiusPx(46, clampedLv, 450f);
 
                 List<Integer> buffedIds = new ArrayList<>();
                 for (PlayerAccount ally : z.players) {
-                    if (ally.hp <= 0 || Math.hypot(ally.x - p.x, ally.y - p.y) > radPx) continue;
+                    if (ally == null || ally.isBoss || ally.hp <= 0 || Math.hypot(ally.x - p.x, ally.y - p.y) > radPx) continue;
+                    if (ally.playerId != p.playerId && NroSkillPvpHelper.isHostilePk(p, ally, now)) continue;
+                    if (ally.bindUntilMs > 0L) {
+                        ally.bindUntilMs = 0L;
+                        releaseTroiOnTarget(z, (byte) 1, ally.playerId);
+                        final int freedId = ally.playerId;
+                        z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(freedId); out.writeInt(0); });
+                    }
                     long oldMax = ally.maxHp;
                     ally.huytSaoUntilMs = now + durMs;
                     ally.huytSaoHpBonusPct = Math.max(ally.huytSaoHpBonusPct, hpBonusPct);
@@ -298,6 +320,10 @@ public final class XaydaSkillExecutor {
                     buffedIds.add(ally.playerId);
                     PacketWriter.sendFullMyPlayerRefresh(ally.conn, ally);
                     PacketWriter.syncPlayerHpMpToZone(ally);
+                }
+                if (p.bindUntilMs > 0L) {
+                    p.bindUntilMs = 0L;
+                    releaseTroiOnTarget(z, (byte) 1, p.playerId);
                 }
                 final int vfxMs = 3000; // 3s overhead musical notes right on cast (HUD icon counts down full 30s)
                 z.broadcast(18, out -> {
@@ -313,14 +339,20 @@ public final class XaydaSkillExecutor {
                 break;
             }
             case 47: {
-                // #47 Trói (Xayda, NRO tid=23): Caster shoots rope & stands holding target in NRO energy web for lv*5s (5s -> 35s) + 100% Crit!
-                // Moving, using another skill, or getting CC'd immediately breaks the rope!
+                // #47 Trói (Xayda, NRO tid=23): 5s -> 35s + 100% Crit mọi đòn đánh vào mục tiêu đang bị trói (hỗ trợ PvP)!
                 BossAiManager.BossRuntime bossTarget = resolveTargetBossInRange(z, p, 47, clampedLv, targetType, targetId);
+                PlayerAccount pvpTarget = (bossTarget == null && targetType == 1)
+                    ? resolveTargetPvpPlayerInRange(z, p, 47, clampedLv, targetType, targetId, now) : null;
                 LiveMob mobTarget = resolveTargetMobInRange(z, p, 47, clampedLv, targetType, targetId, false);
                 boolean hitBoss = (bossTarget != null && (targetType == 1 || mobTarget == null));
-                if (!hitBoss && mobTarget == null) break;
+                boolean hitPvp = (!hitBoss && pvpTarget != null && (targetType == 1 || mobTarget == null));
+                if (!hitBoss && !hitPvp && mobTarget == null) break;
 
                 final int bindMs = DataMain.getSkillExtraDurationMs(47, clampedLv, clampedLv * 5000);
+                if (hitPvp) {
+                    NroSkillPvpHelper.applySingleTargetPvpCc(z, p, pvpTarget, 47, bindMs, 0, now);
+                    break;
+                }
                 final byte primType = (byte) (hitBoss ? 1 : 0);
                 final int primId = hitBoss ? bossTarget.actor.playerId : mobTarget.mobId;
 

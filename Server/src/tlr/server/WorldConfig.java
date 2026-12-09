@@ -265,11 +265,11 @@ public final class WorldConfig {
     }
 
     public static boolean isDeprecatedPlayerSkill(int skillId) {
-        return skillId == 24 || skillId == 27;
+        return skillId == 4 || skillId == 24 || skillId == 27;
     }
 
-    // Strictly separated 28 Player-Only Skills across 3 Planets (ZERO Boss-exclusive or legacy 24/27 skills!):
-    // - Xayda (1=Goku, 2=Vegeta):    [39 Đấm Galick, 35 Antomic V2, 37 Tái Tạo NL, 7 Ozaru, 12 Vụ Nổ Cuối Cùng, 16 Khiên NL, 46 Huýt Sáo, 47 Trói, 4 Thần Lực Trói Buộc, 28/29 Biến hình]
+    // Strictly separated 27 Player-Only Skills across 3 Planets (ZERO Boss-exclusive or legacy 4/24/27 skills!):
+    // - Xayda (1=Goku, 2=Vegeta):    [39 Đấm Galick, 35 Antomic V2, 37 Tái Tạo NL, 7 Ozaru, 12 Vụ Nổ Cuối Cùng, 16 Khiên NL, 46 Huýt Sáo, 47 Trói, 28/29 Biến hình]
     // - Namếc (3=Piccolo):           [38 Đấm Demon, 34 Masenko V2, 44 Liên Hoàn, 18 Trị Thương, 22 Makankosappo, 43 Đẻ Trứng, 45 Biến Sôcôla, 16 Khiên NL, 32 Biến hình]
     // - Trái Đất (4=Gohan, 5=Trunks):[1 Đấm Dragon, 33 Kamejoko V2, 3 Thái Dương Hạ San, 40 Kaioken, 9 Genki Dama, 16 Khiên NL, 41 Dịch Chuyển Tức Thời, 42 Thôi Miên, 30/31 Biến hình]
     public static List<Integer> defaultSkillsForClass(int classId) {
@@ -288,12 +288,12 @@ public final class WorldConfig {
 
     public static List<Integer> canonicalSkillsForClass(int classId) {
         switch (classId) {
-            case 1: return Arrays.asList(39, 35, 37, 7, 12, 16, 46, 47, 4, 28);
-            case 2: return Arrays.asList(39, 35, 37, 7, 12, 16, 46, 47, 4, 29);
+            case 1: return Arrays.asList(39, 35, 37, 7, 12, 16, 46, 47, 28);
+            case 2: return Arrays.asList(39, 35, 37, 7, 12, 16, 46, 47, 29);
             case 3: return Arrays.asList(38, 34, 44, 18, 22, 43, 45, 16, 32);
             case 4: return Arrays.asList(1, 33, 3, 40, 9, 16, 41, 42, 30);
             case 5: return Arrays.asList(1, 33, 3, 40, 9, 16, 41, 42, 31);
-            default: return Arrays.asList(39, 35, 37, 7, 12, 16, 46, 47, 4, 28);
+            default: return Arrays.asList(39, 35, 37, 7, 12, 16, 46, 47, 28);
         }
     }
 

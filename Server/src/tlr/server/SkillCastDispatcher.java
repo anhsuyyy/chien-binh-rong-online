@@ -44,7 +44,8 @@ public final class SkillCastDispatcher {
         DataMain.SkillLevelDef lvDef = st.getLevel(learnedLv);
 
         long now = System.currentTimeMillis();
-        if (now < p.skillLockUntilMs || p.isCrowdControlled(now)) {
+        boolean selfBreakTroi = (skillId == 46 && now < p.bindUntilMs && now >= p.blindUntilMs && now >= p.sleepUntilMs);
+        if (now < p.skillLockUntilMs || (p.isCrowdControlled(now) && !selfBreakTroi)) {
             return;
         }
         int cdMs = DataMain.getEffectiveCooldownMs(skillId, learnedLv);
@@ -102,11 +103,29 @@ public final class SkillCastDispatcher {
             }
         }
         if (skillId == 18) {
-            PlayerAccount checkHeal = p;
-            if (targetType == 1 && targetId > 0) {
-                for (PlayerAccount other : z.players) if (other.playerId == targetId) checkHeal = other;
+            int healLv = Math.max(1, Math.min(7, learnedLv));
+            float healRadius = 200f + healLv * 100f;
+            boolean anyNeed = (p.hp < p.maxHp || p.mp < p.maxMp);
+            if (!anyNeed && targetType == 1 && targetId > 0) {
+                for (PlayerAccount other : z.players) {
+                    if (other.playerId == targetId && !NroSkillPvpHelper.isHostilePk(p, other, now)
+                            && (other.hp <= 0L || other.hp < other.maxHp || other.mp < other.maxMp)) {
+                        anyNeed = true;
+                        break;
+                    }
+                }
             }
-            if (checkHeal.hp >= checkHeal.maxHp && checkHeal.mp >= checkHeal.maxMp) {
+            if (!anyNeed) {
+                for (PlayerAccount other : z.players) {
+                    if (other.playerId != p.playerId && !NroSkillPvpHelper.isHostilePk(p, other, now)
+                            && Math.hypot(other.x - p.x, other.y - p.y) <= healRadius
+                            && (other.hp <= 0L || other.hp < other.maxHp || other.mp < other.maxMp)) {
+                        anyNeed = true;
+                        break;
+                    }
+                }
+            }
+            if (!anyNeed) {
                 PacketWriter.sendToast(p.conn, "Mục tiêu đã đầy 100% HP và KI!");
                 return;
             }
