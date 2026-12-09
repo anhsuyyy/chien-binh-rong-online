@@ -108,10 +108,10 @@ public final class WorldBossSmokeTest {
             check(dmg1 == 49_999L && fide.actor.hp == 1L && fide.state == BossRuntime.STATE_TRANSFORMING, "Phase 1 chết phải vào TRANSFORMING ở 1 HP");
             check(killer.mainQuestId == 24 && killer.mainQuestStep == 2, "Hạ Fide Phase 1 phải lên đúng bước 2 (cấm nhảy cóc sang 3), actual=" + killer.mainQuestStep);
 
-            // Kiểm tra 1A: đồ rơi thuộc killer 30s đầu, người khác bị chặn, hết 30s nhặt tự do (lọc đúng drop qty=2)
+            // Kiểm tra 1A: đồ rơi thuộc killer 30s đầu, người khác bị chặn, hết 30s nhặt tự do (lọc đúng drop qty=3)
             GameWorld.GroundDrop auroraDrop = null;
             for (GameWorld.GroundDrop d : z71.drops.values()) {
-                if (!beforeDrops.contains(d) && d.templateId == ForgeConfig.ITEM_AURORA_STONE && d.quantity == 2) {
+                if (!beforeDrops.contains(d) && d.templateId == ForgeConfig.ITEM_AURORA_STONE && d.quantity == 3) {
                     auroraDrop = d;
                     break;
                 }
@@ -155,6 +155,24 @@ public final class WorldBossSmokeTest {
             check(killer.mainQuestStep == 2, "NV35 Cooler Phase 1 phải lên bước 2");
             QuestManager.onBossPhaseDefeated(killer, "Cooler Hoàn Thiện", 2);
             check(killer.mainQuestStep == 3 && killer.mainQuestProgress == 1, "NV35 Cooler Phase 2 phải lên bước 3");
+
+            // Kiểm tra Boss rớt #102 qty == 3 (100%) và bossSpecialDrops không bắt buộc rơi 100%
+            GameWorld.ZoneInstance zDrop = new GameWorld.ZoneInstance(71, (byte) 9);
+            GameWorld.LiveMob fakeBoss = new GameWorld.LiveMob();
+            fakeBoss.mobId = 99999; fakeBoss.templateId = 155; fakeBoss.level = 50;
+            fakeBoss.isWorldBoss = true; fakeBoss.bossDisplayName = "Fide";
+            fakeBoss.bossSpecialDrops = new int[]{205};
+            int aurora3Cnt = 0, specialCnt = 0;
+            for (int r = 0; r < 50; r++) {
+                zDrop.drops.clear();
+                MobDropPickupManager.onMobKilled(zDrop, killer, fakeBoss);
+                for (GameWorld.GroundDrop d : zDrop.drops.values()) {
+                    if (d.templateId == ForgeConfig.ITEM_AURORA_STONE && d.quantity == 3) aurora3Cnt++;
+                    if (d.templateId == 205) specialCnt++;
+                }
+            }
+            check(aurora3Cnt == 50 && specialCnt < 50,
+                "Boss phải rớt #102 qty=3 100% và bossSpecialDrops không rơi 100% (special=" + specialCnt + "/50)");
         } finally {
             z71.players.removeAll(Arrays.asList(killer, other));
             z71.drops.clear();

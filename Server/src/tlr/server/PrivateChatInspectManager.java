@@ -147,7 +147,9 @@ public final class PrivateChatInspectManager {
         }
         int bc3 = (Math.max(50, p.getEffectiveLevelCap()) & 0xFFFF)
                 | ((Math.max(0, Math.min(0xFFFF, p.bonusExpGoldPct)) & 0xFFFF) << 16);
-        int bc4 = (Math.max(0, Math.min(0xFFFF, p.leechHpKiPct)) & 0xFFFF)
+        int leechPacked = (Math.max(0, Math.min(255, p.leechHpPct)) & 0xFF)
+                | ((Math.max(0, Math.min(255, p.leechKiPct)) & 0xFF) << 8);
+        int bc4 = leechPacked
                 | ((Math.max(0, Math.min(0xFFFF, p.reflectPct)) & 0xFFFF) << 16);
         int bc5 = Math.max(0, Math.min(0xFFFF, p.dodgePct)) & 0xFFFF;
         out.writeInt(bc3);

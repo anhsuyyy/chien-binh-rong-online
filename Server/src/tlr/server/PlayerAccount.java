@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class PlayerAccount {
@@ -69,10 +70,9 @@ public class PlayerAccount {
         public long defense = 0L;
         public long crit = 1L;          // stored in 0.1% tenths (e.g. 15 = 1.5%, 80 = 8.0%)
         public long critDmgPct = 1000L; // stored in 0.1% tenths (e.g. 1000 = 100.0%, 1045 = 104.5%)
-        public int bonusExpGoldPct = 0;
-        public int leechHpKiPct = 0;
-        public int dodgePct = 0;
-        public int reflectPct = 0;
+        public int bonusExpGoldPct, leechHpKiPct, bonusExpPct, bonusGoldPct;
+        public int leechHpPct, leechKiPct, pierceMeleePct, pierceKiPct;
+        public int regen30sHpPct, regen30sKiPct, dodgePct, reflectPct;
         public int stamina = 1000;
         public int maxStamina = 1000;
 
@@ -199,10 +199,10 @@ public class PlayerAccount {
     public int maxStamina = 1000;
 
     // Derived Forge & Soul combat passives
-    public transient int bonusExpGoldPct = 0;
-    public transient int leechHpKiPct = 0;
-    public transient int dodgePct = 0;
-    public transient int reflectPct = 0;
+    public transient int bonusExpGoldPct, leechHpKiPct, bonusExpPct, bonusGoldPct;
+    public transient int leechHpPct, leechKiPct, pierceMeleePct, pierceKiPct;
+    public transient int regen30sHpPct, regen30sKiPct, dodgePct, reflectPct;
+    public transient long last30sRegenMs = 0L;
 
     public int mapId = 6;
     public byte zoneId = 0;
@@ -699,21 +699,15 @@ public class PlayerAccount {
         }
         int tier = tpl.levelReq >= 50 ? 5 : tpl.levelReq >= 30 ? 4 : tpl.levelReq >= 20 ? 3 : tpl.levelReq >= 10 ? 2 : 1;
         switch (tpl.type) {
-            case 1:
-                it.options.add(new ItemOpt(11, 100 * tier * tier));
-                it.options.add(new ItemOpt(15, 6 * tier * tier));
-                break;
+            case 1: it.options.add(new ItemOpt(15, new int[]{30, 90, 200, 380, 650}[tier - 1])); break;
             case 2:
-                it.options.add(new ItemOpt(11, 150 * tier * tier));
-                it.options.add(new ItemOpt(20, 10 * tier));
+                it.options.add(new ItemOpt(11, new int[]{1000, 4000, 10000, 20000, 35000}[tier - 1]));
+                it.options.add(new ItemOpt(20, new int[]{100, 300, 700, 1400, 2500}[tier - 1]));
                 break;
-            case 3:
-                it.options.add(new ItemOpt(13, 18 * tier * tier));
-                it.options.add(new ItemOpt(16, 2 * tier));
-                break;
+            case 3: it.options.add(new ItemOpt(13, new int[]{45, 160, 420, 900, 1700}[tier - 1])); break;
             case 4:
-                it.options.add(new ItemOpt(12, 120 * tier * tier));
-                it.options.add(new ItemOpt(17, 10 * tier));
+                it.options.add(new ItemOpt(12, new int[]{800, 3200, 8000, 16000, 28000}[tier - 1]));
+                it.options.add(new ItemOpt(21, new int[]{100, 300, 700, 1400, 2500}[tier - 1]));
                 break;
             case 5:
             case 6:
@@ -732,6 +726,26 @@ public class PlayerAccount {
                 it.options.add(new ItemOpt(11, 250 * tier));
                 break;
             }
+        }
+        return it;
+    }
+
+    /** Tạo trang bị rớt từ quái/Boss theo 3 bậc phẩm chất: 0=Trắng (-5..+5%), 1=Xanh (+6..+15%), 2=Đỏ (+16..+30%). */
+    public static ItemInst createDroppedEquipItem(int templateId, int qualityTier) {
+        ItemInst it = createStandardEquipItem(templateId);
+        if (!ForgeConfig.isMain4ForgeEquip(templateId)) return it;
+        int tier = Math.max(0, Math.min(2, qualityTier));
+        int pctDelta = (tier == 2)
+            ? ThreadLocalRandom.current().nextInt(16, 31)
+            : (tier == 1 ? ThreadLocalRandom.current().nextInt(6, 16) : ThreadLocalRandom.current().nextInt(-5, 6));
+        for (ItemOpt op : it.options) {
+            if (ForgeConfig.isScalableBaseStatOpt(op.id)) {
+                op.param = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, ((long) op.param * (100L + pctDelta) + 50L) / 100L));
+            }
+            it.baseOpts.add(new ItemOpt(op.id, op.param));
+        }
+        if (tier > 0) {
+            it.options.add(new ItemOpt(ForgeConfig.OPT_QUALITY, tier));
         }
         return it;
     }
@@ -872,12 +886,13 @@ public class PlayerAccount {
         return ExtendedEquipManager.hasColdResist(this);
     }
 
-    /** Accumulator for Equipment + Cường hóa (+10%/lv compound Half-Up) + 5 Stones + 7 Dragon Souls + Giáp luyện tập NRO. */
+    /** Accumulator for Equipment + Cường hóa (+10%/lv compound Half-Up) + 5 Stones + 7 Dragon Souls/Balls + Giáp luyện tập NRO. */
     static final class EquipBonus {
-        long flatHp, flatMp, flatAtk, flatDef, flatDodge, flatRegen;
+        long flatHp, flatMp, flatAtk, flatDef, flatDodge, flatHpRegen, flatMpRegen;
         int critTenths, critDmgTenths;
-        int pctHp, pctMp, pctAtk;
-        int expGoldPct, leechPct, dodgePct, reflectPct;
+        int pctHp, pctMp, pctAtk, pctDef;
+        int expPct, goldPct, leechHpPct, leechKiPct, dodgePct, reflectPct;
+        int pierceMeleePct, pierceKiPct, regen30sHpPct, regen30sKiPct;
     }
 
     private static void accumulateEquippedItem(ItemInst it, EquipBonus eb) {
@@ -909,19 +924,10 @@ public class PlayerAccount {
             }
         }
 
-        // Socketed 7 Dragon Souls (#103..#109): authoritative read directly from socketSouls!
+        // Socketed 7 Dragon Souls (#103..#109) & 7 Dragon Balls (#182..#188)
         if (FeatureFlags.ENABLE_FORGE && it.socketSouls != null) {
             for (ItemInst sl : it.socketSouls) {
-                if (sl == null) continue;
-                switch (sl.templateId) {
-                    case ForgeSystem.SOUL_EXP_GOLD: eb.expGoldPct += 5; break;
-                    case ForgeSystem.SOUL_HP:       eb.pctHp += 5;      break;
-                    case ForgeSystem.SOUL_KI:       eb.pctMp += 5;      break;
-                    case ForgeSystem.SOUL_LEECH:    eb.leechPct += 5;   break;
-                    case ForgeSystem.SOUL_DODGE:    eb.dodgePct += 2;   break;
-                    case ForgeSystem.SOUL_REFLECT:  eb.reflectPct += 5; break;
-                    case ForgeSystem.SOUL_DMG:      eb.pctAtk += 3;     break;
-                }
+                if (sl != null) ForgeConfig.accumulateStarGem(sl.templateId, eb);
             }
         }
 
@@ -940,13 +946,15 @@ public class PlayerAccount {
                     case 15: eb.flatDef += val; break;
                     case 16: eb.critTenths += op.param * 10; break;
                     case 17: eb.flatDodge += val; break;
-                    case 20: eb.flatRegen += val; break;
+                    case 20: eb.flatHpRegen += val; break;
+                    case 21: eb.flatMpRegen += val; break;
                 }
             }
             return;
         }
 
-        long rawItemHp = 0L, rawItemMp = 0L, rawItemAtk = 0L, rawItemDef = 0L, rawItemDodge = 0L, rawItemRegen = 0L;
+        long rawItemHp = 0L, rawItemMp = 0L, rawItemAtk = 0L, rawItemDef = 0L, rawItemDodge = 0L;
+        long rawItemHpRegen = 0L, rawItemMpRegen = 0L;
         int rawItemCritPct = 0;
         int costumePctHp = 0, costumePctMp = 0, costumePctAtk = 0;
 
@@ -958,14 +966,25 @@ public class PlayerAccount {
                 case 15: rawItemDef += op.param; break;
                 case 16: rawItemCritPct += op.param; break;
                 case 17: rawItemDodge += op.param; break;
-                case 20: rawItemRegen += op.param; break;
+                case 20: rawItemHpRegen += op.param; break;
+                case 21: rawItemMpRegen += op.param; break;
                 case 41: if (isCostume) costumePctHp += op.param; else eb.pctHp += op.param; break;
                 case 42: if (isCostume) costumePctMp += op.param; else eb.pctMp += op.param; break;
                 case 43: if (isCostume) costumePctAtk += op.param; else eb.pctAtk += op.param; break;
                 case 23: eb.reflectPct += op.param; break;
-                case 28: eb.expGoldPct += op.param; break;
+                case 24: eb.leechHpPct += op.param; break;
+                case 25: eb.leechKiPct += op.param; break;
+                case 28: eb.expPct += op.param; eb.goldPct += op.param; break;
+                case 83: eb.critTenths += op.param * 10; break;
                 case 88: eb.dodgePct += op.param; break;
-                case 89: eb.leechPct += op.param; break;
+                case 89: eb.leechHpPct += op.param; eb.leechKiPct += op.param; break;
+                case 117: eb.expPct += op.param; break;
+                case 118: eb.goldPct += op.param; break;
+                case 119: eb.pierceMeleePct += op.param; break;
+                case 120: eb.pierceKiPct += op.param; break;
+                case 121: eb.regen30sHpPct += op.param; break;
+                case 122: eb.regen30sKiPct += op.param; break;
+                case 123: eb.pctDef += op.param; break;
             }
         }
 
@@ -974,8 +993,9 @@ public class PlayerAccount {
         eb.flatAtk += rawItemAtk;
         eb.flatDef += rawItemDef;
         eb.flatDodge += rawItemDodge;
-        eb.flatRegen += rawItemRegen;
-        eb.critTenths += rawItemCritPct * 10; // legacy integer % option -> tenths
+        eb.flatHpRegen += rawItemHpRegen;
+        eb.flatMpRegen += rawItemMpRegen;
+        eb.critTenths += rawItemCritPct * 10; // integer % option -> tenths
 
         // GDD §2A Anti-inflation cap: Cải trang giới hạn tối đa +30%!
         if (isCostume) {
@@ -1026,29 +1046,23 @@ public class PlayerAccount {
         long baseAtk = this.nroDameg + eb.flatAtk;
         long baseDef = this.nroDefg + eb.flatDef;
         long baseDodge = eb.flatDodge;
-        long baseRegen = lvAbove1 * 5L + eb.flatRegen;
         long critTenths = totalCritPts + eb.critTenths;
         long critDmgTenths = 1000L + eb.critDmgTenths; // 100.0% base + Đá Cam (+0.5%..+4.5%)
 
-        // Snapshot pure Equipment/Base stats BEFORE temporary buffs (including Cải trang/Soul % on gear!)
-        long gearHp  = Math.round(baseHp * (1.0 + eb.pctHp / 100.0));
-        long gearMp  = Math.round(baseMp * (1.0 + eb.pctMp / 100.0));
-        long gearAtk = Math.round(baseAtk * (1.0 + eb.pctAtk / 100.0));
+        // Chỉ số thuần Trang bị (không gộp buff tạm thời) cho QCKK / Bom / Makankosappo
+        long gearHp  = Math.round(baseHp  * Math.max(0.10, 1.0 + eb.pctHp / 100.0));
+        long gearMp  = Math.round(baseMp  * Math.max(0.10, 1.0 + eb.pctMp / 100.0));
+        long gearAtk = Math.round(baseAtk * Math.max(0.10, 1.0 + eb.pctAtk / 100.0));
 
-        // GDD §2A: Biến Hình (#28..32) giảm trần gọn (+10% -> +30%)!
-        double atkMult = 1.0;
-        double hpMult = 1.0;
-        double mpMult = 1.0;
+        // Công thức Gộp 1 Ngoặc % Duy Nhất cho HP / KI / SĐ / Giáp
+        int bhPct = 0;
         double speedMult = 1.0;
         if (ssjLevel > 0) {
             int[] bhPctTable = {0, 10, 14, 18, 22, 26, 30};
             double[] ssjSpdBonus = {0.0, 0.20, 0.25, 0.30, 0.40, 0.50, 0.60};
             int stg = Math.max(1, Math.min(6, ssjLevel));
             int transSid = classId == 1 ? 28 : classId == 2 ? 29 : classId == 3 ? 32 : classId == 4 ? 30 : 31;
-            int bhPct = Math.min(30, DataMain.getSkillExtraEffectPct(transSid, stg, bhPctTable[stg]));
-            atkMult *= (1.0 + bhPct / 100.0);
-            hpMult  *= (1.0 + bhPct / 100.0);
-            mpMult  *= (1.0 + bhPct / 100.0);
+            bhPct = Math.min(30, DataMain.getSkillExtraEffectPct(transSid, stg, bhPctTable[stg]));
             speedMult += ssjSpdBonus[stg];
             if (classId == 3) {
                 int[] picDef = {0, 80, 120, 160, 220, 300, 400};
@@ -1059,39 +1073,46 @@ public class PlayerAccount {
             }
         }
 
+        int itemBuffPctHp = 0, itemBuffPctMp = 0, itemBuffPctAtk = 0;
         long now = System.currentTimeMillis();
         if (!this.itemBuffUntilMs.isEmpty()) {
-            if (hasActiveItemBuff(317, now)) gearHp += Math.round(this.nroHpg * 0.50); // Bổ huyết
-            if (hasActiveItemBuff(306, now)) gearHp += this.nroHpg;                    // Cuồng huyết
-            if (hasActiveItemBuff(318, now)) gearMp += Math.round(this.nroMpg * 0.50); // Bổ khí
-            if (hasActiveItemBuff(307, now)) gearMp += this.nroMpg;                    // Nộ khí
-            if (hasActiveItemBuff(254, now)) gearAtk += 100L;                          // Cà rốt
-            if (hasActiveItemBuff(320, now)) atkMult *= 1.25;                          // Cuồng nộ
-            if (hasActiveItemBuff(238, now)) {                                         // Siêu thần thuỷ
-                hpMult *= 1.30;
-                mpMult *= 1.30;
-                atkMult *= 1.10;
+            if (hasActiveItemBuff(317, now)) itemBuffPctHp += 50;  // Bổ huyết
+            if (hasActiveItemBuff(306, now)) itemBuffPctHp += 100; // Cuồng huyết
+            if (hasActiveItemBuff(318, now)) itemBuffPctMp += 50;  // Bổ khí
+            if (hasActiveItemBuff(307, now)) itemBuffPctMp += 100; // Nộ khí
+            if (hasActiveItemBuff(254, now)) itemBuffPctAtk += 10; // Cà rốt
+            if (hasActiveItemBuff(320, now)) itemBuffPctAtk += 25; // Cuồng nộ
+            if (hasActiveItemBuff(238, now)) {                     // Siêu thần thuỷ
+                itemBuffPctHp += 30;
+                itemBuffPctMp += 30;
+                itemBuffPctAtk += 10;
             }
-            if (hasActiveItemBuff(419, now)) baseDodge += 500L;
-            if (hasActiveItemBuff(420, now)) critTenths += 150L; // +15.0%
-            if (hasActiveItemBuff(421, now)) hpMult *= 2.00;
-            if (hasActiveItemBuff(422, now)) mpMult *= 2.00;
-            if (hasActiveItemBuff(423, now)) atkMult *= 1.10;
+            if (hasActiveItemBuff(418, now)) { eb.expPct += 20; eb.goldPct += 20; } // Kẹo đỏ
+            if (hasActiveItemBuff(419, now)) baseDodge += 500L;                     // Kẹo vàng (+5% Né)
+            if (hasActiveItemBuff(420, now)) critTenths += 100L;                    // Kẹo tím (+10% CM)
+            if (hasActiveItemBuff(421, now)) itemBuffPctHp += 30;                   // Kẹo xanh lục
+            if (hasActiveItemBuff(422, now)) itemBuffPctMp += 30;                   // Kẹo xanh lam
+            if (hasActiveItemBuff(423, now)) itemBuffPctAtk += 10;                  // Kẹo cam
         }
-        if (now < kaiokenUntilMs) atkMult *= 1.35;
+        int kaiokenPct = (now < kaiokenUntilMs) ? 35 : 0;
+        int mkHpPct = 0;
         if (isMonkey) {
             int mkLv = Math.max(1, Math.min(7, monkeySkillLevel));
-            int mkHpPct = DataMain.getSkillExtraEffectPct(7, mkLv, (mkLv + 3) * 10);
-            hpMult *= (1.0 + mkHpPct / 100.0);
+            mkHpPct = DataMain.getSkillExtraEffectPct(7, mkLv, (mkLv + 3) * 10);
             speedMult += 0.25;
             critTenths = 1000L; // 100.0% Crit!
         }
-        double extraHpMult = (now < huytSaoUntilMs && huytSaoHpBonusPct > 0) ? (1.0 + huytSaoHpBonusPct / 100.0) : 1.0;
+        int huytSaoPct = (now < huytSaoUntilMs && huytSaoHpBonusPct > 0) ? huytSaoHpBonusPct : 0;
 
-        long masterFinalHp  = Math.round(gearHp * hpMult * extraHpMult);
-        long masterFinalMp  = Math.round(gearMp * mpMult);
-        long masterFinalAtk = Math.round(gearAtk * atkMult);
-        long masterFinalDef = Math.round(baseDef * hpMult);
+        int totalPctHp  = eb.pctHp + bhPct + mkHpPct + huytSaoPct + itemBuffPctHp;
+        int totalPctMp  = eb.pctMp + bhPct + itemBuffPctMp;
+        int totalPctAtk = eb.pctAtk + bhPct + kaiokenPct + itemBuffPctAtk;
+        int totalPctDef = eb.pctDef + bhPct;
+
+        long masterFinalHp  = Math.round(baseHp  * Math.max(0.10, 1.0 + totalPctHp / 100.0));
+        long masterFinalMp  = Math.round(baseMp  * Math.max(0.10, 1.0 + totalPctMp / 100.0));
+        long masterFinalAtk = Math.round(baseAtk * Math.max(0.10, 1.0 + totalPctAtk / 100.0));
+        long masterFinalDef = Math.round(baseDef * Math.max(0.10, 1.0 + totalPctDef / 100.0));
 
         long fusedEquipHp  = gearHp;
         long fusedEquipMp  = gearMp;
@@ -1115,10 +1136,16 @@ public class PlayerAccount {
                 fusedEquipMp   += addPetMp;
                 fusedEquipAtk  += addPetAtk;
                 if (!isMonkey) critTenths += this.pet.crit;
-                eb.expGoldPct += this.pet.bonusExpGoldPct;
-                eb.leechPct   += this.pet.leechHpKiPct;
-                eb.dodgePct   += this.pet.dodgePct;
-                eb.reflectPct += this.pet.reflectPct;
+                eb.expPct         += this.pet.bonusExpPct;
+                eb.goldPct        += this.pet.bonusGoldPct;
+                eb.leechHpPct     += this.pet.leechHpPct;
+                eb.leechKiPct     += this.pet.leechKiPct;
+                eb.pierceMeleePct += this.pet.pierceMeleePct;
+                eb.pierceKiPct    += this.pet.pierceKiPct;
+                eb.regen30sHpPct  += this.pet.regen30sHpPct;
+                eb.regen30sKiPct  += this.pet.regen30sKiPct;
+                eb.dodgePct       += this.pet.dodgePct;
+                eb.reflectPct     += this.pet.reflectPct;
             }
         }
 
@@ -1139,11 +1166,16 @@ public class PlayerAccount {
         this.crit = isMonkey ? 1000L : Math.min(950L, Math.max(0L, critTenths)); // 0.1% units!
         this.critDmgPct = Math.max(1000L, critDmgTenths);                        // 0.1% units!
         this.dodge = baseDodge;
-        this.hpRegen = baseRegen;
-        this.mpRegen = baseRegen;
-        this.bonusExpGoldPct = Math.max(0, eb.expGoldPct);
-        this.leechHpKiPct = Math.min(50, Math.max(0, eb.leechPct));
-        this.dodgePct = Math.min(60, Math.max(0, eb.dodgePct));
+        this.hpRegen = lvAbove1 * 5L + eb.flatHpRegen;
+        this.mpRegen = lvAbove1 * 5L + eb.flatMpRegen;
+        this.bonusExpPct = Math.max(0, eb.expPct);         this.bonusGoldPct = Math.max(0, eb.goldPct);
+        this.leechHpPct = Math.min(50, Math.max(0, eb.leechHpPct));
+        this.leechKiPct = Math.min(50, Math.max(0, eb.leechKiPct));
+        this.pierceMeleePct = Math.min(60, Math.max(0, eb.pierceMeleePct));
+        this.pierceKiPct = Math.min(60, Math.max(0, eb.pierceKiPct));
+        this.regen30sHpPct = Math.max(0, eb.regen30sHpPct); this.regen30sKiPct = Math.max(0, eb.regen30sKiPct);
+        this.bonusExpGoldPct = this.bonusExpPct;          this.leechHpKiPct = Math.max(this.leechHpPct, this.leechKiPct);
+        this.dodgePct = Math.min(60, Math.max(0, eb.dodgePct + (int) (baseDodge / 100L)));
         this.reflectPct = Math.min(60, Math.max(0, eb.reflectPct));
 
         long baseMove = ExtendedEquipManager.getMountMoveSpeed(this);
@@ -1192,21 +1224,22 @@ public class PlayerAccount {
             accumulateEquippedItem(pet.bodyItems[sIdx], eb);
         }
 
-        long gearHp  = Math.round((pet.nroHpg + eb.flatHp) * (1.0 + eb.pctHp / 100.0));
-        long gearMp  = Math.round((pet.nroMpg + eb.flatMp) * (1.0 + eb.pctMp / 100.0));
-        long gearAtk = Math.round((pet.nroDameg + eb.flatAtk) * (1.0 + eb.pctAtk / 100.0));
-
-        double hpM = pet.isMonkey ? 1.60 : 1.0;
-        pet.maxHp = Math.max(400L, Math.round(gearHp * hpM));
-        pet.maxMp = Math.max(400L, gearMp);
-        pet.attack = Math.max(20L, gearAtk);
-        pet.defense = Math.max(0L, pet.nroDefg + eb.flatDef);
+        int petPctHp = eb.pctHp + (pet.isMonkey ? 60 : 0);
+        pet.maxHp = Math.max(400L, Math.round((pet.nroHpg + eb.flatHp) * Math.max(0.10, 1.0 + petPctHp / 100.0)));
+        pet.maxMp = Math.max(400L, Math.round((pet.nroMpg + eb.flatMp) * Math.max(0.10, 1.0 + eb.pctMp / 100.0)));
+        pet.attack = Math.max(20L, Math.round((pet.nroDameg + eb.flatAtk) * Math.max(0.10, 1.0 + eb.pctAtk / 100.0)));
+        pet.defense = Math.max(0L, Math.round((pet.nroDefg + eb.flatDef) * Math.max(0.10, 1.0 + eb.pctDef / 100.0)));
         pet.crit = pet.isMonkey ? 1000L : Math.min(950L, Math.max(0L, totalCritPts + eb.critTenths));
         pet.critDmgPct = Math.max(1000L, 1000L + eb.critDmgTenths);
-        pet.bonusExpGoldPct = eb.expGoldPct;
-        pet.leechHpKiPct = eb.leechPct;
-        pet.dodgePct = eb.dodgePct;
-        pet.reflectPct = eb.reflectPct;
+        pet.bonusExpPct = Math.max(0, eb.expPct);          pet.bonusGoldPct = Math.max(0, eb.goldPct);
+        pet.leechHpPct = Math.min(50, Math.max(0, eb.leechHpPct));
+        pet.leechKiPct = Math.min(50, Math.max(0, eb.leechKiPct));
+        pet.pierceMeleePct = Math.min(60, Math.max(0, eb.pierceMeleePct));
+        pet.pierceKiPct = Math.min(60, Math.max(0, eb.pierceKiPct));
+        pet.regen30sHpPct = Math.max(0, eb.regen30sHpPct); pet.regen30sKiPct = Math.max(0, eb.regen30sKiPct);
+        pet.bonusExpGoldPct = pet.bonusExpPct;            pet.leechHpKiPct = Math.max(pet.leechHpPct, pet.leechKiPct);
+        pet.dodgePct = Math.min(60, Math.max(0, eb.dodgePct + (int) (eb.flatDodge / 100L)));
+        pet.reflectPct = Math.min(60, Math.max(0, eb.reflectPct));
         if (pet.hp > pet.maxHp) pet.hp = pet.maxHp;
         if (pet.mp > pet.maxMp) pet.mp = pet.maxMp;
     }

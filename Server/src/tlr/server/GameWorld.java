@@ -61,6 +61,7 @@ public final class GameWorld {
         public int ownerPlayerId;
         public long createdAtMs;
         public long expireAtMs;
+        public int equipQuality = -1;
     }
 
     public static class ZoneInstance {
@@ -91,11 +92,11 @@ public final class GameWorld {
 
                 DataMain.MobTemplateDef tpl = DataMain.MOBS.get(sp.mobTemplateId);
                 byte vId = sp.variantId;
-                // Roll 5% Tinh Anh / 2% Thủ Lĩnh on Lv.6+ field mobs if not explicitly forced by Studio
-                if (vId == 0 && sp.level >= 6 && tpl != null && tpl.hasVariant(1)) {
-                    int roll = ThreadLocalRandom.current().nextInt(100);
-                    if (roll < 2 && tpl.hasVariant(2)) vId = 2;
-                    else if (roll < 7) vId = 1;
+                // Roll 1.5% Tinh Anh / 0.4% Thủ Lĩnh on Lv.5+ field mobs if not explicitly forced by Studio
+                if (vId == 0 && sp.level >= 5 && tpl != null && tpl.hasVariant(1)) {
+                    int roll = ThreadLocalRandom.current().nextInt(1000);
+                    if (roll < 4 && tpl.hasVariant(2)) vId = 2;
+                    else if (roll >= 4 && roll < 19) vId = 1;
                 }
                 applyMobVariantStats(m, vId);
                 mobs.add(m);
@@ -493,10 +494,15 @@ public final class GameWorld {
         m.aggroUntilMs = now + 20_000L;
         long actualDealtToMob = Math.min(m.hp, dmg);
         m.hp = Math.max(0L, m.hp - dmg);
-        if (master.pet != null && master.pet.exists && master.pet.hp > 0L && master.pet.leechHpKiPct > 0 && actualDealtToMob > 0L) {
-            long leechAmt = Math.max(1L, Math.round(actualDealtToMob * (master.pet.leechHpKiPct / 100.0)));
-            master.pet.hp = Math.min(master.pet.maxHp, master.pet.hp + Math.min(leechAmt, master.pet.maxHp / 5L));
-            master.pet.mp = Math.min(master.pet.maxMp, master.pet.mp + Math.min(leechAmt, master.pet.maxMp / 5L));
+        if (master.pet != null && master.pet.exists && master.pet.hp > 0L && actualDealtToMob > 0L) {
+            if (master.pet.leechHpPct > 0) {
+                long leechHp = Math.max(1L, Math.round(actualDealtToMob * (master.pet.leechHpPct / 100.0)));
+                master.pet.hp = Math.min(master.pet.maxHp, master.pet.hp + Math.min(leechHp, master.pet.maxHp / 5L));
+            }
+            if (master.pet.leechKiPct > 0) {
+                long leechKi = Math.max(1L, Math.round(actualDealtToMob * (master.pet.leechKiPct / 100.0)));
+                master.pet.mp = Math.min(master.pet.maxMp, master.pet.mp + Math.min(leechKi, master.pet.maxMp / 5L));
+            }
         }
         if (m.hp <= 0L) {
             m.aggroPlayerId = -1;

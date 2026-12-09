@@ -163,23 +163,23 @@ public final class NamekSkillExecutor {
                 if (hitBoss) {
                     boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, bossTarget.actor.bindUntilMs, now);
                     long raw = computeRawPlayerSkillDamage(p, lhPct, isCrit);
-                    long mainDmg = BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, raw, false, finishDelayMs, now);
+                    long mainDmg = BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, raw, false, finishDelayMs, now, 44, false);
                     bossHits.add(new long[]{primId, mainDmg, isCrit ? 1L : 0L});
                     if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && BossAiManager.isBossAttackableInZone(bossTarget, z)) {
                         int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                         long mRaw = computeRawPlayerSkillDamage(p, mobMePct, false);
-                        long mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, mRaw, false, finishDelayMs + 60, now);
+                        long mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, mRaw, false, finishDelayMs + 60, now, 43, false);
                         if (mobMeDmg > 0L) bossHits.add(new long[]{primId, mobMeDmg, 0L});
                     }
                 } else if (hitPvp) {
                     boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, pvpTarget.bindUntilMs, now);
                     long raw = computeRawPlayerSkillDamage(p, lhPct, isCrit);
-                    long mainDmg = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, raw, isCrit, finishDelayMs, now, true);
+                    long mainDmg = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, raw, isCrit, finishDelayMs, now, true, false, getSkillPiercePct(p, 44));
                     bossHits.add(new long[]{primId, mainDmg, isCrit ? 1L : 0L});
                     if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && pvpTarget.hp > 0L) {
                         int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                         long mRaw = computeRawPlayerSkillDamage(p, mobMePct, false);
-                        long mobMeDmg = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, mRaw, false, finishDelayMs + 60, now, true);
+                        long mobMeDmg = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, mRaw, false, finishDelayMs + 60, now, true, false, getSkillPiercePct(p, 43));
                         if (mobMeDmg > 0L) bossHits.add(new long[]{primId, mobMeDmg, 0L});
                     }
                 } else {

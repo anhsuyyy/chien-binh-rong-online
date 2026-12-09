@@ -48,9 +48,9 @@ public final class TrainingArmorManager {
 
     public static int getShopGoldPrice(int templateId) {
         switch (templateId) {
-            case 219: return 500_000;
-            case 221: return 2_500_000;
-            case 220: return 10_000_000;
+            case 219: return 1_000_000;
+            case 221: return 5_000_000;
+            case 220: return 20_000_000;
             default:  return 1_000_000;
         }
     }
@@ -86,7 +86,7 @@ public final class TrainingArmorManager {
         if (eq.socketSouls != null && !eq.socketSouls.isEmpty()) {
             List<PlayerAccount.ItemInst> cleanSouls = new ArrayList<>();
             for (PlayerAccount.ItemInst sl : eq.socketSouls) {
-                if (sl != null && sl.templateId >= 103 && sl.templateId <= 109 && cleanSouls.size() < 5) {
+                if (sl != null && ForgeConfig.isValidStarSocketGem(sl.templateId) && cleanSouls.size() < 5) {
                     cleanSouls.add(new PlayerAccount.ItemInst(sl.templateId, 1));
                 }
             }
@@ -207,16 +207,7 @@ public final class TrainingArmorManager {
             eb.pctAtk -= pct;
             if (worn.socketSouls != null) {
                 for (PlayerAccount.ItemInst sl : worn.socketSouls) {
-                    if (sl == null) continue;
-                    switch (sl.templateId) {
-                        case ForgeConfig.SOUL_EXP_GOLD: eb.expGoldPct += 5; break;
-                        case ForgeConfig.SOUL_HP:       eb.pctHp += 5;      break;
-                        case ForgeConfig.SOUL_KI:       eb.pctMp += 5;      break;
-                        case ForgeConfig.SOUL_LEECH:    eb.leechPct += 5;   break;
-                        case ForgeConfig.SOUL_DODGE:    eb.dodgePct += 2;   break;
-                        case ForgeConfig.SOUL_REFLECT:  eb.reflectPct += 5; break;
-                        case ForgeConfig.SOUL_DMG:      eb.pctAtk += 3;     break;
-                    }
+                    if (sl != null) ForgeConfig.accumulateStarGem(sl.templateId, eb);
                 }
             }
             return;

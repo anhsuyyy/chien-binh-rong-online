@@ -80,9 +80,9 @@ public class asv extends aly {
                             // Linh Hồn Rồng là cố định vĩnh viễn -> chỉ mở xem thông tin
                             atq.a().a((Actor) a.this.d[slotIdx], soul, amc.ATQ_MODE_C, atq.m);
                         } else if (a.this.d[slotIdx].b()) {
-                            atx.a().a("Ô Linh Hồn " + (slotIdx + 1) + " mở khi đạt " + (slotIdx + 1) + " sao!", null);
+                            atx.a().a("Ô sao " + (slotIdx + 1) + " mở khi đạt " + (slotIdx + 1) + " sao!", null);
                         } else {
-                            atx.a().a("Ô Linh Hồn " + (slotIdx + 1) + " đã mở! Bấm vào Linh Hồn Rồng bên phải để ép.", null);
+                            atx.a().a("Ô sao " + (slotIdx + 1) + " đã mở! Bấm vào Linh Hồn Rồng hoặc Ngọc Rồng 1-7 sao bên phải để ép.", null);
                         }
                     }
                 });
@@ -115,7 +115,7 @@ public class asv extends aly {
                 agh socketed = (data.b != null && idx < data.b.length) ? data.b[idx] : agh.a;
                 if (idx < stars) {
                     this.d[idx].c(false);
-                    this.d[idx].a("[#85FF4D]Lỗ Linh\nHồn " + (idx + 1));
+                    this.d[idx].a("[#85FF4D]Lỗ sao\nthứ " + (idx + 1));
                     this.d[idx].a(socketed);
                 } else {
                     this.d[idx].a(agh.a);

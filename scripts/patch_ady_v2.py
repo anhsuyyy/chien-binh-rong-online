@@ -659,8 +659,13 @@ def patch_atq():
         ext_next[0] += 1
         return res
 
+    cls_helper = t_class(t_utf8("ExtendedEquipTooltipHelper"))
+    mref_title = t_mref(
+        cls_helper,
+        t_nat(t_utf8("buildTooltipTitle"), t_utf8("(Lagh;Ljava/lang/String;)Ljava/lang/String;")),
+    )
     mref_tooltip = t_mref(
-        t_class(t_utf8("ExtendedEquipTooltipHelper")),
+        cls_helper,
         t_nat(t_utf8("buildTooltipBody"), t_utf8("(Lagh;Ljava/lang/StringBuilder;)Ljava/lang/String;")),
     )
 
@@ -684,9 +689,22 @@ def patch_atq():
     atq_out_methods = bytearray()
     patched_a = False
 
-    # Original bytecode @1040..1062 in atq.a(agh): new StringBuilder() + sb.toString() + "\n"
-    expected_tail = bytes.fromhex("bb00c059b7020e1904b60212b602111218b60211b60212")
-    replacement_tail = bytearray([0x2B, 0x19, 0x04, 0xB8, (mref_tooltip >> 8) & 0xFF, mref_tooltip & 0xFF]) + bytearray(17)
+    # Original bytecode @1028..1062 (35B) in atq.a(agh): ce.setText(rawTitle) + this.cf + new StringBuilder() + sb.toString() + "\n"
+    expected_tail = bytes.fromhex("2ab401172cb602082ab40118bb00c059b7020e1904b60212b602111218b60211b60212")
+    replacement_tail = bytearray([
+        0x2A,
+        0xB4, 0x01, 0x17,
+        0x2B,
+        0x2C,
+        0xB8, (mref_title >> 8) & 0xFF, mref_title & 0xFF,
+        0xB6, 0x02, 0x08,
+        0x2A,
+        0xB4, 0x01, 0x18,
+        0x2B,
+        0x19, 0x04,
+        0xB8, (mref_tooltip >> 8) & 0xFF, mref_tooltip & 0xFF,
+    ]) + bytearray(13)
+    assert len(expected_tail) == 35 and len(replacement_tail) == 35
 
     for _ in range(t_mcnt):
         m0_t = tp
@@ -715,8 +733,8 @@ def patch_atq():
                 atq_out_methods.extend(c_body)
                 continue
             code_len = struct.unpack_from(">I", c_body, 4)[0]
-            assert code_len == 1079 and bytes(c_body[8 + 1040 : 8 + 1063]) == expected_tail, "Unexpected bytecode in atq.a(agh)"
-            c_body[8 + 1040 : 8 + 1063] = replacement_tail
+            assert code_len == 1079 and bytes(c_body[8 + 1028 : 8 + 1063]) == expected_tail, "Unexpected bytecode in atq.a(agh)"
+            c_body[8 + 1028 : 8 + 1063] = replacement_tail
             atq_out_methods.extend(struct.pack(">HI", c_ani, len(c_body)))
             atq_out_methods.extend(c_body)
             patched_a = True

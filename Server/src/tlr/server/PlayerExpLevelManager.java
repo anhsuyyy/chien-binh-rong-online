@@ -35,8 +35,8 @@ public final class PlayerExpLevelManager {
         } else if (levelDiff < -5) {
             base = base / 2L;            // GDD: Quái thấp hơn > 5 cấp -> giảm 50% EXP / TNSM!
         }
-        if (p.bonusExpGoldPct > 0) {
-            base = Math.round(base * (1.0 + p.bonusExpGoldPct / 100.0)); // #103 Linh hồn luyện tập (+5% TNSM & Vàng/viên)
+        if (p.bonusExpPct > 0) {
+            base = Math.round(base * (1.0 + p.bonusExpPct / 100.0)); // #104 Linh hồn luyện tập, Ván bay & #418 Kẹo đỏ
         }
         long eliteMult = m.isWorldBoss ? 5L : (m.variantId == 2 ? 3L : (m.variantId == 1 ? 2L : 1L));
         return Math.max(5L, base * eliteMult);

@@ -239,6 +239,8 @@ public final class ForgeStoneManager {
     }
 
     // ==================== 3. CMD 68: GHÉP ĐÁ CỰC QUANG (10 -> 1, 100%) ====================
+    private static final int MERGE_AURORA_GOLD = 100_000;
+
     public static void openMergeAuroraUi(PlayerAccount p) {
         ForgeSystem.sanitizeAllPlayerForgeItems(p);
         PacketWriter.sendBagItems(p.conn, p);
@@ -261,7 +263,7 @@ public final class ForgeStoneManager {
             PacketWriter.writeItem(out, resOut);
             out.writeInt(matOut != null ? 10 : 0);
             out.writeInt(matOut != null ? 1 : 0);
-            out.writeInt(matOut != null ? 200_000 : 0);
+            out.writeInt(matOut != null ? MERGE_AURORA_GOLD : 0);
             out.writeInt(0);
         });
     }
@@ -283,9 +285,9 @@ public final class ForgeStoneManager {
             sendMergeAuroraPreview(p);
         } else if (sub == 1 || sub == 3) {
             in.readInt();
-            int maxTimes = (sub == 3) ? Math.min(countItem(p, ITEM_AURORA_SHARD) / 10, (int) Math.min(Integer.MAX_VALUE, p.gold / 200_000L)) : 1;
-            if (maxTimes <= 0 || countItem(p, ITEM_AURORA_SHARD) < 10 || p.gold < 200_000L) {
-                PacketWriter.sendToast(p.conn, "Cần ít nhất 10 Mảnh đá cực quang và 200,000 Vàng!");
+            int maxTimes = (sub == 3) ? Math.min(countItem(p, ITEM_AURORA_SHARD) / 10, (int) Math.min(Integer.MAX_VALUE, p.gold / MERGE_AURORA_GOLD)) : 1;
+            if (maxTimes <= 0 || countItem(p, ITEM_AURORA_SHARD) < 10 || p.gold < MERGE_AURORA_GOLD) {
+                PacketWriter.sendToast(p.conn, "Cần ít nhất 10 Mảnh đá cực quang và 100,000 Vàng!");
                 return;
             }
             int remainShards = countItem(p, ITEM_AURORA_SHARD) - 10 * maxTimes;
@@ -293,7 +295,7 @@ public final class ForgeStoneManager {
                 PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
                 return;
             }
-            p.gold -= 200_000L * maxTimes;
+            p.gold -= (long) MERGE_AURORA_GOLD * maxTimes;
             consumeItem(p, ITEM_AURORA_SHARD, 10 * maxTimes);
             p.addItemToBag(new PlayerAccount.ItemInst(ITEM_AURORA_STONE, maxTimes));
             s.mergeAuroraIdx = findFirstBagIndex(p, ITEM_AURORA_SHARD);

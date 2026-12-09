@@ -160,6 +160,9 @@ public class all extends akz {
                 acx2 = acx.a(c[auraRow][frameIdx]);
                 this.a.b(acx2, this.getX() + this.getWidth() / 2.0f, this.getY() + this.getHeight() / 2.0f, this.getWidth() * 1.55f, this.getHeight() * 1.55f, 0.0f, acv.e);
             }
+            if (this.k.h) {
+                this.a.b(acx.a(11561), this.getX() + 14.0f, this.getY() + this.getHeight() - 17.0f, 18.0f, 24.0f, 0.0f, acv.e);
+            }
         }
         if (this.p && this.k != null && !this.k.b() && this.k.c != null && this.k.e > 1) {
             this.a.a(this.l, this.m, this.getX() + this.getWidth() - 5.0f, this.getY() + 17.0f, acv.i, 24.0f, Color.WHITE);

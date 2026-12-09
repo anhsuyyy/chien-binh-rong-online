@@ -132,7 +132,9 @@ final class BossDamagePassiveHandler {
             if (!isPiercing) {
                 if (rt.isFutureBossTier) dmg = (dmg * 80L) / 100L;
                 long bossDef = Math.max(0L, rt.spec.level * 50L);
-                dmg = Math.max(1L, (dmg / 2L) - bossDef);
+                int piercePct = CombatDamageEngine.getSkillPiercePct(attacker, skillId);
+                long effBossDef = piercePct > 0 ? Math.round(bossDef * (100 - piercePct) / 100.0) : bossDef;
+                dmg = Math.max(1L, (dmg / 2L) - effBossDef);
             }
 
             boolean brolySurgeAfterHit = false;
