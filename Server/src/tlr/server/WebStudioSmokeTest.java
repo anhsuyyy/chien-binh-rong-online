@@ -83,16 +83,14 @@ public final class WebStudioSmokeTest {
         }
 
         JsonValue c2c = root.get("costumeToChar");
-        check(c2c != null && c2c.getInt("155", 0) == 178 && c2c.getInt("455", 0) == 247 && c2c.getInt("456", 0) == 248,
-            "costumeToChar thiếu mapping #155/#455/#456");
-
+        check(c2c != null && c2c.getInt("465", 0) == 134 && c2c.getInt("466", 0) == 135 && c2c.getInt("310", 0) == 178
+            && c2c.getInt("311", 0) == 179 && c2c.getInt("312", 0) == 180 && c2c.getInt("485", 0) == 267 && c2c.getInt("486", 0) == 268
+            && !c2c.has("155") && !c2c.has("156"), "costumeToChar sai mapping Broly/Jiren hoặc còn sót #155/#156");
         JsonValue items = root.get("itemDefaults");
-        check(items != null && items.size == DataMain.ITEMS.size() && items.size >= 488,
+        check(items != null && items.size == DataMain.ITEMS.size() && items.size >= 480,
             "itemDefaults phải đủ tất cả item (" + (items != null ? items.size : -1) + "/" + DataMain.ITEMS.size() + ")");
-
-        assertItemOpt(items, "1", true, false, 15, 30);     // Áo tân thủ Goku
-        assertItemOpt(items, "3", true, false, 13, 45);     // Găng tân thủ Goku
-        assertItemOpt(items, "155", true, true, 41, 22);    // Cải trang Broly
+        assertItemOpt(items, "1", true, false, 15, 30); assertItemOpt(items, "3", true, false, 13, 45);
+        assertItemOpt(items, "465", true, true, 41, 22); assertItemOpt(items, "310", true, true, 41, 28);
         assertItemOpt(items, "248", true, true, 83, 2);     // Phụ kiện Kính mắt quy lão
         assertItemOpt(items, "213", true, true, 19, 5);     // Ván bay Cân đẩu vân +5
         assertItemOpt(items, "213", true, true, 27, 5);
@@ -155,8 +153,8 @@ public final class WebStudioSmokeTest {
                 + "\"shopPriceOverrides\":{\"248\":{\"goldPrice\":50000,\"gemPrice\":-1},\"219\":{\"goldPrice\":555000,\"gemPrice\":-1}},"
                 + "\"bossConfigs\":{"
                 + "\"1\":{\"id\":1,\"mobTemplateId\":5,\"displayName\":\"Garlic Test\",\"mapId\":4,\"x\":4000,\"level\":14,\"dame\":500,\"maxHp\":100000,"
-                + "\"specialDropItems\":[155,\"205:50\",\"102:100\"],"
-                + "\"phases\":[{\"displayName\":\"Garlic P1\",\"charDataId\":190,\"avatarIconId\":119000,\"mobTemplateId\":5,\"dame\":500,\"maxHp\":100000,\"armor\":1200,\"dropItems\":[155,\"205:50\",\"102:100\"]},"
+                + "\"specialDropItems\":[310,\"205:50\",\"102:100\"],"
+                + "\"phases\":[{\"displayName\":\"Garlic P1\",\"charDataId\":190,\"avatarIconId\":119000,\"mobTemplateId\":5,\"dame\":500,\"maxHp\":100000,\"armor\":1200,\"dropItems\":[310,\"205:50\",\"102:100\"]},"
                 + "{\"displayName\":\"Garlic P2\",\"charDataId\":190,\"avatarIconId\":119000,\"mobTemplateId\":5,\"dame\":800,\"maxHp\":200000,\"armor\":2500,\"dropItems\":[205,102],\"dropRates\":[25,80]}]}"
                 + "}}";
             Files.writeString(tmp, mockJson, StandardCharsets.UTF_8);
@@ -184,7 +182,7 @@ public final class WebStudioSmokeTest {
             check(b1 != null && b1.phases.size() == 2, "Không đọc được bossConfig override #1");
             WorldConfig.BossPhaseSpec p0 = b1.phases.get(0);
             WorldConfig.BossPhaseSpec p1 = b1.phases.get(1);
-            check(p0.armor == 1200L && Arrays.equals(p0.dropItems, new int[]{155, 205, 102}) && Arrays.equals(p0.dropRates, new int[]{0, 50, 100}),
+            check(p0.armor == 1200L && Arrays.equals(p0.dropItems, new int[]{310, 205, 102}) && Arrays.equals(p0.dropRates, new int[]{0, 50, 100}),
                 "Sai parse phase 0 armor / id:rate");
             check(p1.armor == 2500L && Arrays.equals(p1.dropItems, new int[]{205, 102}) && Arrays.equals(p1.dropRates, new int[]{25, 80}),
                 "Sai parse phase 1 armor / mảng dropRates song song");

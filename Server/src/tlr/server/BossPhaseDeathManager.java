@@ -215,8 +215,8 @@ final class BossPhaseDeathManager {
             int jrSpecId = 5000 + (cellRt.spec.id * 10) + i;
             String jrName = "Xên Con " + (i + 1);
             WorldConfig.WorldBossSpec jrSpec = new WorldConfig.WorldBossSpec(
-                jrSpecId, 155, 0, jrName, z.mapId, sx, jrLv, jrDame, jrHp, 999, new int[]{102, 195}
-            ).withAppearance(182, 0, 14908, 0);
+                jrSpecId, 1, 0, jrName, z.mapId, sx, jrLv, jrDame, jrHp, 999, new int[]{475, 102, 195}
+            ).withAppearance(257, 0, 125700, 0);
 
             PlayerAccount jrActor = BossRuntime.createBossPlayerAccount(jrSpec);
             jrActor.playerId = BossRuntime.BOSS_CELL_JR_ID_BASE + (cellRt.spec.id * 10) + i;
@@ -229,7 +229,7 @@ final class BossPhaseDeathManager {
 
             GameWorld.LiveMob meta = new GameWorld.LiveMob();
             meta.mobId = jrActor.playerId;
-            meta.templateId = 155;
+            meta.templateId = 1;
             meta.level = jrLv;
             meta.baseMaxHp = jrHp;
             meta.maxHp = jrHp;
@@ -241,7 +241,7 @@ final class BossPhaseDeathManager {
             meta.bossDisplayName = jrName;
             meta.bossMapId = z.mapId;
             meta.bossZoneId = z.zoneId;
-            meta.bossSpecialDrops = new int[]{102, 195};
+            meta.bossSpecialDrops = new int[]{475, 102, 195};
 
             BossAiManager.BossRuntime jrRt = new BossAiManager.BossRuntime(jrSpec, jrActor, meta);
             jrRt.isCellJrMinion = true;

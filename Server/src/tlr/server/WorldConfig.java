@@ -73,9 +73,9 @@ public final class WorldConfig {
 
         public String squadKey = null;
         public int squadOrder = 0;
-        public int charDataId = 128;
+        public int charDataId = 178;
         public int phase2CharDataId = 0;
-        public int avatarIconId = 112800;
+        public int avatarIconId = 117800;
         public int phase2AvatarIconId = 0;
         public int[] allowedSkills = null;
         public boolean summonCellJrAtHalfHp = false;
@@ -374,69 +374,40 @@ public final class WorldConfig {
 
     public static int mapCostumeToCharData(int itemId) {
         switch (itemId) {
-            case 152: return 134; // Cải trang Frieza 1
-            case 153: return 135; // Cải trang Frieza 2
-            case 154: return 129; // Cải trang Frieza 3 (Final Form)
-            case 155: return 178; // Cải trang Broly (128 là Yamcha!)
-            case 156: return 127; // Cải trang Super Broly
-            case 465: return 249; // Cải trang Super Broly Huyền Thoại (mới)
-            case 466: return 250; // Cải trang Golden Frieza (mới)
-            case 467: return 251; // Cải trang Black Goku SSJ Rosé (mới)
-            case 468: return 252; // Cải trang APK 20 (Dr. Gero) (mới)
-            case 469: return 253; // Cải trang Pic (Android 17) (mới)
-            case 470: return 254; // Cải trang King Kong (Android 16) (mới)
-            case 471: return 255; // Cải trang Poc (Android 18) (mới)
-            case 472: return 256; // Cải trang APK 19 (Android 19) (mới)
-            case 473: return 257; // Cải trang Xên Bọ Hung Cấp 1 (mới)
-            case 474: return 258; // Cải trang Xên Bọ Hung Cấp 2 (mới)
-            case 475: return 259; // Cải trang Xên Hoàn Thiện (mới)
-            case 476: return 260; // Cải trang Super Android 17 (mới)
-            case 477: return 261; // Cải trang Xên Con (Cell Jr.) (mới)
-            case 478: return 262; // Cải trang Ma Bư Mập (Fat Buu) (mới)
-            case 479: return 263; // Cải trang Super Buu (mới)
-            case 480: return 264; // Cải trang Kid Buu (mới)
-            case 481: return 265; // Cải trang Thần Hủy Diệt Beerus (mới)
-            case 482: return 266; // Cải trang Sát Thủ Hit (mới)
-            case 483: return 183; // Cải trang Tarble (Đội Bardock)
-            case 484: return 185; // Cải trang Cabba (Đội Bardock)
-            case 485: return 186; // Cải trang Bojack Hủy Diệt
-            case 486: return 187; // Cải trang Janemba Ác Thần
-            case 487: return 210; // Cải trang Rồng Omega
-            case 488: return 190; // Cải trang Garlic Jr.
-            case 157: return 131; // Cải trang Krillin
+            case 152: return 127; // Cải trang Fide Cấp 1
+            case 153: return 128; // Cải trang Fide Cấp 2
+            case 154: return 129; // Cải trang Fide Cấp 3
+            case 157: return 132; // Cải trang Krillin
             case 158: return 133; // Cải trang Tienshinhan
             case 159: return 136; // Cải trang Yamcha
             case 160: return 130; // Cải trang Raditz
-            case 161: return 132; // Cải trang Nappa
+            case 161: return 131; // Cải trang Nappa
             case 208: return 137; // Cải trang Jeice
             case 209: return 138; // Cải trang Burter
             case 210: return 140; // Cải trang Guldo
             case 211: return 139; // Cải trang Recoome
-            case 212: return 141; // Cải trang Ginyu
-            case 216: return 145; // Cải trang A-Type Broly
+            case 212: return 141; // Cải trang Đội Trưởng Ginyu
             case 253: return 142; // Cải trang Bardock
             case 261: return 143; // Cải trang Yajirobe
             case 262: return 144; // Cải trang ChiChi
-            case 263: return 146; // Cải trang Android 21
-            case 264: return 147; // Cải trang Majin Android 21
-            case 269: return 148; // Cải trang Đại tướng Blue
-            case 270: return 149; // Cải trang Đại tá Violet
+            case 263: return 145; // Cải trang Android 21
+            case 264: return 146; // Cải trang Majin Android 21
+            case 269: return 148; // Cải trang Đại Tướng Blue
+            case 270: return 149; // Cải trang Đại Tá Violet
             case 277: return 175; // Cải trang Ginger
             case 280: return 176; // Cải trang Cooler
-            case 281: return 177; // Cải trang Cooler 2
-            case 303: return 242; // Jiren
-            case 304: return 245; // Jiren cuồng nộ
-            case 310: return 178; // Cải trang Broly V2
-            case 311: return 179; // Cải trang SSJ Broly V2
-            case 312: return 180; // Cải trang Super Broly V2
-            case 329: return 187; // Cải trang Janemba
+            case 281: return 177; // Cải trang Cooler Hoàn Thiện
+            case 310: return 178; // Cải trang Broly Vampa
+            case 311: return 179; // Cải trang SSJ Broly Vampa
+            case 312: return 180; // Cải trang Super Broly Vampa
+            case 329: return 187; // Cải trang Janemba Ác Thần
             case 375: return 191; // Cải trang Ninja Murasaki
-            case 377: return 194; // Cải trang Đại tá Silver
+            case 377: return 194; // Cải trang Đại Tá Silver
             case 380: return 195; // Cải trang Super Android 17
             case 381: return 196; // Cải trang Dodoria
             case 386: return 199; // Cải trang Kiwi
             case 387: return 198; // Cải trang Zarbon
-            case 396: return 203; // Cải trang Thỏ đại ca
+            case 396: return 203; // Cải trang Thỏ Đại Ca
             case 397: return 202; // Cải trang Thỏ Bulma
             case 404: return 205; // Cải trang Goku SSJ4
             case 405: return 206; // Cải trang Gohan SSJ4
@@ -444,12 +415,37 @@ public final class WorldConfig {
             case 407: return 208; // Cải trang Trunks SSJ4
             case 408: return 209; // Cải trang Red Piccolo
             case 409: return 210; // Cải trang Rồng Omega
-            case 411: return 211; // Cải trang Devil Android 21
-            case 413: return 212; // Cải trang võ sĩ Dracula
+            case 411: return 147; // Cải trang Devil Android 21
+            case 413: return 212; // Cải trang Võ Sĩ Dracula
             case 426: return 213; // Cải trang Thần Kaio
-            case 431: return 239; // Cải trang Quy lão Santa
-            case 455: return 247; // Jiren hủy diệt
-            case 456: return 248; // Jiren Zeno
+            case 431: return 239; // Cải trang Quy Lão Santa
+            case 465: return 134; // Cải trang Broly Type A
+            case 466: return 135; // Cải trang Super Broly Huyền Thoại
+            case 467: return 249; // Cải trang APK 19
+            case 468: return 250; // Cải trang APK 20
+            case 469: return 251; // Cải trang Pic
+            case 470: return 252; // Cải trang Poc
+            case 471: return 253; // Cải trang King Kong
+            case 472: return 254; // Cải trang Xên Bọ Hung Cấp 1
+            case 473: return 255; // Cải trang Xên Bọ Hung Cấp 2
+            case 474: return 256; // Cải trang Xên Hoàn Thiện
+            case 475: return 257; // Cải trang Xên Con
+            case 476: return 258; // Cải trang Ma Bư Mập
+            case 477: return 259; // Cải trang Super Bư
+            case 478: return 260; // Cải trang Kid Bư
+            case 479: return 261; // Cải trang Golden Fide
+            case 480: return 262; // Cải trang Black Goku SSJ Rosé
+            case 481: return 263; // Cải trang Thần Hủy Diệt Beerus
+            case 482: return 264; // Cải trang Sát Thủ Hit
+            case 483: return 265; // Cải trang Jiren
+            case 484: return 266; // Cải trang Jiren Cuồng Nộ
+            case 485: return 267; // Cải trang Jiren Hủy Diệt
+            case 486: return 268; // Cải trang Jiren Zeno
+            case 487: return 183; // Cải trang Tarble
+            case 488: return 185; // Cải trang Cabba
+            case 489: return 186; // Cải trang Bojack Hủy Diệt
+            case 490: return 190; // Cải trang Garlic Jr.
+            case 491: return 269; // Cải trang Tàu Pảy Pảy
             default: return -1;
         }
     }
@@ -632,10 +628,10 @@ public final class WorldConfig {
         placeRelayMapMobs(38, 75, 50, 76, 51,  77, 52, 1750f, 7350f, true);  // Trại độc nhãn: Lính canh Lv50 -> Lính độc nhãn Lv51 + Không tặc Lv52
         placeRelayMapMobs(39, 88, 52, 89, 53,  85, 54, 280f, 7900f, true);   // Tháp canh: Sói đỏ Lv52 -> Lính cảnh vệ Lv53 + Máy giám sát Lv54
         placeRelayMapMobs(68, 128, 54, 76, 55, 73, 55, 260f, 2650f, false);  // Tầng 1: Lính canh tháp + Lính độc nhãn + Robot thép (+ Boss Đại tá Silver!)
-        placeRelayMapMobs(67, 81, 56, 138, 57, 73, 57, 260f, 2650f, false);  // Tầng 2: Robot titan + Robot thép (+ Boss Đại tướng Blue!)
-        placeRelayMapMobs(66, 134, 57, 89, 58, 0, 0,   260f, 2650f, false);  // Tầng 3: Lính canh tháp + Lính cảnh vệ (+ Boss Ninja Murasaki!)
-        placeRelayMapMobs(69, 137, 58, 134, 59, 0, 0,  260f, 2650f, false);  // Tầng 4: Robot titan + Lính canh tháp (+ Boss Đại tá Violet!)
-        placeRelayMapMobs(70, 88, 59, 137, 60, 0, 0,   260f, 1150f, false);  // Hầm quái vật: Sói đỏ + Robot titan (+ Boss cuối Buyon!)
+        placeRelayMapMobs(67, 81, 56, 73, 57, 73, 57, 260f, 2650f, false);   // Tầng 2: Robot titan + Robot thép (+ Boss Đại tướng Blue!)
+        placeRelayMapMobs(66, 128, 57, 89, 58, 0, 0,   260f, 2650f, false);  // Tầng 3: Lính canh tháp + Lính cảnh vệ (+ Boss Ninja Murasaki!)
+        placeRelayMapMobs(69, 81, 58, 128, 59, 0, 0,  260f, 2650f, false);   // Tầng 4: Robot titan + Lính canh tháp (+ Boss Đại tá Violet!)
+        placeRelayMapMobs(70, 88, 59, 81, 60, 0, 0,   260f, 1150f, false);   // Hầm quái vật: Sói đỏ + Robot titan (+ Boss cuối Buyon!)
 
         // 5b. Vùng Tuyết / Hành tinh Cold (#54 -> #52 -> #53 -> #55 -> #56): Lv.55 -> Lv.65!
         placeRelayMapMobs(54, 126, 55, 122, 56, 0,   0,  260f, 6320f, false); // Làng Jingle: Cánh cụt Lv55 -> Cáo tuyết Lv56
@@ -686,13 +682,13 @@ public final class WorldConfig {
         int[] fide5Maps = new int[]{23, 24, 25, 26, 27};
 
         // Giai đoạn 1: Trái Đất / Namếc / Xayda early-mid World Bosses
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 5,   0,   "Garlic Jr.",             4,  4350f, 14,  420L,     65_000L,        15, new int[]{186, 187, 188, 102}).withAppearance(190, 0,   119000, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 39,  0,   "Võ sĩ Dracula",          9,  4450f, 14,  420L,     65_000L,        15, new int[]{245, 187, 188, 102}).withAppearance(212, 0,   121200, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 5,   0,   "Garlic Jr.",             4,  4350f, 14,  420L,     65_000L,        15, new int[]{490, 186, 187, 188, 102}).withAppearance(190, 0,   119000, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 39,  0,   "Võ Sĩ Dracula",          9,  4450f, 14,  420L,     65_000L,        15, new int[]{413, 245, 187, 188, 102}).withAppearance(212, 0,   121200, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 38,  0,   "Raditz",                 15, 3850f, 15,  1_800L,   250_000L,       15, new int[]{249, 160, 161, 132})
-            .withAppearance(130, 132, 113000, 113200)
-            .addPhase("Tướng Quân Nappa", 132, 113200, 38, 2_800L, 480_000L, new int[]{161, 204, 102, 239}));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 31,  0,   "Tàu pảy pảy",            16, 3350f, 36,  12_000L,  3_500_000L,     15, new int[]{102, 250, 207, 103}).withAppearance(133, 0,   113300, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 56,  0,   "Đại ma vương Piccolo",   43, 3850f, 33,  9_500L,   2_800_000L,     15, new int[]{207, 184, 185, 204})
+            .withAppearance(130, 131, 113000, 113100)
+            .addPhase("Nappa", 131, 113100, 38, 2_800L, 480_000L, new int[]{161, 204, 102, 239}));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 31,  0,   "Tàu Pảy Pảy",            16, 3350f, 36,  12_000L,  3_500_000L,     15, new int[]{491, 102, 250, 207, 103}).withAppearance(269, 0,   126900, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 56,  0,   "Đại Ma Vương Piccolo",   43, 3850f, 33,  9_500L,   2_800_000L,     15, new int[]{207, 184, 185, 204})
             .withAppearance(155, 209, 115500, 120900)
             .addPhase("Đại Ma Vương Piccolo Trẻ", 209, 120900, 56, 14_000L, 4_500_000L, new int[]{207, 184, 205, 105}));
 
@@ -712,66 +708,68 @@ public final class WorldConfig {
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 44,  0,   "Số 3 (Recoome)",         26, 3380f, 28,  8_500L,   8_000_000L,     15, new int[]{211, 389, 204}).withSquad("GINYU", 1).withAppearance(139, 0, 113900, 0).withRandomMaps(fide5Maps, 3380f));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 37,  0,   "Số 2 (Burter)",          26, 3540f, 28,  9_800L,   10_000_000L,    15, new int[]{209, 389, 204}).withSquad("GINYU", 2).withAppearance(138, 0, 113800, 0).withRandomMaps(fide5Maps, 3540f));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 36,  0,   "Số 1 (Jeice)",           26, 3700f, 29,  11_200L,  12_500_000L,    15, new int[]{208, 389, 205}).withSquad("GINYU", 3).withAppearance(137, 0, 113700, 0).withRandomMaps(fide5Maps, 3700f));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 35,  0,   "Đội trưởng Ginyu",       26, 3860f, 30,  13_500L,  16_000_000L,    15, new int[]{212, 388, 389, 205}).withSquad("GINYU", 4).withAppearance(141, 0, 114100, 0).withRandomMaps(fide5Maps, 3860f));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 35,  0,   "Đội Trưởng Ginyu",       26, 3860f, 30,  13_500L,  16_000_000L,    15, new int[]{212, 388, 389, 205}).withSquad("GINYU", 4).withAppearance(141, 0, 114100, 0).withRandomMaps(fide5Maps, 3860f));
 
-        // Fide Đại Đế 3 Phase tại #71 Chiến trường Namek (Lv.30)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Fide Đại Đế Cấp 1",      71, 3600f, 30,  16_000L,  22_000_000L,    15, new int[]{152, 204, 102})
-            .withAppearance(134, 135, 113400, 113500)
-            .addPhase("Fide Đại Đế Cấp 2", 135, 113500, 109, 20_000L, 32_000_000L, new int[]{153, 205, 102})
-            .addPhase("Fide Đại Đế Cấp 3", 129, 112900, 110, 25_000L, 48_000_000L, new int[]{154, 205, 207}));
+        // Fide 3 Phase tại #71 Chiến trường Namek (Lv.30, charDataId 127 -> 128 -> 129)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Fide Cấp 1",             71, 3600f, 30,  16_000L,  22_000_000L,    15, new int[]{152, 204, 102})
+            .withAppearance(127, 128, 112700, 112800)
+            .addPhase("Fide Cấp 2", 128, 112800, 109, 20_000L, 32_000_000L, new int[]{153, 205, 102})
+            .addPhase("Fide Cấp 3", 129, 112900, 110, 25_000L, 48_000_000L, new int[]{154, 205, 207}));
 
-        // Giai đoạn 3: Nhánh Thành phố (#20 APK 19/20 -> #21 Pic/Poc/KK) & Nhánh Vực U Linh (#47 Xên 3 Phase -> #48 Xên Hoàn Thiện + 7 Xên Con!)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  0,   "APK 19",                 20, 3550f, 35,  18_000L,  35_000_000L,    15, new int[]{204, 102, 245}).withSquad("APK_19_20", 0).withAppearance(145, 0, 114500, 0).withAbsorbBeam(100));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 94,  0,   "APK 20",                 20, 3730f, 37,  22_000L,  48_000_000L,    15, new int[]{207, 205, 102}).withSquad("APK_19_20", 1).withAppearance(195, 0, 119500, 0).withAbsorbBeam(100));
+        // Giai đoạn 3: Nhánh Thành phố (#20 APK 19/20: 249..250 -> #21 Pic/Poc/KK: 251..253) & Nhánh Vực U Linh (#47 Xên 3 Phase: 254..256 -> #48 Xên Hoàn Thiện + 7 Xên Con: 257!)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  0,   "APK 19",                 20, 3550f, 35,  18_000L,  35_000_000L,    15, new int[]{467, 204, 102, 245}).withSquad("APK_19_20", 0).withAppearance(249, 0, 124900, 0).withAbsorbBeam(100));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 94,  0,   "APK 20",                 20, 3730f, 37,  22_000L,  48_000_000L,    15, new int[]{468, 207, 205, 102}).withSquad("APK_19_20", 1).withAppearance(250, 0, 125000, 0).withAbsorbBeam(100));
 
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Pic",                    21, 3380f, 40,  25_000L,  60_000_000L,    15, new int[]{204, 102}).withSquad("PIC_POC_KK", 0).withAppearance(199, 0, 119900, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 141, 0,   "Poc",                    21, 3550f, 41,  28_000L,  75_000_000L,    15, new int[]{205, 102}).withSquad("PIC_POC_KK", 1).withAppearance(198, 0, 119800, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "King Kong",              21, 3720f, 42,  32_000L,  95_000_000L,    15, new int[]{205, 207, 102}).withSquad("PIC_POC_KK", 2).withAppearance(186, 0, 118699, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Pic",                    21, 3380f, 40,  25_000L,  60_000_000L,    15, new int[]{469, 204, 102}).withSquad("PIC_POC_KK", 0).withAppearance(251, 0, 125100, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 141, 0,   "Poc",                    21, 3550f, 41,  28_000L,  75_000_000L,    15, new int[]{470, 205, 102}).withSquad("PIC_POC_KK", 1).withAppearance(252, 0, 125200, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "King Kong",              21, 3720f, 42,  32_000L,  95_000_000L,    15, new int[]{471, 205, 207, 102}).withSquad("PIC_POC_KK", 2).withAppearance(253, 0, 125300, 0));
 
-        // Xên Bọ Hung 3 Phase tại #47 Vực u linh (Lv.58)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 107, 108, "Xên Bọ Hung Cấp 1",      47, 3400f, 56,  38_000L,  120_000_000L,   15, new int[]{204, 102})
-            .withAppearance(190, 187, 119000, 118700)
-            .addPhase("Xên Bọ Hung Cấp 2", 187, 118700, 107, 44_000L,  160_000_000L, new int[]{205, 102})
-            .addPhase("Xên Hoàn Thiện Cấp 3", 209, 120900, 108, 52_000L, 220_000_000L, new int[]{205, 207, 102}));
+        // Xên Bọ Hung 3 Phase tại #47 Vực u linh (Lv.58, charDataId 254 -> 255 -> 256)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 107, 108, "Xên Bọ Hung Cấp 1",      47, 3400f, 56,  38_000L,  120_000_000L,   15, new int[]{472, 204, 102})
+            .withAppearance(254, 255, 125400, 125500)
+            .addPhase("Xên Bọ Hung Cấp 2", 255, 125500, 107, 44_000L,  160_000_000L, new int[]{473, 205, 102})
+            .addPhase("Xên Hoàn Thiện", 256, 125600, 108, 52_000L, 220_000_000L, new int[]{474, 205, 207, 102}));
 
-        // Siêu Xên Hoàn Thiện + 7 Xên Con tại #48 Dòng sông chết (Lv.60, 50% HP -> 50% tỉ lệ gọi 7 Xên Con!)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Xên Hoàn Thiện",         48, 3400f, 60,  58_000L,  280_000_000L,   15, new int[]{205, 207, 102})
-            .withAppearance(209, 0, 120900, 0)
+        // Siêu Xên Hoàn Thiện + 7 Xên Con tại #48 Dòng sông chết (Lv.60, 50% HP -> 50% tỉ lệ gọi 7 Xên Con charDataId 257!)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Xên Hoàn Thiện",         48, 3400f, 60,  58_000L,  280_000_000L,   15, new int[]{474, 205, 207, 102})
+            .withAppearance(256, 0, 125600, 0)
             .withCellJr50Pct(true));
 
-        // Giai đoạn 4: Vùng Tuyết / Hành tinh Cold — Cooler 2 Phase tại #56 Dòng sông băng (Lv.65)!
+        // Giai đoạn 4: Vùng Tuyết / Hành tinh Cold — Cooler 2 Phase tại #56 Dòng sông băng (Lv.65, charDataId 176 -> 177)!
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Cooler",                 56, 3600f, 65,  68_000L,  360_000_000L,   15, new int[]{280, 182, 102})
             .withAppearance(176, 177, 117600, 117700)
             .addPhase("Cooler Hoàn Thiện", 177, 117700, 110, 82_000L, 500_000_000L, new int[]{281, 183, 338}));
 
         // Giai đoạn 5: Khu Farm Endgame Kanassa (#49..#51, Lv.66-72) & Vampa (#60..#65, Lv.73-80 MAX)!
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 98,  0,   "Tarble (Đội Bardock)",   51, 3200f, 68,  65_000L,  220_000_000L,   15, new int[]{253, 205, 245}).withSquad("BARDOCK", 0).withAppearance(183, 0, 118399, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 99,  0,   "Cabba (Đội Bardock)",    51, 3380f, 70,  72_000L,  260_000_000L,   15, new int[]{253, 205, 245}).withSquad("BARDOCK", 1).withAppearance(185, 0, 118599, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 100, 0,   "Nappa (Đội Bardock)",    51, 3560f, 71,  78_000L,  310_000_000L,   15, new int[]{161, 205, 245}).withSquad("BARDOCK", 2).withAppearance(132, 0, 113200, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 101, 0,   "Đội trưởng Bardock",     51, 3740f, 72,  86_000L,  380_000_000L,   15, new int[]{253, 205, 207}).withSquad("BARDOCK", 3).withAppearance(142, 0, 114200, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 98,  0,   "Tarble",                 51, 3200f, 68,  65_000L,  220_000_000L,   15, new int[]{487, 253, 205, 245}).withSquad("BARDOCK", 0).withAppearance(183, 0, 118399, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 99,  0,   "Cabba",                  51, 3380f, 70,  72_000L,  260_000_000L,   15, new int[]{488, 253, 205, 245}).withSquad("BARDOCK", 1).withAppearance(185, 0, 118599, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 100, 0,   "Nappa",                  51, 3560f, 71,  78_000L,  310_000_000L,   15, new int[]{161, 205, 245}).withSquad("BARDOCK", 2).withAppearance(131, 0, 113100, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 101, 0,   "Đội Trưởng Bardock",     51, 3740f, 72,  86_000L,  380_000_000L,   15, new int[]{253, 205, 207}).withSquad("BARDOCK", 3).withAppearance(142, 0, 114200, 0));
 
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  94,  "Android 21",             50, 3450f, 71,  78_000L,  320_000_000L,   15, new int[]{263, 264, 176, 239, 106})
-            .withAppearance(146, 147, 114600, 114700)
-            .addPhase("Majin Android 21", 147, 114700, 94, 95_000L, 480_000_000L, new int[]{264, 411, 205, 108, 109}));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 33,  32,  "Broly",                  60, 4200f, 74,  55_000L,  15_000_000L,    15, new int[]{155, 205, 245})
-            .withAppearance(128, 127, 112800, 112700)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  94,  "Android 21",             50, 3450f, 71,  78_000L,  320_000_000L,   15, new int[]{263, 176, 239, 106})
+            .withAppearance(145, 146, 114500, 114600)
+            .addPhase("Majin Android 21", 146, 114600, 94, 95_000L, 480_000_000L, new int[]{264, 411, 205, 108, 109}));
+        // Boss Broly Type A (2 Phase liền nhau charDataId 134 -> 135, cải trang #465 -> #466; hạ P2 cấp Đệ Thường)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 33,  32,  "Broly Type A",           60, 4200f, 74,  55_000L,  15_000_000L,    15, new int[]{465, 205, 245})
+            .withAppearance(134, 135, 113400, 113500)
             .withRandomMaps(new int[]{60, 61, 62}, 4200f)
-            .addPhase("Super Broly Huyền Thoại", 127, 112700, 32, 95_000L, 420_000_000L, new int[]{156, 205, 245}));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 115, 117, "Broly Vampa",            63, 4150f, 78,  105_000L, 600_000_000L,   15, new int[]{310, 311, 205})
-            .withAppearance(178, 180, 117800, 118000)
-            .addPhase("Super Broly Vampa", 180, 118000, 117, 130_000L, 900_000_000L, new int[]{312, 205})
-            .addPhase("Broly Huyền Thoại Vampa", 127, 112700, 117, 155_000L, 1_250_000_000L, new int[]{337, 312}));
+            .addPhase("Super Broly Huyền Thoại", 135, 113500, 32, 95_000L, 420_000_000L, new int[]{466, 205, 245}));
+        // Boss Broly Vampa (3 Phase liền nhau charDataId 178 -> 179 -> 180, cải trang #310 -> #311 -> #312; P3 rớt #337 20%)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 115, 117, "Broly Vampa",            63, 4150f, 78,  105_000L, 600_000_000L,   15, new int[]{310, 205})
+            .withAppearance(178, 179, 117800, 117900)
+            .addPhase("SSJ Broly Vampa", 179, 117900, 117, 130_000L, 900_000_000L, new int[]{311, 205})
+            .addPhase("Super Broly Vampa", 180, 118000, 117, 155_000L, 1_250_000_000L, new int[]{337, 312}));
 
         // 7 Boss Tối Thượng giữ Ngọc Rồng Sao Đen (#289..295) — cân bằng cho trần Lv.80 MAX!
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "Bojack Hủy Diệt",        49, 3850f, 72,  85_000L,  420_000_000L,   15, new int[]{290, 296, 205}).withAppearance(186, 0,   118699, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "Bojack Hủy Diệt",        49, 3850f, 72,  85_000L,  420_000_000L,   15, new int[]{290, 489, 205}).withAppearance(186, 0,   118699, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 106, 0,   "Super Android 17",       61, 4350f, 75,  96_000L,  520_000_000L,   15, new int[]{293, 380, 205}).withAppearance(195, 0,   119500, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 107, 0,   "Janemba Ác Thần",        62, 3950f, 77,  108_000L, 620_000_000L,   15, new int[]{294, 329, 205}).withAppearance(187, 0,   118700, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Golden Frieza",          64, 3950f, 79,  120_000L, 750_000_000L,   15, new int[]{295, 296, 205}).withAppearance(188, 0,   118800, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 105, 0,   "Black Goku",             65, 4350f, 80,  132_000L, 880_000_000L,   15, new int[]{292, 296, 205}).withAppearance(192, 0,   119200, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 104, 0,   "Jiren Vũ Trụ 11",        55, 5200f, 80,  140_000L, 980_000_000L,   15, new int[]{291, 303, 304})
-            .withAppearance(242, 245, 124200, 124500)
-            .addPhase("Jiren Cuồng Nộ Tối Thượng", 245, 124500, 104, 165_000L, 1_300_000_000L, new int[]{291, 304, 455}));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 102, 0,   "Rồng Omega (Syn Shenron)", 65, 5350f, 80, 160_000L, 1_350_000_000L, 15, new int[]{289, 409, 205}).withAppearance(210, 0,   121000, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Golden Fide",            64, 3950f, 79,  120_000L, 750_000_000L,   15, new int[]{295, 479, 205}).withAppearance(261, 0,   126100, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 105, 0,   "Black Goku SSJ Rosé",    65, 4350f, 80,  132_000L, 880_000_000L,   15, new int[]{292, 480, 205}).withAppearance(262, 0,   126200, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 104, 0,   "Jiren",                  55, 5200f, 80,  140_000L, 980_000_000L,   15, new int[]{291, 483, 484})
+            .withAppearance(265, 266, 126500, 126600)
+            .addPhase("Jiren Cuồng Nộ", 266, 126600, 104, 165_000L, 1_300_000_000L, new int[]{291, 484, 485}));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 102, 0,   "Rồng Omega",             65, 5350f, 80,  160_000L, 1_350_000_000L, 15, new int[]{289, 409, 205}).withAppearance(210, 0,   121000, 0));
 
         // Apply Web Studio Boss Overrides & Custom Bosses!
         if (!DataMain.studioDeletedBossIds.isEmpty()) {

@@ -48,7 +48,7 @@ export function renderBosses() {
   grid.innerHTML = filtered.map(b => {
     const mapName = APP.DATA.maps.find(m => m.id === b.mapId)?.name || `Map #${b.mapId}`;
     const charFrame = getCharIdleIcon(b.charDataId);
-    const iconSrc = charFrame ? `/res/icon/${charFrame}.png` : `/res/icon/${b.avatarIconId || 112800}.png`;
+    const iconSrc = charFrame ? `/res/icon/${charFrame}.png` : `/res/icon/${b.avatarIconId || 117800}.png`;
     const locs = Array.isArray(b.spawnLocations) && b.spawnLocations.length ? b.spawnLocations : [{ mapId: b.mapId, x: b.x }];
     const phases = Array.isArray(b.phases) && b.phases.length ? b.phases : [{ displayName: b.displayName || b.name }];
     const isAlive = (b.hp || 0) > 0;
@@ -166,7 +166,7 @@ export function openBossEditor(bossId) {
   document.getElementById('edTraitRegenIdlePct').value = (b.regenIdlePct || 0) > 0 ? b.regenIdlePct : 5;
   document.getElementById('edTraitRegenIdleSec').value = b.regenIdleEverySec || 4;
 
-  const fid = getCharIdleIcon(b.charDataId || 128) || b.avatarIconId || 112800;
+  const fid = getCharIdleIcon(b.charDataId || 178) || b.avatarIconId || 117800;
   document.getElementById('edBossSpritePreview').src = `/res/icon/${fid}.png`;
 
   const locsBox = document.getElementById('edBossSpawnLocsList');
@@ -177,7 +177,7 @@ export function openBossEditor(bossId) {
   const phBody = document.getElementById('edBossPhasesBody');
   phBody.innerHTML = '';
   const phs = Array.isArray(b.phases) && b.phases.length ? b.phases : [{
-    displayName: b.displayName || b.name, charDataId: b.charDataId || 128, avatarIconId: b.avatarIconId || 112800,
+    displayName: b.displayName || b.name, charDataId: b.charDataId || 178, avatarIconId: b.avatarIconId || 117800,
     mobTemplateId: editingBossMobTplId, dame: b.dame || 10000, armor: b.armor || 0,
     maxHp: b.baseMaxHp || b.maxHp || 1000000, dropItems: b.specialDropItems || [205, 102], dropRates: b.specialDropRates || [],
   }];
@@ -278,8 +278,8 @@ export function initBossEditor(saveOverridesNow) {
       const parsed = parseDropsWithRates(r.querySelector('.bph-drops').value);
       return {
         displayName: (r.querySelector('.bph-name').value || '').trim() || `Boss Phase ${i + 1}`,
-        charDataId: Number(r.querySelector('.bph-char').value) || 128,
-        avatarIconId: Number(r.querySelector('.bph-icon').value) || 112800,
+        charDataId: Number(r.querySelector('.bph-char').value) || 178,
+        avatarIconId: Number(r.querySelector('.bph-icon').value) || 117800,
         mobTemplateId: Number(r.dataset.mobtpl) || editingBossMobTplId || 109,
         dame: Math.max(10, Number(r.querySelector('.bph-dame').value) || 10000),
         armor: Math.max(0, Number(r.querySelector('.bph-armor')?.value) || 0),
@@ -297,7 +297,7 @@ export function initBossEditor(saveOverridesNow) {
       level: Math.max(1, Number(document.getElementById('edBossLv').value) || 50),
       dame: p0 ? p0.dame : 10000, armor: p0 ? p0.armor : 0, maxHp: p0 ? p0.maxHp : 1000000,
       respawnMinutes: Math.max(1, Number(document.getElementById('edBossRespawn').value) || 15),
-      charDataId: p0 ? p0.charDataId : 128, avatarIconId: p0 ? p0.avatarIconId : 112800,
+      charDataId: p0 ? p0.charDataId : 178, avatarIconId: p0 ? p0.avatarIconId : 117800,
       specialDropItems: p0 ? p0.dropItems : [205, 102], specialDropRates: p0 ? p0.dropRates : [0, 0],
       squadKey: (document.getElementById('edBossSquadKey').value || '').trim() || null,
       squadOrder: Math.max(0, Number(document.getElementById('edBossSquadOrder').value) || 0),

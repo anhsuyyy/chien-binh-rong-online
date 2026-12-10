@@ -35,8 +35,8 @@ export function renderBossPhaseRow(idx, ph, fallbackMobTplId) {
   const tr = document.createElement('tr');
   tr.className = 'boss-phase-row';
   tr.dataset.mobtpl = String(ph.mobTemplateId || fallbackMobTplId || 109);
-  const initCid = ph.charDataId || 128;
-  const initPrev = getCharIdleIcon(initCid) || ph.avatarIconId || 112800;
+  const initCid = ph.charDataId || 178;
+  const initPrev = getCharIdleIcon(initCid) || ph.avatarIconId || 117800;
   const dropsText = formatDropsWithRates(ph.dropItems || [], ph.dropRates || []);
   tr.innerHTML = `
     <td><b>Phase ${idx + 1}</b></td>
@@ -45,7 +45,7 @@ export function renderBossPhaseRow(idx, ph, fallbackMobTplId) {
       <div class="flex-row" style="flex-wrap:nowrap;">
         <img class="bph-thumb" src="/res/icon/${ph.avatarIconId || initPrev}.png?t=${Date.now()}" style="width:32px;height:32px;object-fit:contain;background:#0b1220;border-radius:6px;border:1px solid var(--border);" />
         <input type="hidden" class="bph-char" value="${initCid}" />
-        <input type="hidden" class="bph-icon" value="${ph.avatarIconId || 112800}" />
+        <input type="hidden" class="bph-icon" value="${ph.avatarIconId || 117800}" />
         <button type="button" class="mini-btn purple-btn bph-pick-costume" style="flex:1;white-space:nowrap;">🎭 Cải Trang (#${initCid})</button>
       </div>
     </td>
@@ -54,7 +54,7 @@ export function renderBossPhaseRow(idx, ph, fallbackMobTplId) {
     <td><input type="number" class="bph-hp" min="100" step="10000" value="${ph.maxHp || 1000000}" /></td>
     <td>
       <div class="flex-row" style="flex-wrap:nowrap;">
-        <input type="text" class="bph-drops" value="${escapeHtml(dropsText)}" style="flex:1;min-width:95px;" placeholder="155, 205:50" />
+        <input type="text" class="bph-drops" value="${escapeHtml(dropsText)}" style="flex:1;min-width:95px;" placeholder="310, 205:50" />
         <button type="button" class="mini-btn bph-pick-drops" title="Chọn đồ rơi">🎁</button>
       </div>
     </td>
@@ -70,11 +70,11 @@ export function renderBossPhaseRow(idx, ph, fallbackMobTplId) {
   btnCostume.onclick = () => openVisualPicker('costume', Number(selChar.value), (chosenItemId) => {
     const item = (APP.DATA.items || []).find(c => c.id === Number(chosenItemId));
     if (!item) return;
-    const mappedChar = getCostumeToCharMap()[String(item.id)] || Number(selChar.value) || 128;
+    const mappedChar = getCostumeToCharMap()[String(item.id)] || Number(selChar.value) || 178;
     selChar.value = String(mappedChar);
-    inpIcon.value = String(item.iconId || 112800);
+    inpIcon.value = String(item.iconId || 117800);
     btnCostume.textContent = `🎭 #${item.id} ${item.name.replace(/^Cải trang /i, '').slice(0, 14)}`;
-    const fid = Number(inpIcon.value) || getCharIdleIcon(mappedChar) || 112800;
+    const fid = Number(inpIcon.value) || getCharIdleIcon(mappedChar) || 117800;
     thumb.src = `/res/icon/${fid}.png?t=${Date.now()}`;
     if (idx === 0) document.getElementById('edBossSpritePreview').src = `/res/icon/${fid}.png`;
     showToast(`🎭 Đã chọn ${item.name} → Sprite #${mappedChar} + Icon #${item.iconId}!`);
@@ -94,8 +94,8 @@ export function renderBossPhaseRow(idx, ph, fallbackMobTplId) {
 
 export function openPhaseEditorModal(tr, idx) {
   _peTargetRow = tr;
-  const cid = Number(tr.querySelector('.bph-char').value || 128);
-  const ic = Number(tr.querySelector('.bph-icon').value || 112800);
+  const cid = Number(tr.querySelector('.bph-char').value || 178);
+  const ic = Number(tr.querySelector('.bph-icon').value || 117800);
   document.getElementById('peTitle').textContent = `✏️ Chỉnh Sửa Phase ${idx + 1}`;
   document.getElementById('peName').value = tr.querySelector('.bph-name').value || '';
   document.getElementById('peDame').value = tr.querySelector('.bph-dame').value || 10000;
@@ -105,7 +105,7 @@ export function openPhaseEditorModal(tr, idx) {
   document.getElementById('peIcon').value = String(ic);
   document.getElementById('pePickCostume').textContent = tr.querySelector('.bph-pick-costume')?.textContent || `🎭 Chọn Cải Trang (#${cid})`;
   document.getElementById('peDrops').value = tr.querySelector('.bph-drops').value || '';
-  document.getElementById('peThumb').src = `/res/icon/${ic || getCharIdleIcon(cid) || 112800}.png?t=${Date.now()}`;
+  document.getElementById('peThumb').src = `/res/icon/${ic || getCharIdleIcon(cid) || 117800}.png?t=${Date.now()}`;
   document.getElementById('phaseEditorModal').classList.remove('hidden');
 }
 
@@ -114,11 +114,11 @@ export function initPhaseEditorModal() {
     openVisualPicker('costume', Number(document.getElementById('peChar').value), (chosenItemId) => {
       const item = (APP.DATA.items || []).find(c => c.id === Number(chosenItemId));
       if (!item) return;
-      const mappedChar = getCostumeToCharMap()[String(item.id)] || Number(document.getElementById('peChar').value) || 128;
+      const mappedChar = getCostumeToCharMap()[String(item.id)] || Number(document.getElementById('peChar').value) || 178;
       document.getElementById('peChar').value = String(mappedChar);
-      document.getElementById('peIcon').value = String(item.iconId || 112800);
+      document.getElementById('peIcon').value = String(item.iconId || 117800);
       document.getElementById('pePickCostume').textContent = `🎭 #${item.id} ${item.name.replace(/^Cải trang /i, '').slice(0, 18)}`;
-      document.getElementById('peThumb').src = `/res/icon/${item.iconId || 112800}.png?t=${Date.now()}`;
+      document.getElementById('peThumb').src = `/res/icon/${item.iconId || 117800}.png?t=${Date.now()}`;
     });
   };
   document.getElementById('pePickDrops').onclick = () => {
@@ -139,10 +139,10 @@ export function initPhaseEditorModal() {
     const btnC = _peTargetRow.querySelector('.bph-pick-costume');
     if (btnC) btnC.textContent = document.getElementById('pePickCostume').textContent;
     const thumb = _peTargetRow.querySelector('.bph-thumb');
-    if (thumb) thumb.src = `/res/icon/${ic || getCharIdleIcon(Number(cid)) || 112800}.png?t=${Date.now()}`;
+    if (thumb) thumb.src = `/res/icon/${ic || getCharIdleIcon(Number(cid)) || 117800}.png?t=${Date.now()}`;
     _peTargetRow.querySelector('.bph-drops').value = document.getElementById('peDrops').value;
     if (_peTargetRow === document.querySelector('#edBossPhasesBody tr:first-child')) {
-      document.getElementById('edBossSpritePreview').src = `/res/icon/${ic || getCharIdleIcon(Number(cid)) || 112800}.png`;
+      document.getElementById('edBossSpritePreview').src = `/res/icon/${ic || getCharIdleIcon(Number(cid)) || 117800}.png`;
     }
     document.getElementById('phaseEditorModal').classList.add('hidden');
   };

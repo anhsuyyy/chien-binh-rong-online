@@ -59,11 +59,11 @@ public final class ExtendedEquipSmokeTest {
         ExtendedEquipManager.CostumeSpec t1 = ExtendedEquipManager.getCostumeSpec(157);
         ExtendedEquipManager.CostumeSpec t2 = ExtendedEquipManager.getCostumeSpec(152);
         ExtendedEquipManager.CostumeSpec t3a = ExtendedEquipManager.getCostumeSpec(404);
-        ExtendedEquipManager.CostumeSpec t3b = ExtendedEquipManager.getCostumeSpec(455);
+        ExtendedEquipManager.CostumeSpec t3b = ExtendedEquipManager.getCostumeSpec(485);
         check(t1.tier == 1 && t1.pctBonus == 15 && t1.gemPrice == 80 && !t1.coldResist, "Sai Bậc 1 #157");
         check(t2.tier == 2 && t2.pctBonus == 22 && t2.gemPrice == 200 && t2.coldResist, "Sai Bậc 2 #152");
         check(t3a.tier == 3 && t3a.pctBonus == 28 && t3a.gemPrice == 400 && t3a.coldResist, "Sai Bậc 3A #404");
-        check(t3b.tier == 3 && t3b.pctBonus == 30 && t3b.gemPrice == 500 && t3b.coldResist, "Sai Bậc 3B #455");
+        check(t3b.tier == 3 && t3b.pctBonus == 30 && t3b.gemPrice == 500 && t3b.coldResist, "Sai Bậc 3B #485");
 
         // 4 bậc Phụ kiện (60..350 Ngọc: +2/4/6/8% CM & +3/6/9/12% HP/KI/SĐ)
         int[][] accExpected = {{248, 60, 2, 3}, {249, 120, 4, 6}, {274, 220, 6, 9}, {309, 350, 8, 12}};
@@ -87,7 +87,7 @@ public final class ExtendedEquipSmokeTest {
         }
 
         // Mọi ItemOpt sinh ra phải hợp lệ trong DataMain.ITEM_OPTIONS
-        for (int id : new int[]{157, 152, 404, 455, 248, 309, 213, 266, 432, 436}) {
+        for (int id : new int[]{157, 152, 404, 485, 248, 309, 213, 266, 432, 436}) {
             PlayerAccount.ItemInst inst = PlayerAccount.createStandardEquipItem(id);
             check(!inst.options.isEmpty(), "Thiếu options cho item #" + id);
             for (PlayerAccount.ItemOpt op : inst.options) {
@@ -100,10 +100,9 @@ public final class ExtendedEquipSmokeTest {
         List<PlayerAccount.ItemInst> costumes = ExtendedEquipManager.buildShopCostumes();
         List<PlayerAccount.ItemInst> mountsAcc = ExtendedEquipManager.buildShopMountsAndAccs();
         List<PlayerAccount.ItemInst> support = ShopManager.buildSupportTab((byte) 1, true);
-        check(!costumes.isEmpty() && !mountsAcc.isEmpty(), "Shop Cải trang / Thú cưỡi không được rỗng");
-        check(costumes.stream().anyMatch(i -> i.templateId == 155)
-            && costumes.stream().anyMatch(i -> i.templateId == 156),
-            "Shop Satan phải mở cải trang Broly #155/#156 khi ENABLE_BROLY_BOSSES=true");
+        check(costumes.isEmpty() && !mountsAcc.isEmpty(), "Shop Cải trang đang tạm gỡ (rỗng) & Thú cưỡi không được rỗng");
+        check(!DataMain.ITEMS.containsKey(155) && !DataMain.ITEMS.containsKey(156),
+            "Phải xóa hoàn toàn 2 cải trang Broly trùng #155/#156 khỏi version_item");
         check(support.stream().anyMatch(i -> i.templateId == 373)
             && support.stream().noneMatch(i -> i.templateId == 374)
             && ShopManager.buildSatanPrivilegeTab().stream().anyMatch(i -> i.templateId == 374),
@@ -116,22 +115,22 @@ public final class ExtendedEquipSmokeTest {
         buyer.gold = 2_000_000L;
         buyer.gem = 3_500L;
 
-        // Chặn mua lậu mọi vật phẩm ngoài whitelist 4 cửa hàng (#337/#338, Boss/Event, vé/hộp quà, #449/#450, Áo khoác sai hệ hoặc ngoài #54)
-        for (int badId : new int[]{216, 337, 338, 466, 475, 204, 205, 275, 162, 449, 450, 433, 432}) {
+        // Chặn mua lậu mọi vật phẩm ngoài whitelist cửa hàng (mọi cải trang đang gỡ khỏi Shop, #337/#338, vé/hộp quà, #449/#450, Áo khoác sai hệ/map)
+        for (int badId : new int[]{152, 404, 465, 310, 337, 338, 479, 474, 204, 205, 275, 162, 449, 450, 433, 432}) {
             long goldBefore = buyer.gold, gemBefore = buyer.gem;
             check(!ShopManager.isPurchasableInShop(buyer, badId), "isPurchasableInShop phải từ chối #" + badId);
             ShopManager.handleShopBuy(buyer, 0, badId, 1);
             check(buyer.countItemInBag(badId) == 0 && buyer.gold == goldBefore && buyer.gem == gemBefore, "Phải chặn mua #" + badId);
         }
 
-        // Bán #466 Cải trang Golden Frieza chỉ thu 500 Vàng (không phải 5,000,000 Vàng)
-        buyer.bagItems[15] = PlayerAccount.createStandardEquipItem(466);
+        // Bán #479 Cải trang Golden Fide chỉ thu 500 Vàng (không phải 5,000,000 Vàng)
+        buyer.bagItems[15] = PlayerAccount.createStandardEquipItem(479);
         long goldBeforeSell = buyer.gold;
         ShopManager.handleShopSell(buyer, 15, (byte) 1);
-        check(buyer.bagItems[15] == null && buyer.gold - goldBeforeSell == 500L, "Bán #466 chỉ được thu 500 Vàng: " + (buyer.gold - goldBeforeSell));
+        check(buyer.bagItems[15] == null && buyer.gold - goldBeforeSell == 500L, "Bán #479 chỉ được thu 500 Vàng: " + (buyer.gold - goldBeforeSell));
 
         // Mua bằng Ngọc dù client gửi tabIndex=0 và qty=5 giả vẫn trừ đúng giá phân tầng cho 1 món
-        int[][] gemPurchases = {{157, 80}, {152, 200}, {155, 200}, {156, 400}, {404, 400}, {455, 500}, {248, 60}, {309, 350}, {213, 80}, {266, 450}};
+        int[][] gemPurchases = {{248, 60}, {309, 350}, {213, 80}, {266, 450}};
         for (int[] row : gemPurchases) {
             long beforeGem = buyer.gem, beforeGold = buyer.gold;
             ShopManager.handleShopBuy(buyer, 0, row[0], 5);
@@ -193,8 +192,8 @@ public final class ExtendedEquipSmokeTest {
             "Cải trang bậc 1 #157 không được chống lạnh");
         check(p.maxHp < baseHp && p.attack < baseAtk, "Mặc #157 trên Cold vẫn phải bị giảm 50%");
 
-        // Mặc Cải trang bậc 2 (#152) & bậc 3 (#404, #475) -> Hết lạnh 100%, hồi đủ + bonus!
-        for (int cid : new int[]{152, 404, 475}) {
+        // Mặc Cải trang bậc 2 (#152) & bậc 3 (#404, #474) -> Hết lạnh 100%, hồi đủ + bonus!
+        for (int cid : new int[]{152, 404, 474}) {
             p.bodyItems[4] = PlayerAccount.createStandardEquipItem(cid);
             p.recalcStats(true);
             check(!ExtendedEquipManager.isColdDebuffActive(p) && ExtendedEquipManager.hasColdResist(p),
@@ -345,8 +344,8 @@ public final class ExtendedEquipSmokeTest {
         check(Files.isRegularFile(tipPath) && Files.readAllLines(tipPath, StandardCharsets.UTF_8).size() <= 400, "ExtendedEquipTooltipHelper.java > 400 dòng");
         String tipSrc = Files.readString(tipPath, StandardCharsets.UTF_8);
         check(tipSrc.contains("Không bị lạnh ở Hành tinh Cold") && tipSrc.contains("Bay không tốn KI"), "ExtendedEquipTooltipHelper thiếu text tooltip");
-        check(ExtendedEquipManager.isBrolyCostumeId(216) && ExtendedEquipManager.isColdResistCostumeId(216) && tipSrc.contains("case 216:"),
-            "#216 A-Type Broly phải đồng bộ Cold-resist 1-1 Client/Server");
+        check(ExtendedEquipManager.isBrolyCostumeId(465) && ExtendedEquipManager.isColdResistCostumeId(465) && tipSrc.contains("case 465:"),
+            "#465 Broly Type A phải đồng bộ Cold-resist 1-1 Client/Server");
         for (DataMain.ItemTemplateDef def : DataMain.ITEMS.values()) {
             if (def.type == 6) {
                 boolean srvCold = ExtendedEquipManager.isColdResistCostumeId(def.id), cliCold = tipSrc.contains("case " + def.id + ":");

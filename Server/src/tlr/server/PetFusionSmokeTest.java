@@ -290,8 +290,8 @@ public final class PetFusionSmokeTest {
     private static void verifyBrolyP2FixVampaDrop20AndAntiSpamPrio2() {
         BossAiManager.initBosses();
         WorldConfig.WorldBossSpec brolySpec = null;
-        for (WorldConfig.WorldBossSpec bs : WorldConfig.WORLD_BOSSES) if ("Broly".equals(bs.displayName)) { brolySpec = bs; break; }
-        check(brolySpec != null, "Thiếu spec Broly");
+        for (WorldConfig.WorldBossSpec bs : WorldConfig.WORLD_BOSSES) if ("Broly Type A".equals(bs.displayName) || "Broly".equals(bs.displayName)) { brolySpec = bs; break; }
+        check(brolySpec != null && brolySpec.phases.size() == 2 && brolySpec.phases.get(0).charDataId == 134 && brolySpec.phases.get(1).charDataId == 135, "Thiếu spec Broly Type A (134->135)");
         BossAiManager.BossRuntime rt = BossAiManager.getRuntimeByWorldBossId(brolySpec.id);
         check(rt != null && rt.isBaseBroly, "Broly runtime phải được nạp với isBaseBroly=true");
 
@@ -323,7 +323,7 @@ public final class PetFusionSmokeTest {
         GameWorld.ZoneInstance zDrop = new GameWorld.ZoneInstance(63, (byte) 9);
         GameWorld.LiveMob vampaP3 = new GameWorld.LiveMob();
         vampaP3.mobId = 99998; vampaP3.templateId = 117; vampaP3.level = 78;
-        vampaP3.isWorldBoss = true; vampaP3.bossDisplayName = "Broly Huyền Thoại Vampa";
+        vampaP3.isWorldBoss = true; vampaP3.bossDisplayName = "Super Broly Vampa";
         vampaP3.bossSpecialDrops = new int[]{337, 312};
         int eggDrops = 0;
         for (int i = 0; i < 200; i++) {
@@ -342,8 +342,9 @@ public final class PetFusionSmokeTest {
         WorldConfig.WorldBossSpec vampaSpec = WorldConfig.WORLD_BOSSES.stream().filter(b -> b.id == 29).findFirst().orElse(null);
         BossAiManager.BossRuntime vampaRt = BossAiManager.getRuntimeByWorldBossId(29);
         check(vampaSpec != null && "Broly Vampa".equals(vampaSpec.displayName)
-            && vampaSpec.level == 78 && vampaSpec.maxHp == 600_000_000L && vampaRt != null && vampaRt.phases.size() == 3,
-            "Broly Vampa (#29) phải dùng đúng spec WorldConfig (Lv.78, 600M HP, 3 Phase)");
+            && vampaSpec.level == 78 && vampaSpec.maxHp == 600_000_000L && vampaRt != null && vampaRt.phases.size() == 3
+            && vampaRt.phases.get(0).charDataId == 178 && vampaRt.phases.get(1).charDataId == 179 && vampaRt.phases.get(2).charDataId == 180,
+            "Broly Vampa (#29) phải đủ 3 phase liền nhau 178->179->180 (Lv.78, 600M HP)");
         for (WorldConfig.BossPhaseSpec ph : vampaRt.phases) {
             if (ph.dropItems != null) for (int d : ph.dropItems) check(d != 374, "Broly Vampa không được còn drop #374");
         }
@@ -365,9 +366,9 @@ public final class PetFusionSmokeTest {
         check(ShopManager.isPurchasableInShop(buyer, 373) && ShopManager.getItemShopPrice(373, 170) == 1_000
             && ShopManager.buildSupportTab((byte) 1, false).stream().anyMatch(i -> i.templateId == 373),
             "Táo xanh #373 phải bán 1,000 Vàng tại Tab Vật phẩm hành tinh");
-        check(ShopManager.isPurchasableInShop(buyer, 155) && ShopManager.getItemShopPrice(155, 174) == 200
-            && ShopManager.isPurchasableInShop(buyer, 156) && ShopManager.getItemShopPrice(156, 174) == 400,
-            "Cải trang Broly #155 (200N) & #156 (400N) phải mở ở Shop Satan");
+        check(!ShopManager.isPurchasableInShop(buyer, 465) && !ShopManager.isPurchasableInShop(buyer, 310)
+            && !DataMain.ITEMS.containsKey(155) && !DataMain.ITEMS.containsKey(156),
+            "Cải trang Broly tạm gỡ khỏi Shop Satan & đã xóa bản trùng #155/#156");
 
         ShopManager.handleShopBuy(buyer, 0, 374, 1); ShopManager.handleShopBuy(buyer, 0, 373, 2);
         check(buyer.countItemInBag(374) == 1 && buyer.gem == 1_000L && buyer.countItemInBag(373) == 2 && buyer.gold == 8_000L,

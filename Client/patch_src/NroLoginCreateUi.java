@@ -4,7 +4,7 @@ import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 
 /**
- * Outer NRO-styled Login Menu & Modals drawn directly over original Tinh Linh Rong background (mainimg/113).
+ * Outer NRO-styled Login Menu & Modals drawn directly over NRO 7-Dragon-Ball login background (750050, fallback mainimg/113).
  * Character Creation (ake.d.g) delegates cleanly via EXTERNAL_OVERLAY to original 5-class aks panel.
  */
 public class NroLoginCreateUi extends NroMGraphics.NroActor {
