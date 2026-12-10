@@ -194,6 +194,11 @@ final class PetCombatDamageHandler {
         pet.revengeTargetActorId = 0;
         pet.revengeUntilMs = 0L;
         pet.lastTargetMobId = 0;
+        ++pet.pendingFusionSeq;
+        pet.pendingFusion = false;
+        pet.stuckTargetKey = 0;
+        pet.stuckSinceMs = 0L;
+        pet.stuckBestDist = Double.MAX_VALUE;
         pet.reviveAtMs = now + 30_000L;
         if (z != null && deathChat != null && !deathChat.isEmpty()) {
             PetZoneSyncService.broadcastPetChat(z, master, deathChat);

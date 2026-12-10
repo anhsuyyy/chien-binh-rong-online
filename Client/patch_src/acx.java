@@ -316,6 +316,7 @@ public class acx {
             }
         }
         serverSyncInitialized = false;
+        HudTextUtil.clearSpriteBottomPadCache();
     }
 
     private static boolean isLegacyNumericKey(String s) {

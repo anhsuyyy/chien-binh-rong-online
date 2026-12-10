@@ -142,6 +142,74 @@ final class PetItemGearFusionService {
 
     static void performFusion(PlayerAccount master, byte fusionType, long fusionUntilMs) {
         if (master == null || master.pet == null || !master.pet.exists) return;
+        PlayerAccount.PetData pet = master.pet;
+        if (pet.pendingFusion) {
+            PacketWriter.sendToast(master.conn, "Đệ tử đang bay về hợp thể...");
+            return;
+        }
+        GameWorld.ZoneInstance z = GameWorld.getZone(master.mapId, master.zoneId);
+        boolean inLiveZone = z != null && z.players.contains(master) && (pet.x != 0f || pet.y != 0f);
+        if (PetZoneSyncService.isPetVisibleInWorld(master) && inLiveZone
+                && Math.hypot(master.x - pet.x, master.y - pet.y) > 85.0) {
+            pet.pendingFusion = true;
+            final long fusionToken = ++pet.pendingFusionSeq;
+            PetZoneSyncService.broadcastPetChat(z, master, "Hợp thể thôi sư phụ!");
+            DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
+            float sideX = (pet.x <= master.x) ? -30f : 30f;
+            float destX = md != null ? Math.max(70f, Math.min(md.pixelW - 70f, master.x + sideX)) : (master.x + sideX);
+            float surfY = md != null ? (md.findSurfaceBelow(destX, master.y + 65f) + 68f) : master.y;
+            boolean masterAir = master.isFlying && (master.y - surfY) > 52f;
+            float[] safeXY = PetMovementHelper.clampPetPos(md, destX, masterAir ? master.y : surfY);
+            pet.x = safeXY[0];
+            pet.y = safeXY[1];
+            pet.isFlying = true;
+            pet.lastMoveMs = System.currentTimeMillis();
+            PetZoneSyncService.broadcastExactPetPos(z, master);
+
+            final int expectedMasterId = master.playerId;
+            final int expectedMapId = master.mapId;
+            final byte expectedZoneId = master.zoneId;
+            GameWorld.schedule(() -> {
+                synchronized (master) {
+                    try {
+                        if (master.playerId != expectedMasterId || master.pet == null || !master.pet.exists
+                                || !master.pet.pendingFusion || master.pet.pendingFusionSeq != fusionToken) {
+                            return;
+                        }
+                        GameWorld.ZoneInstance zNow = GameWorld.getZone(expectedMapId, expectedZoneId);
+                        if (master.mapId != expectedMapId || master.zoneId != expectedZoneId
+                                || zNow == null || !zNow.players.contains(master)) {
+                            return;
+                        }
+                        if (master.hp <= 0L || master.pet.hp <= 0L || master.pet.status == 4) {
+                            return;
+                        }
+                        if (fusionType >= 2 && master.countItemInBag(374) <= 0) {
+                            return;
+                        }
+                        if (fusionType == 1 && System.currentTimeMillis() < master.pet.luongLongCdUntilMs) {
+                            return;
+                        }
+                        long resolvedUntil = (fusionType == 1)
+                            ? (System.currentTimeMillis() + PetManager.LUONG_LONG_DURATION_MS)
+                            : fusionUntilMs;
+                        completeFusionLocked(master, fusionType, resolvedUntil);
+                    } finally {
+                        if (master.pet != null && master.pet.pendingFusionSeq == fusionToken) {
+                            master.pet.pendingFusion = false;
+                        }
+                    }
+                }
+            }, 350L);
+            return;
+        }
+        completeFusionLocked(master, fusionType, fusionUntilMs);
+    }
+
+    private static void completeFusionLocked(PlayerAccount master, byte fusionType, long fusionUntilMs) {
+        if (master == null || master.pet == null || !master.pet.exists) return;
+        ++master.pet.pendingFusionSeq;
+        master.pet.pendingFusion = false;
         GameWorld.ZoneInstance z = GameWorld.getZone(master.mapId, master.zoneId);
         PetZoneSyncService.despawnPetFromZone(z, master, (byte) 0);
 
@@ -180,6 +248,8 @@ final class PetItemGearFusionService {
         if (master == null || master.pet == null || !master.pet.exists) return;
         final byte prevFusionType = master.pet.fusionType;
         long nowUnfuse = System.currentTimeMillis();
+        ++master.pet.pendingFusionSeq;
+        master.pet.pendingFusion = false;
         master.pet.status = (nextStatus >= 0 && nextStatus <= 3) ? nextStatus : (byte) 0;
         master.pet.fusionType = 0;
         master.pet.fusionUntilMs = 0L;

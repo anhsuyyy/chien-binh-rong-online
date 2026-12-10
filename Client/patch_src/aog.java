@@ -168,7 +168,7 @@ public class aog extends amg {
             }
             for (int idx = 0; idx < slotCount && idx < activeLabels.length; idx++) {
                 all slot = (all) this.e.getChildren().get(idx);
-                slot.a("[%120]" + activeLabels[idx]);
+                slot.a(activeLabels[idx]);
                 slot.d(true);
             }
         }
@@ -230,8 +230,10 @@ public class aog extends amg {
                 this.j = this.b.t;
                 this.k = this.b.ac;
                 this.l = Math.max(1, this.b.ad);
-                this.m = (this.a != null && this.a.w > 0) ? this.a.w : this.b.j;
-                if (this.a != null && this.a.t != null) {
+                boolean isPetMode = (this.b.f < 0);
+                this.m = (isPetMode && this.b.j > 0) ? this.b.j : ((this.a != null && this.a.w > 0) ? this.a.w : this.b.j);
+                if (!isPetMode && this.a != null && this.a.t != null
+                        && (this.a == abh.aa() || this.a.a == this.b.f)) {
                     if (this.a.t.i > 0L) {
                         this.g = this.a.t.h;
                         this.i = this.a.t.i;
@@ -296,7 +298,7 @@ public class aog extends amg {
             this.h.a(
                 aeh.e,
                 "Thể lực",
-                UiCrispUtil.snap(staX + 38.0f, ps),
+                UiCrispUtil.snap(staX + 40.0f, ps),
                 UiCrispUtil.snap(staY + (float) this.r.c() * 0.5f, ps),
                 acv.e,
                 24.0f,
@@ -307,7 +309,7 @@ public class aog extends amg {
                 aeh.e,
                 this.f,
                 UiCrispUtil.snap(x + w * 0.5f, ps),
-                UiCrispUtil.snap(cardY + 110.0f, ps),
+                UiCrispUtil.snap(cardY + 108.0f, ps),
                 33.0f,
                 26.0f,
                 cardW - 22.0f,
@@ -318,7 +320,7 @@ public class aog extends amg {
                 aeh.e,
                 this.cachedExpText,
                 UiCrispUtil.snap(x + w * 0.5f, ps),
-                UiCrispUtil.snap(cardY + 76.0f, ps),
+                UiCrispUtil.snap(cardY + 75.0f, ps),
                 24.0f,
                 24.0f,
                 cardW - 18.0f,
@@ -370,13 +372,15 @@ public class aog extends amg {
                         this.e = 0;
                     }
                     acx frameTex = acx.a(frames[this.e]);
-                    if (frameTex != null) {
-                        boolean isPetPreview = (this.b != null && this.b.f < 0);
-                        float previewScale = isPetPreview ? 0.92f : 1.25f;
+                    if (frameTex != null && frameTex.b() > 0 && frameTex.c() > 0) {
+                        float previewScale = (frameTex.c() > 420) ? (456.25f / (float) frameTex.c()) : 1.25f;
+                        int padB = HudTextUtil.getSpriteBottomPad(frames[this.e], frameTex);
+                        float shadowMidY = y + h / 7.0f + (float) this.q.c() * 1.25f;
+                        float drawY = shadowMidY - (float) padB * previewScale;
                         this.h.b(
                             frameTex,
                             this.getX() + this.getWidth() / 2.0f,
-                            this.getY(),
+                            drawY,
                             (float) frameTex.b() * previewScale,
                             (float) frameTex.c() * previewScale,
                             0.0f,

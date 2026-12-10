@@ -163,7 +163,7 @@ public class apq extends akz {
                 aeh.g,
                 "TT",
                 UiCrispUtil.snap(this, this.getX() + this.getWidth() * 0.5f),
-                UiCrispUtil.snap(this, this.getY() + this.getHeight() * 0.52f),
+                UiCrispUtil.snap(this, this.getY() + this.getHeight() * 0.50f),
                 acv.e,
                 24.0f,
                 Color.WHITE

@@ -157,6 +157,7 @@ final class PetProfileGrowthService {
         pet.tiemNang = pet.level * 10L;
         pet.stamina = 1000; pet.maxStamina = 1000;
         pet.status = 0; pet.fusionType = 0; pet.fusionUntilMs = 0L; pet.savedFusionRemMs = 0L;
+        ++pet.pendingFusionSeq; pet.pendingFusion = false;
         pet.isMonkey = false; pet.monkeyUntilMs = 0L; pet.shieldUntilMs = 0L; pet.reviveAtMs = 0L;
 
         System.arraycopy(keptGear, 0, pet.bodyItems, 0, pet.bodyItems.length);

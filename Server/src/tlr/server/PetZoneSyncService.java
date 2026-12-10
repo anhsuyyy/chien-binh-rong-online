@@ -176,6 +176,11 @@ final class PetZoneSyncService {
         pet.lastTargetMobId = 0;
         pet.revengeTargetActorId = 0;
         pet.revengeUntilMs = 0L;
+        ++pet.pendingFusionSeq;
+        pet.pendingFusion = false;
+        pet.stuckTargetKey = 0;
+        pet.stuckSinceMs = 0L;
+        pet.stuckBestDist = Double.MAX_VALUE;
         if (pet.hp <= 0L) {
             pet.hp = pet.maxHp;
             pet.mp = pet.maxMp;
@@ -192,6 +197,10 @@ final class PetZoneSyncService {
 
     static void despawnPetFromZone(GameWorld.ZoneInstance z, PlayerAccount master, byte exitType) {
         if (z == null || master == null) return;
+        if (master.pet != null) {
+            ++master.pet.pendingFusionSeq;
+            master.pet.pendingFusion = false;
+        }
         final int petActorId = -Math.abs(master.playerId);
         z.broadcast(51, out -> {
             out.writeInt(petActorId);

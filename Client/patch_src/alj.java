@@ -23,10 +23,10 @@ public class alj extends Button {
         this.b = acy.a(bgImg, ninePatch);
         BitmapFont safeFont = (font != null) ? font : aeh.g;
         int safeSize = resolveButtonSize(size);
-        this.e = new TextraLabel(text != null ? text : "", aeh.a(safeFont, safeSize, 1.5f));
+        this.e = new TextraLabel(text != null ? text : "", aeh.a(safeFont, safeSize, 1.08f));
         this.e.setWrap(true);
         this.e.setAlignment(Align.center);
-        this.add(this.e).center().padBottom(4.0f).grow();
+        this.add(this.e).center().padLeft(4.0f).padRight(4.0f).padBottom(computeBottomComp(bgImg)).grow();
     }
 
     public alj(
@@ -47,14 +47,17 @@ public class alj extends Button {
         this.d = new ada(disLeft, disMid, disRight, false);
         BitmapFont safeFont = (font != null) ? font : aeh.g;
         int safeSize = resolveButtonSize(size);
-        this.e = new TextraLabel(text != null ? text : "", aeh.a(safeFont, safeSize, 1.5f));
+        this.e = new TextraLabel(text != null ? text : "", aeh.a(safeFont, safeSize, 1.08f));
         this.e.setWrap(true);
         this.e.setAlignment(Align.center);
-        if (padTop > 0) {
-            this.add(this.e).center().padTop((float) padTop).padBottom(4.0f).grow();
-        } else {
-            this.add(this.e).center().padBottom(4.0f).grow();
-        }
+        this.add(this.e).center().padLeft(4.0f).padRight(4.0f).padBottom(computeBottomComp(upMid)).grow();
+    }
+
+    private static float computeBottomComp(String imgName) {
+        if (imgName == null) return 0.0f;
+        if (imgName.endsWith("/170") || imgName.endsWith("/167")) return 8.0f;
+        if (imgName.endsWith("/26") || imgName.endsWith("/38")) return 4.0f;
+        return 0.0f;
     }
 
     private static int resolveButtonSize(int size) {

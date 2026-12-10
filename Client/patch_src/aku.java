@@ -119,7 +119,7 @@ public class aku extends aki {
             this.add(tbl).grow();
 
             this.e = new TextraLabel("[#562705]Ch\u1ecdn m\u00e1y ch\u1ee7", aeh.a(aeh.e, 46));
-            this.e.setAlignment(2);
+            this.e.setAlignment(1);
             tbl.add(this.e).expandX().height(72.0f).fill().pad(8.0f, 20.0f, 42.0f, 20.0f).row();
 
             this.f = new Table();

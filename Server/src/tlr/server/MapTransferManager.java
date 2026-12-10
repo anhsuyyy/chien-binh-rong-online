@@ -364,6 +364,10 @@ public final class MapTransferManager {
                 p.socolaBonusPct = 0;
                 p.clientStunLocked = false;
                 if (FeatureFlags.ENABLE_PETS) {
+                    if (p.pet != null) {
+                        ++p.pet.pendingFusionSeq;
+                        p.pet.pendingFusion = false;
+                    }
                     PetManager.despawnPetFromZone(z, p, exitType);
                 }
                 z.broadcastExcept(p.playerId, 51, out -> {

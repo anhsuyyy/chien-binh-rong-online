@@ -34,7 +34,7 @@ public class aoj extends aly {
 
     private void a() {
         this.top().pad(8.0f);
-        this.b = new TextraLabel("", aeh.a(aeh.g, (int) UiPalette.SIZE_STAT, Color.WHITE, 1.36f));
+        this.b = new TextraLabel("", aeh.a(aeh.g, (int) UiPalette.SIZE_STAT, Color.WHITE, 1.08f));
         this.b.setAlignment(Align.center);
         this.add(this.b).height(44.0f).expandX().fill().padBottom(8.0f).row();
 

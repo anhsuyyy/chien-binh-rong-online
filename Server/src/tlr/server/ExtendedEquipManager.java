@@ -12,8 +12,8 @@ public final class ExtendedEquipManager {
 
     public static final int COLD_DEBUFF_HUD_SENTINEL_MS = -2;
     public static final int WINTER_COAT_GOLD_PRICE = 500_000;
-    public static final long BASE_WALK_SPEED = 65L;
-    public static final long BASE_FLY_SPEED = 65L;
+    public static final long BASE_WALK_SPEED = 55L;
+    public static final long BASE_FLY_SPEED = 55L;
 
     public static final class CostumeSpec {
         public final int tier;
@@ -72,7 +72,7 @@ public final class ExtendedEquipManager {
 
     private static final CostumeSpec DEFAULT_COSTUME = new CostumeSpec(1, 15, 80, false);
     private static final AccSpec DEFAULT_ACC = new AccSpec(60, 2, 3);
-    private static final MountSpec DEFAULT_MOUNT = new MountSpec(80, 78L, 84L, 12, 18, 5, 0, 0, 0, 0, 0);
+    private static final MountSpec DEFAULT_MOUNT = new MountSpec(80, 60L, 60L, 5, 5, 5, 0, 0, 0, 0, 0);
 
     private static final Map<Integer, CostumeSpec> COSTUME_SPECS = new HashMap<>();
     private static final Map<Integer, AccSpec> ACC_SPECS = new HashMap<>();
@@ -103,16 +103,16 @@ public final class ExtendedEquipManager {
         ACC_SPECS.put(274, new AccSpec(220, 6, 9));
         ACC_SPECS.put(309, new AccSpec(350, 8, 12));
 
-        // Thú cưỡi / Ván bay (type == 17, Ô 6): KHÔNG cộng HP/KI/SĐ phẳng; chỉ cộng hiệu ứng đa dụng & miễn KI bay
-        MOUNT_SPECS.put(213, new MountSpec(80,  78L, 84L,  12, 18,  5,  0, 0, 0,    0,    0));
-        MOUNT_SPECS.put(179, new MountSpec(150, 82L, 88L,  16, 22,  8,  0, 0, 0,  300,  300));
-        MOUNT_SPECS.put(217, new MountSpec(220, 86L, 92L,  20, 26,  0,  5, 0, 0,  500,  500));
-        MOUNT_SPECS.put(272, new MountSpec(320, 90L, 96L,  24, 30, 10,  5, 0, 0,    0,    0));
-        MOUNT_SPECS.put(446, new MountSpec(400, 92L, 98L,  25, 32, 12,  0, 0, 0,  800,  800));
-        MOUNT_SPECS.put(451, new MountSpec(420, 93L, 100L, 27, 34, 10,  0, 0, 8,    0, 1000));
-        MOUNT_SPECS.put(266, new MountSpec(450, 95L, 102L, 28, 36, 15,  8, 0, 0, 1000, 1000));
-        MOUNT_SPECS.put(452, new MountSpec(460, 95L, 102L, 29, 36, 12,  0, 8, 0, 1000,    0));
-        MOUNT_SPECS.put(453, new MountSpec(500, 96L, 104L, 31, 39, 15, 10, 0, 0, 1200, 1200));
+        // Thú cưỡi / Ván bay (type == 17, Ô 6): nền tốc độ 55, tăng +5..+15; KHÔNG cộng HP/KI/SĐ phẳng
+        MOUNT_SPECS.put(213, new MountSpec(80,  60L, 60L,  5,  5,  5,  0, 0, 0,    0,    0));
+        MOUNT_SPECS.put(179, new MountSpec(150, 62L, 62L,  7,  7,  8,  0, 0, 0,  300,  300));
+        MOUNT_SPECS.put(217, new MountSpec(220, 63L, 63L,  8,  8,  0,  5, 0, 0,  500,  500));
+        MOUNT_SPECS.put(272, new MountSpec(320, 64L, 64L,  9,  9, 10,  5, 0, 0,    0,    0));
+        MOUNT_SPECS.put(446, new MountSpec(400, 66L, 66L, 11, 11, 12,  0, 0, 0,  800,  800));
+        MOUNT_SPECS.put(451, new MountSpec(420, 67L, 67L, 12, 12, 10,  0, 0, 8,    0, 1000));
+        MOUNT_SPECS.put(266, new MountSpec(450, 68L, 68L, 13, 13, 15,  8, 0, 0, 1000, 1000));
+        MOUNT_SPECS.put(452, new MountSpec(460, 69L, 69L, 14, 14, 12,  0, 8, 0, 1000,    0));
+        MOUNT_SPECS.put(453, new MountSpec(500, 70L, 70L, 15, 15, 15, 10, 0, 0, 1200, 1200));
     }
 
     private static void regCostumes(int tier, int pctBonus, int gemPrice, boolean coldResist, int... ids) {
@@ -269,20 +269,27 @@ public final class ExtendedEquipManager {
         return p != null && p.getMountTemplateId() > 0;
     }
 
-    public static long getMountMoveSpeed(PlayerAccount p) {
+    private static MountSpec getEquippedMountSpec(PlayerAccount p) {
         if (p == null || FeatureFlags.ACTIVE_EQUIP_SLOTS <= 6 || p.bodyItems == null
                 || p.bodyItems.length <= 6 || p.bodyItems[6] == null) {
-            return BASE_WALK_SPEED;
+            return null;
         }
-        return getMountSpec(p.bodyItems[6].templateId).moveSpeed;
+        int tid = p.bodyItems[6].templateId;
+        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(tid);
+        if (tpl != null ? (tpl.type != 17) : !MOUNT_SPECS.containsKey(tid)) {
+            return null;
+        }
+        return getMountSpec(tid);
+    }
+
+    public static long getMountMoveSpeed(PlayerAccount p) {
+        MountSpec spec = getEquippedMountSpec(p);
+        return spec != null ? spec.moveSpeed : BASE_WALK_SPEED;
     }
 
     public static long getMountFlySpeed(PlayerAccount p) {
-        if (p == null || FeatureFlags.ACTIVE_EQUIP_SLOTS <= 6 || p.bodyItems == null
-                || p.bodyItems.length <= 6 || p.bodyItems[6] == null) {
-            return BASE_FLY_SPEED;
-        }
-        return getMountSpec(p.bodyItems[6].templateId).flySpeed;
+        MountSpec spec = getEquippedMountSpec(p);
+        return spec != null ? spec.flySpeed : BASE_FLY_SPEED;
     }
 
     public static List<PlayerAccount.ItemInst> buildShopCostumes() {

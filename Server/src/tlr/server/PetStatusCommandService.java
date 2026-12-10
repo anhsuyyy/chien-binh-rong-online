@@ -71,6 +71,8 @@ final class PetStatusCommandService {
             PetItemGearFusionService.performUnfuse(p, newStatus, "Đã tách Hợp thể thường! Hồi chiêu Hợp thể thường: 10 phút.");
             return;
         }
+        ++pet.pendingFusionSeq;
+        pet.pendingFusion = false;
 
         GameWorld.ZoneInstance z = GameWorld.getZone(p.mapId, p.zoneId);
         String nroStatusText = getNroStatusChatText(newStatus);

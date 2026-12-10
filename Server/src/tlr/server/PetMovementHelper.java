@@ -267,7 +267,7 @@ final class PetMovementHelper {
         }
 
         float dtSec = (pet.lastMoveMs > 0L) ? Math.max(0.075f, Math.min(0.15f, (now - pet.lastMoveMs) / 1000.0f)) : 0.10f;
-        float speedPxPerSec = Math.max(580.0f, (engageInAir ? master.flySpeed : master.moveSpeed) * 10.0f);
+        float speedPxPerSec = Math.max(420.0f, (engageInAir ? master.flySpeed : master.moveSpeed) * 10.0f);
         float maxStride = speedPxPerSec * dtSec;
         float stepX = dist > maxStride ? (pet.x + (vecX / dist) * maxStride) : goalX;
         float stepY = dist > maxStride ? (pet.y + (vecY / dist) * maxStride) : goalY;

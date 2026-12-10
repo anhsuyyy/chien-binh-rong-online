@@ -208,13 +208,21 @@ public class aeh {
     public static Font a(BitmapFont font, int size, Color color, float lineHeight) {
         a(font, (float) size, color);
         float denom = BASE_SIZE.get(font, 50.0f);
+        float sy = (denom > 0.0f) ? ((size * FONT_SCALE_CAL) / denom) : 1.0f;
         float effLineHeight = lineHeight;
-        if (denom > 0.0f && denom < 49.5f && lineHeight > 0.0f) {
+        boolean compactSingleLine = (lineHeight > 0.0f && lineHeight < 1.25f);
+        if (compactSingleLine) {
+            effLineHeight = (sy > 0.1f && sy < 0.99f) ? (lineHeight / sy) : lineHeight;
+        } else if (denom > 0.0f && denom < 49.5f && lineHeight > 0.0f) {
             effLineHeight = lineHeight * (denom / 50.0f);
             if (effLineHeight < 1.32f) effLineHeight = 1.32f;
             if (effLineHeight > 1.42f) effLineHeight = 1.42f;
         }
-        Font textraFont = new Font(font).adjustLineHeight(effLineHeight);
+        float yAdj = compactSingleLine ? (font != null ? font.getDescent() * 0.5f : 0.0f) : 0.0f;
+        Font textraFont = new Font(font, Font.DistanceFieldType.STANDARD, 0.0f, yAdj, 0.0f, 0.0f, false);
+        if (effLineHeight > 0.0f) {
+            textraFont.adjustLineHeight(effLineHeight);
+        }
         textraFont.useIntegerPositions(false);
         return textraFont;
     }

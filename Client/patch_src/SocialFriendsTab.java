@@ -256,7 +256,7 @@ public class SocialFriendsTab extends aly {
                 aeh.g,
                 this.label,
                 UiCrispUtil.snap(dx + this.getWidth() * 0.5f, ps),
-                UiCrispUtil.snap(dy + this.getHeight() * 0.52f, ps),
+                UiCrispUtil.snap(dy + this.getHeight() * 0.50f, ps),
                 acv.e,
                 25.0f,
                 textColor

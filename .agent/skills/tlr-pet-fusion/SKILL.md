@@ -22,12 +22,14 @@ description: >-
    - Lv.1 starts with `10` free points (`alloc*=0`); every level up grants `+10` free points (never auto-spent). Players manually allocate `+1/+5/+10` via `PetStatUpgradeTab` (`cmd=100 sub=3`, `statId * 1000 + pts` for HP/KI/SĐ/Giáp/CM), synced live via `PetZoneSyncService.buildPetAccountView` and immediately updating Master stats if fused.
 3. **4 Skill Slots (`Equal 1/3 Probability`, Zero Bias)**:
    - Slot 1 (`Lv.1`): `{#1 Dragon, #38 Demon, #39 Galick}`
-   - Slot 2 (`Lv.10`): `{#33 Kamejoko, #34 Masenko, #35 Antomic}` — **fixed `1000ms` (`1.0s`) CD & `500px` range**
+   - Slot 2 (`Lv.10`): `{#33 Kamejoko, #34 Masenko, #35 Antomic}` — **fixed `1000ms` (`1.0s`) CD & `480px` range**
    - Slot 3 (`Lv.25`): `{#37 Tái tạo NL, #3 Thái Dương Hạ San, #44 Liên hoàn}`
    - Slot 4 (`Lv.40`): `{#7 Biến khỉ, #43 Đẻ trứng, #16 Khiên NL}`
-4. **Combat AI & Revenge**:
-   - `Tấn công` (`status=1`): `1000px` radius around master; `Bảo vệ` (`status=2`): `300px` radius; hits both ground and flying (`moveType == 2`) mobs with `0.85s` CD quick-teleport (`cmd=16`).
-   - Uses Slot 2 Beam (`500px`) as main farm attack every `1.0s`; switches to melee (`gapX = 36px`) ONLY if Slot 2 is locked or KI is insufficient for Slot 2 while Slot 1 has enough KI.
+4. **Combat AI, Home Regen, Fusion Flight & Revenge**:
+   - `Tấn công` (`status=1`): `1000px` radius around master; `Bảo vệ` (`status=2`): `300px` radius; hits both ground and flying (`moveType == 2`) mobs. Smooth movement (`movePetSmoothly`, min `420px/s`, matching Master `moveSpeed`/`flySpeed` on base `55`); `1.2s` CD teleport (`cmd=16`) ONLY on `wallBlocked`, `dist > 450px`, or stuck `>= 1200ms`.
+   - **Range-aware NRO Combat**: Close (`dx <= 90, dy <= 70`) prioritizes Slot 3 `#44` -> Slot 1 Melee (`#1/#38/#39`) without stepping back `260px`; Mid/Range (`dist <= 480, dy <= 195`) casts Slot 2 Beam (`1.0s` CD) in place (or approaches smoothly when Beam locked/low KI).
+   - **`Về nhà` (`status=3`)**: Revives at `reviveAtMs` when dead; recovers `HP +5%` (`>= 50`), `KI +5%` (`>= 50`), and `stamina +25` every `5s` (`tick % 50 == 0`).
+   - **Fusion Flight**: When visible in live zone at `dist > 85px`, `performFusion` sets `pendingFusion`, chats `"Hợp thể thôi sư phụ!"`, glides beside Master (`p.x ± 30f`, `cmd=82` `isSensor=false`), and completes fusion after `350ms` (immediate when `<= 85px` or `Về nhà`).
    - If Master is hit by a Player or Boss while Pet is in Attack/Protect, Pet chats `"Ngươi làm ta nổi giận rồi, <tên>"` and prioritizes that attacker. On death (`HP <= 0`), leaves soul sprite `xp.h` until revived.
 5. **Two Mutually-Exclusive Fusions, Shop & TradeLock** *(1-bracket `%` independent sum — never cross-multiply Master `%` onto Pet)*:
    - **Lưỡng Long (`fusionType = 1`, `10m`)**: Pet tab / chat `hop the`, VFX `509001..509010` (`zo.java`), icon `#509000`, forms `#190/#192`, persists across death & freezes timer across logout; **10-minute cooldown** (`luongLongCdRemMs`) after unfusing.
