@@ -80,13 +80,13 @@ public class asp extends aly {
             });
 
             this.f = new TextraLabel("", aeh.a(aeh.g, 24));
-            this.f.align = 2;
+            this.f.align = 1;
             this.f.setSize(135.0f, 26.0f);
             this.f.setPosition(73.0f, 332.0f);
             this.addActor(this.f);
 
             this.i = new TextraLabel("", aeh.a(aeh.g, 24));
-            this.i.align = 2;
+            this.i.align = 1;
             this.i.setSize(135.0f, 26.0f);
             this.i.setPosition(454.0f, 332.0f);
             this.addActor(this.i);
@@ -127,7 +127,7 @@ public class asp extends aly {
 
             this.infoLabel = new TextraLabel("", aeh.a(aeh.g, 24, 2.0f));
             this.infoLabel.setWrap(true);
-            this.infoLabel.setAlignment(2);
+            this.infoLabel.setAlignment(1);
             this.infoLabel.setSize(590.0f, 114.0f);
             this.infoLabel.setPosition(36.0f, 52.0f);
             this.addActor(this.infoLabel);

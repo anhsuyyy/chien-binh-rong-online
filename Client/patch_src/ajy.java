@@ -28,7 +28,7 @@ public abstract class ajy implements Screen {
     private Pool<TextraLabel> b = new Pool<TextraLabel>() {
         @Override
         protected TextraLabel newObject() {
-            TextraLabel label = new TextraLabel("", aeh.a(aeh.g, 26, 1.5f));
+            TextraLabel label = new TextraLabel("", aeh.a(aeh.g, 26, 1.12f));
             label.setAlignment(1);
             return label;
         }

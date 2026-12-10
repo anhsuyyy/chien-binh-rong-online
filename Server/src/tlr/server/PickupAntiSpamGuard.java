@@ -174,12 +174,13 @@ public final class PickupAntiSpamGuard {
         return best;
     }
 
-    private static int dropPriority(GameWorld.GroundDrop d) {
+    static int dropPriority(GameWorld.GroundDrop d) {
         int id = d.templateId;
         if (id == 174 || id == 102 || (id >= 103 && id <= 109)
                 || (id >= 182 && id <= 188) || (id >= 289 && id <= 295) || (id >= 388 && id <= 394)
                 || id == 162 || id == 177 || id == 180 || id == 181
-                || id == 204 || id == 205 || id == ForgeConfig.ITEM_PROTECT_STONE) {
+                || id == 204 || id == 205 || id == 337 || id == 338 || id == 374
+                || id == ForgeConfig.ITEM_PROTECT_STONE) {
             return 2;
         }
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(id);

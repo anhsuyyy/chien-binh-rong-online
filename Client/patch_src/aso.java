@@ -94,13 +94,13 @@ public class aso extends aly {
             });
 
             this.e = new TextraLabel("", aeh.a(aeh.g, 24));
-            this.e.align = 2;
+            this.e.align = 1;
             this.e.setSize(135.0f, 26.0f);
             this.e.setPosition(73.0f, 332.0f);
             this.addActor(this.e);
 
             this.f = new TextraLabel("", aeh.a(aeh.g, 24));
-            this.f.align = 2;
+            this.f.align = 1;
             this.f.setSize(135.0f, 26.0f);
             this.f.setPosition(454.0f, 332.0f);
             this.addActor(this.f);
@@ -141,7 +141,7 @@ public class aso extends aly {
 
             this.infoLabel = new TextraLabel("", aeh.a(aeh.g, 24, 2.0f));
             this.infoLabel.setWrap(true);
-            this.infoLabel.setAlignment(2);
+            this.infoLabel.setAlignment(1);
             this.infoLabel.setSize(590.0f, 110.0f);
             this.infoLabel.setPosition(36.0f, 52.0f);
             this.addActor(this.infoLabel);

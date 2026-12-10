@@ -756,7 +756,7 @@ public class aop extends aly {
             this.a.a(this.bg.a(), this.getX(), this.getY(), this.getWidth(), this.getHeight(), acv.g);
             this.a.d();
 
-            float cy = this.getY() + this.getHeight() * 0.5f + 3.0f;
+            float cy = this.getY() + this.getHeight() * 0.5f;
             float cx = this.getX() + this.getWidth() * 0.5f;
             float fontSize = 26.5f;
 
@@ -819,7 +819,7 @@ public class aop extends aly {
                 }
             }
             float tx = ix + iconSz + 14.0f;
-            float cy = this.getY() + this.getHeight() * 0.5f + 3.0f;
+            float cy = this.getY() + this.getHeight() * 0.5f;
             GlyphLayout g1 = this.a.a(aeh.g, this.label, tx, cy, acv.d, 29.0f, Color.WHITE);
             float w1 = g1 != null ? g1.width : 0.0f;
             this.a.a(aeh.g, this.val, tx + w1 + 2.0f, cy, acv.d, 29.0f, COL_GOLD);
@@ -856,7 +856,7 @@ public class aop extends aly {
         @Override
         public void draw(Batch batch, float parentAlpha) {
             this.a.d();
-            float cy = this.getY() + this.getHeight() * 0.5f + 3.0f;
+            float cy = this.getY() + this.getHeight() * 0.5f;
             float startX = this.getX();
             float availW = Math.max(400.0f, this.getWidth() - 4.0f);
 
@@ -958,7 +958,7 @@ public class aop extends aly {
             this.a.d();
             float x = this.getX();
             if (this.maxed) {
-                float cy = this.getY() + this.getHeight() * 0.5f + 3.0f;
+                float cy = this.getY() + this.getHeight() * 0.5f;
                 this.a.a(aeh.g, this.maxText, x, cy, acv.d, 24.5f, COL_GREEN);
             } else {
                 float y1 = this.getY() + this.getHeight() * 0.74f + 2.0f;
@@ -1010,7 +1010,7 @@ public class aop extends aly {
             this.a.a(
                 aeh.g, this.d,
                 this.getX() + this.getWidth() / 2.0f,
-                this.getY() + this.getHeight() / 2.0f + 3.0f,
+                this.getY() + this.getHeight() / 2.0f + 1.5f,
                 acv.e, this.fontSize, Color.WHITE
             );
         }
@@ -1134,7 +1134,7 @@ public class aop extends aly {
             }
 
             // Crisp GlyphLayout-centered row labels (zero downward baseline drift!)
-            float textY = this.getY() + this.getHeight() * 0.5f + 3.0f;
+            float textY = this.getY() + this.getHeight() * 0.5f;
             float textX = iconX + iconSize + 18.0f;
 
             if (!this.leftPrimary.isEmpty()) {

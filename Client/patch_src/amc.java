@@ -93,10 +93,18 @@ public class amc extends aly {
                                 // Không có cơ chế Khóa đồ (atq.d là Khóa -> bỏ hẳn; atq.i là Vứt bỏ)!
                                 agp cat = agp.a(iType);
                                 if (cat == null) break;
+                                boolean hasPet = (afz.d != null && afz.d.f < 0);
                                 boolean canEquip = (cat.c >= 0 && cat.c < 8);
-                                boolean canUseConsumable = !canEquip && (iType == 13 || iType == 14 || iType == 15 || iType == 18 || iType == 19 || iType == 31 || iType == 38 || tplId == 162 || tplId == 235 || tplId == 275 || tplId == 428);
+                                boolean canPetEquip = hasPet && ((iType >= 1 && iType <= 4) || iType == 6 || tplId == 458);
+                                boolean canUseConsumable = !canEquip && tplId != 458 && (iType == 13 || iType == 14 || iType == 15 || iType == 18 || iType == 19 || iType == 31 || iType == 38 || iType == 43 || iType == 44 || tplId == 162 || tplId == 235 || tplId == 275 || tplId == 373 || tplId == 374 || tplId == 428);
                                 if (canEquip) {
-                                    atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e, atq.i);
+                                    if (canPetEquip) {
+                                        atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e, atq.f, atq.i);
+                                    } else {
+                                        atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e, atq.i);
+                                    }
+                                } else if (canPetEquip) {
+                                    atq.a().a(atq.f, (Actor) slot, slot.a(), ATQ_MODE_C, atq.f, atq.i);
                                 } else if (canUseConsumable) {
                                     if (tplId == 162 || tplId == 275 || iType == 38) {
                                         atq.a useOne = new atq.a(ATQ_BTN_ORANGE, "Sử dụng"){

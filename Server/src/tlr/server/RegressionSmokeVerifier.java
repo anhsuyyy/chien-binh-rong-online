@@ -137,9 +137,9 @@ public final class RegressionSmokeVerifier {
         // 6. Kiểm tra Trang bị 8 ô (4x2), Không khóa đồ, Giáp Luyện Tập NRO & Hệ thống Đập Đồ (feature/forge-system + feature/extended-equips)
         check(!FeatureFlags.STRICT_4_EQUIP_SLOTS && FeatureFlags.ACTIVE_EQUIP_SLOTS == 8, "Phải mở 8 ô (0..7) và STRICT_4_EQUIP_SLOTS = false");
         check(FeatureFlags.ENABLE_FORGE, "Nhánh feature/forge-system phải bật ENABLE_FORGE = true");
-        check(FeatureFlags.ENABLE_WORLD_BOSSES && !FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_DOANH_TRAI
-            && !FeatureFlags.ENABLE_BLACK_STAR_BOSSES && !FeatureFlags.ENABLE_BROLY_BOSSES && FeatureFlags.ENABLE_STORY_QUESTS,
-            "Phải bật ENABLE_WORLD_BOSSES + ENABLE_STORY_QUESTS và giữ tắt Đệ tử / Doanh Trại / Boss Sao Đen / Broly");
+        check(FeatureFlags.ENABLE_WORLD_BOSSES && FeatureFlags.ENABLE_PETS && FeatureFlags.ENABLE_BROLY_BOSSES
+            && !FeatureFlags.ENABLE_DOANH_TRAI && !FeatureFlags.ENABLE_BLACK_STAR_BOSSES && FeatureFlags.ENABLE_STORY_QUESTS,
+            "Phải bật ENABLE_WORLD_BOSSES + ENABLE_STORY_QUESTS + ENABLE_PETS + ENABLE_BROLY_BOSSES và giữ tắt Doanh Trại / Boss Sao Đen");
 
         long defBeforeArmor = p.defense;
         p.bodyItems[0] = PlayerAccount.createStandardEquipItem(1); // Áo tân thủ Goku (#1, type=1)
@@ -171,13 +171,12 @@ public final class RegressionSmokeVerifier {
                 String fn = jf.getFileName().toString();
                 long lines = Files.readAllLines(jf, java.nio.charset.StandardCharsets.UTF_8).size();
                 long maxAllowed = 550;
-                if (fn.startsWith("Forge") || fn.startsWith("StoryQuest") || fn.startsWith("Boss") || fn.startsWith("ExtendedEquip")
+                if (fn.startsWith("Forge") || fn.startsWith("StoryQuest") || fn.startsWith("Boss") || fn.startsWith("ExtendedEquip") || fn.startsWith("Pet")
                         || java.util.Set.of("TrainingArmorManager.java", "PlayerPowerRankingManager.java", "WorldChatManager.java",
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
                             "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java", "NroSkillPvpHelper.java", "NroEightSkillsSmokeTest.java",
                             "DoanhTraiBossSpawner.java", "WorldBossSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java").contains(fn)) maxAllowed = 400;
-                else if ("PetManager.java".equals(fn)) maxAllowed = 2400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
                 else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
                 else if ("WorldConfig.java".equals(fn)) maxAllowed = 1200;
@@ -192,7 +191,7 @@ public final class RegressionSmokeVerifier {
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
         verifyMonkeyDeathAndClientPatches(root);
-        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root);
+        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root) + PetFusionSmokeTest.verifyAll(root);
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 

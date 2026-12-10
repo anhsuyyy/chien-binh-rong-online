@@ -39,7 +39,7 @@ public class all extends akz {
     private boolean p;
     private boolean q = true;
     private boolean r = true;
-    private TextraLabel s = new TextraLabel("", aeh.a(aeh.e, (int) UiPalette.SIZE_SLOT, 1.32f));
+    private TextraLabel s = new TextraLabel("", aeh.a(aeh.g, (int) UiPalette.SIZE_SLOT, 1.08f));
     private alp t;
 
     public all(acw acw2) {

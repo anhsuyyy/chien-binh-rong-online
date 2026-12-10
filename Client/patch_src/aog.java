@@ -13,16 +13,16 @@ import java.util.Comparator;
 
 /**
  * Patched CharacterTableV2 (aog):
- *  1. In Pet mode (b.b), strictly displays ONLY the 6 approved Disciple equipment slots:
- *     [0: Áo | 1: Quần | 2: Găng | 3: Giày | 4: Cải trang | 5: Ván bay] (zero extra/empty slots!).
+ *  1. In Pet mode (b.b) & Inspect Pet mode (b.c with id < 0), strictly displays ONLY the 6 approved Disciple slots:
+ *     [0: Áo | 1: Quần | 2: Găng | 3: Giày | 4: Cải trang | 5: Linh hồn CT] (zero extra/empty slots!).
  *  2. Fixes Pet EXP bar (0/0 -> real exp/maxExp), Level badge, and Stamina (Thể lực) bar by reading
  *     authoritative values from afz.d when abh.ab().t is unpopulated or zero.
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class aog extends amg {
-    private static final int[] PET_4_SLOT_INDICES = { 0, 1, 2, 3 };
-    private static final String[] BASIC_4_SLOT_LABELS = {
-        "Áo", "Quần", "Găng", "Giày"
+    private static final int[] PET_6_SLOT_INDICES = { 0, 1, 2, 3, 4, 5 };
+    private static final String[] PET_6_SLOT_LABELS = {
+        "Áo", "Quần", "Găng", "Giày", "Cải trang", "Linh hồn CT"
     };
     private static final int[] MASTER_8_SLOT_INDICES = { 0, 1, 2, 3, 4, 5, 6, 7 };
     private static final String[] MASTER_8_SLOT_LABELS = {
@@ -76,6 +76,16 @@ public class aog extends amg {
         return this.e;
     }
 
+    public void clearSlotsToPool() {
+        if (this.e == null) return;
+        for (Actor actor : this.e.getChildren()) {
+            if (actor instanceof all) {
+                this.k.free((all) actor);
+            }
+        }
+        this.e.clear();
+    }
+
     private void c() {
         this.d = new a(this.h);
         this.a.add(this.d).grow();
@@ -123,6 +133,16 @@ public class aog extends amg {
         this.g = data;
     }
 
+    private boolean isPetMode() {
+        if (this.c == null) return false;
+        int ord = this.c.ordinal();
+        if (ord == 1) return true;
+        if (ord == 2) {
+            return (this.g != null && this.g.f < 0) || (this.f != null && this.f.a < 0);
+        }
+        return false;
+    }
+
     @Override
     public void a(float dt) {
         super.a(dt);
@@ -131,17 +151,12 @@ public class aog extends amg {
         if (this.j == null || this.j.isEmpty()) {
             this.d();
         }
-        boolean isPetMode = (this.c != null && this.c.ordinal() == 1);
-        int[] activeIndices = isPetMode ? PET_4_SLOT_INDICES : MASTER_8_SLOT_INDICES;
-        String[] activeLabels = isPetMode ? BASIC_4_SLOT_LABELS : MASTER_8_SLOT_LABELS;
+        boolean isPetMode = isPetMode();
+        int[] activeIndices = isPetMode ? PET_6_SLOT_INDICES : MASTER_8_SLOT_INDICES;
+        String[] activeLabels = isPetMode ? PET_6_SLOT_LABELS : MASTER_8_SLOT_LABELS;
         int slotCount = activeIndices.length;
         if (this.e.getChildren().size != slotCount) {
-            for (Actor actor : this.e.getChildren()) {
-                if (actor instanceof all) {
-                    this.k.free((all) actor);
-                }
-            }
-            this.e.clear();
+            this.clearSlotsToPool();
             for (int idx = 0; idx < slotCount; idx++) {
                 all slot = this.k.obtain();
                 slot.d(false);
@@ -153,7 +168,7 @@ public class aog extends amg {
             }
             for (int idx = 0; idx < slotCount && idx < activeLabels.length; idx++) {
                 all slot = (all) this.e.getChildren().get(idx);
-                slot.a("[%120]" + activeLabels[idx]);
+                slot.a(activeLabels[idx]);
                 slot.d(true);
             }
         }
@@ -215,8 +230,10 @@ public class aog extends amg {
                 this.j = this.b.t;
                 this.k = this.b.ac;
                 this.l = Math.max(1, this.b.ad);
-                this.m = (this.a != null && this.a.w > 0) ? this.a.w : this.b.j;
-                if (this.a != null && this.a.t != null) {
+                boolean isPetMode = (this.b.f < 0);
+                this.m = (isPetMode && this.b.j > 0) ? this.b.j : ((this.a != null && this.a.w > 0) ? this.a.w : this.b.j);
+                if (!isPetMode && this.a != null && this.a.t != null
+                        && (this.a == abh.aa() || this.a.a == this.b.f)) {
                     if (this.a.t.i > 0L) {
                         this.g = this.a.t.h;
                         this.i = this.a.t.i;
@@ -281,7 +298,7 @@ public class aog extends amg {
             this.h.a(
                 aeh.e,
                 "Thể lực",
-                UiCrispUtil.snap(staX + 38.0f, ps),
+                UiCrispUtil.snap(staX + 40.0f, ps),
                 UiCrispUtil.snap(staY + (float) this.r.c() * 0.5f, ps),
                 acv.e,
                 24.0f,
@@ -292,7 +309,7 @@ public class aog extends amg {
                 aeh.e,
                 this.f,
                 UiCrispUtil.snap(x + w * 0.5f, ps),
-                UiCrispUtil.snap(cardY + 110.0f, ps),
+                UiCrispUtil.snap(cardY + 108.0f, ps),
                 33.0f,
                 26.0f,
                 cardW - 22.0f,
@@ -303,7 +320,7 @@ public class aog extends amg {
                 aeh.e,
                 this.cachedExpText,
                 UiCrispUtil.snap(x + w * 0.5f, ps),
-                UiCrispUtil.snap(cardY + 76.0f, ps),
+                UiCrispUtil.snap(cardY + 75.0f, ps),
                 24.0f,
                 24.0f,
                 cardW - 18.0f,
@@ -355,13 +372,15 @@ public class aog extends amg {
                         this.e = 0;
                     }
                     acx frameTex = acx.a(frames[this.e]);
-                    if (frameTex != null) {
-                        boolean isPetPreview = (this.b != null && this.b.f < 0);
-                        float previewScale = isPetPreview ? 0.92f : 1.25f;
+                    if (frameTex != null && frameTex.b() > 0 && frameTex.c() > 0) {
+                        float previewScale = (frameTex.c() > 420) ? (456.25f / (float) frameTex.c()) : 1.25f;
+                        int padB = HudTextUtil.getSpriteBottomPad(frames[this.e], frameTex);
+                        float shadowMidY = y + h / 7.0f + (float) this.q.c() * 1.25f;
+                        float drawY = shadowMidY - (float) padB * previewScale;
                         this.h.b(
                             frameTex,
                             this.getX() + this.getWidth() / 2.0f,
-                            this.getY(),
+                            drawY,
                             (float) frameTex.b() * previewScale,
                             (float) frameTex.c() * previewScale,
                             0.0f,

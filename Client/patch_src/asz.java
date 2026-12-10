@@ -254,7 +254,7 @@ public class asz extends aly {
                 this.a.a(this.b, this.getX(), this.getY(), this.getWidth(), this.getHeight(), acv.g);
                 this.a.d();
             }
-            this.a.a(aeh.g, "Cường hóa", this.getX() + this.getWidth() / 2.0f, this.getY() + this.getHeight() * 5.0f / 9.0f, acv.e, 26.0f, Color.WHITE);
+            this.a.a(aeh.g, "Cường hóa", this.getX() + this.getWidth() / 2.0f, this.getY() + this.getHeight() * 0.53f, acv.e, 26.0f, Color.WHITE);
         }
     }
 }

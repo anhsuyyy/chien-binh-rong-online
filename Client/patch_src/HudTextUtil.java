@@ -1,13 +1,22 @@
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.TextureData;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.Gdx2DPixmap;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.utils.IntIntMap;
+import java.io.InputStream;
 
 /**
  * Shared crisp typography & number formatting helpers for top HUD bars (ans, ant, anr).
  */
 public final class HudTextUtil {
     public static final Color BOSS_PILL_CRIMSON = new Color(0.78f, 0.09f, 0.09f, 1.0f);
+    private static final int SPRITE_ALPHA_THRESHOLD = 20;
+    private static final IntIntMap SPRITE_BOTTOM_PAD_CACHE = new IntIntMap(128);
 
     private static BitmapFont HUD_BAR_FONT;
     private static BitmapFont HUD_PILL_FONT;
@@ -170,5 +179,94 @@ public final class HudTextUtil {
             srcW, reg.getRegionHeight(),
             reg.isFlipX(), reg.isFlipY()
         );
+    }
+
+    /** Clears cached sprite bottom transparent margins after live resource reload/unzip. */
+    public static void clearSpriteBottomPadCache() {
+        SPRITE_BOTTOM_PAD_CACHE.clear();
+    }
+
+    /** Cached bottom transparent pixel margin of a sprite frame (0-GC after first lookup). */
+    public static int getSpriteBottomPad(int frameId, acx tex) {
+        if (tex == null || tex.d() == null || tex.c() <= 0) return 0;
+        int key = (frameId > 0) ? ((frameId < 100000) ? frameId + 700000 : frameId) : tex.a;
+        if (key <= 0) return 0;
+        if (SPRITE_BOTTOM_PAD_CACHE.containsKey(key)) return SPRITE_BOTTOM_PAD_CACHE.get(key, 0);
+        int padB = measureBottomPadFromRegion(tex.d());
+        if (padB < 0) padB = measureBottomPadFromFiles(key);
+        if (padB < 0) padB = 0;
+        SPRITE_BOTTOM_PAD_CACHE.put(key, padB);
+        return padB;
+    }
+
+    private static int measureBottomPadFromRegion(TextureRegion tr) {
+        TextureData td = (tr != null && tr.getTexture() != null) ? tr.getTexture().getTextureData() : null;
+        if (td == null) return -1;
+        Pixmap pm = null;
+        boolean disposePm = false;
+        try {
+            if (!td.isPrepared()) td.prepare();
+            pm = td.consumePixmap();
+            disposePm = td.disposePixmap();
+            if (pm != null && !pm.isDisposed()) {
+                int rx = Math.max(0, tr.getRegionX()), ry = Math.max(0, tr.getRegionY());
+                int rw = Math.min(tr.getRegionWidth(), pm.getWidth() - rx);
+                int rh = Math.min(tr.getRegionHeight(), pm.getHeight() - ry);
+                if (rw > 0 && rh > 0) return computePixmapBottomPad(pm, rx, ry, rw, rh);
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (disposePm && pm != null && !pm.isDisposed()) pm.dispose();
+        }
+        return -1;
+    }
+
+    private static int measureBottomPadFromFiles(int key) {
+        FileHandle fh = resolveSpriteFile(key);
+        if (fh == null || !fh.exists()) return -1;
+        try (InputStream in = fh.read()) {
+            Gdx2DPixmap g2d = Gdx2DPixmap.newPixmap(in, Gdx2DPixmap.GDX2D_FORMAT_RGBA8888);
+            if (g2d != null) {
+                Pixmap pm = null;
+                try {
+                    pm = new Pixmap(g2d);
+                    return computePixmapBottomPad(pm, 0, 0, pm.getWidth(), pm.getHeight());
+                } finally {
+                    if (pm != null) {
+                        if (!pm.isDisposed()) pm.dispose();
+                    } else {
+                        g2d.dispose();
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return -1;
+    }
+
+    private static int computePixmapBottomPad(Pixmap pm, int rx, int ry, int rw, int rh) {
+        Pixmap.Format fmt = pm.getFormat();
+        if (fmt == Pixmap.Format.RGB888 || fmt == Pixmap.Format.RGB565) return 0;
+        boolean rgba4 = (fmt == Pixmap.Format.RGBA4444);
+        int step = (rw > 512) ? 2 : 1;
+        for (int py = rh - 1; py >= 0; py--) {
+            for (int px = 0; px < rw; px += step) {
+                int val = pm.getPixel(rx + px, ry + py);
+                int alpha = rgba4 ? ((val & 0xF) * 17) : (val & 0xFF);
+                if (alpha > SPRITE_ALPHA_THRESHOLD) return (rh - 1) - py;
+            }
+        }
+        return 0;
+    }
+
+    private static FileHandle resolveSpriteFile(int key) {
+        String id = String.valueOf(key), p;
+        if (auy.c(p = "resources/server_cache/icon/" + id + ".png")) return auy.f(p);
+        if (auy.c(p = "resources/server_cache/images/" + id + ".png")) return auy.f(p);
+        if (auy.c(p = "resources/icon/" + id + ".png")) return auy.f(p);
+        if (auy.c(p = "resources/images/" + id + ".png")) return auy.f(p);
+        FileHandle fh;
+        if (Gdx.files != null && (fh = Gdx.files.internal("icon/" + id + ".png")) != null && fh.exists()) return fh;
+        if (Gdx.files != null && (fh = Gdx.files.internal("images/" + id + ".png")) != null && fh.exists()) return fh;
+        return null;
     }
 }

@@ -117,6 +117,9 @@ public class PlayerAccount {
         public transient int lastRevengeChatTargetId = 0;
         public transient long lastRevengeChatMs = 0L;
         public transient byte nextStatTarget = -1; // 0=HP, 1=KI, 2=SD, 3=Giáp, 4=Chí mạng (NRO Pet auto-upgrade target)
+        public transient boolean pendingFusion = false;
+        public transient long pendingFusionSeq = 0L;
+        public transient long stuckSinceMs = 0L; public transient int stuckTargetKey = 0; public transient double stuckBestDist = Double.MAX_VALUE;
         public transient final Map<Integer, Long> lastSkillUseMs = new ConcurrentHashMap<>();
     }
 
@@ -302,6 +305,7 @@ public class PlayerAccount {
             this.pet.shieldUntilMs = 0L;
             this.pet.mobMeUntilMs = 0L;
             this.pet.ssjLevel = 0;
+            this.pet.pendingFusion = false; ++this.pet.pendingFusionSeq; this.pet.stuckSinceMs = 0L; this.pet.stuckTargetKey = 0; this.pet.stuckBestDist = Double.MAX_VALUE;
             // Both Lưỡng Long Nhất Thể (fusionType == 1, frozen/resumed via savedFusionRemMs) and
             // Bông tai Potara (fusionType >= 2) are preserved across death & logout!
         }
@@ -482,8 +486,8 @@ public class PlayerAccount {
     public long critDmgPct = 80L;
     public long hpRegen = 0L;
     public long mpRegen = 0L;
-    public long moveSpeed = 65L;
-    public long flySpeed = 65L;
+    public long moveSpeed = 55L;
+    public long flySpeed = 55L;
 
     public transient volatile com.esotericsoftware.kryonet.Connection conn;
     public transient int lastNpcId = -1;
@@ -826,7 +830,7 @@ public class PlayerAccount {
             case 451: return 7; // Frieza Pod xanh
             case 452: return 8; // Frieza Pod đỏ
             case 453: return 9; // Frieza Pod trắng
-            default: return 1;
+            default: return -1;
         }
     }
 
@@ -1062,14 +1066,12 @@ public class PlayerAccount {
 
         // Công thức Gộp 1 Ngoặc % Duy Nhất cho HP / KI / SĐ / Giáp
         int bhPct = 0;
-        double speedMult = 1.0;
+        // Biến hình chưa cộng tốc độ (tính sau)
         if (ssjLevel > 0) {
             int[] bhPctTable = {0, 10, 14, 18, 22, 26, 30};
-            double[] ssjSpdBonus = {0.0, 0.20, 0.25, 0.30, 0.40, 0.50, 0.60};
             int stg = Math.max(1, Math.min(6, ssjLevel));
             int transSid = classId == 1 ? 28 : classId == 2 ? 29 : classId == 3 ? 32 : classId == 4 ? 30 : 31;
             bhPct = Math.min(30, DataMain.getSkillExtraEffectPct(transSid, stg, bhPctTable[stg]));
-            speedMult += ssjSpdBonus[stg];
             if (classId == 3) {
                 int[] picDef = {0, 80, 120, 160, 220, 300, 400};
                 baseDef += picDef[stg];
@@ -1105,7 +1107,7 @@ public class PlayerAccount {
         if (isMonkey) {
             int mkLv = Math.max(1, Math.min(7, monkeySkillLevel));
             mkHpPct = DataMain.getSkillExtraEffectPct(7, mkLv, (mkLv + 3) * 10);
-            speedMult += 0.25;
+            // Biến Khỉ không cộng tốc độ
             critTenths = 1000L; // 100.0% Crit!
         }
         int huytSaoPct = (now < huytSaoUntilMs && huytSaoHpBonusPct > 0) ? huytSaoHpBonusPct : 0;
@@ -1184,10 +1186,8 @@ public class PlayerAccount {
         this.dodgePct = Math.min(60, Math.max(0, eb.dodgePct + (int) (baseDodge / 100L)));
         this.reflectPct = Math.min(60, Math.max(0, eb.reflectPct));
 
-        long baseMove = ExtendedEquipManager.getMountMoveSpeed(this);
-        long baseFly = ExtendedEquipManager.getMountFlySpeed(this);
-        this.moveSpeed = Math.round(baseMove * speedMult);
-        this.flySpeed = Math.round(baseFly * speedMult);
+        this.moveSpeed = ExtendedEquipManager.getMountMoveSpeed(this);
+        this.flySpeed = ExtendedEquipManager.getMountFlySpeed(this);
 
         if (refillFull) {
             this.hp = this.maxHp;
@@ -1196,6 +1196,14 @@ public class PlayerAccount {
             this.hp = Math.min(this.hp, this.maxHp);
             this.mp = Math.min(this.mp, this.maxMp);
         }
+    }
+
+    public static int getPetFreeStatPoints(PetData pet) {
+        if (pet == null || !pet.exists) return 0;
+        int clampedLv = Math.max(1, Math.min(80, pet.level));
+        int spent = Math.max(0, pet.allocHpPts) + Math.max(0, pet.allocKiPts) + Math.max(0, pet.allocSdPts)
+            + Math.max(0, pet.allocDefPts) + Math.max(0, pet.allocCritPts);
+        return Math.max(0, clampedLv * 10 - spent);
     }
 
     public static void recalcInlinePetStats(PetData pet) {
@@ -1218,16 +1226,16 @@ public class PlayerAccount {
         pet.nroDameg = totalSdPts * 20L;
         pet.nroDefg  = totalDefPts * 2;
         pet.nroCritg = totalCritPts;
-        int spent = Math.max(0, pet.allocHpPts) + Math.max(0, pet.allocKiPts) + Math.max(0, pet.allocSdPts)
-            + Math.max(0, pet.allocDefPts) + Math.max(0, pet.allocCritPts);
-        pet.tiemNang = Math.max(0, lv * 10 - spent);
+        pet.tiemNang = getPetFreeStatPoints(pet);
 
         EquipBonus eb = new EquipBonus();
-        // 0=Áo, 1=Quần, 2=Găng, 3=Giày, 4=Cải trang, 6=Ván bay, 7=Giáp luyện tập (#27)
-        final int[] allowedSlots = FeatureFlags.STRICT_4_EQUIP_SLOTS ? new int[]{0, 1, 2, 3} : new int[]{0, 1, 2, 3, 4, 6, 7};
+        // 6 ô chuẩn NRO: 0=Áo, 1=Quần, 2=Găng, 3=Giày, 4=Cải trang, 8=Linh hồn cải trang đệ tử (#458)
+        final int[] allowedSlots = new int[]{0, 1, 2, 3, 4, 8};
         for (int sIdx : allowedSlots) {
             if (sIdx < 0 || sIdx >= pet.bodyItems.length) continue;
-            accumulateEquippedItem(pet.bodyItems[sIdx], eb);
+            ItemInst eq = pet.bodyItems[sIdx];
+            if (sIdx == 8 && (eq == null || eq.templateId != 458)) continue;
+            accumulateEquippedItem(eq, eb);
         }
 
         int petPctHp = eb.pctHp + (pet.isMonkey ? 60 : 0);
@@ -1252,7 +1260,7 @@ public class PlayerAccount {
 
     public boolean canFitInBag(int templateId) {
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(templateId);
-        boolean isEquip = tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27);
+        boolean isEquip = tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27 || tpl.type == 34);
         boolean stackable = tpl != null && !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19 || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
         if (stackable) {
             for (int i = 0; i < bagItems.length; i++) {
@@ -1271,7 +1279,7 @@ public class PlayerAccount {
 
     public int addItemToBag(ItemInst item) {
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(item.templateId);
-        boolean isEquip = tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27);
+        boolean isEquip = tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27 || tpl.type == 34);
         boolean stackable = tpl != null && !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19 || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
         if (stackable) {
             for (int i = 0; i < bagItems.length; i++) {
@@ -1729,7 +1737,7 @@ public class PlayerAccount {
                         }
                     }
                 }
-                PetManager.sanitizeAndReconcileLoadedPet(a.pet);
+                PetManager.sanitizeAndReconcileLoadedPet(a);
                 recalcInlinePetStats(a.pet);
                 a.pet.hp = a.pet.maxHp;
                 a.pet.mp = a.pet.maxMp;

@@ -93,6 +93,7 @@ public class aod extends alv {
         addCompactTab("Đệ tử", this.petTab);
         this.lastHasPet = false;
         this.a(3, false);
+        syncPetTabVisibility();
 
         this.clanTab = new aml(this.a.m);
         addCompactTab("Bang hội", this.clanTab);
@@ -185,9 +186,10 @@ public class aod extends alv {
     }
 
     private void syncPetTabVisibility() {
-        if (this.lastHasPet) {
-            this.lastHasPet = false;
-            this.a(3, false);
+        boolean hasPet = (afz.d != null && afz.d.f < 0);
+        if (hasPet != this.lastHasPet) {
+            this.lastHasPet = hasPet;
+            this.a(3, hasPet);
         }
     }
 

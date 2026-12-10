@@ -126,8 +126,8 @@ public class apt extends aly {
                 this.skillPane.setVisible(false);
             }
             this.lastTargetId = curId;
-            if (this.a != null && this.a.a() != null) {
-                this.a.a().clearChildren();
+            if (this.a != null) {
+                this.a.clearSlotsToPool();
             }
         }
         this.a.a((abh) null);
@@ -138,9 +138,9 @@ public class apt extends aly {
         if (idChanged || dataChanged) {
             this.lastDataRef = data;
             this.b.forceRefresh();
-        }
-        if (isPet) {
-            this.skillPane.refreshFrom(data);
+            if (isPet) {
+                this.skillPane.refreshFrom(data);
+            }
         }
     }
 
@@ -164,18 +164,21 @@ public class apt extends aly {
 
         @Override
         public void draw(Batch batch, float parentAlpha) {
+            this.a.d();
             if (this.isChecked()) {
                 this.a.a(this.activeBg.a(), this.getX(), this.getY(), this.getWidth(), this.getHeight(), acv.g);
             }
+            float ps = UiCrispUtil.physScale(this);
             this.a.a(
-                aeh.e,
+                aeh.g,
                 this.label,
-                this.getX() + this.getWidth() * 0.5f,
-                this.getY() + this.getHeight() * 0.5f,
+                UiCrispUtil.snap(this.getX() + this.getWidth() * 0.5f, ps),
+                UiCrispUtil.snap(this.getY() + this.getHeight() * 0.5f, ps),
                 acv.e,
-                26.0f,
-                akx.a.d
+                UiPalette.SIZE_BTN,
+                this.isChecked() ? UiPalette.GOLD : UiPalette.WHITE
             );
+            this.a.d();
         }
     }
 
@@ -241,43 +244,50 @@ public class apt extends aly {
         private void selectSlot(aoi.a cell) {
             this.selectedCell = cell;
             if (cell == null) {
-                this.descLabel.setText("[#FFD966]Đệ tử chưa mở kỹ năng nào.[reset]");
+                this.descLabel.setText(UiPalette.TAG_GOLD + "Đệ tử chưa mở kỹ năng nào.[reset]");
                 return;
             }
             // Read skill via reflection-free helper on cell if needed — wait: aoi.a.e is private in aoi, so let's expose package-private getter in aoi.a!
             aje sk = cell.getSkill();
             if (sk != null && sk.at != null) {
                 int sid = sk.at.a;
-                String body = (sk.au != null) ? sk.au.n : (sk.at.f.size > 0 ? sk.at.f.get(0).n : "");
+                String raw = (sk.au != null) ? sk.au.n : (sk.at.f.size > 0 ? sk.at.f.get(0).n : "");
+                String body = UiPalette.normalizeMarkupTags(raw);
                 if (sid == 33 || sid == 34 || sid == 35) {
                     String rep = body.replaceAll("(?i)(Th\\u1eddi gian h\\u1ed3i|H\\u1ed3i chi\\u00eau)\\s*:\\s*[0-9.,]+\\s*(gi\\u00e2y|ms|s)", "$1: 1 gi\u00e2y (c\u1ed1 \u0111\u1ecbnh \u0110\u1ec7 t\u1eed)");
                     if (rep.equals(body)) {
-                        rep = body + "\n[#85FF4D]Th\u1eddi gian h\u1ed3i \u0110\u1ec7 t\u1eed: 1.0 gi\u00e2y (c\u1ed1 \u0111\u1ecbnh)[reset]";
+                        rep = body + "\n" + UiPalette.TAG_WHITE + "Th\u1eddi gian h\u1ed3i \u0110\u1ec7 t\u1eed: " + UiPalette.TAG_GOLD + "1.0 gi\u00e2y" + UiPalette.TAG_WHITE + " (c\u1ed1 \u0111\u1ecbnh)[reset]";
                     }
                     body = rep;
                 }
-                String lvBadge = (sk.au != null) ? (" [#85FF4D](Cấp " + sk.au.a + ")[reset]") : "";
-                this.descLabel.setText("[#FFD966]" + sk.at.b + "[reset]" + lvBadge + "\n" + sk.at.d + "\n" + body);
+                String lvBadge = (sk.au != null)
+                    ? (" " + UiPalette.TAG_WHITE + "(" + UiPalette.TAG_GOLD + "Cấp " + sk.au.a + UiPalette.TAG_WHITE + ")[reset]")
+                    : "";
+                this.descLabel.setText(UiPalette.TAG_GOLD + sk.at.b + "[reset]" + lvBadge + "\n" + UiPalette.TAG_WHITE + sk.at.d + "\n" + body);
             } else {
                 this.descLabel.setText("");
             }
         }
 
+        private void freeSkillSlotsToPool() {
+            for (Actor child : this.rowTable.getChildren()) {
+                if (child instanceof aoi.a) {
+                    this.slotPool.free((aoi.a) child);
+                }
+            }
+            this.rowTable.clearChildren();
+            this.selectedCell = null;
+        }
+
         void refreshFrom(aga data) {
             if (data == null || data.bd == null) {
-                this.rowTable.clearChildren();
+                freeSkillSlotsToPool();
                 this.descLabel.setText("");
                 return;
             }
             int want = data.bd.length;
             if (this.rowTable.getChildren().size != want) {
-                for (Actor child : this.rowTable.getChildren()) {
-                    if (child instanceof aoi.a) {
-                        this.slotPool.free((aoi.a) child);
-                    }
-                }
-                this.rowTable.clearChildren();
-                this.selectedCell = null;
+                freeSkillSlotsToPool();
                 for (int idx = 0; idx < want; idx++) {
                     aoi.a cell = this.slotPool.obtain();
                     this.rowTable.add(cell).size(100.0f).pad(5.0f);

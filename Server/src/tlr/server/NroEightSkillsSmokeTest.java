@@ -363,10 +363,10 @@ public final class NroEightSkillsSmokeTest {
             rt.actor.hp = oldBossHp; rt.actor.maxHp = oldBossMaxHp; rt.shieldUntilMs = oldShield;
             rt.state = oldState; rt.actor.pkType = oldPk; rt.actor.mapId = oldMap; rt.actor.zoneId = oldZone; rt.targetPlayerId = oldTgt;
         }
-        String petSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/PetManager.java"));
+        String petSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/PetCombatDamageHandler.java"));
         check(!petSrc.contains("pet.maxHp * 1.5") && petSrc.contains("rawDmg > pet.maxHp")
             && petSrc.contains("shieldAbsorbed || (dealt == 1L && pet.shieldUntilMs > now)"),
-            "PetManager phải đồng bộ vỡ Khiên 1.0x và giữ pet.hp >= 1");
+            "PetCombatDamageHandler phải đồng bộ vỡ Khiên 1.0x và giữ pet.hp >= 1");
         check(CombatDamageEngine.computeMaxSkillRangeY(vic, 22, 1) == 615f && WorldConfig.isDeprecatedPlayerSkill(4),
             "Makankosappo rangeY=615f & isDeprecatedPlayerSkill(4)=true");
         return 5;

@@ -60,6 +60,33 @@ public final class MobDropPickupManager {
         return pool[Math.floorMod(rollIndex, pool.length)];
     }
 
+    /** Tỉ lệ rơi độc lập #337 Trứng Đệ tử Ưu Tú ở Broly Vampa Phase 3: đúng 20% (roll0To99 0..19). */
+    public static boolean rollBrolyVampaP3EliteEgg(int roll0To99) {
+        return roll0To99 >= 0 && roll0To99 < 20;
+    }
+
+    static boolean isBrolyVampaP3Drop(LiveMob m) {
+        if (m == null || !m.isWorldBoss) return false;
+        if (m.bossDisplayName != null && m.bossDisplayName.contains("Broly Huyền Thoại Vampa")) return true;
+        if (m.bossSpecialDrops != null) {
+            for (int id : m.bossSpecialDrops) {
+                if (id == 337) return true;
+            }
+        }
+        return false;
+    }
+
+    private static int[] filterOutDropId(int[] drops, int excludedId) {
+        if (drops == null || drops.length == 0) return drops;
+        int keep = 0;
+        for (int id : drops) if (id != excludedId) keep++;
+        if (keep == drops.length) return drops;
+        int[] out = new int[keep];
+        int idx = 0;
+        for (int id : drops) if (id != excludedId) out[idx++] = id;
+        return out;
+    }
+
     static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) {
         if (m.isWorldBoss) {
             DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
@@ -201,8 +228,13 @@ public final class MobDropPickupManager {
             int dbId = rollBossDragonBallId(m.level, rng.nextInt(3));
             if (DataMain.ITEMS.containsKey(dbId)) spawnDrop(z, spawned, dbId, 1, 0L, dropX + 84f, dropY, killer.playerId, now);
         }
-        if (m.bossSpecialDrops != null && m.bossSpecialDrops.length > 0 && rollPer1000(rng, 250 * dMult)) {
-            int s1 = m.bossSpecialDrops[rng.nextInt(m.bossSpecialDrops.length)];
+        if (isBrolyVampaP3Drop(m) && FeatureFlags.ENABLE_PETS && DataMain.ITEMS.containsKey(337)
+                && rollBrolyVampaP3EliteEgg(rng.nextInt(100))) {
+            spawnDrop(z, spawned, 337, 1, 0L, dropX - 42f, dropY, killer.playerId, now);
+        }
+        int[] specialPool = filterOutDropId(m.bossSpecialDrops, 337);
+        if (specialPool != null && specialPool.length > 0 && rollPer1000(rng, 250 * dMult)) {
+            int s1 = specialPool[rng.nextInt(specialPool.length)];
             if (DataMain.ITEMS.containsKey(s1)) {
                 GroundDrop sd = addDrop(z, spawned, s1, 1, 0L, dropX - 76f, dropY, killer.playerId, now);
                 DataMain.ItemTemplateDef stpl = DataMain.ITEMS.get(s1);
