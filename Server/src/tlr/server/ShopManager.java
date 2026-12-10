@@ -127,11 +127,14 @@ public final class ShopManager {
         List<PlayerAccount.ItemInst> tabCostumes = ExtendedEquipManager.buildShopCostumes();
         List<PlayerAccount.ItemInst> tabAccessories = ExtendedEquipManager.buildShopMountsAndAccs();
         List<PlayerAccount.ItemInst> tabPrivilege = buildSatanPrivilegeTab();
+        int tabCount = (tabCostumes.isEmpty() ? 0 : 1) + 2 + (tabPrivilege.isEmpty() ? 0 : 1);
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
-            out.writeByte(tabPrivilege.isEmpty() ? 3 : 4);
-            writeShopTab(out, "Cải trang", tabCostumes, 174);
+            out.writeByte(tabCount);
+            if (!tabCostumes.isEmpty()) {
+                writeShopTab(out, "Cải trang", tabCostumes, 174);
+            }
             writeShopTab(out, "Phụ kiện", tabAccessories, 174);
             writeShopTab(out, "Giáp LT", tabTrainingArmor, 170);
             if (!tabPrivilege.isEmpty()) {

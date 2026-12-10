@@ -339,7 +339,7 @@ public class BossRuntime {
         this.currentDame = Math.max(100L, spec.dame);
 
         String nm = spec.displayName != null ? spec.displayName : "Boss";
-        this.isBaseBroly = nm.equals("Broly") && spec.mobTemplateId == 33;
+        this.isBaseBroly = nm.equals("Broly") || nm.equals("Broly Type A");
         this.isFutureBossTier = (spec.level >= 75);
 
         String[][] lines = BossPacketBroadcaster.resolveBossDialogue(nm, spec.squadKey, this.phases.size() > 1);

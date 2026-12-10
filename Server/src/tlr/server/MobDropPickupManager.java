@@ -67,7 +67,7 @@ public final class MobDropPickupManager {
 
     static boolean isBrolyVampaP3Drop(LiveMob m) {
         if (m == null || !m.isWorldBoss) return false;
-        if (m.bossDisplayName != null && m.bossDisplayName.contains("Broly Huyền Thoại Vampa")) return true;
+        if (m.bossDisplayName != null && (m.bossDisplayName.contains("Super Broly Vampa") || m.bossDisplayName.contains("Broly Huyền Thoại Vampa"))) return true;
         if (m.bossSpecialDrops != null) {
             for (int id : m.bossSpecialDrops) {
                 if (id == 337) return true;

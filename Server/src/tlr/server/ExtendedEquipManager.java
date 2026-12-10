@@ -79,23 +79,24 @@ public final class ExtendedEquipManager {
     private static final Map<Integer, MountSpec> MOUNT_SPECS = new HashMap<>();
 
     static {
-        // Bậc 1: Phổ thông (80 Ngọc, +15% HP/KI/SĐ, không chống lạnh)
+        // Bậc 1: Phổ thông (80 Ngọc, +15% HP/KI/SĐ, không chống lạnh — 17 cải trang)
         regCostumes(1, 15, 80, false,
-            157, 158, 159, 261, 262, 396, 397, 160, 161, 269, 270, 277, 375, 377, 413, 488);
+            157, 158, 159, 160, 161, 261, 262, 269, 270, 277, 375, 377, 396, 397, 413, 490, 491);
 
-        // Bậc 2: Chiến binh / Boss Trung (200 Ngọc, +22% HP/KI/SĐ, chống lạnh)
+        // Bậc 2: Chiến binh / Boss Trung (200 Ngọc, +22% HP/KI/SĐ, chống lạnh — 27 cải trang)
         regCostumes(2, 22, 200, true,
-            152, 153, 154, 155, 208, 209, 210, 211, 212, 216, 253, 263, 280,
-            381, 386, 387, 426, 431, 468, 469, 470, 471, 472, 473, 474, 477, 483, 484);
+            152, 153, 154, 208, 209, 210, 211, 212, 253, 263, 280,
+            381, 386, 387, 426, 431,
+            465, 467, 468, 469, 470, 471, 472, 473, 475, 487, 488);
 
-        // Bậc 3A: Huyền thoại (400 Ngọc, +28% HP/KI/SĐ, chống lạnh)
+        // Bậc 3A: Huyền thoại (400 Ngọc, +28% HP/KI/SĐ, chống lạnh — 12 cải trang)
         regCostumes(3, 28, 400, true,
-            404, 405, 406, 407, 408, 156, 264, 281, 475, 310, 311, 478, 479);
+            264, 281, 310, 311, 404, 405, 406, 407, 408, 474, 476, 477);
 
-        // Bậc 3B: Thần / Tối thượng (450-500 Ngọc, +30% HP/KI/SĐ, chống lạnh)
-        regCostumes(3, 30, 450, true, 303, 312, 411, 329, 380, 409, 485, 486, 487);
-        regCostumes(3, 30, 480, true, 304);
-        regCostumes(3, 30, 500, true, 455, 456, 465, 466, 467, 476, 480, 481, 482);
+        // Bậc 3B: Thần / Tối thượng (450-500 Ngọc, +30% HP/KI/SĐ, chống lạnh — 16 cải trang)
+        regCostumes(3, 30, 450, true, 312, 329, 380, 409, 411, 483, 489);
+        regCostumes(3, 30, 480, true, 484);
+        regCostumes(3, 30, 500, true, 466, 478, 479, 480, 481, 482, 485, 486);
 
         // Phụ kiện 4 bậc (type == 5, Ô 5): opt 83 (+% Chí mạng), opt 41/42/43 (+% HP/KI/SĐ)
         ACC_SPECS.put(248, new AccSpec(60, 2, 3));
@@ -153,8 +154,7 @@ public final class ExtendedEquipManager {
     }
 
     public static boolean isBrolyCostumeId(int templateId) {
-        return templateId == 155 || templateId == 156 || templateId == 216
-            || (templateId >= 310 && templateId <= 312) || templateId == 465;
+        return templateId == 465 || templateId == 466 || (templateId >= 310 && templateId <= 312);
     }
 
     public static boolean isGemEquipItem(int templateId) {
@@ -293,22 +293,8 @@ public final class ExtendedEquipManager {
     }
 
     public static List<PlayerAccount.ItemInst> buildShopCostumes() {
-        int[] baseIds = {
-            157, 158, 159, 396, 397,              // Bậc 1 (80N)
-            152, 154, 212, 253, 263, 280,         // Bậc 2 (200N)
-            404, 405, 406, 407, 408,              // Bậc 3A (400N)
-            303, 304, 455, 456                    // Bậc 3B (450-500N)
-        };
-        List<PlayerAccount.ItemInst> out = new ArrayList<>(baseIds.length + 2);
-        for (int cid : baseIds) {
-            if (DataMain.ITEMS.containsKey(cid)) out.add(PlayerAccount.createStandardEquipItem(cid));
-        }
-        if (FeatureFlags.ENABLE_BROLY_BOSSES) {
-            for (int bid : new int[]{155, 156}) {
-                if (DataMain.ITEMS.containsKey(bid)) out.add(PlayerAccount.createStandardEquipItem(bid));
-            }
-        }
-        return out;
+        // Tạm gỡ toàn bộ cải trang khỏi Shop Mr. Satan để Admin tự cấu hình lại sau
+        return Collections.emptyList();
     }
 
     public static List<PlayerAccount.ItemInst> buildShopMountsAndAccs() {

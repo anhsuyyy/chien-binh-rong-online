@@ -62,14 +62,14 @@ function renderVisualPickerGrid() {
     const sets = (APP.DATA.charSets || []).filter(s => !q || String(s.id).includes(q));
     grid.innerHTML = sets.map(s => `
       <div class="vp-card" data-val="${s.id}">
-        <img src="/res/icon/${getCharIdleIcon(s.id) || 112800}.png" loading="lazy" />
+        <img src="/res/icon/${getCharIdleIcon(s.id) || 117800}.png" loading="lazy" />
         <div class="vp-lbl"><b>#${s.id}</b></div>
       </div>`).join('');
   } else if (_vpMode === 'costume') {
     const costumes = (APP.DATA.items || []).filter(it => it.type === 6 && (!q || it.name.toLowerCase().includes(q) || String(it.id).includes(q)));
     grid.innerHTML = costumes.map(c => `
       <div class="vp-card" data-val="${c.id}">
-        <img src="/res/icon/${c.iconId || 112800}.png" loading="lazy" />
+        <img src="/res/icon/${c.iconId || 117800}.png" loading="lazy" />
         <div class="vp-lbl"><b>#${c.id}</b> ${escapeHtml(c.name.replace(/^Cải trang /i, '').slice(0, 20))}</div>
       </div>`).join('');
   } else if (_vpMode === 'icon') {

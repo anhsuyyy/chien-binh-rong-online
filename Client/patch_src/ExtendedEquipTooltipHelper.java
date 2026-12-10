@@ -26,22 +26,21 @@ public final class ExtendedEquipTooltipHelper {
 
     public static boolean isColdResistCostumeId(int tplId) {
         switch (tplId) {
-            // Bậc 2: Chiến binh / Boss Trung
+            // Bậc 2: Chiến binh / Boss Trung (27 cải trang)
             case 152: case 153: case 154:
-            case 208: case 209: case 210: case 211: case 212: case 216:
+            case 208: case 209: case 210: case 211: case 212:
             case 253: case 263: case 280:
             case 381: case 386: case 387: case 426: case 431:
-            case 468: case 469: case 470: case 471: case 472: case 473: case 474:
-            case 477: case 483: case 484:
-            // Bậc 3A: Huyền thoại
+            case 465: case 467: case 468: case 469: case 470:
+            case 471: case 472: case 473: case 475: case 487: case 488:
+            // Bậc 3A: Huyền thoại (12 cải trang)
+            case 264: case 281: case 310: case 311:
             case 404: case 405: case 406: case 407: case 408:
-            case 264: case 281: case 475: case 155: case 310: case 311:
-            case 478: case 479:
-            // Bậc 3B: Thần / Tối thượng
-            case 303: case 156: case 312: case 411: case 329: case 380: case 409:
-            case 485: case 486: case 487: case 304:
-            case 455: case 456: case 465: case 466: case 467: case 476:
-            case 480: case 481: case 482:
+            case 474: case 476: case 477:
+            // Bậc 3B: Thần / Tối thượng (16 cải trang)
+            case 312: case 329: case 380: case 409: case 411:
+            case 466: case 478: case 479: case 480: case 481:
+            case 482: case 483: case 484: case 485: case 486: case 489:
                 return true;
             default:
                 return false;

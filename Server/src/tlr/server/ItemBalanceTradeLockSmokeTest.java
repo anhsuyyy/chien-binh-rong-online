@@ -71,7 +71,7 @@ public final class ItemBalanceTradeLockSmokeTest {
 
     private static void verifyTradeLockAndPacket() throws Exception {
         int[] lockedIds = {
-            152, 404, 456, 248, 309, 213, 453, 219, 220, 221,
+            152, 404, 486, 248, 309, 213, 453, 219, 220, 221,
             432, 433, 434, 435, 436, 203, 204, 205, 162, 177, 180, 181,
             192, 235, 250, 275, 374, 337, 338, 289
         };
@@ -208,7 +208,7 @@ public final class ItemBalanceTradeLockSmokeTest {
         glove.socketSouls.add(new PlayerAccount.ItemInst(184, 1)); // +3% SĐ
         ForgeSystem.repairLegacyForgedOptions(glove);
         p.bodyItems[2] = glove;
-        p.bodyItems[4] = PlayerAccount.createStandardEquipItem(455); // +30%
+        p.bodyItems[4] = PlayerAccount.createStandardEquipItem(485); // +30%
         p.bodyItems[5] = PlayerAccount.createStandardEquipItem(309); // +12%
         PlayerAccount.ItemInst armor30 = TrainingArmorManager.createNewTrainingArmor(220, 60);
         p.bagItems[0] = armor30;
@@ -229,9 +229,9 @@ public final class ItemBalanceTradeLockSmokeTest {
         bp.itemBuffUntilMs.put(421, now + 60_000L);
         bp.recalcStats(true);
         check(bp.maxHp == Math.round(bHp * 1.30), "#421 phải cộng +30% HP (không x2), actual=" + bp.maxHp);
-        bp.bodyItems[4] = PlayerAccount.createStandardEquipItem(455);
+        bp.bodyItems[4] = PlayerAccount.createStandardEquipItem(485);
         bp.recalcStats(true);
-        check(bp.maxHp == Math.round(bHp * 1.60), "#421 + #455 phải gộp 1 ngoặc +60%");
+        check(bp.maxHp == Math.round(bHp * 1.60), "#421 + #485 phải gộp 1 ngoặc +60%");
 
         bp.itemBuffUntilMs.clear();
         bp.bodyItems[4] = null;
