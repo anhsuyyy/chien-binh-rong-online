@@ -6,7 +6,7 @@
     "100101.png",
     "100102.png"
   ],
-  "tongSoPose": 56,
+  "tongSoPose": 54,
   "chiTietPose": {
     "100101.png": [
       "death"
@@ -120,11 +120,13 @@
     ],
     "100125.png": [
       "big_bang_attack",
-      "ki_blast"
+      "ki_blast",
+      "masenko"
     ],
     "100126.png": [
       "big_bang_attack_air",
-      "ki_blast_air"
+      "ki_blast_air",
+      "masenko_air"
     ],
     "100127.png": [
       "big_bang_attack_prepare",
@@ -144,6 +146,7 @@
       "burning_attack_throw",
       "final_flash",
       "final_flash_prepare",
+      "god_bind",
       "god_bind_2",
       "healing"
     ],
@@ -153,6 +156,7 @@
       "final_flash_air",
       "final_flash_prepare_air",
       "god_bind_2_air",
+      "god_bind_air",
       "healing_air"
     ],
     "100131.png": [
@@ -187,6 +191,7 @@
     "100138.png": [
       "final_explosion",
       "final_explosion_prepare",
+      "god_bind",
       "god_bind_1",
       "kaioken",
       "multi_ki_blast",
@@ -196,6 +201,7 @@
     "100139.png": [
       "final_explosion_air_prepare",
       "god_bind_1_air",
+      "god_bind_air",
       "kaioken_air",
       "multi_ki_blast_air",
       "shield_air",
@@ -246,12 +252,6 @@
     "100151.png": [
       "makankosappo_prepare"
     ],
-    "100152.png": [
-      "masenko"
-    ],
-    "100153.png": [
-      "masenko_air"
-    ],
     "100154.png": [
       "taiyoken_air"
     ],
@@ -297,15 +297,15 @@
       100120
     ],
     "god_bind_air": [
-      698,
-      698,
-      700,
-      700,
-      700,
-      700,
-      698,
-      698,
-      698
+      100139,
+      100139,
+      100130,
+      100130,
+      100130,
+      100130,
+      100139,
+      100139,
+      100139
     ],
     "demon_wave_air_prepare": [
       100133
@@ -419,8 +419,8 @@
       100128
     ],
     "god_bind": [
-      699,
-      701
+      100138,
+      100129
     ],
     "big_bang_attack_prepare_air": [
       100128
@@ -502,7 +502,7 @@
       100118
     ],
     "masenko_air": [
-      100153
+      100126
     ],
     "melee_1": [
       100113,
@@ -574,7 +574,7 @@
       100147
     ],
     "masenko": [
-      100152
+      100125
     ],
     "kamejoko_prepare_air": [
       100144,

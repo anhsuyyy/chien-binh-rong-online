@@ -6,7 +6,7 @@
     "126501.png",
     "126502.png"
   ],
-  "tongSoPose": 50,
+  "tongSoPose": 48,
   "chiTietPose": {
     "126501.png": [
       "death"
@@ -141,6 +141,7 @@
       "god_bind_2",
       "healing",
       "kamejoko",
+      "kamejoko_throw",
       "ki_blast_prepare",
       "ki_blast_throw"
     ],
@@ -194,7 +195,8 @@
       "transform_to_huge_air"
     ],
     "126537.png": [
-      "eyes_laser"
+      "eyes_laser",
+      "taiyoken_air"
     ],
     "126538.png": [
       "galick_ho_prepare",
@@ -210,9 +212,6 @@
     "126541.png": [
       "kamejoko_air",
       "kamejoko_prepare_air"
-    ],
-    "126542.png": [
-      "kamejoko_throw"
     ],
     "126543.png": [
       "makankosappo",
@@ -240,9 +239,6 @@
     ],
     "126549.png": [
       "taiyoken"
-    ],
-    "126550.png": [
-      "taiyoken_air"
     ]
   },
   "clips": {
@@ -460,8 +456,8 @@
       126530
     ],
     "kamejoko_throw": [
-      126542,
-      126542
+      126529,
+      126529
     ],
     "atomic_blast_throw_2_air": [
       126518
@@ -614,8 +610,8 @@
       126516
     ],
     "taiyoken_air": [
-      126550,
-      126550
+      126537,
+      126537
     ],
     "final_flash": [
       126529

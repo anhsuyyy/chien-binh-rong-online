@@ -38,7 +38,8 @@
       "genki_dama_go_up"
     ],
     "108110.png": [
-      "fall"
+      "fall",
+      "hurt"
     ],
     "108111.png": [
       "fly_move"
@@ -340,8 +341,8 @@
       108141
     ],
     "hurt": [
-      5945,
-      5945
+      108110,
+      108110
     ],
     "atomic_blast_prepare_2_air": [
       108127

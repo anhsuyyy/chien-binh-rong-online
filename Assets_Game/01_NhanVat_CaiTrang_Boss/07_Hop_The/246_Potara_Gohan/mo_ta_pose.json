@@ -6,7 +6,7 @@
     "124601.png",
     "124602.png"
   ],
-  "tongSoPose": 53,
+  "tongSoPose": 52,
   "chiTietPose": {
     "124601.png": [
       "death"
@@ -65,7 +65,8 @@
       "multiple_explosion_air"
     ],
     "124617.png": [
-      "melee_1_air"
+      "melee_1_air",
+      "melee_3_air"
     ],
     "124618.png": [
       "melee_1_air",
@@ -245,9 +246,6 @@
     ],
     "124652.png": [
       "makankosappo_prepare"
-    ],
-    "124653.png": [
-      "melee_3_air"
     ]
   },
   "clips": {
@@ -365,10 +363,10 @@
       124628,
       124628,
       124628,
-      124653,
-      124653,
-      124653,
-      124653
+      124617,
+      124617,
+      124617,
+      124617
     ],
     "healing_air": [
       124637,
