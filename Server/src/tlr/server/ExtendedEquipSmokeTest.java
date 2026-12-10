@@ -192,7 +192,7 @@ public final class ExtendedEquipSmokeTest {
             "Cải trang bậc 1 #157 không được chống lạnh");
         check(p.maxHp < baseHp && p.attack < baseAtk, "Mặc #157 trên Cold vẫn phải bị giảm 50%");
 
-        // Mặc Cải trang bậc 2 (#152) & bậc 3 (#404, #474) -> Hết lạnh 100%, hồi đủ + bonus!
+        // Mặc Cải trang bậc 2 (#152, #494) & bậc 3 (#404, #474, #492, #493) -> Hết lạnh 100%, hồi đủ + bonus!
         for (int cid : new int[]{152, 404, 474}) {
             p.bodyItems[4] = PlayerAccount.createStandardEquipItem(cid);
             p.recalcStats(true);
@@ -201,6 +201,19 @@ public final class ExtendedEquipSmokeTest {
             check(p.maxHp > baseHp && p.attack > baseAtk, "Hết lạnh với #" + cid + " phải cộng đủ chỉ số dương");
             check(PacketWriter.computeHudBuffSignature(p, now) == sigWarm,
                 "Hết lạnh với #" + cid + " phải tắt cờ Cold khỏi HUD signature");
+        }
+        // Kiểm chứng 3 cải trang mới (#492 Cumber, #493 Super Cumber, #494 King Kong Gorilla)
+        int[][] newCostumes = {{492, 270, 127000, 3, 28, 400}, {493, 271, 127100, 3, 30, 500}, {494, 272, 127200, 2, 22, 200}};
+        for (int[] nc : newCostumes) {
+            DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(nc[0]);
+            ExtendedEquipManager.CostumeSpec sp = ExtendedEquipManager.getCostumeSpec(nc[0]);
+            check(tpl != null && tpl.type == 6 && tpl.iconId == nc[2], "Sai template cải trang mới #" + nc[0]);
+            check(WorldConfig.mapCostumeToCharData(nc[0]) == nc[1] && DataMain.VALID_CHAR_ANIMS.contains(nc[1]), "Thiếu charDataId #" + nc[1]);
+            check(sp.tier == nc[3] && sp.pctBonus == nc[4] && sp.gemPrice == nc[5] && sp.coldResist, "Sai spec #" + nc[0]);
+            p.bodyItems[4] = PlayerAccount.createStandardEquipItem(nc[0]);
+            p.recalcStats(true);
+            check(p.getCharDataId() == nc[1] && !ExtendedEquipManager.isColdDebuffActive(p) && ItemTradePolicy.isNonTradable(p.bodyItems[4]),
+                "Mặc #" + nc[0] + " phải đổi ngoại hình, chống lạnh & khóa giao dịch");
         }
 
         // Tháo cải trang -> lạnh lại -> mặc Áo khoác mùa đông #432 vào Ô 7 qua BagEquipManager -> hết lạnh 100%

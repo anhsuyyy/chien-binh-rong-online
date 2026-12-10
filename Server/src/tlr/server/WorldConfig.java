@@ -446,6 +446,9 @@ public final class WorldConfig {
             case 489: return 186; // Cải trang Bojack Hủy Diệt
             case 490: return 190; // Cải trang Garlic Jr.
             case 491: return 269; // Cải trang Tàu Pảy Pảy
+            case 492: return 270; // Cải trang Cumber
+            case 493: return 271; // Cải trang Super Cumber
+            case 494: return 272; // Cải trang King Kong Gorilla
             default: return -1;
         }
     }

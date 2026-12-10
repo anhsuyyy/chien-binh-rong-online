@@ -83,20 +83,20 @@ public final class ExtendedEquipManager {
         regCostumes(1, 15, 80, false,
             157, 158, 159, 160, 161, 261, 262, 269, 270, 277, 375, 377, 396, 397, 413, 490, 491);
 
-        // Bậc 2: Chiến binh / Boss Trung (200 Ngọc, +22% HP/KI/SĐ, chống lạnh — 27 cải trang)
+        // Bậc 2: Chiến binh / Boss Trung (200 Ngọc, +22% HP/KI/SĐ, chống lạnh — 28 cải trang)
         regCostumes(2, 22, 200, true,
             152, 153, 154, 208, 209, 210, 211, 212, 253, 263, 280,
             381, 386, 387, 426, 431,
-            465, 467, 468, 469, 470, 471, 472, 473, 475, 487, 488);
+            465, 467, 468, 469, 470, 471, 472, 473, 475, 487, 488, 494);
 
-        // Bậc 3A: Huyền thoại (400 Ngọc, +28% HP/KI/SĐ, chống lạnh — 12 cải trang)
+        // Bậc 3A: Huyền thoại (400 Ngọc, +28% HP/KI/SĐ, chống lạnh — 13 cải trang)
         regCostumes(3, 28, 400, true,
-            264, 281, 310, 311, 404, 405, 406, 407, 408, 474, 476, 477);
+            264, 281, 310, 311, 404, 405, 406, 407, 408, 474, 476, 477, 492);
 
-        // Bậc 3B: Thần / Tối thượng (450-500 Ngọc, +30% HP/KI/SĐ, chống lạnh — 16 cải trang)
+        // Bậc 3B: Thần / Tối thượng (450-500 Ngọc, +30% HP/KI/SĐ, chống lạnh — 17 cải trang)
         regCostumes(3, 30, 450, true, 312, 329, 380, 409, 411, 483, 489);
         regCostumes(3, 30, 480, true, 484);
-        regCostumes(3, 30, 500, true, 466, 478, 479, 480, 481, 482, 485, 486);
+        regCostumes(3, 30, 500, true, 466, 478, 479, 480, 481, 482, 485, 486, 493);
 
         // Phụ kiện 4 bậc (type == 5, Ô 5): opt 83 (+% Chí mạng), opt 41/42/43 (+% HP/KI/SĐ)
         ACC_SPECS.put(248, new AccSpec(60, 2, 3));
