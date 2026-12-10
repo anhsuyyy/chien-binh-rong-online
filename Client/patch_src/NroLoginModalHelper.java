@@ -3,7 +3,7 @@ import com.badlogic.gdx.Input;
 
 /**
  * Compact NRO cream-frame modals for Login, Register, Forget Password, Server Selector,
- * Disconnect, and ClearData drawn cleanly on top of Tinh Linh Rong background (mainimg/113).
+ * Disconnect, and ClearData drawn cleanly on top of NRO 7-Dragon-Ball login background (750050, fallback mainimg/113).
  */
 public final class NroLoginModalHelper {
     private final NroPaintPopUp.NroTField tfA = new NroPaintPopUp.NroTField();

@@ -8,7 +8,7 @@ import com.badlogic.gdx.utils.Array;
 
 /**
  * Patched MainScreen (ake in tlr103):
- * Always renders original Tinh Linh Rong background (mainimg/113), routes outer Login/Modals
+ * Renders NRO 7-Dragon-Ball login background (750050, lazy fallback mainimg/113), routes outer Login/Modals
  * through NroLoginCreateUi, and delegates Splash/Download/Loading/CreateChar (5 classes) to native panels.
  */
 public class ake extends ajy {
@@ -18,7 +18,8 @@ public class ake extends ajy {
         a, b, c, d, e, f, g, h, i, j, k, l, m
     }
 
-    private acx a = acx.a("mainimg/113");
+    private acx a = acx.a("750050");
+    private acx fallbackBg;
     private acx b = acx.a("mainimg/165");
     private Group c;
     private Array<aki> panels;
@@ -92,8 +93,15 @@ public class ake extends ajy {
     protected void b(float dt) {
         this.f.d();
         this.f.f();
-        if (this.a != null) {
-            this.f.a(this.a);
+        acx bg = this.a;
+        if (bg == null || bg.d() == null) {
+            if (this.fallbackBg == null) {
+                this.fallbackBg = acx.a("mainimg/113");
+            }
+            bg = this.fallbackBg;
+        }
+        if (bg != null) {
+            this.f.a(bg);
         }
         this.p();
         this.f.i();
