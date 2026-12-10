@@ -48,6 +48,7 @@ public final class GameWorld {
         public int bossMapId = 0;
         public int bossRespawnMinutes = 15;
         public int[] bossSpecialDrops = null;
+        public int[] bossSpecialDropRates = null;
     }
 
     public static final List<LiveMob> ACTIVE_WORLD_BOSSES = new CopyOnWriteArrayList<>();

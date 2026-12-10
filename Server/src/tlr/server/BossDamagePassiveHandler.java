@@ -132,10 +132,10 @@ final class BossDamagePassiveHandler {
             }
 
             long dmg = rawPlayerDmg;
+            int piercePct = !isPiercing ? CombatDamageEngine.getSkillPiercePct(attacker, skillId) : 0;
             if (!isPiercing) {
                 if (rt.isFutureBossTier) dmg = (dmg * 80L) / 100L;
                 long bossDef = Math.max(0L, rt.spec.level * 50L);
-                int piercePct = CombatDamageEngine.getSkillPiercePct(attacker, skillId);
                 long effBossDef = piercePct > 0 ? Math.round(bossDef * (100 - piercePct) / 100.0) : bossDef;
                 dmg = Math.max(1L, (dmg / 2L) - effBossDef);
             }
@@ -152,6 +152,11 @@ final class BossDamagePassiveHandler {
                     rt.brolyNextResetHits = ThreadLocalRandom.current().nextInt(10, 16);
                     brolySurgeAfterHit = true;
                 }
+            }
+
+            if (rt.actor.defense > 0L && !isPiercing) {
+                long effDef = rt.actor.defense * (100L - Math.min(60, piercePct)) / 100L;
+                dmg = Math.max(1L, dmg - effDef);
             }
 
             // Trait #3 & #4: Fixed damage / Max %HP damage cap

@@ -24,6 +24,7 @@ public final class TlrServerMain {
     private static Path studioJsonPath;
     private static final Map<Integer, PlayerAccount> CONN_PLAYERS = new ConcurrentHashMap<>();
     private static final Map<Integer, String> CONN_CAPTCHA = new ConcurrentHashMap<>();
+    private static final Object WORLD_RELOAD_LOCK = new Object();
 
     static Collection<PlayerAccount> getOnlinePlayers() {
         return CONN_PLAYERS.values();
@@ -62,7 +63,7 @@ public final class TlrServerMain {
             baseDir,
             versionsDir,
             newHash -> notifyOnlineResourceUpdate(newHash),
-            () -> reloadServerResourcesAndData("Tự động cập nhật dữ liệu version_* từ Server!")
+            () -> reloadServerResourcesAndData("Tự động cập nhật dữ liệu version_* từ Server!", false)
         );
 
         startHttpServer();
@@ -125,13 +126,20 @@ public final class TlrServerMain {
     }
 
     public static synchronized void reloadServerResourcesAndData(String toastMsg) {
+        reloadServerResourcesAndData(toastMsg, true);
+    }
+
+    public static synchronized void reloadServerResourcesAndData(String toastMsg, boolean scanAssets) {
         try {
-            int oldMapVer = DataMain.mapVersion;
-            ResourceSyncService.scanNow(false);
-            DataMain.loadAll(versionsDir, studioJsonPath);
-            WorldConfig.buildWorld();
-            GameWorld.reloadWorldSpawns();
-            boolean mapChanged = (DataMain.mapVersion != oldMapVer);
+            boolean mapChanged;
+            synchronized (WORLD_RELOAD_LOCK) {
+                int oldMapVer = DataMain.mapVersion;
+                if (scanAssets) ResourceSyncService.scanNow(false);
+                DataMain.loadAll(versionsDir, studioJsonPath);
+                WorldConfig.buildWorld();
+                GameWorld.reloadWorldSpawns();
+                mapChanged = (DataMain.mapVersion != oldMapVer);
+            }
             for (PlayerAccount p : CONN_PLAYERS.values()) {
                 if (p.hasCharacter && p.conn != null && p.conn.isConnected()) {
                     String connBaseHttp = resolveHttpRootForConnection(p.conn) + "/update-version/";
@@ -158,6 +166,7 @@ public final class TlrServerMain {
             }
         } catch (Exception e) {
             System.err.println("[TlrServerMain] reloadServerResourcesAndData error: " + e);
+            throw (e instanceof RuntimeException) ? (RuntimeException) e : new RuntimeException(e);
         }
     }
 
@@ -316,122 +325,31 @@ public final class TlrServerMain {
 
         http.createContext("/api/world-spawns", ex -> {
             addCors(ex);
-            sendJson(ex, 200, buildWorldSpawnsJson());
+            if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) { ex.sendResponseHeaders(204, -1); ex.close(); return; }
+            try {
+                sendJson(ex, 200, buildWorldSpawnsJson());
+            } catch (Exception e) {
+                sendJson(ex, 500, "{\"ok\":false,\"error\":" + StudioDataExportService.q(String.valueOf(e.getMessage())) + "}");
+            }
         });
+
+        http.createContext("/api/studio-meta", StudioDataExportService::handleStudioMeta);
 
         http.createContext("/api/reload", ex -> {
             addCors(ex);
             if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) { ex.sendResponseHeaders(204, -1); ex.close(); return; }
             if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.isAdminHttpAuthorized(ex)) { sendJson(ex, 403, "{\"ok\":false,\"error\":\"Forbidden\"}"); return; }
             try {
-                reloadServerResourcesAndData("Đã đồng bộ thiết lập và Resource từ Server!");
+                String q = ex.getRequestURI().getQuery();
+                boolean dataOnly = q != null && q.contains("dataOnly=1");
+                reloadServerResourcesAndData("Đã đồng bộ thiết lập và Resource từ Server!", !dataOnly);
                 sendJson(ex, 200, "{\"ok\":true,\"reloadedOnline\":" + CONN_PLAYERS.size() + ",\"resourceCount\":" + ResourceSyncService.getAssetCount() + ",\"resourceHash\":\"" + ResourceSyncService.getGlobalHash() + "\"}");
             } catch (Exception e) {
-                sendJson(ex, 500, "{\"ok\":false,\"error\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}");
+                sendJson(ex, 500, "{\"ok\":false,\"error\":" + StudioDataExportService.q(String.valueOf(e.getMessage())) + "}");
             }
         });
 
-        http.createContext("/api/account/hot-reload", ex -> {
-            addCors(ex);
-            if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) { ex.sendResponseHeaders(204, -1); ex.close(); return; }
-            if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.isAdminHttpAuthorized(ex)) { sendJson(ex, 403, "{\"ok\":false,\"error\":\"Forbidden\"}"); return; }
-            try {
-                String body = new String(ServerRateLimiter.readLimitedBody(ex.getRequestBody(), 65536), StandardCharsets.UTF_8);
-                com.badlogic.gdx.utils.JsonValue jv = new com.badlogic.gdx.utils.JsonReader().parse(body);
-                String uname = jv != null ? jv.getString("username", "") : "";
-                boolean updatedOnline = false;
-                PlayerAccount targetAcc = null;
-                for (PlayerAccount pl : CONN_PLAYERS.values()) {
-                    if (pl != null && pl.username != null && pl.username.equalsIgnoreCase(uname)) {
-                        targetAcc = pl;
-                        updatedOnline = true;
-                        break;
-                    }
-                }
-                if (targetAcc == null && !uname.isEmpty()) {
-                    targetAcc = PlayerAccount.ACCOUNTS.get(uname.toLowerCase(Locale.ROOT));
-                }
-                if (targetAcc != null && jv != null) {
-                    PlayerAccount pl = targetAcc;
-                    if (jv.has("name")) pl.name = jv.getString("name", pl.name);
-                    if (jv.has("level")) {
-                        pl.level = Math.max(1, Math.min(80, jv.getInt("level", pl.level)));
-                        pl.exp = 0L;
-                    }
-                    if (jv.has("allocHpPts")) pl.allocHpPts = Math.max(0, jv.getInt("allocHpPts", pl.allocHpPts));
-                    if (jv.has("allocKiPts")) pl.allocKiPts = Math.max(0, jv.getInt("allocKiPts", pl.allocKiPts));
-                    if (jv.has("allocSdPts")) pl.allocSdPts = Math.max(0, jv.getInt("allocSdPts", pl.allocSdPts));
-                    if (jv.has("allocCritPts")) pl.allocCritPts = Math.max(0, jv.getInt("allocCritPts", pl.allocCritPts));
-                    if (jv.has("gold")) pl.gold = Math.max(0L, jv.getLong("gold", pl.gold));
-                    if (jv.has("gem")) pl.gem = Math.max(0L, jv.getLong("gem", pl.gem));
-                    if (jv.has("mainQuestId")) pl.mainQuestId = Math.max(1, jv.getInt("mainQuestId", pl.mainQuestId));
-
-                    String petAction = jv.getString("petAction", "");
-                    if (FeatureFlags.ENABLE_PETS) {
-                        if ("grantNormal".equals(petAction)) {
-                            PetManager.grantOrReplaceDisciple(pl, false, false);
-                        } else if ("grantElite".equals(petAction)) {
-                            PetManager.grantOrReplaceDisciple(pl, true, false);
-                        } else if ("levelUp40".equals(petAction)) {
-                            if (pl.pet == null || !pl.pet.exists) {
-                                PetManager.grantOrReplaceDisciple(pl, false, false);
-                            }
-                            if (pl.pet.level < 40) {
-                                pl.pet.level = 40;
-                            }
-                            PetManager.sanitizeAndReconcileLoadedPet(pl);
-                            PlayerAccount.recalcInlinePetStats(pl.pet);
-                            pl.pet.hp = pl.pet.maxHp;
-                            pl.pet.mp = pl.pet.maxMp;
-                            if (pl.conn != null) {
-                                PetManager.sendPetFullInfo(pl.conn, pl);
-                                PetManager.syncPetHpMpToZone(GameWorld.getZone(pl.mapId, pl.zoneId), pl);
-                            }
-                        }
-                    }
-
-                    pl.recalcStats(true);
-                    pl.hp = pl.maxHp;
-                    pl.mp = pl.maxMp;
-                    com.badlogic.gdx.utils.JsonValue itemsArr = jv.get("addItems");
-                    if (itemsArr != null) {
-                        for (com.badlogic.gdx.utils.JsonValue it = itemsArr.child; it != null; it = it.next) {
-                            int tid = it.getInt("id", 0);
-                            int qty = Math.max(1, it.getInt("qty", 1));
-                            DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(tid);
-                            if (tpl != null) {
-                                PlayerAccount.ItemInst inst = ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27)
-                                    ? PlayerAccount.createStandardEquipItem(tid)
-                                    : new PlayerAccount.ItemInst(tid, qty);
-                                com.badlogic.gdx.utils.JsonValue optsArr = it.get("options");
-                                if (optsArr != null && optsArr.size > 0) {
-                                    inst.options.clear();
-                                    for (com.badlogic.gdx.utils.JsonValue o = optsArr.child; o != null; o = o.next) {
-                                        int oid = o.getInt("optId", o.getInt("id", 0));
-                                        int prm = o.getInt("param", 0);
-                                        if (oid > 0 && prm != 0) inst.options.add(new PlayerAccount.ItemOpt(oid, prm));
-                                    }
-                                }
-                                pl.addItemToBag(inst);
-                            }
-                        }
-                    }
-                    pl.saveNow();
-                    if (pl.conn != null && pl.conn.isConnected()) {
-                        PacketWriter.sendFullMyPlayerRefresh(pl.conn, pl);
-                        PacketWriter.sendCurrencies(pl.conn, pl);
-                        PacketWriter.sendBagItems(pl.conn, pl);
-                        if (FeatureFlags.ENABLE_PETS) {
-                            PetManager.sendPetFullInfo(pl.conn, pl);
-                        }
-                        PacketWriter.sendToast(pl.conn, "Admin Studio vừa cập nhật và buff tài khoản của bạn!");
-                    }
-                }
-                sendJson(ex, 200, "{\"ok\":true,\"onlineUpdated\":" + updatedOnline + "}");
-            } catch (Exception e) {
-                sendJson(ex, 500, "{\"ok\":false,\"error\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}");
-            }
-        });
+        http.createContext("/api/account/hot-reload", StudioAccountApiHandler::handleHotReload);
 
         http.createContext("/api/boss/force-spawn", ex -> {
             addCors(ex);
@@ -446,8 +364,10 @@ public final class TlrServerMain {
                 com.badlogic.gdx.utils.JsonValue jv = new com.badlogic.gdx.utils.JsonReader().parse(body);
                 int bossId = jv != null ? jv.getInt("id", 0) : 0;
                 WorldConfig.WorldBossSpec spec = null;
-                for (WorldConfig.WorldBossSpec bs : WorldConfig.WORLD_BOSSES) {
-                    if (bs.id == bossId) { spec = bs; break; }
+                synchronized (WORLD_RELOAD_LOCK) {
+                    for (WorldConfig.WorldBossSpec bs : WorldConfig.WORLD_BOSSES) {
+                        if (bs.id == bossId) { spec = bs; break; }
+                    }
                 }
                 if (spec != null && !BossRuntime.isWorldBossSpecEnabled(spec)) {
                     String reason = BossRuntime.isBrolyBossSpec(spec)
@@ -474,14 +394,15 @@ public final class TlrServerMain {
         System.out.println("[TLR HTTP] Ready at http://127.0.0.1:" + HTTP_PORT);
     }
 
-    private static void addCors(HttpExchange ex) {
+    static void addCors(HttpExchange ex) {
         ex.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
         ex.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
         ex.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token");
     }
 
-    private static String buildWorldSpawnsJson() {
-        StringBuilder sb = new StringBuilder(65536);
+    static String buildWorldSpawnsJson() {
+        synchronized (WORLD_RELOAD_LOCK) {
+            StringBuilder sb = new StringBuilder(65536);
         sb.append("{\"ok\":true,\"maps\":{");
         boolean firstMap = true;
         for (Integer mid : DataMain.MAPS.keySet()) {
@@ -534,8 +455,9 @@ public final class TlrServerMain {
             String baseName = (bs.displayName != null ? bs.displayName : "Boss").replace("\"", "'");
 
             sb.append(String.format(Locale.US,
-                "{\"id\":%d,\"templateId\":%d,\"mobTemplateId\":%d,\"name\":\"%s\",\"displayName\":\"%s\",\"mapId\":%d,\"zoneId\":%d,\"x\":%.1f,\"y\":%.1f,\"level\":%d,\"dame\":%d,\"hp\":%d,\"maxHp\":%d,\"baseMaxHp\":%d,\"respawnMinutes\":%d,\"respawnRemainSec\":%d,\"charDataId\":%d,\"avatarIconId\":%d,\"squadKey\":%s,\"squadOrder\":%d,\"summonCellJrAtHalfHp\":%s,\"immuneBeam\":%s,\"absorbBeamPct\":%d,\"maxDmgPctHp\":%.2f,\"fixedDmgTaken\":%d,\"drainHpPct\":%d,\"drainMinSec\":%d,\"drainMaxSec\":%d,\"immuneCc\":%s,\"reflectDmgPct\":%d,\"berserkHpPct\":%d,\"berserkBonusDmgPct\":%d,\"burnKiPct\":%d,\"regenIdlePct\":%d,\"regenIdleEverySec\":%d,\"currentPhaseIdx\":%d",
-                bs.id, bs.mobTemplateId, bs.mobTemplateId, liveName, baseName,
+                "{\"id\":%d,\"templateId\":%d,\"mobTemplateId\":%d,\"hasOverride\":%s,\"name\":\"%s\",\"displayName\":\"%s\",\"mapId\":%d,\"zoneId\":%d,\"x\":%.1f,\"y\":%.1f,\"level\":%d,\"dame\":%d,\"hp\":%d,\"maxHp\":%d,\"baseMaxHp\":%d,\"respawnMinutes\":%d,\"respawnRemainSec\":%d,\"charDataId\":%d,\"avatarIconId\":%d,\"squadKey\":%s,\"squadOrder\":%d,\"summonCellJrAtHalfHp\":%s,\"immuneBeam\":%s,\"absorbBeamPct\":%d,\"maxDmgPctHp\":%.2f,\"fixedDmgTaken\":%d,\"drainHpPct\":%d,\"drainMinSec\":%d,\"drainMaxSec\":%d,\"immuneCc\":%s,\"reflectDmgPct\":%d,\"berserkHpPct\":%d,\"berserkBonusDmgPct\":%d,\"burnKiPct\":%d,\"regenIdlePct\":%d,\"regenIdleEverySec\":%d,\"currentPhaseIdx\":%d",
+                bs.id, bs.mobTemplateId, bs.mobTemplateId, DataMain.studioBossOverrides.containsKey(bs.id),
+                liveName, baseName,
                 liveMap, liveZone, lx, ly, bs.level, bs.dame, lhp, lmaxHp, bs.maxHp,
                 bs.respawnMinutes, respawnRemSec, bs.charDataId, bs.avatarIconId,
                 bs.squadKey != null ? ("\"" + bs.squadKey.replace("\"", "'") + "\"") : "null",
@@ -552,6 +474,13 @@ public final class TlrServerMain {
                 for (int k = 0; k < bs.specialDropItems.length; k++) {
                     if (k > 0) sb.append(',');
                     sb.append(bs.specialDropItems[k]);
+                }
+            }
+            sb.append("],\"specialDropRates\":[");
+            if (bs.specialDropItems != null) {
+                for (int k = 0; k < bs.specialDropItems.length; k++) {
+                    if (k > 0) sb.append(',');
+                    sb.append((bs.specialDropRates != null && k < bs.specialDropRates.length) ? bs.specialDropRates[k] : 0);
                 }
             }
             sb.append("],\"allowedSkills\":[");
@@ -572,9 +501,9 @@ public final class TlrServerMain {
                 if (k > 0) sb.append(',');
                 WorldConfig.BossPhaseSpec ps = phs.get(k);
                 sb.append(String.format(Locale.US,
-                    "{\"displayName\":\"%s\",\"charDataId\":%d,\"avatarIconId\":%d,\"mobTemplateId\":%d,\"dame\":%d,\"maxHp\":%d,\"dropItems\":[",
+                    "{\"displayName\":\"%s\",\"charDataId\":%d,\"avatarIconId\":%d,\"mobTemplateId\":%d,\"dame\":%d,\"maxHp\":%d,\"armor\":%d,\"dropItems\":[",
                     (ps.displayName != null ? ps.displayName : baseName).replace("\"", "'"),
-                    ps.charDataId, ps.avatarIconId, ps.mobTemplateId, ps.dame, ps.maxHp
+                    ps.charDataId, ps.avatarIconId, ps.mobTemplateId, ps.dame, ps.maxHp, ps.armor
                 ));
                 if (ps.dropItems != null) {
                     for (int d = 0; d < ps.dropItems.length; d++) {
@@ -582,15 +511,23 @@ public final class TlrServerMain {
                         sb.append(ps.dropItems[d]);
                     }
                 }
+                sb.append("],\"dropRates\":[");
+                if (ps.dropItems != null) {
+                    for (int d = 0; d < ps.dropItems.length; d++) {
+                        if (d > 0) sb.append(',');
+                        sb.append((ps.dropRates != null && d < ps.dropRates.length) ? ps.dropRates[d] : 0);
+                    }
+                }
                 sb.append("]}");
             }
             sb.append("]}");
         }
-        sb.append("]}");
-        return sb.toString();
+            sb.append("]}");
+            return sb.toString();
+        }
     }
 
-    private static void sendJson(HttpExchange ex, int code, String json) throws IOException {
+    static void sendJson(HttpExchange ex, int code, String json) throws IOException {
         byte[] b = json.getBytes(StandardCharsets.UTF_8);
         ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
         ex.sendResponseHeaders(code, b.length);
