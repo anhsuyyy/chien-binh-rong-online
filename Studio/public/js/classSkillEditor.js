@@ -54,15 +54,19 @@ let activeSkillCatFilter = 'all';
 let animTimer = null;
 let animFrameIdx = 0;
 
-function getPlayerDisplayLabel(eid) {
-  const n = PLAYER_DISPLAY_NUM.get(eid);
-  return n ? `#${n}` : `#${eid}`;
+function getPlayerDisplayLabel(eid) { return `ID #${eid}`; }
+function getPlayerOrderBadge(eid) { const n = PLAYER_DISPLAY_NUM.get(eid); return n ? `STT ${n}` : ''; }
+function setActiveClassSkills(next) {
+  APP.DATA.overrides.classSkills[String(APP.activeClassId)] = next;
+  APP.dirty.classSkills.add(String(APP.activeClassId));
+  renderClasses();
 }
 
 const skillModalHelpers = {
   getSkillMeta: (sid) => PLAYER_SKILL_META[sid] || { cat: 'target', catLabel: '🎯 Chọn Mục Tiêu', hasRadius: true, defRad: () => 360 },
   getSavedSkillExtra: (sid, lvNum) => APP.DATA.overrides?.skillExtras?.[String(sid)]?.[String(lvNum)] || {},
   getDisplayLabel: (eid) => BOSS_DISPLAY_CODE.get(eid) || getPlayerDisplayLabel(eid),
+  getOrderBadge: (eid) => (BOSS_DISPLAY_CODE.has(eid) ? '' : getPlayerOrderBadge(eid)),
 };
 
 export function openSkillEditor(skillId) {
@@ -127,11 +131,12 @@ export function renderClasses() {
     row.className = 'order-row';
     row.draggable = true;
     const canDel = !PLAYER_MELEE_IDS.has(sk.id) || orderedIds.filter(x => PLAYER_MELEE_IDS.has(x)).length > 1;
+    const orderBadge = getPlayerOrderBadge(sk.id);
     row.innerHTML = `
       <span class="order-rank">${idx + 1}</span>
       <div class="icon-box"><img src="/res/icon/${sk.iconId}.png?v=${iconVer}" /></div>
       <div style="flex:1;">
-        <div style="font-weight:700;font-size:13px;">${getPlayerDisplayLabel(sk.id)} ${escapeHtml(sk.name)}</div>
+        <div style="font-weight:700;font-size:13px;">${getPlayerDisplayLabel(sk.id)} ${escapeHtml(sk.name)}${orderBadge ? ` <span class="meta">(${orderBadge})</span>` : ''}</div>
         <div class="meta">Dame cuối: ${sk.maxLevel?.damagePercent || 0}% · MP: ${sk.maxLevel?.manaCost || 0} · CD: ${sk.maxLevel?.cooldownMs || 0}ms</div>
       </div>
       <div class="flex-row">
@@ -149,28 +154,23 @@ export function renderClasses() {
       const next = [...orderedIds];
       const [moved] = next.splice(dragSrcIdx, 1);
       next.splice(idx, 0, moved);
-      APP.DATA.overrides.classSkills[String(APP.activeClassId)] = next;
-      renderClasses();
+      setActiveClassSkills(next);
     };
     row.querySelector('[data-act="up"]').onclick = (ev) => {
       ev.stopPropagation(); if (idx <= 0) return;
       const next = [...orderedIds];
       [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
-      APP.DATA.overrides.classSkills[String(APP.activeClassId)] = next; renderClasses();
+      setActiveClassSkills(next);
     };
     row.querySelector('[data-act="down"]').onclick = (ev) => {
       ev.stopPropagation(); if (idx >= orderedIds.length - 1) return;
       const next = [...orderedIds];
       [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
-      APP.DATA.overrides.classSkills[String(APP.activeClassId)] = next; renderClasses();
+      setActiveClassSkills(next);
     };
     row.querySelector('[data-act="edit"]').onclick = (ev) => { ev.stopPropagation(); openSkillEditor(sk.id); };
     const delBtn = row.querySelector('[data-act="del"]');
-    if (delBtn) delBtn.onclick = (ev) => {
-      ev.stopPropagation();
-      APP.DATA.overrides.classSkills[String(APP.activeClassId)] = orderedIds.filter(x => x !== sk.id);
-      renderClasses();
-    };
+    if (delBtn) delBtn.onclick = (ev) => { ev.stopPropagation(); setActiveClassSkills(orderedIds.filter(x => x !== sk.id)); };
     orderBox.appendChild(row);
   });
 
@@ -201,8 +201,7 @@ export function renderClasses() {
       } else {
         next.push(sk.id);
       }
-      APP.DATA.overrides.classSkills[String(APP.activeClassId)] = next;
-      renderClasses();
+      setActiveClassSkills(next);
     };
     picker.appendChild(div);
   }
@@ -217,7 +216,7 @@ export function renderAllSkills() {
   const allBtn = document.querySelector('#skillCategoryBar [data-skcat="all"]');
   if (allBtn) allBtn.textContent = `Tất cả (${playerSkills.length})`;
   const h3 = document.getElementById('skillsTabHeading');
-  if (h3) h3.textContent = `⚡ Bảng ${playerSkills.length} Kỹ Năng Nhân Vật (ID #1 → #${playerSkills.length} · v${iconVer})`;
+  if (h3) h3.textContent = `⚡ Bảng ${playerSkills.length} Kỹ Năng Nhân Vật (Theo ID Game · v${iconVer})`;
 
   const q = (document.getElementById('inpSkillSearch')?.value || '').trim().toLowerCase();
   const box = document.getElementById('allSkillsList');
@@ -227,11 +226,16 @@ export function renderAllSkills() {
     const dispNum = idx + 1;
     const meta = skillModalHelpers.getSkillMeta(sk.id);
     if (activeSkillCatFilter !== 'all' && meta.cat !== activeSkillCatFilter) return;
-    if (q && !sk.name.toLowerCase().includes(q) && String(dispNum) !== q && `#${dispNum}` !== q) return;
+    if (q) {
+      const matchName = sk.name.toLowerCase().includes(q);
+      const matchGameId = String(sk.id) === q || `#${sk.id}` === q || `id #${sk.id}` === q;
+      const matchStt = `stt ${dispNum}` === q || String(dispNum) === q || `#${dispNum}` === q;
+      if (!matchName && !matchGameId && !matchStt) return;
+    }
 
     const lv1 = sk.levels[0] || {}, lvMax = sk.maxLevel || lv1;
     const ex1 = skillModalHelpers.getSavedSkillExtra(sk.id, 1), exMax = skillModalHelpers.getSavedSkillExtra(sk.id, sk.levels.length);
-    const hasOv = Boolean(APP.DATA.overrides?.skillExtras?.[String(sk.id)] || APP.DATA.overrides?.skillCooldownMs?.[String(sk.id)]);
+    const hasOv = Boolean(APP.DATA.overrides?.skillExtras?.[String(sk.id)] || APP.DATA.overrides?.skillCooldownMs?.[String(sk.id)] || APP.DATA.overrides?.skillOriginals?.[String(sk.id)]);
     const rad1 = Math.round(ex1.radiusPx ?? (lv1.attackRangeX > 0 ? lv1.attackRangeX : (meta.hasRadius ? meta.defRad(1) : 0)));
     const radMax = Math.round(exMax.radiusPx ?? (lvMax.attackRangeX > 0 ? lvMax.attackRangeX : (meta.hasRadius ? meta.defRad(sk.levels.length) : 0)));
     const dur1 = ex1.durationSec ?? (meta.defDur ? meta.defDur(1) : 0), durMax = exMax.durationSec ?? (meta.defDur ? meta.defDur(sk.levels.length) : 0);
@@ -252,7 +256,7 @@ export function renderAllSkills() {
       <div class="icon-box"><img src="/res/icon/${sk.iconId}.png?v=${iconVer}" /></div>
       <div style="flex:1">
         <div class="flex-between">
-          <div style="font-weight:700;font-size:13.5px;color:var(--accent);">ID #${dispNum} · ${escapeHtml(sk.name)}</div>
+          <div style="font-weight:700;font-size:13.5px;color:var(--accent);">ID #${sk.id} · ${escapeHtml(sk.name)} <span class="meta" style="font-weight:500;">(STT ${dispNum})</span></div>
           <span class="tag ${catCls}">${meta.cat === 'buff' ? '🛡️ Buff' : (meta.cat === 'aoe' ? '💥 Diện Rộng' : '🎯 Mục Tiêu')}</span>
         </div>
         <div class="meta">Cấp: <b>${sk.levels.length}</b> · CD: <b>${(lv1.cooldownMs || 0) / 1000}s → ${(lvMax.cooldownMs || 0) / 1000}s</b> ${hasOv ? '<span class="tag override">✏️ Đang Override</span>' : ''}</div>
@@ -295,10 +299,12 @@ export function initClassSkillEditor(onBossSkillsReRender) {
     if (APP.activeClassId === 1 || APP.activeClassId === 2) {
       const peer = APP.activeClassId === 1 ? 2 : 1;
       APP.DATA.overrides.classSkills[String(peer)] = srcOrder.map(id => (id === 28 ? 29 : (id === 29 ? 28 : id)));
+      APP.dirty.classSkills.add(String(peer));
       showToast('Đã đồng bộ thứ tự skill Goku & Vegeta! Bấm Lưu & Đồng Bộ Nóng.');
     } else if (APP.activeClassId === 4 || APP.activeClassId === 5) {
       const peer = APP.activeClassId === 4 ? 5 : 4;
       APP.DATA.overrides.classSkills[String(peer)] = srcOrder.map(id => (id === 30 ? 31 : (id === 31 ? 30 : id)));
+      APP.dirty.classSkills.add(String(peer));
       showToast('Đã đồng bộ thứ tự skill Gohan & Trunks! Bấm Lưu & Đồng Bộ Nóng.');
     } else {
       showToast('Hệ Namek chỉ có Piccolo (Class #3)!');

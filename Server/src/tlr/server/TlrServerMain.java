@@ -63,7 +63,7 @@ public final class TlrServerMain {
             baseDir,
             versionsDir,
             newHash -> notifyOnlineResourceUpdate(newHash),
-            () -> reloadServerResourcesAndData("Tự động cập nhật dữ liệu version_* từ Server!")
+            () -> reloadServerResourcesAndData("Tự động cập nhật dữ liệu version_* từ Server!", false)
         );
 
         startHttpServer();
@@ -126,11 +126,15 @@ public final class TlrServerMain {
     }
 
     public static synchronized void reloadServerResourcesAndData(String toastMsg) {
+        reloadServerResourcesAndData(toastMsg, true);
+    }
+
+    public static synchronized void reloadServerResourcesAndData(String toastMsg, boolean scanAssets) {
         try {
             boolean mapChanged;
             synchronized (WORLD_RELOAD_LOCK) {
                 int oldMapVer = DataMain.mapVersion;
-                ResourceSyncService.scanNow(false);
+                if (scanAssets) ResourceSyncService.scanNow(false);
                 DataMain.loadAll(versionsDir, studioJsonPath);
                 WorldConfig.buildWorld();
                 GameWorld.reloadWorldSpawns();
@@ -162,6 +166,7 @@ public final class TlrServerMain {
             }
         } catch (Exception e) {
             System.err.println("[TlrServerMain] reloadServerResourcesAndData error: " + e);
+            throw (e instanceof RuntimeException) ? (RuntimeException) e : new RuntimeException(e);
         }
     }
 
@@ -335,10 +340,12 @@ public final class TlrServerMain {
             if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) { ex.sendResponseHeaders(204, -1); ex.close(); return; }
             if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.isAdminHttpAuthorized(ex)) { sendJson(ex, 403, "{\"ok\":false,\"error\":\"Forbidden\"}"); return; }
             try {
-                reloadServerResourcesAndData("Đã đồng bộ thiết lập và Resource từ Server!");
+                String q = ex.getRequestURI().getQuery();
+                boolean dataOnly = q != null && q.contains("dataOnly=1");
+                reloadServerResourcesAndData("Đã đồng bộ thiết lập và Resource từ Server!", !dataOnly);
                 sendJson(ex, 200, "{\"ok\":true,\"reloadedOnline\":" + CONN_PLAYERS.size() + ",\"resourceCount\":" + ResourceSyncService.getAssetCount() + ",\"resourceHash\":\"" + ResourceSyncService.getGlobalHash() + "\"}");
             } catch (Exception e) {
-                sendJson(ex, 500, "{\"ok\":false,\"error\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}");
+                sendJson(ex, 500, "{\"ok\":false,\"error\":" + StudioDataExportService.q(String.valueOf(e.getMessage())) + "}");
             }
         });
 

@@ -1,4 +1,4 @@
-import { APP, showToast, showSyncToast, apiPost } from './state.js';
+import { APP, showToast, showSyncToast, apiPost, applyServerOverrides } from './state.js';
 
 let editingSkillId = null;
 
@@ -6,11 +6,13 @@ export function openSkillEditorModal(skillId, helpers) {
   const sk = APP.DATA.skills.find(s => s.id === skillId);
   if (!sk) return;
   editingSkillId = sk.id;
-  const { getSkillMeta, getSavedSkillExtra, getDisplayLabel } = helpers;
+  const { getSkillMeta, getSavedSkillExtra, getDisplayLabel, getOrderBadge } = helpers;
   const iconVer = APP.DATA.versions?.skill ?? 92;
   const meta = getSkillMeta(sk.id);
+  const orderBadge = getOrderBadge ? getOrderBadge(sk.id) : '';
 
-  document.getElementById('edSkHeaderTitle').textContent = `Chỉnh Sửa Kỹ Năng ${getDisplayLabel(sk.id)}: ${sk.name}`;
+  document.getElementById('edSkHeaderTitle').textContent =
+    `Chỉnh Sửa Kỹ Năng ${getDisplayLabel(sk.id)}: ${sk.name}${orderBadge ? ` (${orderBadge})` : ''}`;
   const badge = document.getElementById('edSkCategoryBadge');
   badge.className = 'tag ' + (meta.cat === 'buff' ? 'cat-buff' : (meta.cat === 'aoe' ? 'cat-aoe' : 'cat-target'));
   badge.textContent = meta.catLabel;
@@ -96,13 +98,22 @@ export function initSkillModalEditor(onAfterChange) {
   };
   document.getElementById('btnResetSkModal').onclick = async () => {
     if (!editingSkillId) return;
-    const res = await apiPost('/api/overrides/reset-entry', { section: 'skill', id: editingSkillId });
-    if (!res.ok) return;
-    APP.DATA.overrides = res.overrides;
     const sid = editingSkillId;
+    const res = await apiPost('/api/overrides/reset-entry', { section: 'skill', id: sid });
+    if (!res.ok) return;
+    applyServerOverrides(res.overrides);
+    if (res.skill) {
+      const idx = APP.DATA.skills.findIndex(s => s.id === res.skill.id);
+      if (idx >= 0) APP.DATA.skills[idx] = res.skill;
+    }
+    if (res.skillVersion && APP.DATA.versions) APP.DATA.versions.skill = res.skillVersion;
+    if (res.worldSpawns) APP.DATA.worldSpawns = res.worldSpawns;
     closeSkillModal();
     onAfterChange();
-    showSyncToast(res, `↺ Đã xóa override kỹ năng #${sid}!`);
+    const msg = res.restoredBinary
+      ? `↺ Đã khôi phục bản gốc (cả version_skill v${res.skillVersion}) cho kỹ năng #${sid}!`
+      : `↺ Đã xóa tùy chỉnh kỹ năng #${sid}!`;
+    showSyncToast(res, msg);
   };
   document.getElementById('btnSaveSkModal').onclick = async () => {
     if (!editingSkillId) return;
@@ -129,7 +140,7 @@ export function initSkillModalEditor(onAfterChange) {
     });
     if (!res.ok) return;
     APP.DATA.versions.skill = res.skillVersion;
-    if (res.overrides) APP.DATA.overrides = res.overrides;
+    if (res.overrides) applyServerOverrides(res.overrides);
     const idx = APP.DATA.skills.findIndex(s => s.id === res.skill.id);
     if (idx >= 0) APP.DATA.skills[idx] = res.skill;
     closeSkillModal();

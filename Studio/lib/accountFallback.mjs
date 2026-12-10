@@ -26,11 +26,37 @@ function isEquipType(type) {
   return (type >= 1 && type <= 6) || type === 17 || type === 27 || type === 34;
 }
 
-function createFallbackEquipOpts(tpl, itemOptionConfigs) {
-  const custom = itemOptionConfigs?.[String(tpl.id)];
-  if (Array.isArray(custom) && custom.length) {
-    return custom.map(o => [Number(o.optId ?? o.id), Number(o.param || 0)]).filter(o => o[0] > 0 && (o[1] !== 0 || o[0] === 38));
-  }
+const FALLBACK_ACC_OPTS = {
+  248: [[83, 2], [41, 3], [42, 3], [43, 3]],
+  249: [[83, 4], [41, 6], [42, 6], [43, 6]],
+  274: [[83, 6], [41, 9], [42, 9], [43, 9]],
+  309: [[83, 8], [41, 12], [42, 12], [43, 12]],
+};
+
+const FALLBACK_MOUNT_OPTS = {
+  213: [[19, 5], [27, 5], [28, 5]],
+  179: [[19, 7], [27, 7], [28, 8], [20, 300], [21, 300]],
+  217: [[19, 8], [27, 8], [89, 5], [20, 500], [21, 500]],
+  272: [[19, 9], [27, 9], [28, 10], [89, 5]],
+  446: [[19, 11], [27, 11], [28, 12], [20, 800], [21, 800]],
+  451: [[19, 12], [27, 12], [28, 10], [25, 8], [21, 1000]],
+  266: [[19, 13], [27, 13], [28, 15], [89, 8], [20, 1000], [21, 1000]],
+  452: [[19, 14], [27, 14], [28, 12], [24, 8], [20, 1000]],
+  453: [[19, 15], [27, 15], [28, 15], [89, 10], [20, 1200], [21, 1200]],
+};
+
+function mapOptPairs(arr) {
+  if (!Array.isArray(arr) || !arr.length) return [];
+  return arr.map(o => [Number(o.optId ?? o.id), Number(o.param || 0)]).filter(o => o[0] > 0 && (o[1] !== 0 || o[0] === 38));
+}
+
+function createFallbackEquipOpts(tpl, itemOptionConfigs, cachedItemDefaults) {
+  const custom = mapOptPairs(itemOptionConfigs?.[String(tpl.id)]);
+  if (custom.length) return custom;
+  const cached = mapOptPairs(cachedItemDefaults?.[String(tpl.id)]?.options);
+  if (cached.length) return cached;
+  if (FALLBACK_ACC_OPTS[tpl.id]) return FALLBACK_ACC_OPTS[tpl.id].map(pair => [...pair]);
+  if (FALLBACK_MOUNT_OPTS[tpl.id]) return FALLBACK_MOUNT_OPTS[tpl.id].map(pair => [...pair]);
   const lv = tpl.levelReq || 0;
   const tier = lv >= 50 ? 5 : lv >= 30 ? 4 : lv >= 20 ? 3 : lv >= 10 ? 2 : 1;
   switch (tpl.type) {
@@ -60,14 +86,11 @@ function reconcilePetState(pet) {
   pet.allocDefPts = Math.max(0, Math.round(Number(pet.allocDefPts || 0)));
   pet.allocCritPts = Math.max(0, Math.round(Number(pet.allocCritPts || 0)));
   const maxFree = pet.level * 10;
-  let spent = pet.allocHpPts + pet.allocKiPts + pet.allocSdPts + pet.allocDefPts + pet.allocCritPts;
+  const spent = pet.allocHpPts + pet.allocKiPts + pet.allocSdPts + pet.allocDefPts + pet.allocCritPts;
   if (spent > maxFree) {
-    pet.allocHpPts = 0;
-    pet.allocKiPts = 0;
-    pet.allocSdPts = 0;
-    pet.allocDefPts = 0;
-    pet.allocCritPts = 0;
-    spent = 0;
+    const err = new Error(`Vượt ngân sách ${spent - maxFree} điểm Đệ tử (đã nhập ${spent} / tối đa ${maxFree} điểm ở Lv.${pet.level})!`);
+    err.statusCode = 400;
+    throw err;
   }
   pet.tiemNang = Math.max(0, maxFree - spent);
   pet.nroHpg = (pet.level + pet.allocHpPts) * 400;
@@ -155,18 +178,23 @@ export function readAccounts(playersDir) {
     .filter(Boolean);
 }
 
-export function applyAccountFallback(accPath, body, itemsMap, itemOptionConfigs) {
+export function applyAccountFallback(accPath, body, itemsMap, itemOptionConfigs, cachedItemDefaults = null) {
   const acc = JSON.parse(fs.readFileSync(accPath, 'utf8'));
+  const prevLevel = Math.max(1, Math.min(80, Math.round(Number(acc.level || 1))));
+  const prevPetLevel = Math.max(1, Math.min(80, Math.round(Number(acc.pet?.level || 1))));
   const intFields = [
     'level', 'allocHpPts', 'allocKiPts', 'allocSdPts', 'allocDefPts',
     'allocCritPts', 'gold', 'gem', 'mapId', 'mainQuestId',
   ];
   for (const k of intFields) {
-    if (body[k] !== undefined && body[k] !== null && !Number.isNaN(Number(body[k]))) {
+    if (body[k] !== undefined && body[k] !== null && Number.isFinite(Number(body[k]))) {
       acc[k] = Math.max(0, Math.round(Number(body[k])));
     }
   }
   acc.level = Math.max(1, Math.min(80, Number(acc.level || 1)));
+  if (acc.level !== prevLevel) {
+    acc.exp = 0;
+  }
   if (body.mapId !== undefined) {
     acc.mapId = Math.max(1, Math.min(71, Number(acc.mapId || 8)));
   }
@@ -180,8 +208,14 @@ export function applyAccountFallback(accPath, body, itemsMap, itemOptionConfigs)
   acc.allocSdPts = Math.max(0, Number(acc.allocSdPts || 0));
   acc.allocDefPts = Math.max(0, Number(acc.allocDefPts || 0));
   acc.allocCritPts = Math.max(0, Number(acc.allocCritPts || 0));
+  const budget = acc.level * 10;
   const spent = acc.allocHpPts + acc.allocKiPts + acc.allocSdPts + acc.allocDefPts + acc.allocCritPts;
-  acc.tiemNang = Math.max(0, acc.level * 10 - spent);
+  if (spent > budget) {
+    const err = new Error(`Vượt ngân sách ${spent - budget} điểm nhân vật (đã nhập ${spent} / tối đa ${budget} điểm ở Lv.${acc.level})!`);
+    err.statusCode = 400;
+    throw err;
+  }
+  acc.tiemNang = Math.max(0, budget - spent);
   acc.nroHpg = (acc.level + acc.allocHpPts) * 400;
   acc.nroMpg = (acc.level + acc.allocKiPts) * 400;
   acc.nroDameg = (acc.level + acc.allocSdPts) * 20;
@@ -192,23 +226,28 @@ export function applyAccountFallback(accPath, body, itemsMap, itemOptionConfigs)
     acc.name = body.name.trim();
   }
 
+  let freshPetGranted = false;
   if (body.petAction === 'grantNormal' || body.petAction === 'grantElite') {
     acc.pet = buildFreshPet(body.petAction === 'grantElite', acc.pet?.bodyItems);
+    freshPetGranted = true;
   } else if (body.petAction === 'levelUp40') {
     if (!acc.pet || !acc.pet.exists) {
       acc.pet = buildFreshPet(false, acc.pet?.bodyItems);
+      freshPetGranted = true;
     }
     acc.pet.level = Math.max(40, Number(acc.pet.level || 1));
+    if (!freshPetGranted && acc.pet.level !== prevPetLevel) acc.pet.exp = 0;
     reconcilePetState(acc.pet);
   }
 
   if (body.petEdit && typeof body.petEdit === 'object' && acc.pet && acc.pet.exists) {
     const pe = body.petEdit;
     if (typeof pe.name === 'string' && pe.name.trim()) acc.pet.name = pe.name.trim();
-    if (pe.level != null && !Number.isNaN(Number(pe.level))) {
+    if (pe.level != null && Number.isFinite(Number(pe.level))) {
       acc.pet.level = Math.max(1, Math.min(80, Math.round(Number(pe.level))));
+      if (!freshPetGranted && acc.pet.level !== prevPetLevel) acc.pet.exp = 0;
     }
-    if (pe.status != null && !Number.isNaN(Number(pe.status))) {
+    if (pe.status != null && Number.isFinite(Number(pe.status))) {
       const st = Math.max(0, Math.min(4, Math.round(Number(pe.status))));
       acc.pet.status = st;
       if (st < 4) {
@@ -221,7 +260,7 @@ export function applyAccountFallback(accPath, body, itemsMap, itemOptionConfigs)
       }
     }
     for (const k of ['allocHpPts', 'allocKiPts', 'allocSdPts', 'allocDefPts', 'allocCritPts']) {
-      if (pe[k] != null && !Number.isNaN(Number(pe[k]))) {
+      if (pe[k] != null && Number.isFinite(Number(pe[k]))) {
         acc.pet[k] = Math.max(0, Math.round(Number(pe[k])));
       }
     }
@@ -241,7 +280,7 @@ export function applyAccountFallback(accPath, body, itemsMap, itemOptionConfigs)
         ? it.options.map(o => [Number(o.optId ?? o.id), Number(o.param || 0)]).filter(o => o[0] > 0 && (o[1] !== 0 || o[0] === 38))
         : [];
       if (equip && !opts.length && tpl) {
-        opts = createFallbackEquipOpts(tpl, itemOptionConfigs);
+        opts = createFallbackEquipOpts(tpl, itemOptionConfigs, cachedItemDefaults);
       }
       const emptyIdx = acc.bagItems.findIndex(x => x == null);
       if (emptyIdx < 0) {

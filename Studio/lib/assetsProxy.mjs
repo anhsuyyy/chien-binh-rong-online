@@ -57,6 +57,12 @@ export function createAssetsAndStaticHelper(assetsGameDir, publicDir) {
   }
 
   function serveAssetOrStatic(res, pathname) {
+    if (pathname === '/favicon.ico') {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#f97316" stroke="#7c2d12" stroke-width="2"/><path d="M16 7l2.5 5.6 6.1.7-4.5 4.2 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.2 6.1-.7z" fill="#fef08a"/></svg>';
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+      res.end(svg);
+      return true;
+    }
     if (pathname.startsWith('/res/icon/')) {
       const buf = getDecryptedPng('icon/' + pathname.slice('/res/icon/'.length));
       if (!buf) { res.writeHead(404); res.end(); return true; }

@@ -33,6 +33,11 @@ export async function handleSaveSkills(req, res, ctx) {
       if (!edit || !edit.id) continue;
       const target = current.skills.find(s => s.id === Number(edit.id));
       if (!target) return sendJson(res, 404, { ok: false, status: 404, error: `Skill not found: ${edit.id}` });
+      if (!ov.skillOriginals) ov.skillOriginals = {};
+      if (!ov.skillOriginals[String(target.id)]) {
+        ov.skillOriginals[String(target.id)] = structuredClone(target);
+        ovChanged = true;
+      }
       if (typeof edit.name === 'string' && edit.name.trim()) target.name = edit.name.trim();
       if (typeof edit.description === 'string') target.description = edit.description;
       if (edit.iconId != null && Number(edit.iconId) > 0) {
@@ -132,7 +137,7 @@ export async function handleSaveSkills(req, res, ctx) {
     const nextSkillVersion = current.skillVersion + 1;
     fs.writeFileSync(serverSkillPath, serializeVersionSkill(nextSkillVersion, current.skills, current.trailingBytes));
     tableCache.delete(serverSkillPath);
-    const rReload = await callGameAdminApi('/api/reload', { method: 'POST' });
+    const rReload = await callGameAdminApi('/api/reload?dataOnly=1', { method: 'POST', timeoutMs: 15000 });
     return sendJson(res, 200, {
       ok: true,
       skillVersion: nextSkillVersion,
@@ -144,6 +149,68 @@ export async function handleSaveSkills(req, res, ctx) {
   } catch (err) {
     return sendJson(res, 500, { ok: false, status: 500, error: String(err?.message || err) });
   }
+}
+
+export async function handleResetSkillEntry(skillId, ctx) {
+  const { versionsDir, overridesPath, tableCache, callGameAdminApi, reloadAndFetchSpawns } = ctx;
+  const numId = Number(skillId);
+  const key = String(skillId ?? '').trim();
+  if (!key || !(numId > 0)) {
+    return { ok: false, status: 400, error: `Invalid skill id: ${skillId}` };
+  }
+  const ov = readOverrides(overridesPath);
+  let ovChanged = false;
+  if (ov.skillExtras && key in ov.skillExtras) { delete ov.skillExtras[key]; ovChanged = true; }
+  if (ov.skillCooldownMs && key in ov.skillCooldownMs) { delete ov.skillCooldownMs[key]; ovChanged = true; }
+  if (ov.bossSkillConfigs && key in ov.bossSkillConfigs) { delete ov.bossSkillConfigs[key]; ovChanged = true; }
+
+  const origSkill = ov.skillOriginals?.[key] || null;
+  const serverSkillPath = path.join(versionsDir, 'version_skill');
+  const current = parseVersionSkill(serverSkillPath);
+  let restoredBinary = false;
+  let skillVersion = current.skillVersion;
+  let skill = null;
+
+  if (origSkill) {
+    const idx = current.skills.findIndex(s => s.id === numId);
+    if (idx >= 0) {
+      current.skills[idx] = structuredClone(origSkill);
+      skillVersion = current.skillVersion + 1;
+      fs.writeFileSync(serverSkillPath, serializeVersionSkill(skillVersion, current.skills, current.trailingBytes));
+      tableCache?.delete(serverSkillPath);
+      skill = current.skills[idx];
+      restoredBinary = true;
+    }
+    delete ov.skillOriginals[key];
+    ovChanged = true;
+  }
+  if (!skill) {
+    skill = current.skills.find(s => s.id === numId) || null;
+  }
+  if (ovChanged) {
+    if (!ov._studioMeta) ov._studioMeta = { rev: 0, entryRevs: {} };
+    ov._studioMeta.rev = Number(ov._studioMeta.rev || 0) + 1;
+    ov._studioMeta.entryRevs[`skill:${key}`] = Number(ov._studioMeta.entryRevs[`skill:${key}`] || 0) + 1;
+    writeOverrides(overridesPath, ov);
+  }
+
+  let rReload = { ok: false, offline: true, status: 0, error: 'Game Server offline' };
+  let rSpawns = { ok: false, data: null };
+  if (typeof reloadAndFetchSpawns === 'function') {
+    ({ rReload, rSpawns } = await reloadAndFetchSpawns());
+  } else if (typeof callGameAdminApi === 'function') {
+    rReload = await callGameAdminApi('/api/reload?dataOnly=1', { method: 'POST', timeoutMs: 15000 });
+    rSpawns = await callGameAdminApi('/api/world-spawns');
+  }
+  return {
+    ok: true,
+    restoredBinary,
+    skill,
+    skillVersion,
+    overrides: readOverrides(overridesPath),
+    serverReload: buildReloadResult(rReload),
+    worldSpawns: rSpawns?.ok ? rSpawns.data : null,
+  };
 }
 
 function resolveAccountPath(playersDir, rawUsername) {
@@ -162,7 +229,7 @@ function resolveAccountPath(playersDir, rawUsername) {
 }
 
 export async function handleSaveAccount(req, res, ctx) {
-  const { readJsonBody, sendJson, playersDir, overridesPath, getItemData, callGameAdminApi } = ctx;
+  const { readJsonBody, sendJson, playersDir, overridesPath, getItemData, callGameAdminApi, getCachedItemDefaults } = ctx;
   try {
     const body = await readJsonBody(req);
     const accPath = resolveAccountPath(playersDir, body.username);
@@ -178,7 +245,8 @@ export async function handleSaveAccount(req, res, ctx) {
     if (!javaRes.ok && javaRes.offline) {
       const itemsMap = new Map(getItemData().items.map(it => [it.id, it]));
       const ov = readOverrides(overridesPath);
-      acc = applyAccountFallback(accPath, body, itemsMap, ov.itemOptionConfigs);
+      const cachedDefaults = typeof getCachedItemDefaults === 'function' ? getCachedItemDefaults() : null;
+      acc = applyAccountFallback(accPath, body, itemsMap, ov.itemOptionConfigs, cachedDefaults);
     } else {
       acc = sanitizeAccountForClient(JSON.parse(fs.readFileSync(accPath, 'utf8')));
     }

@@ -1,11 +1,45 @@
 import {
-  APP, escapeHtml, showSyncToast, apiPost,
+  APP, escapeHtml, showToast, showSyncToast, apiPost,
   getDefaultItemInfo, isEquipItem, buildAllItemOptionsHtml,
 } from './state.js';
 import { openVisualPicker } from './visualPicker.js';
 
 let _editingAccUsername = null;
+let _editingAccOrig = null;
 let _aePickedItemId = 0;
+let _playerOverBudget = false;
+let _petOverBudget = false;
+
+function updateAeSaveLockState() {
+  const btn = document.getElementById('aeBtnSave');
+  if (!btn) return;
+  const blocked = _playerOverBudget || _petOverBudget;
+  btn.disabled = blocked;
+  btn.style.opacity = blocked ? '0.45' : '';
+  btn.style.cursor = blocked ? 'not-allowed' : '';
+}
+
+function evaluateStatBudget(lvId, statIds, outId, errId) {
+  const lv = Math.min(80, Math.max(1, Math.round(Number(document.getElementById(lvId).value) || 1)));
+  const spent = statIds.reduce((sum, id) => sum + Math.max(0, Math.round(Number(document.getElementById(id).value) || 0)), 0);
+  const maxPts = lv * 10;
+  const remaining = maxPts - spent;
+  const over = remaining < 0;
+  const outEl = document.getElementById(outId);
+  const errEl = document.getElementById(errId);
+  if (outEl) {
+    outEl.value = remaining;
+    outEl.style.borderColor = over ? '#ef4444' : '';
+    outEl.style.color = over ? '#fca5a5' : '';
+  }
+  if (errEl) {
+    errEl.classList.toggle('hidden', !over);
+    if (over) {
+      errEl.textContent = `⚠️ Vượt ngân sách ${-remaining} điểm! (Đã nhập ${spent} / tối đa ${maxPts} điểm ở Lv.${lv})`;
+    }
+  }
+  return { over, remaining, spent, maxPts, lv };
+}
 
 function appendAeBuffOptRow(optId, param) {
   const box = document.getElementById('aeBuffOptsList');
@@ -21,23 +55,24 @@ function appendAeBuffOptRow(optId, param) {
 }
 
 function recalcAeFreePoints() {
-  const lv = Math.min(80, Math.max(1, Math.round(Number(document.getElementById('aeLevel').value) || 1)));
-  const hp = Math.max(0, Math.round(Number(document.getElementById('aeHp').value) || 0));
-  const ki = Math.max(0, Math.round(Number(document.getElementById('aeMp').value) || 0));
-  const sd = Math.max(0, Math.round(Number(document.getElementById('aeAtk').value) || 0));
-  const def = Math.max(0, Math.round(Number(document.getElementById('aeDef').value) || 0));
-  const cm = Math.max(0, Math.round(Number(document.getElementById('aeCrit').value) || 0));
-  document.getElementById('aePotential').value = Math.max(0, lv * 10 - (hp + ki + sd + def + cm));
+  const res = evaluateStatBudget('aeLevel', ['aeHp', 'aeMp', 'aeAtk', 'aeDef', 'aeCrit'], 'aePotential', 'aePointsError');
+  _playerOverBudget = res.over;
+  updateAeSaveLockState();
+  return res;
 }
 
 function recalcPetFreePoints() {
-  const lv = Math.min(80, Math.max(1, Math.round(Number(document.getElementById('aePetLv').value) || 1)));
-  const hp = Math.max(0, Math.round(Number(document.getElementById('aePetHp').value) || 0));
-  const ki = Math.max(0, Math.round(Number(document.getElementById('aePetKi').value) || 0));
-  const sd = Math.max(0, Math.round(Number(document.getElementById('aePetAtk').value) || 0));
-  const def = Math.max(0, Math.round(Number(document.getElementById('aePetDef').value) || 0));
-  const cm = Math.max(0, Math.round(Number(document.getElementById('aePetCrit').value) || 0));
-  document.getElementById('aePetFreePts').value = Math.max(0, lv * 10 - (hp + ki + sd + def + cm));
+  const fieldsEl = document.getElementById('aePetEditFields');
+  if (fieldsEl?.classList.contains('hidden')) {
+    _petOverBudget = false;
+    document.getElementById('aePetPointsError')?.classList.add('hidden');
+    updateAeSaveLockState();
+    return { over: false, remaining: 0 };
+  }
+  const res = evaluateStatBudget('aePetLv', ['aePetHp', 'aePetKi', 'aePetAtk', 'aePetDef', 'aePetCrit'], 'aePetFreePts', 'aePetPointsError');
+  _petOverBudget = res.over;
+  updateAeSaveLockState();
+  return res;
 }
 
 function populatePetSection(acc) {
@@ -47,6 +82,7 @@ function populatePetSection(acc) {
   if (!pet || !pet.exists) {
     sumEl.innerHTML = 'Chưa có Đệ tử — dùng các nút bên trên để cấp nhanh Đệ tử Thường / Ưu Tú.';
     fieldsEl.classList.add('hidden');
+    recalcPetFreePoints();
     return;
   }
   const skillById = new Map((APP.DATA?.skills || []).map(s => [s.id, s.name]));
@@ -89,9 +125,16 @@ export function setAePickedItem(itemId) {
   }
   const equip = isEquipItem(it);
   const defInfo = getDefaultItemInfo(it.id);
+  const hasRealDef = Boolean(defInfo && Array.isArray(defInfo.options) && defInfo.options.length > 0);
+  const isOnlineMeta = APP.DATA?.studioMeta?.ok === true;
+  const typeNote = equip
+    ? (hasRealDef
+      ? 'Trang bị — nạp sẵn chỉ số thật'
+      : (isOnlineMeta ? 'Trang bị — chưa có option mặc định' : 'Trang bị — chế độ Offline (chỉ số tạm, bật Java Server để nạp đủ chỉ số thật)'))
+    : 'Vật phẩm — chọn Số lượng';
   preview.innerHTML = `
     <img src="/res/icon/${it.iconId}.png" style="width:28px;height:28px;object-fit:contain;" />
-    <span><b>#${it.id} ${escapeHtml(it.name)}</b> <span class="meta">(${equip ? 'Trang bị — nạp sẵn chỉ số thật' : 'Vật phẩm — chọn Số lượng'})</span></span>
+    <span><b>#${it.id} ${escapeHtml(it.name)}</b> <span class="meta">(${escapeHtml(typeNote)})</span></span>
     <button type="button" class="danger mini-btn" id="aeClearPickedBtn" style="margin-left:auto;">Bỏ chọn</button>`;
   document.getElementById('aeClearPickedBtn').onclick = () => setAePickedItem(0);
 
@@ -147,6 +190,7 @@ export function openAccountEditor(username) {
   const a = (APP.DATA.accounts || []).find(x => x.username === username);
   if (!a) return;
   _editingAccUsername = username;
+  _editingAccOrig = structuredClone(a);
   const lv = Math.min(80, Math.max(1, a.level || 1));
   document.getElementById('aeTitle').textContent = `👤 Quản Lý & Buff Tài Khoản: ${a.username} (${a.name || 'Chưa tạo'})`;
   document.getElementById('aeName').value = a.name || '';
@@ -173,7 +217,10 @@ async function triggerQuickPetAction(petAction, label) {
   APP.DATA.accounts = res.accounts;
   renderAccounts();
   const updated = (APP.DATA.accounts || []).find(x => x.username === _editingAccUsername);
-  if (updated) populatePetSection(updated);
+  if (updated) {
+    _editingAccOrig = structuredClone(updated);
+    populatePetSection(updated);
+  }
   showSyncToast(res, `Đã áp dụng [${label}] cho ${_editingAccUsername}!`);
 }
 
@@ -211,6 +258,13 @@ export function initAccountEditor() {
 
   document.getElementById('aeBtnSave').onclick = async () => {
     if (!_editingAccUsername) return;
+    const pCheck = recalcAeFreePoints();
+    const petCheck = recalcPetFreePoints();
+    if (pCheck.over || petCheck.over) {
+      const errTxt = document.getElementById(pCheck.over ? 'aePointsError' : 'aePetPointsError')?.textContent;
+      showToast(errTxt || '⚠️ Tổng điểm đã vượt ngân sách cho phép!', true);
+      return;
+    }
     const acc = (APP.DATA.accounts || []).find(x => x.username === _editingAccUsername);
     const addItems = [];
     if (_aePickedItemId > 0) {
@@ -230,34 +284,37 @@ export function initAccountEditor() {
       });
     }
 
+    const newLv = Math.max(1, Math.min(80, Math.round(Number(document.getElementById('aeLevel').value) || 1)));
+    const origLv = Math.min(80, Math.max(1, Number(_editingAccOrig?.level || 1)));
     const payload = {
       username: _editingAccUsername,
       name: document.getElementById('aeName').value,
-      level: Math.max(1, Math.min(80, Number(document.getElementById('aeLevel').value))),
-      allocHpPts: Math.max(0, Number(document.getElementById('aeHp').value || 0)),
-      allocKiPts: Math.max(0, Number(document.getElementById('aeMp').value || 0)),
-      allocSdPts: Math.max(0, Number(document.getElementById('aeAtk').value || 0)),
-      allocDefPts: Math.max(0, Number(document.getElementById('aeDef').value || 0)),
-      allocCritPts: Math.max(0, Number(document.getElementById('aeCrit').value || 0)),
+      allocHpPts: Math.max(0, Math.round(Number(document.getElementById('aeHp').value) || 0)),
+      allocKiPts: Math.max(0, Math.round(Number(document.getElementById('aeMp').value) || 0)),
+      allocSdPts: Math.max(0, Math.round(Number(document.getElementById('aeAtk').value) || 0)),
+      allocDefPts: Math.max(0, Math.round(Number(document.getElementById('aeDef').value) || 0)),
+      allocCritPts: Math.max(0, Math.round(Number(document.getElementById('aeCrit').value) || 0)),
       gold: Math.max(0, Number(document.getElementById('aeGold').value || 0)),
       gem: Math.max(0, Number(document.getElementById('aeGem').value || 0)),
       mapId: Math.max(1, Math.min(71, Number(document.getElementById('aeMap').value || 8))),
       mainQuestId: Math.max(1, Number(document.getElementById('aeQuest').value || 1)),
-      hpFull: true,
       addItems,
     };
+    if (newLv !== origLv) payload.level = newLv;
 
     if (acc?.pet?.exists) {
+      const newPetLv = Math.max(1, Math.min(80, Math.round(Number(document.getElementById('aePetLv').value || 1))));
+      const origPetLv = Math.min(80, Math.max(1, Number(_editingAccOrig?.pet?.level || 1)));
       payload.petEdit = {
         name: document.getElementById('aePetName').value.trim() || acc.pet.name,
-        level: Math.max(1, Math.min(80, Number(document.getElementById('aePetLv').value || 1))),
         status: Math.max(0, Math.min(4, Number(document.getElementById('aePetState').value || 0))),
-        allocHpPts: Math.max(0, Number(document.getElementById('aePetHp').value || 0)),
-        allocKiPts: Math.max(0, Number(document.getElementById('aePetKi').value || 0)),
-        allocSdPts: Math.max(0, Number(document.getElementById('aePetAtk').value || 0)),
-        allocDefPts: Math.max(0, Number(document.getElementById('aePetDef').value || 0)),
-        allocCritPts: Math.max(0, Number(document.getElementById('aePetCrit').value || 0)),
+        allocHpPts: Math.max(0, Math.round(Number(document.getElementById('aePetHp').value) || 0)),
+        allocKiPts: Math.max(0, Math.round(Number(document.getElementById('aePetKi').value) || 0)),
+        allocSdPts: Math.max(0, Math.round(Number(document.getElementById('aePetAtk').value) || 0)),
+        allocDefPts: Math.max(0, Math.round(Number(document.getElementById('aePetDef').value) || 0)),
+        allocCritPts: Math.max(0, Math.round(Number(document.getElementById('aePetCrit').value) || 0)),
       };
+      if (newPetLv !== origPetLv) payload.petEdit.level = newPetLv;
     }
 
     const res = await apiPost('/api/accounts/save', payload);

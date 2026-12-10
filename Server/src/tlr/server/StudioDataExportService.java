@@ -228,6 +228,8 @@ public final class StudioDataExportService {
               .append(",\"currency\":").append(isGem ? "\"gem\"" : "\"gold\"")
               .append(",\"currencyId\":").append(curId)
               .append(",\"price\":").append(price)
+              .append(",\"baseGold\":").append(isGem ? -1 : price)
+              .append(",\"baseGem\":").append(isGem ? price : -1)
               .append(",\"goldPrice\":").append(goldPrice)
               .append(",\"gemPrice\":").append(gemPrice)
               .append(",\"tradeLocked\":").append(ItemTradePolicy.isNonTradable(id))

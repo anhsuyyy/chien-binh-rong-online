@@ -8,7 +8,56 @@ export const APP = {
   mobIconMap: new Map(),
   mobTplMap: new Map(),
   npcTplMap: new Map(),
+  dirty: {
+    global: new Set(),
+    classSkills: new Set(),
+    mapMobs: new Set(),
+    mapNpcs: new Set(),
+    shopDraft: new Map(), // idStr -> { goldStr, gemStr }
+  },
 };
+
+export function getEntryRev(key) {
+  return Number(APP.DATA?.overrides?._studioMeta?.entryRevs?.[key] ?? 0);
+}
+
+export function clearOverridesDirty() {
+  APP.dirty.global.clear();
+  APP.dirty.classSkills.clear();
+  APP.dirty.mapMobs.clear();
+  APP.dirty.mapNpcs.clear();
+}
+
+export function applyServerOverrides(nextOv) {
+  if (!nextOv) return;
+  const prevOv = APP.DATA?.overrides;
+  const prevRevs = prevOv?._studioMeta?.entryRevs || {};
+  nextOv._studioMeta = nextOv._studioMeta || { rev: 0, entryRevs: {} };
+  nextOv._studioMeta.entryRevs = { ...(nextOv._studioMeta.entryRevs || {}) };
+  const preserveRev = (key) => { nextOv._studioMeta.entryRevs[key] = prevRevs[key] ?? 0; };
+  for (const k of APP.dirty.global) {
+    if (prevOv && k in prevOv) nextOv[k] = prevOv[k];
+    preserveRev(`global:${k}`);
+  }
+  for (const cid of APP.dirty.classSkills) {
+    if (prevOv?.classSkills && cid in prevOv.classSkills) {
+      nextOv.classSkills = nextOv.classSkills || {};
+      nextOv.classSkills[cid] = prevOv.classSkills[cid];
+    }
+    preserveRev(`classSkills:${cid}`);
+  }
+  for (const field of ['mapMobs', 'mapNpcs']) {
+    for (const mid of APP.dirty[field]) {
+      if (prevOv?.[field] && mid in prevOv[field]) {
+        nextOv[field] = nextOv[field] || {};
+        nextOv[field][mid] = prevOv[field][mid];
+      }
+      preserveRev(`${field}:${mid}`);
+    }
+  }
+  for (const id of APP.dirty.shopDraft.keys()) preserveRev(`shop:${id}`);
+  APP.DATA.overrides = nextOv;
+}
 
 export const COSTUME_TO_CHAR_FALLBACK = {
   152: 134, 153: 135, 154: 129, 155: 178, 156: 127, 157: 131, 158: 133, 159: 136,
@@ -90,8 +139,16 @@ export async function apiPost(url, payload) {
     try { data = text ? JSON.parse(text) : {}; } catch { data = { ok: false, error: text }; }
     if (!r.ok || data?.ok === false) {
       const msg = data?.error || `HTTP ${r.status}`;
-      showToast(`Lỗi ${url}: ${msg}`, true);
-      return { ok: false, status: r.status, error: msg, data };
+      showToast(r.status === 409 ? `⚠️ Xung đột dữ liệu (409): ${msg}` : `Lỗi ${url}: ${msg}`, true);
+      return {
+        ok: false,
+        status: r.status,
+        error: msg,
+        conflict: Boolean(data?.conflict || r.status === 409),
+        conflictKeys: data?.conflictKeys,
+        overrides: data?.overrides,
+        data,
+      };
     }
     return data;
   } catch (err) {

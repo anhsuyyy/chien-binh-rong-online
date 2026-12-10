@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chiến Binh Rồng Online — Web Studio v1.0.2 (Chuẩn setup102)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f59e0b' stroke='%2392400e' stroke-width='2'/%3E%3Ctext x='16' y='21' font-size='15' text-anchor='middle' fill='%23fff'%3E%E2%98%85%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/studio.css" />
 </head>
 <body>
@@ -125,7 +126,7 @@
         <p class="meta" style="margin-bottom:8px;">Kéo-thả hoặc bấm <b>⬆ / ⬇</b> để sắp xếp thứ tự hiển thị, sau đó bấm <b>💾 Lưu &amp; Đồng Bộ Nóng</b>.</p>
         <div id="classSkillOrderList" class="order-list"></div>
         <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
-        <h3>Kho 27 Kỹ Năng Nhân Vật (ID #1 → #27 — Đã tách riêng khỏi Kỹ Năng Boss)</h3>
+        <h3>Kho 27 Kỹ Năng Nhân Vật (Theo ID Game — Đã tách riêng khỏi Kỹ Năng Boss)</h3>
         <div id="classSkillPicker" class="skill-grid"></div>
       </div>
     </section>
@@ -133,7 +134,7 @@
     <section id="tab-skills" class="card hidden">
       <div class="toolbar flex-between">
         <div>
-          <h3 id="skillsTabHeading" style="margin:0;">⚡ Bảng 27 Kỹ Năng Nhân Vật (ID #1 → #27)</h3>
+          <h3 id="skillsTabHeading" style="margin:0;">⚡ Bảng 27 Kỹ Năng Nhân Vật (Theo ID Game)</h3>
           <div class="flex-row" style="margin-top:7px;" id="skillCategoryBar">
             <button class="mini-btn flt-pill active" data-skcat="all">Tất cả (27)</button>
             <button class="mini-btn flt-pill" data-skcat="target">🎯 Chiêu Chọn Mục Tiêu</button>
@@ -141,7 +142,7 @@
             <button class="mini-btn flt-pill" data-skcat="aoe">💥 Chiêu Diện Rộng</button>
           </div>
         </div>
-        <input type="text" id="inpSkillSearch" placeholder="Tìm tên hoặc ID #1..#27..." style="width:250px;" />
+        <input type="text" id="inpSkillSearch" placeholder="Tìm tên, ID game (#33) hoặc STT..." style="width:250px;" />
       </div>
       <div id="allSkillsList" class="skill-grid" style="grid-template-columns:repeat(auto-fill, minmax(285px, 1fr));"></div>
     </section>
@@ -153,7 +154,7 @@
           <div class="meta">☑️ Tích Ngẫu nhiên CD: quay ngẫu nhiên trong ngưỡng Min–Max · ⬜ Bỏ tích: dùng CD cố định.</div>
         </div>
         <div class="flex-row">
-          <input type="text" id="inpBossSkillSearch" placeholder="Tìm boss1..boss19 hoặc tên..." style="width:200px;" />
+          <input type="text" id="inpBossSkillSearch" placeholder="Tìm boss1..boss19, ID game (#36) hoặc tên..." style="width:230px;" />
           <button id="btnBalanceBossSkills">⚖️ Đặt Chuẩn Cân Bằng</button>
           <button class="primary" id="btnSaveAllBossSkills">💾 Lưu Tất Cả Kỹ Năng Boss</button>
         </div>
@@ -181,7 +182,7 @@
     </section>
 
     <section id="tab-accounts" class="card hidden">
-      <h3>Tài Khoản Đã Tạo Trên Server KryoNet (Mật khẩu mặc định: <code>12345678</code>)</h3>
+      <h3>Tài Khoản Đã Tạo Trên Server KryoNet</h3>
       <div id="accountsGrid" class="skill-grid"></div>
     </section>
 
@@ -407,6 +408,7 @@
         <div class="form-row" style="margin:0;"><label>Map ID (1..71)</label><input type="number" id="aeMap" min="1" max="71" /></div>
         <div class="form-row" style="margin:0;"><label>Nhiệm vụ chính #</label><input type="number" id="aeQuest" min="1" max="40" /></div>
       </div>
+      <div id="aePointsError" class="hidden" style="color:#fca5a5;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.45);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;margin-bottom:10px;"></div>
       <div class="subcard">
         <div class="flex-between" style="margin-bottom:6px;">
           <span style="font-weight:700;font-size:13px;color:#7dd3fc;">🐾 Quản Lý Đệ Tử</span>
@@ -428,6 +430,7 @@
           <div class="form-row" style="margin:0;"><label>Đệ +Giáp</label><input type="number" id="aePetDef" min="0" max="800" /></div>
           <div class="form-row" style="margin:0;"><label>Đệ +Chí mạng</label><input type="number" id="aePetCrit" min="0" max="800" /></div>
         </div>
+        <div id="aePetPointsError" class="hidden" style="color:#fca5a5;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.45);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;margin-top:8px;"></div>
       </div>
       <div class="subcard">
         <div class="flex-between" style="margin-bottom:8px;"><span style="font-weight:700;font-size:13px;color:#fde68a;">🎁 Buff Vật Phẩm Vào Hành Trang</span><button type="button" id="aeBtnPickItems" class="mini-btn blue-btn">🎁 Chọn 1 Vật Phẩm</button></div>

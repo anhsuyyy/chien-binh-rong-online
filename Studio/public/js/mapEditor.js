@@ -1,4 +1,4 @@
-import { APP, escapeHtml, showSyncToast, apiPost, computeStandardMobHp } from './state.js';
+import { APP, escapeHtml, showSyncToast, apiPost, computeStandardMobHp, applyServerOverrides } from './state.js';
 import { findMapGroundY, findSurfaceNearY, drawMapCanvasState } from './mapCanvas.js';
 import { renderMapInspector } from './mapInspector.js';
 
@@ -24,6 +24,7 @@ function ensureMutableMapMobs(mapId) {
   const key = String(mapId);
   if (!APP.DATA.overrides.mapMobs) APP.DATA.overrides.mapMobs = {};
   if (!APP.DATA.overrides.mapMobs[key]) APP.DATA.overrides.mapMobs[key] = structuredClone(getActiveMapMobs(mapId));
+  APP.dirty.mapMobs.add(key);
   return APP.DATA.overrides.mapMobs[key];
 }
 
@@ -31,6 +32,7 @@ function ensureMutableMapNpcs(mapId) {
   const key = String(mapId);
   if (!APP.DATA.overrides.mapNpcs) APP.DATA.overrides.mapNpcs = {};
   if (!APP.DATA.overrides.mapNpcs[key]) APP.DATA.overrides.mapNpcs[key] = structuredClone(getActiveMapNpcs(mapId));
+  APP.dirty.mapNpcs.add(key);
   return APP.DATA.overrides.mapNpcs[key];
 }
 
@@ -217,7 +219,9 @@ export function initMapEditor() {
   document.getElementById('btnResetMap').onclick = async () => {
     const res = await apiPost('/api/overrides/reset-entry', { section: 'map', id: APP.activeMapId });
     if (!res.ok) return;
-    APP.DATA.overrides = res.overrides;
+    APP.dirty.mapMobs.delete(String(APP.activeMapId));
+    APP.dirty.mapNpcs.delete(String(APP.activeMapId));
+    applyServerOverrides(res.overrides);
     if (res.worldSpawns) APP.DATA.worldSpawns = res.worldSpawns;
     mapState.selectedEntity = null;
     renderMapSidebar(); renderInspector(); renderMapSummary(); drawMapCanvas();
@@ -262,14 +266,14 @@ export function initMapEditor() {
     for (let i = mobs.length - 1; i >= 0; i--) {
       if (Math.hypot(cx - mobs[i].x * zoom, cy - (H - mobs[i].y * zoom)) <= 18) {
         mapState.selectedEntity = { kind: 'mob', index: i }; mapState.draggingEntity = mapState.selectedEntity;
-        ensureMutableMapMobs(APP.activeMapId); renderInspector(); drawMapCanvas(); return;
+        renderInspector(); drawMapCanvas(); return;
       }
     }
     const npcs = getActiveMapNpcs(APP.activeMapId);
     for (let i = npcs.length - 1; i >= 0; i--) {
       if (Math.hypot(cx - npcs[i].x * zoom, cy - (H - npcs[i].y * zoom)) <= 18) {
         mapState.selectedEntity = { kind: 'npc', index: i }; mapState.draggingEntity = mapState.selectedEntity;
-        ensureMutableMapNpcs(APP.activeMapId); renderInspector(); drawMapCanvas(); return;
+        renderInspector(); drawMapCanvas(); return;
       }
     }
     mapState.selectedEntity = null; renderInspector(); drawMapCanvas();

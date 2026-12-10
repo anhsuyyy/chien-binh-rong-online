@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { parseResourcesClassesAndStats, parseVersionItem } from './lib/binaryCodec.mjs';
 import { parseVersionMap, patchVersionMapBuffer, parseAnimationSets, parseVersionSkill } from './lib/binaryParser.mjs';
-import { readOverrides, writeOverrides, mergeOverrides, sanitizeShopPriceOverrides, resetOverrideEntry } from './lib/studioOverrides.mjs';
+import { readOverrides, writeOverrides, applyScopedPatch, sanitizeShopPriceOverrides, resetOverrideEntry } from './lib/studioOverrides.mjs';
 import { readAccounts } from './lib/accountFallback.mjs';
 import { createAssetsAndStaticHelper } from './lib/assetsProxy.mjs';
-import { buildReloadResult, handleSaveSkills, handleSaveAccount } from './lib/studioSaveHandlers.mjs';
+import { buildReloadResult, handleSaveSkills, handleResetSkillEntry, handleSaveAccount } from './lib/studioSaveHandlers.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -24,6 +24,7 @@ const PORT = Number(process.env.TLR_STUDIO_PORT || 18888);
 const GAME_HTTP_URL = process.env.TLR_GAME_HTTP_URL || 'http://127.0.0.1:7551';
 const { serveAssetOrStatic } = createAssetsAndStaticHelper(ASSETS_GAME_DIR, PUBLIC_DIR);
 const tableCache = new Map();
+let cachedItemDefaults = null;
 
 function loadMtimeCached(filePath, parserFn) {
   const stat = fs.statSync(filePath);
@@ -84,10 +85,11 @@ function readJsonBody(req) {
 const handlerCtx = {
   readJsonBody, sendJson, versionsDir: VERSIONS_DIR, overridesPath: OVERRIDES_PATH,
   playersDir: PLAYERS_DIR, tableCache, getItemData, callGameAdminApi,
+  getCachedItemDefaults: () => cachedItemDefaults,
 };
 
 async function reloadAndFetchSpawns() {
-  const rReload = await callGameAdminApi('/api/reload', { method: 'POST' });
+  const rReload = await callGameAdminApi('/api/reload?dataOnly=1', { method: 'POST', timeoutMs: 15000 });
   const rSpawns = await callGameAdminApi('/api/world-spawns');
   return { rReload, rSpawns };
 }
@@ -95,6 +97,7 @@ async function reloadAndFetchSpawns() {
 async function handleApiRequest(req, res, pathname) {
   if (pathname === '/api/studio-meta' && req.method === 'GET') {
     const r = await callGameAdminApi('/api/studio-meta');
+    if (r.ok && r.data?.itemDefaults) cachedItemDefaults = r.data.itemDefaults;
     return sendJson(res, 200, r.ok && r.data ? { ok: true, ...r.data } : { ...EMPTY_STUDIO_META, status: r.status, error: r.error });
   }
   if (pathname === '/api/bootstrap' && req.method === 'GET') {
@@ -103,6 +106,7 @@ async function handleApiRequest(req, res, pathname) {
     const [rStatus, rSpawns, rMeta] = await Promise.all([
       callGameAdminApi('/api/status'), callGameAdminApi('/api/world-spawns'), callGameAdminApi('/api/studio-meta'),
     ]);
+    if (rMeta.ok && rMeta.data?.itemDefaults) cachedItemDefaults = rMeta.data.itemDefaults;
     return sendJson(res, 200, {
       versions: { resources: resMeta.version, item: itemData.itemVersion, map: mapData.mapVersion, skill: skillData.skillVersion, character: charData.version, mob: mobData.version },
       classes: resMeta.classes, stats: resMeta.stats, skills: skillData.skills, skillEffects: skillData.skillEffects,
@@ -121,10 +125,12 @@ async function handleApiRequest(req, res, pathname) {
   }
   if (pathname === '/api/overrides' && req.method === 'POST') {
     try {
-      const next = mergeOverrides(readOverrides(OVERRIDES_PATH), await readJsonBody(req));
-      writeOverrides(OVERRIDES_PATH, next);
+      const body = await readJsonBody(req);
+      const resPatch = applyScopedPatch(readOverrides(OVERRIDES_PATH), body);
+      if (!resPatch.ok) return sendJson(res, resPatch.status || 409, resPatch);
+      writeOverrides(OVERRIDES_PATH, resPatch.overrides);
       const { rReload, rSpawns } = await reloadAndFetchSpawns();
-      return sendJson(res, 200, { ok: true, overrides: next, serverReload: buildReloadResult(rReload), worldSpawns: rSpawns.ok ? rSpawns.data : null });
+      return sendJson(res, 200, { ok: true, overrides: resPatch.overrides, serverReload: buildReloadResult(rReload), worldSpawns: rSpawns.ok ? rSpawns.data : null });
     } catch (err) {
       return sendJson(res, 500, { ok: false, status: 500, error: String(err?.message || err) });
     }
@@ -132,6 +138,10 @@ async function handleApiRequest(req, res, pathname) {
   if (pathname === '/api/overrides/reset-entry' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
+      if (body.section === 'skill') {
+        const rst = await handleResetSkillEntry(body.id, { ...handlerCtx, reloadAndFetchSpawns });
+        return sendJson(res, rst.ok ? 200 : (rst.status || 400), rst);
+      }
       const rst = resetOverrideEntry(OVERRIDES_PATH, body.section, body.id);
       if (!rst.ok) return sendJson(res, 400, { ok: false, status: 400, error: rst.error });
       const { rReload, rSpawns } = await reloadAndFetchSpawns();
@@ -143,12 +153,21 @@ async function handleApiRequest(req, res, pathname) {
   if (pathname === '/api/shop/save-overrides' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
-      const ov = readOverrides(OVERRIDES_PATH);
-      if (body.shopPriceOverrides && typeof body.shopPriceOverrides === 'object') {
-        ov.shopPriceOverrides = sanitizeShopPriceOverrides(body.shopPriceOverrides);
+      let ov;
+      if (body.patch && typeof body.patch === 'object') {
+        const resPatch = applyScopedPatch(readOverrides(OVERRIDES_PATH), { patch: { shopPriceOverrides: body.patch }, baseRevs: body.baseRevs });
+        if (!resPatch.ok) return sendJson(res, resPatch.status || 409, resPatch);
+        ov = resPatch.overrides;
+      } else {
+        ov = readOverrides(OVERRIDES_PATH);
+        if (body.shopPriceOverrides && typeof body.shopPriceOverrides === 'object') {
+          ov.shopPriceOverrides = sanitizeShopPriceOverrides(body.shopPriceOverrides);
+          if (!ov._studioMeta) ov._studioMeta = { rev: 0, entryRevs: {} };
+          ov._studioMeta.rev = Number(ov._studioMeta.rev || 0) + 1;
+        }
       }
       writeOverrides(OVERRIDES_PATH, ov);
-      const rReload = await callGameAdminApi('/api/reload', { method: 'POST' });
+      const rReload = await callGameAdminApi('/api/reload?dataOnly=1', { method: 'POST', timeoutMs: 15000 });
       return sendJson(res, 200, { ok: true, overrides: ov, serverReload: buildReloadResult(rReload) });
     } catch (err) {
       return sendJson(res, 500, { ok: false, status: 500, error: String(err?.message || err) });
@@ -188,12 +207,20 @@ async function handleApiRequest(req, res, pathname) {
   if (pathname === '/api/items/save-options' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
-      const ov = readOverrides(OVERRIDES_PATH);
-      if (!ov.itemOptionConfigs) ov.itemOptionConfigs = {};
-      ov.itemOptionConfigs[String(body.itemId || '')] = Array.isArray(body.options) ? body.options : [];
-      writeOverrides(OVERRIDES_PATH, ov);
-      const rReload = await callGameAdminApi('/api/reload', { method: 'POST' });
-      return sendJson(res, 200, { ok: true, overrides: ov, serverReload: buildReloadResult(rReload) });
+      const itemKey = String(body.itemId ?? '').trim();
+      if (!itemKey) return sendJson(res, 400, { ok: false, status: 400, error: 'Missing itemId' });
+      const opts = Array.isArray(body.options) ? body.options : [];
+      const baseRevs = (body.baseRev !== undefined && body.baseRev !== null)
+        ? { [`item:${itemKey}`]: body.baseRev }
+        : (body.baseRevs || {});
+      const resPatch = applyScopedPatch(readOverrides(OVERRIDES_PATH), {
+        patch: { itemOptionConfigs: { [itemKey]: opts } },
+        baseRevs,
+      });
+      if (!resPatch.ok) return sendJson(res, resPatch.status || 409, resPatch);
+      writeOverrides(OVERRIDES_PATH, resPatch.overrides);
+      const rReload = await callGameAdminApi('/api/reload?dataOnly=1', { method: 'POST', timeoutMs: 15000 });
+      return sendJson(res, 200, { ok: true, overrides: resPatch.overrides, serverReload: buildReloadResult(rReload) });
     } catch (err) {
       return sendJson(res, 500, { ok: false, status: 500, error: String(err?.message || err) });
     }

@@ -1,6 +1,4 @@
-import { APP, escapeHtml, showSyncToast, apiPost, getDefaultItemInfo } from './state.js';
-
-const basePriceCache = new Map();
+import { APP, escapeHtml, showToast, showSyncToast, apiPost, getDefaultItemInfo, getEntryRev, applyServerOverrides } from './state.js';
 
 const CAT_LABELS = {
   mounts: '🛸 Thú cưỡi / Ván bay',
@@ -42,34 +40,14 @@ function buildCatalogRows() {
     if (!(id > 0) || seen.has(id)) return;
     seen.add(id);
     const tpl = itemById.get(id);
-    const ovEntry = ovPrices[String(id)];
-    const rawOvGold = ovEntry?.gold ?? ovEntry?.goldPrice;
-    const rawOvGem = ovEntry?.gem ?? ovEntry?.gemPrice;
-    const hasOv = (rawOvGold !== undefined && rawOvGold !== null && Number(rawOvGold) >= 0)
-      || (rawOvGem !== undefined && rawOvGem !== null && Number(rawOvGem) >= 0);
-
-    const hasExplicitBase = raw.baseGold !== undefined || raw.baseGem !== undefined;
-    let baseGold = hasExplicitBase
-      ? (raw.baseGold ?? -1)
+    const rawBaseGold = raw.baseGold !== undefined
+      ? raw.baseGold
       : (raw.currency === 'gold' ? (raw.price ?? -1) : (raw.currency === 'gem' ? -1 : (raw.gold ?? raw.goldPrice ?? -1)));
-    let baseGem = hasExplicitBase
-      ? (raw.baseGem ?? -1)
+    const rawBaseGem = raw.baseGem !== undefined
+      ? raw.baseGem
       : (raw.currency === 'gem' ? (raw.price ?? -1) : (raw.currency === 'gold' ? -1 : (raw.gem ?? raw.gemPrice ?? -1)));
-    baseGold = Number.isFinite(Number(baseGold)) ? Number(baseGold) : -1;
-    baseGem = Number.isFinite(Number(baseGem)) ? Number(baseGem) : -1;
-
-    let basePriceOverridden = false;
-    if (!hasOv && (baseGold >= 0 || baseGem >= 0)) {
-      basePriceCache.set(id, { baseGold, baseGem });
-    } else if (hasOv && !hasExplicitBase) {
-      const cached = basePriceCache.get(id);
-      if (cached) {
-        baseGold = cached.baseGold;
-        baseGem = cached.baseGem;
-      } else {
-        basePriceOverridden = true;
-      }
-    }
+    const baseGold = Number.isFinite(Number(rawBaseGold)) ? Number(rawBaseGold) : -1;
+    const baseGem = Number.isFinite(Number(rawBaseGem)) ? Number(rawBaseGem) : -1;
 
     const optSum = summarizeOptions(id, optNameMap);
     const extraNote = raw.summary || raw.desc || raw.note || (catKey === 'mounts' ? 'Nền 55/55' : '');
@@ -82,7 +60,6 @@ function buildCatalogRows() {
       iconId: raw.iconId || tpl?.iconId || 102,
       baseGold,
       baseGem,
-      basePriceOverridden,
       summary,
     });
   };
@@ -115,6 +92,13 @@ function formatBasePrice(baseGold, baseGem) {
   return parts.length ? parts.join(' / ') : '—';
 }
 
+function updateShopSaveBtnLabel() {
+  const btn = document.getElementById('btnSaveSysShop');
+  if (!btn) return;
+  const n = APP.dirty.shopDraft.size;
+  btn.textContent = n > 0 ? `💾 Lưu Giá Shop (${n} thay đổi)` : '💾 Lưu Giá Shop & Đồng Bộ Nóng';
+}
+
 export function renderSystemShopTab() {
   const flagsBox = document.getElementById('sysFeatureFlagsGrid');
   const flags = APP.DATA?.studioMeta?.featureFlags || {};
@@ -143,52 +127,76 @@ export function renderSystemShopTab() {
   });
 
   const tbody = document.getElementById('sysShopTableBody');
+  updateShopSaveBtnLabel();
   if (!rows.length) {
     tbody.innerHTML = '<tr><td colspan="7" class="meta">Chưa có dữ liệu shopCatalog từ Server :7551 (hoặc không khớp bộ lọc).</td></tr>';
     return;
   }
 
   tbody.innerHTML = rows.map(r => {
-    const ov = ovMap[String(r.id)] || {};
+    const idStr = String(r.id);
+    const ov = ovMap[idStr] || {};
     const rawGold = ov.gold ?? ov.goldPrice;
     const rawGem = ov.gem ?? ov.gemPrice;
-    const ovGold = rawGold !== undefined && rawGold !== null && Number(rawGold) >= 0 ? Number(rawGold) : '';
-    const ovGem = rawGem !== undefined && rawGem !== null && Number(rawGem) >= 0 ? Number(rawGem) : '';
+    const savedGold = (rawGold !== undefined && rawGold !== null && Number(rawGold) >= 0) ? Number(rawGold) : -1;
+    const savedGem = (rawGem !== undefined && rawGem !== null && Number(rawGem) >= 0) ? Number(rawGem) : -1;
+    const savedGoldStr = savedGold >= 0 ? String(savedGold) : '';
+    const savedGemStr = savedGem >= 0 ? String(savedGem) : '';
+    const draft = APP.dirty.shopDraft.get(idStr);
+    const isDraft = Boolean(draft);
+    const inputGoldVal = draft ? draft.goldStr : savedGoldStr;
+    const inputGemVal = draft ? draft.gemStr : savedGemStr;
     const locked = getDefaultItemInfo(r.id)?.tradeLocked;
-    const hasOv = ovGold !== '' || ovGem !== '';
-    const baseCell = r.basePriceOverridden
-      ? `${formatBasePrice(r.baseGold, r.baseGem)}<div class="meta">(giá đang bán · đang override)</div>`
+    const hasOv = savedGold >= 0 || savedGem >= 0;
+    const baseCell = hasOv
+      ? `${formatBasePrice(r.baseGold, r.baseGem)}<div class="meta" style="color:#86efac;">Đang bán: ${formatBasePrice(savedGold, savedGem)}</div>`
       : formatBasePrice(r.baseGold, r.baseGem);
     return `
-      <tr data-shopid="${r.id}">
+      <tr data-shopid="${r.id}" data-saved-gold="${escapeHtml(savedGoldStr)}" data-saved-gem="${escapeHtml(savedGemStr)}" style="${isDraft ? 'background:rgba(250,204,21,0.08);' : ''}">
         <td><b>#${r.id}</b></td>
         <td style="text-align:left;">
           <div class="flex-row" style="flex-wrap:nowrap;">
             <img src="/res/icon/${r.iconId}.png" style="width:28px;height:28px;object-fit:contain;" />
             <div>
-              <div style="font-weight:700;">${escapeHtml(r.name)} ${locked ? '<span class="tag locked">🔒</span>' : ''} ${hasOv ? '<span class="tag override">✏️</span>' : ''}</div>
+              <div style="font-weight:700;">${escapeHtml(r.name)} ${locked ? '<span class="tag locked">🔒</span>' : ''} ${hasOv ? '<span class="tag override">✏️</span>' : ''} <span class="tag edit sys-draft-lbl ${isDraft ? '' : 'hidden'}">chưa lưu</span></div>
               ${r.summary ? `<div class="meta">${escapeHtml(r.summary)}</div>` : ''}
             </div>
           </div>
         </td>
         <td><span class="tag edit">${CAT_LABELS[r.catKey] || r.catKey}</span></td>
         <td>${baseCell}</td>
-        <td><input type="number" class="sys-ov-gold" min="-1" placeholder="-1 (gốc)" value="${ovGold}" style="width:110px;" /></td>
-        <td><input type="number" class="sys-ov-gem" min="-1" placeholder="-1 (gốc)" value="${ovGem}" style="width:95px;" /></td>
+        <td><input type="number" class="sys-ov-gold" min="-1" placeholder="-1 (gốc)" value="${escapeHtml(inputGoldVal)}" style="width:110px;" /></td>
+        <td><input type="number" class="sys-ov-gem" min="-1" placeholder="-1 (gốc)" value="${escapeHtml(inputGemVal)}" style="width:95px;" /></td>
         <td><button type="button" class="warn-btn mini-btn sys-shop-reset">↺ Gốc</button></td>
       </tr>`;
   }).join('');
 
   tbody.querySelectorAll('tr[data-shopid]').forEach(tr => {
+    const idStr = tr.dataset.shopid;
+    const savedGoldStr = tr.dataset.savedGold ?? '';
+    const savedGemStr = tr.dataset.savedGem ?? '';
     const inpGold = tr.querySelector('.sys-ov-gold');
     const inpGem = tr.querySelector('.sys-ov-gem');
+    const syncDraft = () => {
+      if (inpGold.value.trim() === savedGoldStr && inpGem.value.trim() === savedGemStr) {
+        APP.dirty.shopDraft.delete(idStr);
+      } else {
+        APP.dirty.shopDraft.set(idStr, { goldStr: inpGold.value, gemStr: inpGem.value });
+      }
+      const dirtyNow = APP.dirty.shopDraft.has(idStr);
+      tr.style.background = dirtyNow ? 'rgba(250,204,21,0.08)' : '';
+      tr.querySelector('.sys-draft-lbl')?.classList.toggle('hidden', !dirtyNow);
+      updateShopSaveBtnLabel();
+    };
     inpGold.oninput = () => {
       const v = inpGold.value.trim();
       if (v !== '' && Number(v) >= 0) inpGem.value = '';
+      syncDraft();
     };
     inpGem.oninput = () => {
       const v = inpGem.value.trim();
       if (v !== '' && Number(v) >= 0) inpGold.value = '';
+      syncDraft();
     };
   });
 
@@ -197,7 +205,8 @@ export function renderSystemShopTab() {
       const id = btn.closest('tr').dataset.shopid;
       const res = await apiPost('/api/overrides/reset-entry', { section: 'shop', id });
       if (!res.ok) return;
-      APP.DATA.overrides = res.overrides;
+      APP.dirty.shopDraft.delete(id);
+      applyServerOverrides(res.overrides);
       if (!res.serverReload || res.serverReload.ok !== false) {
         try {
           const metaR = await fetch('/api/studio-meta');
@@ -217,26 +226,29 @@ export function initSystemShopTab() {
   document.getElementById('selSysShopCat').onchange = renderSystemShopTab;
   document.getElementById('inpSysShopSearch').oninput = renderSystemShopTab;
   document.getElementById('btnSaveSysShop').onclick = async () => {
-    const nextOverrides = { ...(APP.DATA?.overrides?.shopPriceOverrides || {}) };
-    document.querySelectorAll('#sysShopTableBody tr[data-shopid]').forEach(tr => {
-      const id = tr.dataset.shopid;
-      const gRaw = tr.querySelector('.sys-ov-gold').value.trim();
-      const mRaw = tr.querySelector('.sys-ov-gem').value.trim();
+    if (APP.dirty.shopDraft.size === 0) {
+      showToast('Không có thay đổi giá Shop nào cần lưu.');
+      return;
+    }
+    const patch = {};
+    const baseRevs = {};
+    for (const [idStr, draft] of APP.dirty.shopDraft.entries()) {
+      const gRaw = String(draft.goldStr ?? '').trim();
+      const mRaw = String(draft.gemStr ?? '').trim();
       let gold = gRaw === '' ? -1 : Math.round(Number(gRaw));
       let gem = mRaw === '' ? -1 : Math.round(Number(mRaw));
       if (!Number.isFinite(gold) || gold < 0) gold = -1;
       if (!Number.isFinite(gem) || gem < 0) gem = -1;
       if (gold >= 0 && gem >= 0) gem = -1;
-      if (gold >= 0 || gem >= 0) {
-        nextOverrides[id] = { gold, gem };
-      } else {
-        delete nextOverrides[id];
-      }
-    });
-    const res = await apiPost('/api/shop/save-overrides', { shopPriceOverrides: nextOverrides });
+      patch[idStr] = (gold >= 0 || gem >= 0) ? { gold, gem } : null;
+      baseRevs[`shop:${idStr}`] = getEntryRev(`shop:${idStr}`);
+    }
+    const res = await apiPost('/api/shop/save-overrides', { patch, baseRevs });
     if (!res.ok) return;
-    APP.DATA.overrides = res.overrides;
+    const savedCount = Object.keys(patch).length;
+    APP.dirty.shopDraft.clear();
+    applyServerOverrides(res.overrides);
     renderSystemShopTab();
-    showSyncToast(res, `💾 Đã lưu ${Object.keys(res.overrides?.shopPriceOverrides || {}).length} giá Shop Override & đồng bộ nóng!`);
+    showSyncToast(res, `💾 Đã lưu ${savedCount} thay đổi giá Shop & đồng bộ nóng!`);
   };
 }

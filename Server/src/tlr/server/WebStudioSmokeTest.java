@@ -173,7 +173,8 @@ public final class WebStudioSmokeTest {
             boolean checkedBase248 = false;
             for (JsonValue c = ovCatalog != null ? ovCatalog.child : null; c != null; c = c.next) {
                 if (c.getInt("id", 0) == 248) {
-                    checkedBase248 = "gem".equals(c.getString("currency", "")) && c.getInt("price", 0) == 60;
+                    checkedBase248 = "gem".equals(c.getString("currency", "")) && c.getInt("price", 0) == 60
+                        && c.getInt("baseGold", 0) == -1 && c.getInt("baseGem", 0) == 60;
                     break;
                 }
             }
@@ -334,6 +335,48 @@ public final class WebStudioSmokeTest {
             check(fullRes != null && !fullRes.getBoolean("ok", true)
                 && fullRes.getString("error", "").contains("40/40") && pl.gold == 123456L,
                 "Khi hành trang đầy 40/40 phải trả ok=false (400) và không lưu nửa vời");
+
+            pl.level = 50; pl.exp = 1234L;
+            pl.pet.level = 40; pl.pet.exp = 321L;
+            JsonValue keepExp = new JsonReader().parse(StudioAccountApiHandler.applyHotReloadBody(
+                "{\"username\":\"" + key + "\",\"level\":50,\"gold\":222333,\"petEdit\":{\"level\":40}}"));
+            check(keepExp != null && keepExp.getBoolean("ok", false) && pl.gold == 222333L
+                && pl.exp == 1234L && pl.pet.exp == 321L,
+                "Đổi vàng không đổi cấp phải giữ nguyên pl.exp=1234 và pet.exp=321");
+
+            JsonValue lvChanged = new JsonReader().parse(StudioAccountApiHandler.applyHotReloadBody(
+                "{\"username\":\"" + key + "\",\"level\":51,\"petEdit\":{\"level\":41}}"));
+            check(lvChanged != null && lvChanged.getBoolean("ok", false) && pl.level == 51 && pl.exp == 0L
+                && pl.pet.level == 41 && pl.pet.exp == 0L,
+                "Đổi cấp thực sự (50->51, pet 40->41) phải reset EXP về 0");
+
+            pl.level = 10; pl.allocHpPts = 0; pl.allocKiPts = 0; pl.allocSdPts = 0; pl.allocDefPts = 0; pl.allocCritPts = 0;
+            pl.pet.level = 10; pl.pet.allocHpPts = 0; pl.pet.allocKiPts = 0; pl.pet.allocSdPts = 0; pl.pet.allocDefPts = 0; pl.pet.allocCritPts = 0;
+            pl.gold = 777L;
+            JsonValue overPlayer = new JsonReader().parse(StudioAccountApiHandler.applyHotReloadBody(
+                "{\"username\":\"" + key + "\",\"level\":10,\"gold\":999,\"allocHpPts\":200,\"allocDefPts\":7}"));
+            check(overPlayer != null && !overPlayer.getBoolean("ok", true)
+                && overPlayer.getString("error", "").contains("107") && pl.gold == 777L && pl.allocHpPts == 0,
+                "Vượt ngân sách điểm nhân vật Lv.10 (207/100) phải trả ok=false chứa 107 và không sửa dữ liệu");
+            JsonValue overPet = new JsonReader().parse(StudioAccountApiHandler.applyHotReloadBody(
+                "{\"username\":\"" + key + "\",\"gold\":999,\"petEdit\":{\"level\":10,\"allocHpPts\":105}}"));
+            check(overPet != null && !overPet.getBoolean("ok", true) && pl.gold == 777L && pl.pet.allocHpPts == 0,
+                "Vượt ngân sách điểm Đệ tử Lv.10 (105/100) phải trả ok=false và không sửa dữ liệu");
+
+            pl.pet.level = 10; pl.pet.exp = 5000L;
+            JsonValue lv40Low = new JsonReader().parse(StudioAccountApiHandler.applyHotReloadBody(
+                "{\"username\":\"" + key + "\",\"petAction\":\"levelUp40\"}"));
+            check(lv40Low != null && lv40Low.getBoolean("ok", false) && pl.pet.level == 40 && pl.pet.exp == 0L,
+                "levelUp40 từ Lv.10 phải lên Lv.40 và reset pet.exp về 0");
+            pl.pet.exp = 999L;
+            JsonValue lv40Keep = new JsonReader().parse(StudioAccountApiHandler.applyHotReloadBody(
+                "{\"username\":\"" + key + "\",\"petAction\":\"levelUp40\"}"));
+            check(lv40Keep != null && lv40Keep.getBoolean("ok", false) && pl.pet.level == 40 && pl.pet.exp == 999L,
+                "levelUp40 khi đã >= Lv.40 phải giữ nguyên pet.exp=999");
+            JsonValue badGold = new JsonReader().parse(StudioAccountApiHandler.applyHotReloadBody(
+                "{\"username\":\"" + key + "\",\"level\":20,\"gold\":null}"));
+            check(badGold != null && !badGold.getBoolean("ok", true) && pl.gold == 777L && pl.level == 10,
+                "gold=null phải trả ok=false (400) và không sửa pl.gold / pl.level");
         } finally {
             PlayerAccount.ACCOUNTS.remove(key);
         }

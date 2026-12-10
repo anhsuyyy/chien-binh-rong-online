@@ -1,6 +1,6 @@
 import {
   APP, ITEM_TYPE_NAMES, escapeHtml, showSyncToast, apiPost,
-  getDefaultItemInfo, buildAllItemOptionsHtml,
+  getDefaultItemInfo, buildAllItemOptionsHtml, getEntryRev, applyServerOverrides,
 } from './state.js';
 
 let _editingItemId = null;
@@ -103,7 +103,7 @@ export function initItemEditor() {
     if (!_editingItemId) return;
     const res = await apiPost('/api/overrides/reset-entry', { section: 'item', id: _editingItemId });
     if (!res.ok) return;
-    APP.DATA.overrides = res.overrides;
+    applyServerOverrides(res.overrides);
     renderItems();
     openItemEditor(_editingItemId);
     showSyncToast(res, `↺ Đã khôi phục option gốc cho vật phẩm #${_editingItemId}!`);
@@ -117,9 +117,10 @@ export function initItemEditor() {
         param: Number(row.querySelector('.ie-opt-val').value || 0),
       }))
       .filter(o => o.optId > 0 && (o.param !== 0 || o.optId === 38));
-    const res = await apiPost('/api/items/save-options', { itemId: _editingItemId, options });
+    const baseRev = getEntryRev(`item:${_editingItemId}`);
+    const res = await apiPost('/api/items/save-options', { itemId: _editingItemId, options, baseRev });
     if (!res.ok) return;
-    APP.DATA.overrides = res.overrides;
+    applyServerOverrides(res.overrides);
     document.getElementById('itemEditorModal').classList.add('hidden');
     renderItems();
     showSyncToast(res, `💾 Đã lưu ${options.length} option cho vật phẩm #${_editingItemId}!`);

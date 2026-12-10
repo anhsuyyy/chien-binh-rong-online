@@ -1,4 +1,7 @@
-import { APP, ITEM_TYPE_NAMES, escapeHtml, showToast, showSyncToast, apiGet, apiPost } from './state.js';
+import {
+  APP, ITEM_TYPE_NAMES, escapeHtml, showToast, showSyncToast,
+  apiGet, apiPost, getEntryRev, clearOverridesDirty, applyServerOverrides,
+} from './state.js';
 import { initMapEditor, snapshotAllMaps, renderMapSidebar, selectEditorMap, renderMapSummary, drawMapCanvas } from './mapEditor.js';
 import { initBossEditor, renderBosses } from './bossEditor.js';
 import { initClassSkillEditor, renderClasses, renderAllSkills, updateClipsDropdown } from './classSkillEditor.js';
@@ -25,29 +28,89 @@ function updateServerBadge() {
   }
 }
 
-export async function saveOverridesNow(customMsg) {
-  if (!APP.DATA) return;
-  APP.DATA.overrides.unlockAllSkillsMax = document.getElementById('chkMaxSkills').checked;
-  APP.DATA.overrides.unlockAllMaps = document.getElementById('chkUnlockMaps').checked;
-  APP.DATA.overrides.cooldownScale = Number(document.getElementById('inpCdScale').value || 1.0);
-  APP.DATA.overrides.expMultiplier = Number(inpExp.value || 1.0);
-  APP.DATA.overrides.dropMultiplier = Number(inpDrop.value || 1.0);
+function readGlobalHeaderControls() {
+  const ov = APP.DATA?.overrides || {};
+  return [
+    ['unlockAllSkillsMax', document.getElementById('chkMaxSkills').checked, Boolean(ov.unlockAllSkillsMax)],
+    ['unlockAllMaps', document.getElementById('chkUnlockMaps').checked, Boolean(ov.unlockAllMaps)],
+    ['cooldownScale', Number(document.getElementById('inpCdScale').value || 1.0), Number(ov.cooldownScale ?? 1.0)],
+    ['expMultiplier', Number(inpExp.value || 1.0), Number(ov.expMultiplier ?? 1.0)],
+    ['dropMultiplier', Number(inpDrop.value || 1.0), Number(ov.dropMultiplier ?? 1.0)],
+  ];
+}
 
-  const res = await apiPost('/api/overrides', APP.DATA.overrides);
-  if (!res.ok) return;
-  APP.DATA.overrides = res.overrides;
+function syncGlobalDirty(field) {
+  const row = readGlobalHeaderControls().find(([k]) => k === field);
+  if (!row) return;
+  if (row[1] !== row[2]) APP.dirty.global.add(field);
+  else APP.dirty.global.delete(field);
+}
+
+function syncHeaderInputsFromOverrides(ov) {
+  if (!APP.dirty.global.has('unlockAllSkillsMax')) document.getElementById('chkMaxSkills').checked = Boolean(ov.unlockAllSkillsMax);
+  if (!APP.dirty.global.has('unlockAllMaps')) document.getElementById('chkUnlockMaps').checked = Boolean(ov.unlockAllMaps);
+  if (!APP.dirty.global.has('cooldownScale')) document.getElementById('inpCdScale').value = ov.cooldownScale ?? 1.0;
+  if (!APP.dirty.global.has('expMultiplier')) {
+    inpExp.value = ov.expMultiplier ?? 1.0;
+    rngExp.value = Math.min(50, Math.max(1, Math.round(Number(inpExp.value))));
+  }
+  if (!APP.dirty.global.has('dropMultiplier')) {
+    inpDrop.value = ov.dropMultiplier ?? 1.0;
+    rngDrop.value = Math.min(20, Math.max(1, Math.round(Number(inpDrop.value))));
+  }
+}
+
+function collectPendingOverridesPatch() {
+  const ov = APP.DATA.overrides || {};
+  const patch = {};
+  const baseRevs = {};
+  for (const [k, cur, orig] of readGlobalHeaderControls()) {
+    if (cur !== orig) { patch[k] = cur; baseRevs[`global:${k}`] = getEntryRev(`global:${k}`); }
+  }
+  for (const [field, fallback] of [['classSkills', []], ['mapMobs', null], ['mapNpcs', null]]) {
+    if (!APP.dirty[field].size) continue;
+    patch[field] = {};
+    for (const id of APP.dirty[field]) {
+      patch[field][id] = ov[field]?.[id] ?? fallback;
+      baseRevs[`${field}:${id}`] = getEntryRev(`${field}:${id}`);
+    }
+  }
+  return { patch, baseRevs };
+}
+
+export async function saveOverridesNow(customMsg, explicitPatch = null, explicitBaseRevs = null) {
+  if (!APP.DATA) return false;
+  let patch;
+  let baseRevs;
+  if (explicitPatch != null) {
+    patch = explicitPatch;
+    baseRevs = explicitBaseRevs || {};
+  } else {
+    ({ patch, baseRevs } = collectPendingOverridesPatch());
+    if (Object.keys(patch).length === 0) {
+      showToast('Không có thay đổi mới nào cần lưu.');
+      return false;
+    }
+  }
+
+  const res = await apiPost('/api/overrides', { patch, baseRevs });
+  if (!res.ok) return false;
+  if (explicitPatch == null) clearOverridesDirty();
+  applyServerOverrides(res.overrides);
+  syncHeaderInputsFromOverrides(APP.DATA.overrides);
   if (res.worldSpawns) APP.DATA.worldSpawns = res.worldSpawns;
-  renderMapSidebar();
-  renderMapSummary();
-  renderBosses();
-  drawMapCanvas();
+  renderMapSidebar(); renderMapSummary(); renderBosses(); drawMapCanvas();
+  renderClasses(); renderSystemShopTab();
   showSyncToast(res, customMsg || `Đã lưu & đồng bộ nóng vào Server! (Online: ${res.serverReload?.reloadedOnline ?? 0})`);
+  return true;
 }
 
 async function loadBootstrap() {
   const data = await apiGet('/api/bootstrap');
   if (!data || data.ok === false) return;
   APP.DATA = data;
+  clearOverridesDirty();
+  APP.dirty.shopDraft.clear();
   snapshotAllMaps();
 
   APP.mobTplMap.clear();
@@ -64,13 +127,7 @@ async function loadBootstrap() {
   for (const n of data.npcs || []) APP.npcTplMap.set(n.id, n);
 
   updateServerBadge();
-  document.getElementById('chkMaxSkills').checked = Boolean(data.overrides.unlockAllSkillsMax);
-  document.getElementById('chkUnlockMaps').checked = Boolean(data.overrides.unlockAllMaps);
-  document.getElementById('inpCdScale').value = data.overrides.cooldownScale ?? 1.0;
-  inpExp.value = data.overrides.expMultiplier ?? 1.0;
-  rngExp.value = Math.min(50, Math.max(1, Math.round(Number(inpExp.value))));
-  inpDrop.value = data.overrides.dropMultiplier ?? 1.0;
-  rngDrop.value = Math.min(20, Math.max(1, Math.round(Number(inpDrop.value))));
+  syncHeaderInputsFromOverrides(data.overrides || {});
 
   const usedTypes = new Set((data.items || []).map(it => it.type));
   document.getElementById('fltItemType').innerHTML = '<option value="all">Tất cả Loại</option>' +
@@ -93,10 +150,13 @@ async function loadBootstrap() {
 }
 
 function bindHeaderAndTabs() {
-  rngExp.oninput = () => { inpExp.value = rngExp.value; };
-  inpExp.oninput = () => { rngExp.value = Math.min(50, Math.max(1, Math.round(Number(inpExp.value) || 1))); };
-  rngDrop.oninput = () => { inpDrop.value = rngDrop.value; };
-  inpDrop.oninput = () => { rngDrop.value = Math.min(20, Math.max(1, Math.round(Number(inpDrop.value) || 1))); };
+  rngExp.oninput = () => { inpExp.value = rngExp.value; syncGlobalDirty('expMultiplier'); };
+  inpExp.oninput = () => { rngExp.value = Math.min(50, Math.max(1, Math.round(Number(inpExp.value) || 1))); syncGlobalDirty('expMultiplier'); };
+  rngDrop.oninput = () => { inpDrop.value = rngDrop.value; syncGlobalDirty('dropMultiplier'); };
+  inpDrop.oninput = () => { rngDrop.value = Math.min(20, Math.max(1, Math.round(Number(inpDrop.value) || 1))); syncGlobalDirty('dropMultiplier'); };
+  document.getElementById('chkMaxSkills').onchange = () => syncGlobalDirty('unlockAllSkillsMax');
+  document.getElementById('chkUnlockMaps').onchange = () => syncGlobalDirty('unlockAllMaps');
+  document.getElementById('inpCdScale').oninput = () => syncGlobalDirty('cooldownScale');
 
   document.querySelectorAll('nav button').forEach(btn => {
     btn.addEventListener('click', () => {

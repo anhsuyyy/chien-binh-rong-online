@@ -1,4 +1,4 @@
-import { APP, escapeHtml, showToast, showSyncToast, apiPost, getCharIdleIcon } from './state.js';
+import { APP, escapeHtml, showToast, showSyncToast, apiPost, getCharIdleIcon, getEntryRev, applyServerOverrides } from './state.js';
 import { renderBossPhaseRow, parseDropsWithRates, initPhaseEditorModal } from './bossPhaseEditor.js';
 import { renderMapSidebar, drawMapCanvas } from './mapEditor.js';
 
@@ -248,18 +248,19 @@ export function initBossEditor(saveOverridesNow) {
   document.getElementById('btnForceSpawnModal').onclick = async () => { if (editingBossId) await forceSpawnBossNow(editingBossId); };
   document.getElementById('btnDeleteBossModal').onclick = async () => {
     if (!editingBossId) return;
-    if (!APP.DATA.overrides.deletedBossIds) APP.DATA.overrides.deletedBossIds = [];
-    if (!APP.DATA.overrides.deletedBossIds.includes(editingBossId)) APP.DATA.overrides.deletedBossIds.push(editingBossId);
-    if (APP.DATA.overrides.bossConfigs) delete APP.DATA.overrides.bossConfigs[String(editingBossId)];
     const deletedId = editingBossId;
-    closeModal();
-    await saveOverridesNow(`🗑 Đã xóa Boss #${deletedId} & đồng bộ nóng lên Server!`);
+    const ok = await saveOverridesNow(
+      `🗑 Đã xóa Boss #${deletedId} & đồng bộ nóng lên Server!`,
+      { bossConfigs: { [String(deletedId)]: null }, deletedBossIdsPatch: { add: [deletedId] } },
+      { [`boss:${deletedId}`]: getEntryRev(`boss:${deletedId}`) },
+    );
+    if (ok) closeModal();
   };
   document.getElementById('btnResetBossModal').onclick = async () => {
     if (!editingBossId) return;
     const res = await apiPost('/api/overrides/reset-entry', { section: 'boss', id: editingBossId });
     if (!res.ok) return;
-    APP.DATA.overrides = res.overrides;
+    applyServerOverrides(res.overrides);
     if (res.worldSpawns) APP.DATA.worldSpawns = res.worldSpawns;
     const bid = editingBossId;
     closeModal();
@@ -317,12 +318,12 @@ export function initBossEditor(saveOverridesNow) {
       regenIdleEverySec: Math.max(1, Math.round(Number(document.getElementById('edTraitRegenIdleSec').value) || 4)),
       v19Migrated: true, allowedSkills, spawnLocations, phases,
     };
-    if (!APP.DATA.overrides.bossConfigs) APP.DATA.overrides.bossConfigs = {};
-    APP.DATA.overrides.bossConfigs[String(editingBossId)] = bossCfg;
-    if (Array.isArray(APP.DATA.overrides.deletedBossIds)) {
-      APP.DATA.overrides.deletedBossIds = APP.DATA.overrides.deletedBossIds.filter(id => id !== editingBossId);
-    }
-    closeModal();
-    await saveOverridesNow(`💾 Đã lưu Boss "${bossCfg.displayName}" (${phases.length} Phase · ${spawnLocations.length} vị trí)!`);
+    const savedId = editingBossId;
+    const ok = await saveOverridesNow(
+      `💾 Đã lưu Boss "${bossCfg.displayName}" (${phases.length} Phase · ${spawnLocations.length} vị trí)!`,
+      { bossConfigs: { [String(savedId)]: bossCfg }, deletedBossIdsPatch: { remove: [savedId] } },
+      { [`boss:${savedId}`]: getEntryRev(`boss:${savedId}`) },
+    );
+    if (ok) closeModal();
   };
 }

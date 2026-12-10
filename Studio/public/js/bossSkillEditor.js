@@ -1,4 +1,4 @@
-import { APP, escapeHtml, showToast, showSyncToast, apiPost } from './state.js';
+import { APP, escapeHtml, showToast, showSyncToast, apiPost, applyServerOverrides } from './state.js';
 import { BOSS_SKILL_ENGINE_ORDER } from './classSkillEditor.js';
 
 const BALANCED_BOSS_DMG_DEFAULTS = {
@@ -50,11 +50,16 @@ export function renderBossSkills() {
   box.innerHTML = '';
 
   for (const { bossCode, engineId, sk } of bossSkills) {
-    if (q && !bossCode.includes(q) && !sk.name.toLowerCase().includes(q)) continue;
+    if (q) {
+      const matchCode = bossCode.includes(q);
+      const matchName = sk.name.toLowerCase().includes(q);
+      const matchId = String(engineId) === q || `#${engineId}` === q || `id #${engineId}` === q;
+      if (!matchCode && !matchName && !matchId) continue;
+    }
     const lv = sk.levels[0] || sk.maxLevel || {};
     const isMelee = engineId === 36, isUtility = BOSS_UTILITY_IDS.has(engineId);
     const cfg = getEffectiveBossCdConfig(engineId, lv);
-    const hasOv = Boolean(APP.DATA.overrides?.bossSkillConfigs?.[String(engineId)]);
+    const hasOv = Boolean(APP.DATA.overrides?.bossSkillConfigs?.[String(engineId)] || APP.DATA.overrides?.skillOriginals?.[String(engineId)]);
     const durLabel = engineId === 48 ? 'Hiệu lực Khiên (s)' : engineId === 49 ? 'Hiệu lực Choáng (s)'
       : engineId === 21 ? 'TG Gồng Hồi (s)' : engineId === 6 ? 'Hiệu lực Kaioken (s)' : 'Hiệu lực (s)';
 
@@ -70,7 +75,7 @@ export function renderBossSkills() {
         <div style="flex:1;min-width:0;">
           <div class="flex-between">
             <div class="flex-row">
-              <span class="tag boss">${bossCode} · #${engineId}</span>
+              <span class="tag boss">${bossCode} · ID #${engineId}</span>
               ${hasOv ? '<span class="tag override">✏️ Đang Override</span>' : ''}
             </div>
             <label class="flex-row" style="cursor:pointer;font-size:11.5px;font-weight:700;padding:2px 6px;border-radius:6px;background:#0b1220;border:1px solid var(--border);">
@@ -120,9 +125,18 @@ export function renderBossSkills() {
     card.querySelector('.bsk-reset-one').onclick = async () => {
       const res = await apiPost('/api/overrides/reset-entry', { section: 'skill', id: engineId });
       if (!res.ok) return;
-      APP.DATA.overrides = res.overrides;
+      applyServerOverrides(res.overrides);
+      if (res.skill) {
+        const idx = APP.DATA.skills.findIndex(s => s.id === res.skill.id);
+        if (idx >= 0) APP.DATA.skills[idx] = res.skill;
+      }
+      if (res.skillVersion && APP.DATA.versions) APP.DATA.versions.skill = res.skillVersion;
+      if (res.worldSpawns) APP.DATA.worldSpawns = res.worldSpawns;
       renderBossSkills();
-      showSyncToast(res, `↺ Đã khôi phục cấu hình gốc ${bossCode}!`);
+      const msg = res.restoredBinary
+        ? `↺ Đã khôi phục bản gốc (cả version_skill v${res.skillVersion}) cho ${bossCode} (ID #${engineId})!`
+        : `↺ Đã xóa tùy chỉnh ${bossCode} (ID #${engineId})!`;
+      showSyncToast(res, msg);
     };
     box.appendChild(card);
   }
@@ -154,7 +168,7 @@ async function saveBossSkillCards(cards, customToast) {
   const res = await apiPost('/api/skills/save', { autoFormatDesc: true, skills: skillsPayload });
   if (!res.ok) return;
   APP.DATA.versions.skill = res.skillVersion;
-  if (res.overrides) APP.DATA.overrides = res.overrides;
+  if (res.overrides) applyServerOverrides(res.overrides);
   for (const updated of (res.skills || [])) {
     const idx = APP.DATA.skills.findIndex(s => s.id === updated.id);
     if (idx >= 0) APP.DATA.skills[idx] = updated;
