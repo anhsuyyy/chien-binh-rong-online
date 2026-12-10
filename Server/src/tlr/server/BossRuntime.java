@@ -197,7 +197,8 @@ public class BossRuntime {
         acc.mp = 1_000_000L;
         acc.maxMp = 1_000_000L;
         acc.attack = bs.dame;
-        acc.defense = Math.max(0L, bs.level * 50L);
+        List<WorldConfig.BossPhaseSpec> ph = bs.effectivePhases();
+        acc.defense = ph.isEmpty() ? 0L : Math.max(0L, ph.get(0).armor);
         acc.isFlying = false;
         acc.isHuge = false;
         acc.isMonkey = false;

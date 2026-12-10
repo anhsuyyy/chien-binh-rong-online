@@ -76,17 +76,6 @@ public final class MobDropPickupManager {
         return false;
     }
 
-    private static int[] filterOutDropId(int[] drops, int excludedId) {
-        if (drops == null || drops.length == 0) return drops;
-        int keep = 0;
-        for (int id : drops) if (id != excludedId) keep++;
-        if (keep == drops.length) return drops;
-        int[] out = new int[keep];
-        int idx = 0;
-        for (int id : drops) if (id != excludedId) out[idx++] = id;
-        return out;
-    }
-
     static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) {
         if (m.isWorldBoss) {
             DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
@@ -232,7 +221,7 @@ public final class MobDropPickupManager {
                 && rollBrolyVampaP3EliteEgg(rng.nextInt(100))) {
             spawnDrop(z, spawned, 337, 1, 0L, dropX - 42f, dropY, killer.playerId, now);
         }
-        int[] specialPool = filterOutDropId(m.bossSpecialDrops, 337);
+        int[] specialPool = StudioDataExportService.spawnBossCustomRateDrops(z, spawned, killer, m, dMult, dropX, dropY, now, rng);
         if (specialPool != null && specialPool.length > 0 && rollPer1000(rng, 250 * dMult)) {
             int s1 = specialPool[rng.nextInt(specialPool.length)];
             if (DataMain.ITEMS.containsKey(s1)) {
@@ -293,7 +282,7 @@ public final class MobDropPickupManager {
         addDrop(z, list, tplId, qty, goldAmt, x, y, ownerId, now);
     }
 
-    private static GroundDrop addDrop(ZoneInstance z, List<GroundDrop> list, int tplId, int qty, long goldAmt, float x, float y, int ownerId, long now) {
+    static GroundDrop addDrop(ZoneInstance z, List<GroundDrop> list, int tplId, int qty, long goldAmt, float x, float y, int ownerId, long now) {
         GroundDrop d = new GroundDrop();
         d.dropId = NEXT_DROP_ID.getAndIncrement();
         d.templateId = tplId;

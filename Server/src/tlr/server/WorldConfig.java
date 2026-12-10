@@ -42,7 +42,9 @@ public final class WorldConfig {
         public int mobTemplateId;
         public long dame;
         public long maxHp;
+        public long armor = 0L;
         public int[] dropItems;
+        public int[] dropRates = new int[0];
 
         public BossPhaseSpec(String displayName, int charDataId, int avatarIconId, int mobTemplateId, long dame, long maxHp, int[] dropItems) {
             this.displayName = displayName;
@@ -67,6 +69,7 @@ public final class WorldConfig {
         public long maxHp;
         public int respawnMinutes;
         public int[] specialDropItems;
+        public int[] specialDropRates = new int[0];
 
         public String squadKey = null;
         public int squadOrder = 0;
@@ -156,10 +159,12 @@ public final class WorldConfig {
 
         public WorldBossSpec addPhase(String phaseName, int pCharDataId, int pAvatarIconId, int pMobTplId, long pDame, long pMaxHp, int[] pDrops) {
             if (this.phases.isEmpty()) {
-                this.phases.add(new BossPhaseSpec(
+                BossPhaseSpec p0 = new BossPhaseSpec(
                     this.displayName, this.charDataId, this.avatarIconId, this.mobTemplateId,
                     this.dame, this.maxHp, this.specialDropItems
-                ));
+                );
+                if (this.specialDropRates != null) p0.dropRates = this.specialDropRates;
+                this.phases.add(p0);
             }
             this.phases.add(new BossPhaseSpec(
                 phaseName, pCharDataId, pAvatarIconId > 0 ? pAvatarIconId : this.avatarIconId,
@@ -186,20 +191,24 @@ public final class WorldConfig {
         public List<BossPhaseSpec> effectivePhases() {
             if (!this.phases.isEmpty()) return this.phases;
             List<BossPhaseSpec> list = new ArrayList<>();
-            list.add(new BossPhaseSpec(
+            BossPhaseSpec p0 = new BossPhaseSpec(
                 this.displayName, this.charDataId, this.avatarIconId, this.mobTemplateId,
                 this.dame, this.maxHp, this.specialDropItems
-            ));
+            );
+            if (this.specialDropRates != null) p0.dropRates = this.specialDropRates;
+            list.add(p0);
             if (this.phase2CharDataId > 0) {
                 String p2Name = this.displayName.contains("Broly")
                     ? (this.displayName.contains("Vampa") ? "Super Broly Vampa" : "Super Broly Huyền Thoại")
                     : (this.displayName + " Tối Thượng");
-                list.add(new BossPhaseSpec(
+                BossPhaseSpec p1 = new BossPhaseSpec(
                     p2Name, this.phase2CharDataId,
                     this.phase2AvatarIconId > 0 ? this.phase2AvatarIconId : this.avatarIconId,
                     this.nextFormTemplateId > 0 ? this.nextFormTemplateId : this.mobTemplateId,
                     Math.round(this.dame * 1.35), Math.round(this.maxHp * 1.5), this.specialDropItems
-                ));
+                );
+                if (this.specialDropRates != null) p1.dropRates = this.specialDropRates;
+                list.add(p1);
             }
             return list;
         }

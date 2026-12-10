@@ -32,13 +32,25 @@ public final class ShopManager {
         return tabClassGear;
     }
 
-    public static boolean isGemShopItem(int templateId) {
+    static boolean isBaseGemShopItem(int templateId) {
         return ExtendedEquipManager.isGemEquipItem(templateId)
             || templateId == ForgeSystem.ITEM_PROTECT_STONE
             || templateId == ForgeSystem.ITEM_REMOVE_CHARM
             || templateId == 192
             || templateId == 235
             || templateId == 374;
+    }
+
+    public static boolean isGemShopItem(int templateId) {
+        boolean baseGem = isBaseGemShopItem(templateId);
+        if (!DataMain.studioShopPriceOverrides.isEmpty()) {
+            long[] ov = DataMain.studioShopPriceOverrides.get(templateId);
+            if (ov != null && ov.length >= 2) {
+                if (ov[1] >= 0L && ov[0] < 0L) return true;
+                if (ov[0] >= 0L && ov[1] < 0L) return false;
+            }
+        }
+        return baseGem;
     }
 
     static List<PlayerAccount.ItemInst> buildSupportTab(byte classId, boolean extendedShop) {
@@ -143,7 +155,7 @@ public final class ShopManager {
         });
     }
 
-    public static int getItemShopPrice(int templateId, int currencyTplId) {
+    static long getBaseItemShopPrice(int templateId, int currencyTplId) {
         if (currencyTplId == 174) {
             return ExtendedEquipManager.getShopGemPrice(templateId);
         }
@@ -153,23 +165,35 @@ public final class ShopManager {
         if (TrainingArmorManager.isTrainingArmorId(templateId)) {
             return TrainingArmorManager.getShopGoldPrice(templateId);
         }
-        if (templateId == 189 || templateId == 190 || templateId == 191 || templateId == 224) return 2_000;
-        if (templateId == 193 || templateId == 373) return 1_000;
-        if (templateId == 207) return 10_000;
+        if (templateId == 189 || templateId == 190 || templateId == 191 || templateId == 224) return 2_000L;
+        if (templateId == 193 || templateId == 373) return 1_000L;
+        if (templateId == 207) return 10_000L;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(templateId);
-        if (tpl == null) return 3_000;
-        if (tpl.levelReq >= 50) return 1_000_000;
-        if (tpl.levelReq >= 30) return 250_000;
-        if (tpl.levelReq >= 20) return 80_000;
-        if (tpl.levelReq >= 10) return 20_000;
-        return 3_000;
+        if (tpl == null) return 3_000L;
+        if (tpl.levelReq >= 50) return 1_000_000L;
+        if (tpl.levelReq >= 30) return 250_000L;
+        if (tpl.levelReq >= 20) return 80_000L;
+        if (tpl.levelReq >= 10) return 20_000L;
+        return 3_000L;
+    }
+
+    public static int getItemShopPrice(int templateId, int currencyTplId) {
+        long basePrice = getBaseItemShopPrice(templateId, currencyTplId);
+        if (!DataMain.studioShopPriceOverrides.isEmpty()) {
+            long[] ov = DataMain.studioShopPriceOverrides.get(templateId);
+            if (ov != null && ov.length >= 2) {
+                long ovPrice = (currencyTplId == 174) ? ov[1] : ov[0];
+                if (ovPrice >= 0L) return (int) Math.min(Integer.MAX_VALUE, ovPrice);
+            }
+        }
+        return (int) Math.min(Integer.MAX_VALUE, basePrice);
     }
 
     private static void writeShopTab(java.io.DataOutputStream out, String title, List<PlayerAccount.ItemInst> items, int currencyTplId) throws IOException {
         out.writeUTF(title);
         out.writeByte(items.size());
         for (PlayerAccount.ItemInst it : items) {
-            int itemCurrency = isGemShopItem(it.templateId) ? 174 : currencyTplId;
+            int itemCurrency = isGemShopItem(it.templateId) ? 174 : 170;
             int price = getItemShopPrice(it.templateId, itemCurrency);
             out.writeInt(price);
             out.writeInt(price);

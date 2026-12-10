@@ -1270,9 +1270,7 @@ public class PlayerAccount {
             }
         }
         for (int i = 0; i < bagItems.length; i++) {
-            if (bagItems[i] == null) {
-                return true;
-            }
+            if (bagItems[i] == null) return true;
         }
         return false;
     }
@@ -1553,7 +1551,7 @@ public class PlayerAccount {
         sb.append("]");
     }
 
-    private static String itemsToJson(ItemInst[] arr) {
+    static String itemsToJson(ItemInst[] arr) {
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < arr.length; i++) {
             if (i > 0) sb.append(",");
@@ -1565,6 +1563,7 @@ public class PlayerAccount {
             appendItemIdsJson(sb, "stones", it.socketStones);
             appendItemIdsJson(sb, "souls", it.socketSouls);
             if (it.activeTrainingArmor) sb.append(",\"taActive\":true");
+            if (it.locked) sb.append(",\"locked\":true");
             sb.append("}");
         }
         return sb.append("]").toString();
@@ -1753,7 +1752,7 @@ public class PlayerAccount {
         }
     }
 
-    private static void readItemsJson(JsonValue arr, ItemInst[] into) {
+    static void readItemsJson(JsonValue arr, ItemInst[] into) {
         if (arr == null) return;
         int i = 0;
         for (JsonValue v = arr.child; v != null && i < into.length; v = v.next, i++) {
@@ -1787,6 +1786,7 @@ public class PlayerAccount {
                     }
                 }
                 it.activeTrainingArmor = v.getBoolean("taActive", false) && TrainingArmorManager.isTrainingArmorId(it.templateId);
+                it.locked = v.getBoolean("locked", false);
                 ForgeSystem.repairLegacyForgedOptions(it);
                 if (it.templateId > 0) into[i] = it;
             }
@@ -1794,7 +1794,6 @@ public class PlayerAccount {
     }
 
     private static String q(String s) {
-        if (s == null) return "\"\"";
-        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        return s == null ? "\"\"" : "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 }

@@ -71,6 +71,7 @@ public final class DataMain {
     public static final Map<Integer, List<int[]>> studioItemOptionConfigs = new HashMap<>();
     public static final Map<Integer, WorldConfig.WorldBossSpec> studioBossOverrides = new LinkedHashMap<>();
     public static final Set<Integer> studioDeletedBossIds = new HashSet<>();
+    public static final Map<Integer, long[]> studioShopPriceOverrides = new HashMap<>();
 
     public static BossSkillConfig defaultBossSkillConfig(int skillId) {
         switch (skillId) {
@@ -714,6 +715,7 @@ public final class DataMain {
         studioItemOptionConfigs.clear();
         studioBossOverrides.clear();
         studioDeletedBossIds.clear();
+        studioShopPriceOverrides.clear();
         studioUnlockAllSkillsMax = false;
         studioUnlockAllMaps = false;
         studioCooldownScale = 1.0;
@@ -842,6 +844,25 @@ public final class DataMain {
                     } catch (Exception ignored) {}
                 }
             }
+            com.badlogic.gdx.utils.JsonValue spo = root.get("shopPriceOverrides");
+            if (spo != null) {
+                for (com.badlogic.gdx.utils.JsonValue entry = spo.child; entry != null; entry = entry.next) {
+                    try {
+                        int tid = Integer.parseInt(entry.name);
+                        long gPrice = -1L, gemPrice = -1L;
+                        if (entry.isArray() && entry.size >= 2) {
+                            gPrice = entry.get(0).asLong();
+                            gemPrice = entry.get(1).asLong();
+                        } else if (entry.isObject()) {
+                            gPrice = readOptionalLong(entry, "goldPrice", "gold", -1L);
+                            gemPrice = readOptionalLong(entry, "gemPrice", "gem", -1L);
+                        }
+                        if (gPrice >= 0L || gemPrice >= 0L) {
+                            studioShopPriceOverrides.put(tid, new long[]{gPrice >= 0L ? gPrice : -1L, gemPrice >= 0L ? gemPrice : -1L});
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }
             com.badlogic.gdx.utils.JsonValue delBoss = root.get("deletedBossIds");
             if (delBoss != null) {
                 for (com.badlogic.gdx.utils.JsonValue v = delBoss.child; v != null; v = v.next) {
@@ -862,10 +883,17 @@ public final class DataMain {
                     long bmaxHp = Math.max(100L, bNode.getLong("maxHp", 1_000_000L));
                     int brespawn = Math.max(1, bNode.getInt("respawnMinutes", 15));
 
-                    int[] drops = parseJsonIntArray(bNode.get("specialDropItems"), new int[]{205, 102});
+                    int[][] rootDrops = parseBossDropsWithRates(
+                        bNode.get("specialDropItems"),
+                        bNode.get("specialDropRates") != null ? bNode.get("specialDropRates") : bNode.get("dropRates"),
+                        new int[]{205, 102}, new int[0]
+                    );
+                    int[] drops = rootDrops[0];
+                    int[] dropRates = rootDrops[1];
                     WorldConfig.WorldBossSpec spec = new WorldConfig.WorldBossSpec(
                         bid, mobTpl, bNode.getInt("nextFormTemplateId", 0), bName, mapId, bx, blv, bdame, bmaxHp, brespawn, drops
                     );
+                    spec.specialDropRates = dropRates;
                     spec.charDataId = bNode.getInt("charDataId", 128);
                     spec.avatarIconId = bNode.getInt("avatarIconId", 10383);
                     spec.phase2CharDataId = bNode.getInt("phase2CharDataId", 0);
@@ -920,6 +948,7 @@ public final class DataMain {
                     if (phNode != null && phNode.child != null) {
                         spec.phases.clear();
                         for (com.badlogic.gdx.utils.JsonValue pn = phNode.child; pn != null; pn = pn.next) {
+                            int[][] phDrops = parseBossDropsWithRates(pn.get("dropItems"), pn.get("dropRates"), drops, dropRates);
                             WorldConfig.BossPhaseSpec ps = new WorldConfig.BossPhaseSpec(
                                 pn.getString("displayName", bName),
                                 pn.getInt("charDataId", spec.charDataId),
@@ -927,8 +956,10 @@ public final class DataMain {
                                 pn.getInt("mobTemplateId", spec.mobTemplateId),
                                 Math.max(10L, pn.getLong("dame", spec.dame)),
                                 Math.max(100L, pn.getLong("maxHp", spec.maxHp)),
-                                parseJsonIntArray(pn.get("dropItems"), drops)
+                                phDrops[0]
                             );
+                            ps.dropRates = phDrops[1];
+                            ps.armor = Math.max(0L, pn.getLong("armor", 0L));
                             spec.phases.add(ps);
                         }
                         if (!spec.phases.isEmpty()) {
@@ -939,6 +970,7 @@ public final class DataMain {
                             spec.dame = p0.dame;
                             spec.maxHp = p0.maxHp;
                             spec.specialDropItems = p0.dropItems;
+                            spec.specialDropRates = p0.dropRates;
                         }
                     }
                     studioBossOverrides.put(bid, spec);
@@ -947,6 +979,67 @@ public final class DataMain {
         } catch (Exception e) {
             System.err.println("[DataMain] Warning reading studio-overrides.json: " + e.getMessage());
         }
+    }
+
+    private static long readOptionalLong(com.badlogic.gdx.utils.JsonValue obj, String k1, String k2, long def) {
+        com.badlogic.gdx.utils.JsonValue c = obj.get(k1);
+        if ((c == null || c.isNull()) && k2 != null) c = obj.get(k2);
+        return (c == null || c.isNull()) ? def : c.asLong();
+    }
+
+    private static int[][] parseBossDropsWithRates(com.badlogic.gdx.utils.JsonValue itemsNode, com.badlogic.gdx.utils.JsonValue ratesNode, int[] fbItems, int[] fbRates) {
+        int[] parsedRates = parseJsonIntArray(ratesNode, null);
+        if (itemsNode == null) {
+            int[] outItems = fbItems != null ? fbItems : new int[0];
+            int[] outRates = new int[outItems.length];
+            for (int i = 0; i < outItems.length; i++) {
+                int r = (parsedRates != null && i < parsedRates.length) ? parsedRates[i]
+                    : ((fbRates != null && i < fbRates.length) ? fbRates[i] : 0);
+                outRates[i] = Math.max(0, Math.min(100, r));
+            }
+            return new int[][]{outItems, outRates};
+        }
+        List<Integer> ids = new ArrayList<>();
+        List<Integer> rates = new ArrayList<>();
+        for (com.badlogic.gdx.utils.JsonValue v = itemsNode.child; v != null; v = v.next) {
+            int id = 0, rate = 0;
+            try {
+                if (v.isString()) {
+                    String s = v.asString().trim();
+                    int sep = s.indexOf(':');
+                    id = Integer.parseInt((sep >= 0 ? s.substring(0, sep) : s).trim());
+                    if (sep >= 0) rate = Integer.parseInt(s.substring(sep + 1).trim());
+                } else if (v.isObject()) {
+                    id = v.getInt("id", v.getInt("itemId", 0));
+                    rate = v.getInt("rate", 0);
+                } else {
+                    id = v.asInt();
+                }
+            } catch (Exception ignored) {}
+            if (id > 0) {
+                ids.add(id);
+                rates.add(Math.max(0, Math.min(100, rate)));
+            }
+        }
+        if (ids.isEmpty()) {
+            int[] outItems = fbItems != null ? fbItems : new int[0];
+            int[] outRates = new int[outItems.length];
+            for (int i = 0; i < outItems.length; i++) {
+                int r = (parsedRates != null && i < parsedRates.length) ? parsedRates[i]
+                    : ((fbRates != null && i < fbRates.length) ? fbRates[i] : 0);
+                outRates[i] = Math.max(0, Math.min(100, r));
+            }
+            return new int[][]{outItems, outRates};
+        }
+        int[] outItems = new int[ids.size()];
+        int[] outRates = new int[ids.size()];
+        for (int i = 0; i < ids.size(); i++) {
+            outItems[i] = ids.get(i);
+            int r = rates.get(i);
+            if (r == 0 && parsedRates != null && i < parsedRates.length) r = Math.max(0, Math.min(100, parsedRates[i]));
+            outRates[i] = r;
+        }
+        return new int[][]{outItems, outRates};
     }
 
     private static int[] parseJsonIntArray(com.badlogic.gdx.utils.JsonValue arrNode, int[] fallback) {

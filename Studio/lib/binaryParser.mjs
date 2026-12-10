@@ -1,64 +1,22 @@
 import fs from 'node:fs';
-import path from 'node:path';
+import { JavaDataReader, JavaDataWriter } from './binaryCodec.mjs';
 
-export class JavaDataReader {
-  constructor(buffer) {
-    this.buf = buffer;
-    this.pos = 0;
-  }
-
-  readInt() {
-    const v = this.buf.readInt32BE(this.pos);
-    this.pos += 4;
-    return v;
-  }
-
-  readFloat() {
-    const v = this.buf.readFloatBE(this.pos);
-    this.pos += 4;
-    return v;
-  }
-
-  readByte() {
-    const v = this.buf.readInt8(this.pos);
-    this.pos += 1;
-    return v;
-  }
-
-  readBoolean() {
-    const v = this.buf[this.pos] !== 0;
-    this.pos += 1;
-    return v;
-  }
-
-  readUnsignedShort() {
-    const v = this.buf.readUInt16BE(this.pos);
-    this.pos += 2;
-    return v;
-  }
-
-  readUTF() {
-    const len = this.readUnsignedShort();
-    const end = this.pos + len;
-    const chars = [];
-    while (this.pos < end) {
-      const b = this.buf[this.pos++];
-      if (b < 0x80) {
-        chars.push(String.fromCharCode(b));
-      } else if ((b & 0xe0) === 0xc0) {
-        const b2 = this.buf[this.pos++];
-        chars.push(String.fromCharCode(((b & 0x1f) << 6) | (b2 & 0x3f)));
-      } else {
-        const b2 = this.buf[this.pos++];
-        const b3 = this.buf[this.pos++];
-        chars.push(String.fromCharCode(((b & 0x0f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f)));
-      }
-    }
-    return chars.join('');
-  }
-}
+export { JavaDataReader, JavaDataWriter };
+export { parseVersionSkill, serializeVersionSkill, formatSkillLevelDescription } from './skillBinary.mjs';
 
 function parseBound(type, oneWay, dataStr) {
+  if (type < 0 || type > 2) {
+    return {
+      type,
+      oneWay,
+      rawDataStr: dataStr,
+      centerX: 0,
+      centerY: 0,
+      width: 0,
+      height: 0,
+      vertices: [],
+    };
+  }
   const parts = dataStr.split('|').map(Number);
   if (type === 2) {
     return {
@@ -121,45 +79,36 @@ export function parseVersionMap(filePath) {
     const widthInTiles = r.readInt();
     const heightInTiles = r.readInt();
 
-    const tilesetCount = r.readByte();
+    const tilesetCount = r.readUnsignedByte();
     for (let i = 0; i < tilesetCount; i++) {
-      r.readUTF();
-      r.readInt();
-      r.readInt();
-      r.readInt();
+      r.readUTF(); r.readInt(); r.readInt(); r.readInt();
     }
 
     const boundCount = r.readInt();
     const bounds = [];
     for (let i = 0; i < boundCount; i++) {
-      const type = r.readByte();
+      const type = r.readUnsignedByte();
       const oneWay = r.readBoolean();
       const dataStr = r.readUTF();
-      if (type >= 0 && type <= 2) {
-        bounds.push(parseBound(type, oneWay, dataStr));
-      }
+      bounds.push(parseBound(type, oneWay, dataStr));
     }
 
     const backgroundGroups = readParallaxGroups(r);
     const midgroundGroups = readParallaxGroups(r);
     const foregroundGroups = readParallaxGroups(r);
 
-    const decorLayerCount = Math.max(0, r.readByte());
+    const decorLayerCount = r.readUnsignedByte();
     const decorLayers = [];
     for (let i = 0; i < decorLayerCount; i++) {
       const list = [];
-      const n = r.readByte();
+      const n = r.readUnsignedByte();
       for (let j = 0; j < n; j++) {
-        list.push({
-          animationId: r.readInt(),
-          x: r.readFloat(),
-          y: r.readFloat(),
-        });
+        list.push({ animationId: r.readInt(), x: r.readFloat(), y: r.readFloat() });
       }
       decorLayers.push(list);
     }
 
-    const particleCount = r.readByte();
+    const particleCount = r.readUnsignedByte();
     const particles = [];
     for (let i = 0; i < particleCount; i++) {
       particles.push({
@@ -199,7 +148,7 @@ export function parseVersionMap(filePath) {
       drawOffsetY: r.readInt(),
       variants: [],
     };
-    const variantCount = r.readByte();
+    const variantCount = r.readUnsignedByte();
     for (let j = 0; j < variantCount; j++) {
       mob.variants.push({
         variantId: r.readInt(),
@@ -215,10 +164,8 @@ export function parseVersionMap(filePath) {
 
   const effectCount = r.readInt();
   for (let i = 0; i < effectCount; i++) {
-    r.readInt();
-    r.readInt();
-    r.readInt();
-    const n = r.readByte();
+    r.readInt(); r.readInt(); r.readInt();
+    const n = r.readUnsignedByte();
     for (let j = 0; j < n; j++) r.readInt();
   }
 
@@ -227,7 +174,7 @@ export function parseVersionMap(filePath) {
   for (let i = 0; i < npcCount; i++) {
     const id = r.readInt();
     const name = r.readUTF();
-    const n = r.readByte();
+    const n = r.readUnsignedByte();
     const frames = [];
     for (let j = 0; j < n; j++) {
       const f = parseInt(r.readUTF(), 10);
@@ -253,7 +200,7 @@ export function parseVersionMap(filePath) {
   for (let i = 0; i < bgAnimCount; i++) {
     const animationId = r.readInt();
     const framesPerSecond = r.readInt();
-    const n = Math.max(0, r.readByte());
+    const n = r.readUnsignedByte();
     const frameImageNames = [];
     for (let j = 0; j < n; j++) frameImageNames.push(r.readUTF());
     backgroundAnimations[animationId] = { animationId, framesPerSecond, frameImageNames };
@@ -262,23 +209,20 @@ export function parseVersionMap(filePath) {
   return { mapVersion, maps, mobTemplates, npcTemplates, backgroundAnimations };
 }
 
-export function parseAnimationSets(filePath, fixOzaru = false) {
+export function parseAnimationSets(filePath) {
   const r = new JavaDataReader(fs.readFileSync(filePath));
   const version = r.readInt();
   const count = r.readInt();
   const sets = [];
   for (let i = 0; i < count; i++) {
     const id = r.readInt();
-    const clipCount = r.readByte();
+    const clipCount = r.readUnsignedByte();
     const clips = {};
     for (let j = 0; j < clipCount; j++) {
       const name = r.readUTF();
-      const frameCount = Math.max(0, r.readByte());
+      const frameCount = r.readUnsignedByte();
       const frames = [];
-      for (let k = 0; k < frameCount; k++) {
-        const fid = r.readInt();
-        frames.push(fid);
-      }
+      for (let k = 0; k < frameCount; k++) frames.push(r.readInt());
       clips[name] = frames;
     }
     sets.push({ id, clips });
@@ -286,218 +230,10 @@ export function parseAnimationSets(filePath, fixOzaru = false) {
   return { version, sets };
 }
 
-export class JavaDataWriter {
-  constructor(initialSize = 65536) {
-    this.buf = Buffer.allocUnsafe(initialSize);
-    this.pos = 0;
-  }
-
-  ensure(extra) {
-    if (this.pos + extra <= this.buf.length) return;
-    let nextLen = this.buf.length * 2;
-    while (nextLen < this.pos + extra) nextLen *= 2;
-    const next = Buffer.allocUnsafe(nextLen);
-    this.buf.copy(next, 0, 0, this.pos);
-    this.buf = next;
-  }
-
-  writeInt(v) {
-    this.ensure(4);
-    this.buf.writeInt32BE(Number(v) | 0, this.pos);
-    this.pos += 4;
-  }
-
-  writeFloat(v) {
-    this.ensure(4);
-    this.buf.writeFloatBE(Number(v) || 0, this.pos);
-    this.pos += 4;
-  }
-
-  writeByte(v) {
-    this.ensure(1);
-    this.buf.writeInt8((Number(v) << 24) >> 24, this.pos);
-    this.pos += 1;
-  }
-
-  writeUnsignedShort(v) {
-    this.ensure(2);
-    this.buf.writeUInt16BE(Number(v) & 0xffff, this.pos);
-    this.pos += 2;
-  }
-
-  writeUTF(str) {
-    const s = String(str ?? '');
-    const bytes = [];
-    for (let i = 0; i < s.length; i++) {
-      const c = s.charCodeAt(i);
-      if (c >= 0x0001 && c <= 0x007f) {
-        bytes.push(c);
-      } else if (c > 0x07ff) {
-        bytes.push(0xe0 | ((c >> 12) & 0x0f));
-        bytes.push(0x80 | ((c >> 6) & 0x3f));
-        bytes.push(0x80 | (c & 0x3f));
-      } else {
-        bytes.push(0xc0 | ((c >> 6) & 0x1f));
-        bytes.push(0x80 | (c & 0x3f));
-      }
-    }
-    this.writeUnsignedShort(bytes.length);
-    this.ensure(bytes.length);
-    for (let i = 0; i < bytes.length; i++) {
-      this.buf[this.pos++] = bytes[i];
-    }
-  }
-
-  writeRawBuffer(raw) {
-    if (!raw || !raw.length) return;
-    this.ensure(raw.length);
-    raw.copy(this.buf, this.pos);
-    this.pos += raw.length;
-  }
-
-  toBuffer() {
-    return this.buf.subarray(0, this.pos);
-  }
-}
-
-export function parseVersionSkill(filePath) {
-  const fullBuf = fs.readFileSync(filePath);
-  const r = new JavaDataReader(fullBuf);
-  const skillVersion = r.readInt();
-  const count = r.readInt();
-  const skills = [];
-
-  for (let i = 0; i < count; i++) {
-    const id = r.readInt();
-    const name = r.readUTF();
-    const skillType = r.readInt();
-    const description = r.readUTF();
-    const iconPath = r.readUTF();
-    const levelCount = r.readByte();
-    const levels = [];
-    for (let j = 0; j < levelCount; j++) {
-      const level = r.readByte();
-      const attackRangeX = r.readFloat();
-      const attackRangeY = r.readFloat();
-      const manaCostType = r.readByte();
-      const manaCost = r.readInt();
-      const unkByte1 = r.readByte();
-      const damagePercent = r.readInt();
-      const unkByte2 = r.readByte();
-      const unkByte3 = r.readByte();
-      const unkInt1 = r.readInt();
-      const unkInt2 = r.readInt();
-      const cooldownMs = r.readInt();
-      const effectAnimId = r.readInt();
-      const lvlDesc = r.readUTF();
-      const reqSkillPoints = r.readInt();
-      const reqPlayerLevel = r.readInt();
-      const extraParam = r.readInt();
-      levels.push({
-        level,
-        attackRangeX,
-        attackRangeY,
-        manaCostType,
-        manaCost,
-        unkByte1,
-        damagePercent,
-        unkByte2,
-        unkByte3,
-        unkInt1,
-        unkInt2,
-        cooldownMs,
-        effectAnimId,
-        description: lvlDesc,
-        reqSkillPoints,
-        reqPlayerLevel,
-        extraParam,
-      });
-    }
-    const maxLevel = levels.reduce((best, cur) => (!best || cur.level > best.level ? cur : best), levels[0] || null);
-    skills.push({
-      id,
-      name,
-      skillType,
-      description,
-      iconPath,
-      iconId: parseInt(iconPath, 10) || -1,
-      maxLevel,
-      levels,
-    });
-  }
-
-  const skillsEndPos = r.pos;
-  const trailingBytes = Buffer.from(fullBuf.subarray(skillsEndPos));
-
-  const effectCount = r.readInt();
-  const skillEffects = [];
-  for (let i = 0; i < effectCount; i++) {
-    const effectId = r.readInt();
-    const fps = r.readByte();
-    const n = r.readByte();
-    const frames = [];
-    for (let j = 0; j < n; j++) {
-      const fid = parseInt(r.readUTF(), 10);
-      if (!Number.isNaN(fid)) frames.push(fid);
-    }
-    skillEffects.push({ effectId, fps, frames });
-  }
-
-  return { skillVersion, skills, skillEffects, trailingBytes };
-}
-
-function fmtCdSec(ms) {
-  const s = (Number(ms) || 0) / 1000;
-  return Number.isInteger(s) ? String(s) : String(Number(s.toFixed(2)));
-}
-
-export function formatSkillLevelDescription(skillName, lvObj, nextLvObj, extraCur = null, extraNext = null, isBossSkill = false) {
-  if (isBossSkill) {
-    const lines = [`[#fff600]${skillName}[reset]`];
-    if (Number(lvObj.damagePercent) > 0) {
-      lines.push(`- Gây sát thương cố định [#fff600]${lvObj.damagePercent}%[reset] Tấn công`);
-    }
-    if (Number(lvObj.cooldownMs) <= 600) {
-      lines.push(`- Hồi chiêu cố định [#fff600]0.5[reset] giây`);
-    } else {
-      lines.push(`- Hồi chiêu [#85ff4d]ngẫu nhiên 5 - 15 giây[reset] mỗi lần thi triển`);
-    }
-    return lines.join('\r\n');
-  }
-  const isLazeKi = /Makankosappo/i.test(skillName);
-  const isSelfExplode = /Tự phát nổ|Vụ Nổ Cuối Cùng|Bom Hi Sinh/i.test(skillName);
-  const lines = [];
-  if (isLazeKi && Number(lvObj.damagePercent) > 0) {
-    lines.push(`Sát thương: [#fff600]${lvObj.damagePercent}%[reset] KI hiện có (xuyên giáp)`);
-  } else if (isSelfExplode && (Number(extraCur?.effectPercent) > 0 || Number(lvObj.damagePercent) > 0)) {
-    const hpPct = Number(extraCur?.effectPercent) || Number(lvObj.damagePercent);
-    lines.push(`Sát thương: [#fff600]${hpPct}%[reset] HP tối đa`);
-  } else if (Number(lvObj.damagePercent) > 0) {
-    lines.push(`Sát thương: [#fff600]${lvObj.damagePercent}%[reset] Sức đánh`);
-  } else if (extraCur && (Number(extraCur.effectPercent) > 0 || Number(extraCur.durationSec) > 0)) {
-    const parts = [];
-    if (Number(extraCur.effectPercent) > 0) parts.push(`[#fff600]+${extraCur.effectPercent}%[reset] hiệu lực`);
-    if (Number(extraCur.durationSec) > 0) parts.push(`[#fff600]${extraCur.durationSec}[reset] giây`);
-    lines.push(`Tác dụng: ${parts.join(', ')}`);
-  } else {
-    lines.push(`Tác dụng: Kích hoạt kỹ năng`);
-  }
-  lines.push(`Hồi chiêu: [#fff600]${fmtCdSec(lvObj.cooldownMs)}[reset] giây`);
-  if (skillName === 'Kaioken') {
-    const mpUnit = Number(lvObj.manaCostType) === 2 ? '% KI' : ' KI';
-    lines.push(`KI tiêu hao: [#ff6b6b]10% HP[reset], [#fff600]${lvObj.manaCost}[reset]${mpUnit}`);
-  } else if (Number(lvObj.manaCostType) === 3) {
-    lines.push(`KI tiêu hao: [#fff600]100%[reset] KI hiện có`);
-  } else if (Number(lvObj.manaCost) > 0) {
-    const unit = Number(lvObj.manaCostType) === 2 ? '%' : '';
-    lines.push(`KI tiêu hao: [#fff600]${lvObj.manaCost}${unit}[reset] KI`);
-  } else {
-    lines.push(`KI tiêu hao: [#85ff4d]0[reset] KI`);
-  }
-  return lines.join('\r\n');
-}
-
 function serializeBoundDataStr(b) {
+  if ((Number(b.type) < 0 || Number(b.type) > 2) && typeof b.rawDataStr === 'string') {
+    return b.rawDataStr;
+  }
   const cx = Number(Number(b.centerX || 0).toFixed(2));
   const cy = Number(Number(b.centerY || 0).toFixed(2));
   if (Number(b.type) === 2 && Array.isArray(b.vertices) && b.vertices.length >= 4) {
@@ -511,26 +247,15 @@ function serializeBoundDataStr(b) {
 function skipParallaxGroups(r) {
   const groupCount = r.readInt();
   for (let i = 0; i < groupCount; i++) {
-    r.readFloat();
-    r.readFloat();
+    r.readFloat(); r.readFloat();
     const imageCount = r.readInt();
     for (let j = 0; j < imageCount; j++) {
-      r.readUTF();
-      r.readFloat();
-      r.readFloat();
-      r.readInt();
-      r.readInt();
-      r.readBoolean();
-      r.readFloat();
-      r.readBoolean();
+      r.readUTF(); r.readFloat(); r.readFloat(); r.readInt(); r.readInt();
+      r.readBoolean(); r.readFloat(); r.readBoolean();
     }
   }
 }
 
-/**
- * Surgically patches map Title (`name`) and collision `bounds` in a `version_map` binary buffer
- * while preserving 100% of tilesets, parallax layers, decor animations, particles, mobs, effects, NPCs & bgAnims!
- */
 export function patchVersionMapBuffer(fullBuf, patchesByMapId) {
   const r = new JavaDataReader(fullBuf);
   const oldMapVersion = r.readInt();
@@ -547,9 +272,8 @@ export function patchVersionMapBuffer(fullBuf, patchesByMapId) {
     const origName = r.readUTF();
     const afterNamePos = r.pos;
 
-    // tileW, tileH, cols, rows
     r.readInt(); r.readInt(); r.readInt(); r.readInt();
-    const tilesetCount = r.readByte();
+    const tilesetCount = r.readUnsignedByte();
     for (let i = 0; i < tilesetCount; i++) {
       r.readUTF(); r.readInt(); r.readInt(); r.readInt();
     }
@@ -557,7 +281,7 @@ export function patchVersionMapBuffer(fullBuf, patchesByMapId) {
     const beforeBoundsPos = r.pos;
     const boundCount = r.readInt();
     for (let i = 0; i < boundCount; i++) {
-      r.readByte();
+      r.readUnsignedByte();
       r.readBoolean();
       r.readUTF();
     }
@@ -567,14 +291,12 @@ export function patchVersionMapBuffer(fullBuf, patchesByMapId) {
     skipParallaxGroups(r);
     skipParallaxGroups(r);
 
-    const decorLayerCount = Math.max(0, r.readByte());
+    const decorLayerCount = r.readUnsignedByte();
     for (let i = 0; i < decorLayerCount; i++) {
-      const n = r.readByte();
-      for (let j = 0; j < n; j++) {
-        r.readInt(); r.readFloat(); r.readFloat();
-      }
+      const n = r.readUnsignedByte();
+      for (let j = 0; j < n; j++) { r.readInt(); r.readFloat(); r.readFloat(); }
     }
-    const particleCount = r.readByte();
+    const particleCount = r.readUnsignedByte();
     for (let i = 0; i < particleCount; i++) {
       r.readUTF(); r.readByte(); r.readByte(); r.readFloat(); r.readFloat();
     }
@@ -593,7 +315,7 @@ export function patchVersionMapBuffer(fullBuf, patchesByMapId) {
         w.writeInt(patch.bounds.length);
         for (const b of patch.bounds) {
           const bType = Number(b.type);
-          w.writeByte(Number.isFinite(bType) ? bType : 0);
+          w.writeUnsignedByte(Number.isFinite(bType) ? bType : 0);
           w.ensure(1);
           w.buf[w.pos++] = b.oneWay ? 1 : 0;
           w.writeUTF(serializeBoundDataStr(b));
@@ -601,70 +323,10 @@ export function patchVersionMapBuffer(fullBuf, patchesByMapId) {
       } else {
         w.writeRawBuffer(fullBuf.subarray(beforeBoundsPos, afterBoundsPos));
       }
-
       w.writeRawBuffer(fullBuf.subarray(afterBoundsPos, mapEndPos));
     }
   }
 
-  // Copy trailing mobTemplates + effects + npcs + backgroundAnimations 1:1 untouched!
   w.writeRawBuffer(fullBuf.subarray(r.pos));
   return { mapVersion: nextMapVersion, buffer: w.toBuffer() };
-}
-
-export function serializeVersionSkill(skillVersion, skills, trailingBytes) {
-  const w = new JavaDataWriter(131072);
-  w.writeInt(skillVersion);
-  w.writeInt(skills.length);
-
-  for (const sk of skills) {
-    w.writeInt(sk.id);
-    w.writeUTF(sk.name);
-    w.writeInt(sk.skillType ?? 1);
-    w.writeUTF(sk.description ?? '');
-    const iconStr = sk.iconId != null && Number(sk.iconId) > 0
-      ? String(Number(sk.iconId))
-      : String(sk.iconPath ?? '');
-    w.writeUTF(iconStr);
-    const levels = sk.levels || [];
-    w.writeByte(levels.length);
-    for (const lv of levels) {
-      w.writeByte(lv.level);
-      w.writeFloat(lv.attackRangeX ?? 100);
-      w.writeFloat(lv.attackRangeY ?? 100);
-      w.writeByte(lv.manaCostType ?? 1);
-      w.writeInt(lv.manaCost ?? 0);
-      w.writeByte(lv.unkByte1 ?? 0);
-      w.writeInt(lv.damagePercent ?? 0);
-      w.writeByte(lv.unkByte2 ?? 1);
-      w.writeByte(lv.unkByte3 ?? 1);
-      w.writeInt(lv.unkInt1 ?? 0);
-      w.writeInt(lv.unkInt2 ?? 0);
-      w.writeInt(lv.cooldownMs ?? 500);
-      w.writeInt(lv.effectAnimId ?? -1);
-      w.writeUTF(lv.description ?? '');
-      w.writeInt(lv.reqSkillPoints ?? 1);
-      w.writeInt(lv.reqPlayerLevel ?? 1);
-      w.writeInt(lv.extraParam ?? 0);
-    }
-  }
-
-  if (trailingBytes && trailingBytes.length > 0) {
-    w.writeRawBuffer(trailingBytes);
-  } else {
-    w.writeInt(0);
-  }
-  return w.toBuffer();
-}
-
-export function readPngSize(filePath) {
-  try {
-    const fd = fs.openSync(filePath, 'r');
-    const buf = Buffer.alloc(24);
-    fs.readSync(fd, buf, 0, 24, 0);
-    fs.closeSync(fd);
-    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
-      return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
-    }
-  } catch {}
-  return { w: 0, h: 0 };
 }

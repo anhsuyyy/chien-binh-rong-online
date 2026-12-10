@@ -49,6 +49,7 @@ final class BossSpawnSyncService {
                 meta.bossMapId = bs.mapId;
                 meta.bossRespawnMinutes = bs.respawnMinutes;
                 meta.bossSpecialDrops = bs.specialDropItems;
+                meta.bossSpecialDropRates = bs.specialDropRates;
 
                 BossAiManager.BossRuntime rt = new BossAiManager.BossRuntime(bs, actor, meta);
                 RUNTIMES_BY_PLAYER_ID.put(actor.playerId, rt);
@@ -261,6 +262,7 @@ final class BossSpawnSyncService {
         a.maxMp = 1_000_000L;
         a.mp = 1_000_000L;
         a.attack = rt.currentDame;
+        a.defense = Math.max(0L, p0.armor);
         a.isFlying = false;
         a.ssjLevel = 0;
         a.pkType = 0;
@@ -275,6 +277,7 @@ final class BossSpawnSyncService {
         rt.homeY = groundY;
         rt.mob.templateId = p0.mobTemplateId;
         rt.mob.bossSpecialDrops = p0.dropItems;
+        rt.mob.bossSpecialDropRates = p0.dropRates;
         rt.mob.respawnAtMs = 0L;
         BossRuntime.syncMetadataMirror(rt);
 

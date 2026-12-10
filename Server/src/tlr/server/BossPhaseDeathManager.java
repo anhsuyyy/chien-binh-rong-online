@@ -22,6 +22,7 @@ final class BossPhaseDeathManager {
             snap.noRespawn = src.noRespawn;
             snap.variantId = src.variantId;
             snap.bossSpecialDrops = src.bossSpecialDrops != null ? src.bossSpecialDrops.clone() : null;
+            snap.bossSpecialDropRates = src.bossSpecialDropRates != null ? src.bossSpecialDropRates.clone() : null;
         }
         snap.bossDisplayName = bossDisplayName;
         snap.x = x;
@@ -137,9 +138,11 @@ final class BossPhaseDeathManager {
         if (nextP.avatarIconId > 0) a.bossAvatarIconId = nextP.avatarIconId;
         if (nextP.mobTemplateId > 0) rt.mob.templateId = nextP.mobTemplateId;
         rt.mob.bossSpecialDrops = nextP.dropItems;
+        rt.mob.bossSpecialDropRates = nextP.dropRates;
         a.name = nextP.displayName;
         rt.currentDame = Math.max(100L, nextP.dame);
         a.attack = rt.currentDame;
+        a.defense = Math.max(0L, nextP.armor);
         a.maxHp = Math.max(100L, nextP.maxHp);
         a.hp = a.maxHp;
         BossRuntime.syncMetadataMirror(rt);
