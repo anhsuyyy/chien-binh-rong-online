@@ -196,23 +196,40 @@ public final class ClanPacketWriter {
     public static void sendBeanRequests(PlayerAccount p, ClanRecord c) {
         if (!isOnline(p) || c == null) return;
         List<ClanBeanRequest> copy;
-        synchronized (CLAN_LOCK) { copy = new ArrayList<>(c.beanRequests); }
-        sendBeanRequestsPayload(p, copy);
+        List<int[]> avatars;
+        synchronized (CLAN_LOCK) {
+            copy = new ArrayList<>(c.beanRequests);
+            avatars = collectMemberCharDataIdsLocked(c);
+        }
+        sendBeanRequestsPayload(p, copy, avatars);
     }
 
     public static void broadcastBeanRequests(ClanRecord c) {
         if (c == null) return;
         List<ClanBeanRequest> copy;
+        List<int[]> avatars;
         List<Integer> pids;
         synchronized (CLAN_LOCK) {
             copy = new ArrayList<>(c.beanRequests);
+            avatars = collectMemberCharDataIdsLocked(c);
             pids = collectMemberIdsLocked(c);
         }
-        sendToOnline(pids, m -> sendBeanRequestsPayload(m, copy));
+        sendToOnline(pids, m -> sendBeanRequestsPayload(m, copy, avatars));
     }
 
-    private static void sendBeanRequestsPayload(PlayerAccount p, List<ClanBeanRequest> list) {
+    private static List<int[]> collectMemberCharDataIdsLocked(ClanRecord c) {
+        List<int[]> res = new ArrayList<>(c.members.size());
+        for (ClanMember m : c.members) {
+            PlayerAccount acc = ClanManager.findAccountById(m.playerId);
+            int charDataId = (acc != null) ? acc.getCharDataId() : WorldConfig.computeCharDataId(m.classId, -1, -1, 0, false);
+            res.add(new int[]{m.playerId, charDataId > 0 ? charDataId : 2});
+        }
+        return res;
+    }
+
+    private static void sendBeanRequestsPayload(PlayerAccount p, List<ClanBeanRequest> list, List<int[]> avatars) {
         int n = Math.min(30, list.size());
+        int ac = avatars != null ? Math.min(40, avatars.size()) : 0;
         PacketWriter.send(p.conn, 95, out -> {
             out.writeByte(29);
             out.writeByte(n);
@@ -224,6 +241,11 @@ public final class ClanPacketWriter {
                 out.writeByte(br.requestedCount);
                 out.writeByte(br.receivedCount);
                 out.writeLong(br.expiresAtMs);
+            }
+            out.writeByte(ac);
+            for (int i = 0; i < ac; i++) {
+                out.writeInt(avatars.get(i)[0]);
+                out.writeInt(avatars.get(i)[1]);
             }
         });
     }

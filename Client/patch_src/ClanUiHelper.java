@@ -47,6 +47,7 @@ public final class ClanUiHelper {
     };
 
     public static final Array<BeanReq> BEAN_REQUESTS = new Array<BeanReq>();
+    private static final Map<Integer, Integer> MEMBER_CHAR_DATA_IDS = new HashMap<Integer, Integer>();
     private static volatile int beanListVersion = 0;
     private static final Map<String, Field> FIELD_CACHE = new HashMap<String, Field>();
 
@@ -54,6 +55,46 @@ public final class ClanUiHelper {
 
     static int getBeanListVersion() {
         return beanListVersion;
+    }
+
+    static int resolveMemberCharDataId(int playerId) {
+        if (playerId <= 0) return 2;
+        abh me = abh.aa();
+        if (me != null && me.a == playerId && me.w > 0) return me.w;
+        ajx screen = (xk.a != null) ? xk.a.a() : null;
+        if (screen != null) {
+            abh live = screen.a(playerId);
+            if (live != null && live.w > 0) return live.w;
+        }
+        synchronized (BEAN_REQUESTS) {
+            Integer cached = MEMBER_CHAR_DATA_IDS.get(Integer.valueOf(playerId));
+            if (cached != null && cached.intValue() > 0) return cached.intValue();
+        }
+        if (afz.cm != null) {
+            afg m = afz.cm.a(playerId);
+            if (m != null) {
+                switch (m.e) {
+                    case 2: return 32;
+                    case 3: return 62;
+                    case 4: return 67;
+                    case 5: return 97;
+                    default: return 2;
+                }
+            }
+        }
+        return 2;
+    }
+
+    static int resolveMemberRole(int playerId) {
+        if (afz.cm == null || playerId <= 0) return 2;
+        afg m = afz.cm.a(playerId);
+        return (m != null) ? m.a : 2;
+    }
+
+    static int resolveMemberSpecialRole(int playerId) {
+        if (afz.cm == null || playerId <= 0) return -1;
+        afg m = afz.cm.a(playerId);
+        return (m != null) ? m.b : -1;
     }
 
     public static void reorderClanTabs(Object amwObj) {
@@ -110,6 +151,17 @@ public final class ClanUiHelper {
                     BEAN_REQUESTS.add(new BeanReq(
                         msg.e(), msg.e(), msg.j(), msg.c() & 0xFF, msg.c() & 0xFF, msg.f()
                     ));
+                }
+                if (msg.p() != null && msg.p().available() >= 1) {
+                    int ac = msg.c() & 0xFF;
+                    MEMBER_CHAR_DATA_IDS.clear();
+                    for (int i = 0; i < ac; i++) {
+                        int pid = msg.e();
+                        int cdId = msg.e();
+                        if (pid > 0 && cdId > 0) {
+                            MEMBER_CHAR_DATA_IDS.put(Integer.valueOf(pid), Integer.valueOf(cdId));
+                        }
+                    }
                 }
                 beanListVersion++;
             }

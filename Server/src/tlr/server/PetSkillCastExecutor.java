@@ -91,10 +91,15 @@ final class PetSkillCastExecutor {
             if (!PrivateDuelBossManager.canPlayerDamageBoss(targetBoss, master, false)) return;
             dealt = BossAiManager.applyPlayerHitToBoss(z, master, petId, targetBoss, rawDmg, false, 120, now, skillId, false);
             long petBossExp = Math.max(30L, Math.min(dealt / 2L, 25_000L));
+            final long bossDealt = dealt;
             if (isBeamCast) {
-                GameWorld.schedule(() -> { synchronized (master) { PetProfileGrowthService.addPetExp(z, master, petBossExp); } }, 520L);
+                GameWorld.schedule(() -> {
+                    synchronized (master) { PetProfileGrowthService.addPetExp(z, master, petBossExp); }
+                    ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetBoss.mob, bossDealt, petBossExp);
+                }, 520L);
             } else {
                 PetProfileGrowthService.addPetExp(z, master, petBossExp);
+                ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetBoss.mob, bossDealt, petBossExp);
             }
         } else if (hitPlayer) {
             dealt = GameWorld.applyActorHitToPlayer(z, petId, pet.name, targetPlayer, rawDmg, isCrit, isBeamCast ? 420 : 160, now, false);
@@ -108,10 +113,15 @@ final class PetSkillCastExecutor {
                 pet.lastTargetMobId = 0;
             }
             long tn = GameWorld.computeNroHitTiemNangPublic(master, targetMob, dealt);
+            final long mobDealt = dealt;
             if (isBeamCast) {
-                GameWorld.schedule(() -> { synchronized (master) { PetProfileGrowthService.addPetExp(z, master, tn); } }, 520L);
+                GameWorld.schedule(() -> {
+                    synchronized (master) { PetProfileGrowthService.addPetExp(z, master, tn); }
+                    ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetMob, mobDealt, tn);
+                }, 520L);
             } else {
                 PetProfileGrowthService.addPetExp(z, master, tn);
+                ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetMob, mobDealt, tn);
             }
         }
 

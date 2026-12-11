@@ -28,6 +28,20 @@ public class abn extends xv<abh> {
         this.j = aeh.g;
     }
 
+    static boolean isSameClanPlayer(abh pl) {
+        if (pl == null || pl.a <= 0 || pl.a >= 100_000 || afz.cm == null) {
+            return false;
+        }
+        abh me = abh.aa();
+        if (me == null || pl == me) {
+            return false;
+        }
+        if (pl.aq != null && pl.aq.i > 0 && pl.aq.i == afz.cm.a) {
+            return true;
+        }
+        return afz.cm.a(pl.a) != null;
+    }
+
     private String cleanDisplayName() {
         String raw = ((abh) this.b).r();
         if (raw == null) return "";
@@ -88,6 +102,9 @@ public class abn extends xv<abh> {
                 this.l = Color.WHITE;
                 break;
             }
+        }
+        if (isSameClanPlayer(pl)) {
+            this.l = UiPalette.GREEN;
         }
         this.k.set(this.e(), 0.0f);
     }

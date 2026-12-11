@@ -6,14 +6,12 @@ import static tlr.server.GameWorld.*;
 
 /**
  * Cơ chế Thành viên Bang Farm Cùng Nhau kiểu Tổ đội (<= 400 dòng):
- *  - Kích hoạt khi cùng Bang (clanId > 0), cùng Map, cùng Khu, còn sống (hp > 0) và trong tầm <= 1000 px.
- *  - Bonus TNSM cho người đánh (+5% / đồng đội, tối đa +25%) & chia 35% TNSM cho đồng đội trong tầm.
+ *  - Kích hoạt khi cùng Bang (clanId > 0), cùng Map, cùng Khu, còn sống (hp > 0) — không giới hạn khoảng cách trong khu.
+ *  - Bonus TNSM cho người đánh (+5% / đồng đội cùng khu, tối đa +25%) & chia 35% TNSM cho đồng đội cùng khu (kể cả khi Đệ tử đánh).
  *  - Chia tiến độ NV quái/Boss (chặn Boss 1v1 & Boss Thế Giới AFK không gây sát thương).
- *  - Nhân đôi điểm Cống hiến Bang (x2) & +10% Bonus Vàng rơi khi có đồng đội cùng Bang trong tầm.
+ *  - Nhân đôi điểm Cống hiến Bang (x2) & +10% Bonus Vàng rơi khi có đồng đội cùng Bang trong khu.
  */
 public final class ClanPartyFarmService {
-    public static final double PARTY_RANGE_PX = 1000.0;
-    public static final double PARTY_RANGE_SQ = 1_000_000.0;
     public static final int PARTY_EXP_BONUS_PER_ALLY_PCT = 5;
     public static final int PARTY_EXP_BONUS_MAX_PCT = 25;
     public static final double ALLY_EXP_SHARE_RATIO = 0.35;
@@ -30,18 +28,10 @@ public final class ClanPartyFarmService {
             && a.clanId > 0 && a.clanId == b.clanId;
     }
 
-    public static boolean isWithinPartyRange(PlayerAccount a, PlayerAccount b) {
-        if (a == null || b == null) return false;
-        double dx = (double) a.x - b.x;
-        double dy = (double) a.y - b.y;
-        return dx * dx + dy * dy <= PARTY_RANGE_SQ;
-    }
-
     private static boolean isEligiblePartyAlly(PlayerAccount leader, PlayerAccount other) {
         return isSameClanAlly(leader, other)
             && other.hp > 0L
-            && (other.conn == null || other.conn.isConnected())
-            && isWithinPartyRange(leader, other);
+            && (other.conn == null || other.conn.isConnected());
     }
 
     public static List<PlayerAccount> getNearbyClanAllies(ZoneInstance z, PlayerAccount leader) {
@@ -112,6 +102,19 @@ public final class ClanPartyFarmService {
         long leaderGain = computeLeaderPartyBonusExp(z, attacker, leaderBaseExp);
         PlayerExpLevelManager.addPlayerExp(attacker, leaderGain);
         shareHitExpToClanAllies(z, attacker, m, dealt, leaderBaseExp);
+    }
+
+    /** Chia 35% TNSM cho đồng đội cùng Bang trong cùng khu khi Đệ tử gây sát thương lên Quái/Boss TG. */
+    public static void sharePetHitExpToClanAllies(ZoneInstance z, PlayerAccount master, LiveMob m,
+                                                  long dealt, long petBaseExp) {
+        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || z == null || master == null || m == null
+                || dealt <= 0L || petBaseExp <= 0L || master.clanId <= 0) {
+            return;
+        }
+        if (m.worldBossId <= -100_000 || m.templateId == 95 || m.templateId == 20) {
+            return;
+        }
+        shareHitExpToClanAllies(z, master, m, dealt, petBaseExp);
     }
 
     public static void onMobKilledByClanMember(ZoneInstance z, PlayerAccount killer, LiveMob m,

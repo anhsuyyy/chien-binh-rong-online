@@ -333,18 +333,22 @@ public final class ClanSmokeTest {
         GameWorld.LiveMob mob = new GameWorld.LiveMob();
         mob.mobId = 88001; mob.templateId = 1; mob.level = 20; mob.variantId = 0; mob.baseMaxHp = 500L; mob.maxHp = 500L; mob.hp = 500L;
         long baseExp = PlayerExpLevelManager.computeNroHitTiemNang(killer, mob, 100L);
-        long bonus10 = ClanPartyFarmService.computeLeaderPartyBonusExp(z, killer, 1000L);
-        check(bonus10 == 1100L, "2 đồng đội gần phải +10% TNSM (actual=" + bonus10 + ")");
+        long bonus15 = ClanPartyFarmService.computeLeaderPartyBonusExp(z, killer, 1000L);
+        check(bonus15 == 1150L, "3 đồng đội cùng khu (gần+xa+capped) phải +15% TNSM (actual=" + bonus15 + ")");
         List<PlayerAccount> extraAllies = new ArrayList<>();
         for (int i = 0; i < 4; i++) { PlayerAccount ex = mkPlayer(z, 9530 + i, "Ex" + i, 1, 20, 520f + i * 20f); ex.clanId = c.id; extraAllies.add(ex); }
-        check(ClanPartyFarmService.computeLeaderPartyBonusExp(z, killer, 1000L) == 1250L, ">= 5 đồng đội phải chạm trần +25% TNSM");
+        check(ClanPartyFarmService.computeLeaderPartyBonusExp(z, killer, 1000L) == 1250L, ">= 5 đồng đội cùng khu phải chạm trần +25% TNSM");
         z.players.removeAll(extraAllies);
 
         nearAlly.exp = 0L; farAlly.exp = 0L; deadAlly.exp = 0L; cappedAlly.exp = 0L; otherClan.exp = 0L;
         ClanPartyFarmService.shareHitExpToClanAllies(z, killer, mob, 100L, baseExp);
         long expectedNear = Math.min(DataMain.expForLevel(nearAlly.level) / 4L, Math.max(1L, Math.round(PlayerExpLevelManager.computeNroHitTiemNang(nearAlly, mob, 100L) * 0.35)));
-        check(nearAlly.exp == expectedNear && farAlly.exp == 0L && deadAlly.exp == 0L && cappedAlly.exp == 0L && otherClan.exp == 0L,
-            "Chia 35% TNSM chỉ cho đồng đội cùng bang còn sống, <=1000px & chưa chạm trần");
+        long expectedFar = Math.min(DataMain.expForLevel(farAlly.level) / 4L, Math.max(1L, Math.round(PlayerExpLevelManager.computeNroHitTiemNang(farAlly, mob, 100L) * 0.35)));
+        check(nearAlly.exp == expectedNear && farAlly.exp == expectedFar && deadAlly.exp == 0L && cappedAlly.exp == 0L && otherClan.exp == 0L,
+            "Chia 35% TNSM toàn khu (kể cả đứng xa) cho đồng đội cùng bang còn sống & chưa chạm trần");
+        nearAlly.exp = 0L; farAlly.exp = 0L;
+        ClanPartyFarmService.sharePetHitExpToClanAllies(z, killer, mob, 100L, baseExp);
+        check(nearAlly.exp == expectedNear && farAlly.exp == expectedFar && otherClan.exp == 0L, "Đệ tử đánh cũng phải chia 35% TNSM cho đồng đội cùng bang trong khu");
 
         killer.mainQuestId = 4; killer.mainQuestStep = 1; killer.mainQuestProgress = 0;
         nearAlly.mainQuestId = 4; nearAlly.mainQuestStep = 1; nearAlly.mainQuestProgress = 0;
@@ -352,7 +356,7 @@ public final class ClanSmokeTest {
         DailyQuestManager.ensureDailyReset(nearAlly);
         int nearDailyBefore = nearAlly.dailyProgress[0]; long kContrib0 = c.findMember(killer.playerId).contribution;
         mob.hp = 0L; MobDropPickupManager.onMobKilled(z, killer, mob, null);
-        check(nearAlly.mainQuestProgress == 1 && nearAlly.dailyProgress[0] == nearDailyBefore + 1 && farAlly.mainQuestProgress == 0, "Quái thường phải chia Story & Daily Quest <=1000px");
+        check(nearAlly.mainQuestProgress == 1 && farAlly.mainQuestProgress == 1 && nearAlly.dailyProgress[0] == nearDailyBefore + 1, "Quái thường phải chia Story & Daily Quest toàn khu");
         check(c.findMember(killer.playerId).contribution == kContrib0 + 2 && ClanPartyFarmService.getPartyGoldDropBonusPct(z, killer) == 10, "Hạ quái có đồng đội phải x2 CH & +10% Vàng");
 
         GameWorld.LiveMob worldBoss = new GameWorld.LiveMob();
