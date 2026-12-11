@@ -23,7 +23,7 @@ public final class AdminChatCommandManager {
         try {
             switch (cmd) {
                 case "help":
-                    PacketWriter.sendToast(p.conn, "Lệnh test: /boss [1..36 | tên], /reload, /lvskill <1..7>, /cd, /hs, /map <1..71>, /lv <1..80>, /vang, /ngoc");
+                    PacketWriter.sendToast(p.conn, "Lệnh test: /boss [1.." + WorldConfig.WORLD_BOSSES.size() + " | tên], /reload, /lvskill <1..7>, /cd, /hs, /map <1..75>, /lv <1..80>, /vang, /ngoc");
                     return true;
                 case "boss": {
                     if (!FeatureFlags.ENABLE_WORLD_BOSSES) {
@@ -147,7 +147,7 @@ public final class AdminChatCommandManager {
                 case "nv":
                 case "quest":
                     if (parts.length >= 2) {
-                        p.mainQuestId = Math.max(1, Math.min(39, Integer.parseInt(parts[1])));
+                        p.mainQuestId = Math.max(1, Math.min(43, Integer.parseInt(parts[1])));
                         p.mainQuestStep = parts.length >= 3 ? Math.max(1, Integer.parseInt(parts[2])) : 1;
                         p.mainQuestProgress = 0;
                         PacketWriter.sendMainQuest(p.conn, p);

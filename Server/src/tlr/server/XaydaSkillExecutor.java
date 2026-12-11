@@ -172,7 +172,7 @@ public final class XaydaSkillExecutor {
                         dmgs.put(hm.mobId, applyFixedEquipMobDamage(z, p, hm, rawBoomDmg, 0));
                     }
                     // Also blast all attackable Character-Bosses in boomRadius (piercing NRO Boom, pure equipMaxHp, NO debuff mults)!
-                    List<BossAiManager.BossRuntime> hitBosses = BossAiManager.findAttackableBossesNear(z, p.x, p.y, boomRadius);
+                    List<BossAiManager.BossRuntime> hitBosses = BossAiManager.findAttackableBossesNear(z, p.x, p.y, boomRadius, p.playerId);
                     for (BossAiManager.BossRuntime br : hitBosses) {
                         long bDealt = BossAiManager.applyPlayerHitToBoss(z, p, br, rawBoomDmg, true, 0, nowBoom, 12, true);
                         final int bId = br.actor.playerId;

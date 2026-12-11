@@ -63,6 +63,9 @@ public final class ShopManager {
         if (FeatureFlags.ENABLE_PETS) {
             list.add(new PlayerAccount.ItemInst(373, 5));
         }
+        if (FeatureFlags.ENABLE_MYSTERY_CAPSULE) {
+            list.add(new PlayerAccount.ItemInst(MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR, 1));
+        }
         list.add(new PlayerAccount.ItemInst(192, 1));
         list.add(new PlayerAccount.ItemInst(235, 1));
         return list;
@@ -170,6 +173,7 @@ public final class ShopManager {
         }
         if (templateId == 189 || templateId == 190 || templateId == 191 || templateId == 224) return 2_000L;
         if (templateId == 193 || templateId == 373) return 1_000L;
+        if (templateId == MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR) return MysteryCapsuleManager.DETECTOR_SHOP_GOLD_PRICE;
         if (templateId == 207) return 10_000L;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(templateId);
         if (tpl == null) return 3_000L;

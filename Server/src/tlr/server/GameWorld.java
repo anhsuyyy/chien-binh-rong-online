@@ -170,7 +170,7 @@ public final class GameWorld {
             schedulerStarted = true;
             // Dedicated 100ms (10 Hz) NRO BossManager & PetManager loops + 250ms World Mob loop
             SCHEDULER.scheduleAtFixedRate(() -> {
-                if (FeatureFlags.ENABLE_WORLD_BOSSES || FeatureFlags.ENABLE_DOANH_TRAI) {
+                if (FeatureFlags.ENABLE_WORLD_BOSSES || FeatureFlags.ENABLE_DOANH_TRAI || FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) {
                     BossAiManager.tickAllBosses(System.currentTimeMillis());
                 }
             }, 100, 100, TimeUnit.MILLISECONDS);

@@ -164,7 +164,7 @@ public final class BasicAttackBeamSkills {
                     if (++mobCap >= 6) break;
                 }
             }
-            for (BossAiManager.BossRuntime br : BossAiManager.findAttackableBossesNear(z, centerX, centerY, splashRadius)) {
+            for (BossAiManager.BossRuntime br : BossAiManager.findAttackableBossesNear(z, centerX, centerY, splashRadius, p.playerId)) {
                 if (useBossPrimary && br.actor.playerId == bossPrimary.actor.playerId) continue;
                 boolean isCrit = ThreadLocalRandom.current().nextInt(1000) < p.crit;
                 long raw = computeRawPlayerSkillDamage(p, dmgPct, isCrit);

@@ -39,6 +39,8 @@ final class BossTickRoamAi {
         for (BossAiManager.BossRuntime rt : snapshot) {
             if (rt.isDungeonBoss) {
                 if (!FeatureFlags.ENABLE_DOANH_TRAI) continue;
+            } else if (rt.isPrivateDuel()) {
+                if (!FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) continue;
             } else {
                 if (!FeatureFlags.ENABLE_WORLD_BOSSES) continue;
             }
@@ -47,7 +49,7 @@ final class BossTickRoamAi {
                 synchronized (BossAiManager.BOSS_LOCK) {
                     if (BossSpawnSyncService.RUNTIMES_BY_PLAYER_ID.get(rt.actor.playerId) != rt) continue;
                     if (rt.state == BossRuntime.STATE_REST) {
-                        if (!rt.isDungeonBoss) {
+                        if (!rt.isDungeonBoss && !rt.isPrivateDuel()) {
                             if (rt.spec.squadKey != null) {
                                 if (checkedRespawnSquads == null) checkedRespawnSquads = new HashSet<>();
                                 if (checkedRespawnSquads.add(rt.spec.squadKey)) {
@@ -65,8 +67,9 @@ final class BossTickRoamAi {
                         if (now >= rt.stateUntilMs) BossPhaseDeathManager.finalizeBossDeathAndDespawnLocked(z, rt, now);
                         continue;
                     }
+                    if (rt.isPrivateDuel() && PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now) == null) continue;
 
-                    if (!rt.isDungeonBoss && !rt.isCellJrMinion) {
+                    if (!rt.isDungeonBoss && !rt.isCellJrMinion && !rt.isPrivateDuel()) {
                         if (rt.spec.squadKey != null) {
                             if (checkedIdleSquads == null) checkedIdleSquads = new HashSet<>();
                             if (checkedIdleSquads.add(rt.spec.squadKey) && checkSquadIdleResetLocked(rt.spec.squadKey, now)) {
@@ -219,7 +222,9 @@ final class BossTickRoamAi {
     }
 
     private static void tickTalkBeforeLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
-        PlayerAccount challenger = BossMovementAi.pickNearestLivingPlayer(z, rt.actor.x, rt.actor.y, (float) BossRuntime.BOSS_DETECT_RANGE);
+        PlayerAccount challenger = rt.isPrivateDuel()
+            ? PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now)
+            : BossMovementAi.pickNearestLivingPlayer(z, rt.actor.x, rt.actor.y, (float) BossRuntime.BOSS_DETECT_RANGE);
         if (challenger == null) {
             if (rt.talkStep > 0) {
                 rt.talkStep = 0;
@@ -301,7 +306,7 @@ final class BossTickRoamAi {
         }
 
         double dist = Math.hypot(victim.x - a.x, victim.y - a.y);
-        if (dist > BossRuntime.BOSS_AGGRO_LEASH_DIST) {
+        if (dist > BossRuntime.BOSS_AGGRO_LEASH_DIST && !rt.isPrivateDuel()) {
             BossMovementAi.stopInPlaceAndScheduleMapRoamLocked(z, rt, md, now);
             return;
         }

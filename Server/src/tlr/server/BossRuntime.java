@@ -102,8 +102,21 @@ public class BossRuntime {
         return false;
     }
 
+    public static boolean isEventBossSpec(WorldConfig.WorldBossSpec spec) {
+        if (spec == null) return false;
+        if (spec.charDataId == 190 || spec.charDataId == 212) return true;
+        String nm = spec.displayName != null ? spec.displayName.toLowerCase(Locale.ROOT) : "";
+        return nm.contains("garlic") || nm.contains("dracula");
+    }
+
+    public static boolean isEndgameExpansionBossSpec(WorldConfig.WorldBossSpec spec) {
+        return spec != null && WorldRegions.isEndgameExpansionMap(spec.mapId);
+    }
+
     public static boolean isWorldBossSpecEnabled(WorldConfig.WorldBossSpec spec) {
         if (spec == null || !FeatureFlags.ENABLE_WORLD_BOSSES) return false;
+        if (isEventBossSpec(spec)) return FeatureFlags.ENABLE_EVENT_BOSSES;
+        if (isEndgameExpansionBossSpec(spec)) return FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS;
         if (isBrolyBossSpec(spec)) return FeatureFlags.ENABLE_BROLY_BOSSES;
         if (isBlackStarBossSpec(spec)) return FeatureFlags.ENABLE_BLACK_STAR_BOSSES;
         return true;
@@ -165,12 +178,17 @@ public class BossRuntime {
     static byte determinePlanetClass(WorldConfig.WorldBossSpec spec) {
         String nm = spec.displayName != null ? spec.displayName : "";
         if (nm.contains("Piccolo") || nm.contains("Garlic") || nm.contains("Fide") || nm.contains("Cooler")
-            || nm.contains("Zarbon") || nm.contains("Dodoria") || nm.contains("Kiwi") || "GINYU".equals(spec.squadKey)) {
+            || nm.contains("Zarbon") || nm.contains("Dodoria") || nm.contains("Kiwi")
+            || nm.contains("Kuku") || nm.contains("Mập Đầu Đinh") || nm.contains("Rambo")
+            || "GINYU".equals(spec.squadKey)) {
             return 3;
         }
-        if (nm.contains("Broly") || nm.contains("Raditz") || nm.contains("Bardock") || "BARDOCK".equals(spec.squadKey)
-            || nm.contains("Black") || nm.contains("Bojack")) {
+        if (nm.contains("Broly") || nm.contains("Raditz") || nm.contains("Nappa") || nm.contains("Bardock")
+            || "BARDOCK".equals(spec.squadKey) || nm.contains("Black") || nm.contains("Bojack")) {
             return 1;
+        }
+        if (nm.contains("Dabura") || nm.contains("Ma Bư") || nm.contains("Super Bư") || nm.contains("Kid Bư")) {
+            return 4;
         }
         return 4;
     }
@@ -297,6 +315,9 @@ public class BossRuntime {
 
     public boolean isDungeonBoss = false;
     public int dungeonInstanceId = -1;
+    public int duelOwnerPlayerId = 0;
+    public long duelExpireAtMs = 0L;
+    public boolean isPrivateDuel() { return duelOwnerPlayerId > 0; }
 
     public final boolean isBaseBroly;
     public final boolean isFutureBossTier;

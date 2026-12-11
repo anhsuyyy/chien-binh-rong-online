@@ -308,7 +308,7 @@ final class BossPhaseDeathManager {
         rt.finalKiller = null;
         rt.state = BossRuntime.STATE_REST;
 
-        if (rt.isDungeonBoss || rt.isCellJrMinion) {
+        if (rt.isDungeonBoss || rt.isCellJrMinion || rt.isPrivateDuel()) {
             rt.mob.respawnAtMs = 0L;
             rt.mob.noRespawn = true;
             BossRuntime.syncMetadataMirror(rt);

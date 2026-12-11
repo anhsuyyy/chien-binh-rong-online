@@ -562,6 +562,7 @@ public final class TlrServerMain {
                 if (p != null && p.conn == connection) {
                     long logoutNow = System.currentTimeMillis();
                     p.freezeItemBuffTimersOnLogout(logoutNow); p.clearAllSkillBuffFieldsOnly();
+                    if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) PrivateDuelBossManager.despawnByOwner(p.playerId);
                     GameWorld.removeFromCurrentZone(p, (byte) 0);
                     p.recalcStats(false); p.conn = null; p.saveNow();
                     PickupAntiSpamGuard.onPlayerRemoved(p.playerId);

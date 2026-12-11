@@ -152,10 +152,10 @@ public final class WebStudioSmokeTest {
             String mockJson = "{"
                 + "\"shopPriceOverrides\":{\"248\":{\"goldPrice\":50000,\"gemPrice\":-1},\"219\":{\"goldPrice\":555000,\"gemPrice\":-1}},"
                 + "\"bossConfigs\":{"
-                + "\"1\":{\"id\":1,\"mobTemplateId\":5,\"displayName\":\"Garlic Test\",\"mapId\":4,\"x\":4000,\"level\":14,\"dame\":500,\"maxHp\":100000,"
+                + "\"1\":{\"id\":1,\"mobTemplateId\":38,\"displayName\":\"Nappa Test\",\"mapId\":15,\"x\":3850,\"level\":25,\"dame\":500,\"maxHp\":100000,"
                 + "\"specialDropItems\":[310,\"205:50\",\"102:100\"],"
-                + "\"phases\":[{\"displayName\":\"Garlic P1\",\"charDataId\":190,\"avatarIconId\":119000,\"mobTemplateId\":5,\"dame\":500,\"maxHp\":100000,\"armor\":1200,\"dropItems\":[310,\"205:50\",\"102:100\"]},"
-                + "{\"displayName\":\"Garlic P2\",\"charDataId\":190,\"avatarIconId\":119000,\"mobTemplateId\":5,\"dame\":800,\"maxHp\":200000,\"armor\":2500,\"dropItems\":[205,102],\"dropRates\":[25,80]}]}"
+                + "\"phases\":[{\"displayName\":\"Nappa P1\",\"charDataId\":131,\"avatarIconId\":113100,\"mobTemplateId\":38,\"dame\":500,\"maxHp\":100000,\"armor\":1200,\"dropItems\":[310,\"205:50\",\"102:100\"]},"
+                + "{\"displayName\":\"Nappa P2\",\"charDataId\":131,\"avatarIconId\":113100,\"mobTemplateId\":38,\"dame\":800,\"maxHp\":200000,\"armor\":2500,\"dropItems\":[205,102],\"dropRates\":[25,80]}]}"
                 + "}}";
             Files.writeString(tmp, mockJson, StandardCharsets.UTF_8);
             DataMain.loadStudioOverrides(tmp);

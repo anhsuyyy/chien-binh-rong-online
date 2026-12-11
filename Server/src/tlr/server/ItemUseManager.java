@@ -131,6 +131,10 @@ public final class ItemUseManager {
                     PacketWriter.sendToast(p.conn, "Phó bản Trại Độc Nhãn hiện chưa mở!");
                     return;
                 }
+                if (tpl.id == 315 && !FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS) {
+                    PacketWriter.sendToast(p.conn, "Cánh cổng tới Hành tinh Vampa đang phong ấn — sẽ mở khi ra bản mở rộng Lv.80 → Lv.150!");
+                    return;
+                }
                 int targetMap = (tpl.id == 178) ? 38 : (tpl.id == 315 ? 63 : 52);
                 String gateMsg = QuestManager.checkMapGateReason(p, targetMap);
                 if (gateMsg != null) {
@@ -163,6 +167,10 @@ public final class ItemUseManager {
         } else if (tpl.id == 162) { // Hỗ trợ nhiệm vụ -> bỏ qua nhiệm vụ chính tuyến hiện tại
             QuestManager.useQuestSupportItem(p, bagIdx);
         } else if (tpl.id == 275 || tpl.type == 38) { // Vé chiến trường -> bay tới Hành tinh Kanassa (#49)
+            if (!FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS) {
+                PacketWriter.sendToast(p.conn, "Cánh cổng tới Hành tinh Kanassa đang phong ấn — sẽ mở khi ra bản mở rộng Lv.80 → Lv.150!");
+                return;
+            }
             if (p.hp <= 0) {
                 PacketWriter.sendToast(p.conn, "Không thể sử dụng Vé chiến trường khi đang kiệt sức!");
                 return;
@@ -182,6 +190,8 @@ public final class ItemUseManager {
                 joinZoneAndSendMap(p, 49, pickZoneForMapChange(49), sx, md.findGroundY(sx) + 68f, true);
             }
             p.save();
+        } else if (tpl.id == MysteryCapsuleManager.ITEM_MYSTERY_CAPSULE) {
+            MysteryCapsuleManager.openMysteryCapsule(p, bagIdx);
         } else if (tpl.id == 250 && !FeatureFlags.ENABLE_DOANH_TRAI) {
             PacketWriter.sendToast(p.conn, "Phó bản Doanh Trại Độc Nhãn hiện chưa mở!");
         } else if (tpl.id == 177 || tpl.id == 180 || tpl.id == 181 || tpl.type == 75) {
@@ -255,6 +265,7 @@ public final class ItemUseManager {
             case 223:                            // Mật ong (30p)
             case 237: return 30L * 60_000L;      // Siêu thánh thuỷ (30p)
             case 273: return 8L * 3_600_000L;    // Bùa bảo vệ (8h)
+            case MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR: return MysteryCapsuleManager.DETECTOR_DURATION_MS;
             default:  return 10L * 60_000L;
         }
     }

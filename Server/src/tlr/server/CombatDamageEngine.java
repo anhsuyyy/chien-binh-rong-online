@@ -210,20 +210,20 @@ public final class CombatDamageEngine {
         float maxRy = computeMaxSkillRangeY(p, skillId, learnedLv);
         if (targetType == 1 && targetId > 0) {
             BossAiManager.BossRuntime rt = BossAiManager.findAttackableBossInZone(z, targetId);
-            if (rt == null) return null;
+            if (rt == null || !PrivateDuelBossManager.canPlayerDamageBoss(rt, p)) return null;
             return checkActorSkillRangeAndMeleeStep(p, rt.actor.x, rt.actor.y, skillId, learnedLv, true) ? rt : null;
         }
-        return BossAiManager.findNearestAttackableBossInZone(z, p.x, p.y, maxRx, maxRy);
+        return BossAiManager.findNearestAttackableBossInZone(z, p.x, p.y, maxRx, maxRy, p.playerId);
     }
 
     static BossAiManager.BossRuntime resolveTargetBoss(ZoneInstance z, PlayerAccount p, int targetType, int targetId) {
         if (targetType == 1 && targetId > 0) {
             BossAiManager.BossRuntime rt = BossAiManager.findAttackableBossInZone(z, targetId);
-            if (rt == null) return null;
+            if (rt == null || !PrivateDuelBossManager.canPlayerDamageBoss(rt, p)) return null;
             double dist = Math.hypot(rt.actor.x - p.x, rt.actor.y - p.y);
             return dist <= MAX_PLAYER_RANGED_DIST ? rt : null;
         }
-        return BossAiManager.findNearestAttackableBossInZone(z, p.x, p.y, 480f, 340f);
+        return BossAiManager.findNearestAttackableBossInZone(z, p.x, p.y, 480f, 340f, p.playerId);
     }
 
     static long computeRawPlayerSkillDamage(PlayerAccount p, int dmgPct, boolean isCrit) {

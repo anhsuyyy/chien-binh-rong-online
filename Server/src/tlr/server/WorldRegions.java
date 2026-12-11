@@ -71,6 +71,7 @@ public final class WorldRegions {
     public static final int KANASSA           = 6;
     public static final int VAMPA             = 7;
     public static final int DOANH_TRAI        = 8;
+    public static final int MA_GIOI           = 9;
 
     /** Ordered 7 rooms of Phó bản Doanh Trại Độc Nhãn. */
     public static final int[] DOANH_TRAI_ROOMS = new int[]{38, 39, 68, 67, 66, 69, 70};
@@ -80,21 +81,22 @@ public final class WorldRegions {
         new Planet(NAMEC,             "Namếc",                 true,  false, false, 3,  3100f, "Trạm tàu Làng Neiru"),
         new Planet(XAYDA,             "Xayda",                 true,  false, false, 13, 2500f, "Trạm tàu Làng Kakarot"),
         new Planet(CHIEN_TRUONG_FIDE, "Chiến trường Fide",     false, false, false, 23, 620f,  "Cổng Đông Thị trấn Neiru (#2)"),
-        new Planet(TUONG_LAI,         "Đấu trường và Vùng phụ", false, false, false, 35, 700f,  "Đại hội võ thuật (#35)"),
+        new Planet(TUONG_LAI,         "Tương Lai",             false, false, false, 20, 620f,  "Trunks Tương Lai tại Làng Aru (#8)"),
         new Planet(COLD,              "Hành tinh Cold",        false, false, true,  54, 1400f, "Trạm tàu vũ trụ (#8 / #3 / #13)"),
         new Planet(KANASSA,           "Hành tinh Kanassa",     false, false, false, 49, 620f,  "Bardock tại Làng Kakarot (#13)"),
         new Planet(VAMPA,             "Hành tinh Vampa",       false, false, false, 60, 620f,  "Vua Vegeta tại Làng Kakarot (#13)"),
-        new Planet(DOANH_TRAI,        "Phó bản Trại Độc Nhãn", false, true,  false, 38, 420f,  "Lính canh tháp tại Rừng Karin (#19)")
+        new Planet(DOANH_TRAI,        "Phó bản Trại Độc Nhãn", false, true,  false, 38, 420f,  "Lính canh tháp tại Rừng Karin (#19)"),
+        new Planet(MA_GIOI,           "Vùng Ma Giới",          false, false, false, 72, 480f,  "Thần Vũ Trụ Shin tại Thần Điện (#18)")
     };
 
     public static final Region[] REGIONS = new Region[]{
-        // ---- A. HÀNH TINH TRÁI ĐẤT (Lv.1 -> Lv.60) ----
+        // ---- A. HÀNH TINH TRÁI ĐẤT (Lv.1 -> Lv.51) ----
         new Region(0,  TRAI_DAT,          "Trục chính Paozu và Naoki", 8,  2790f, 6, 7, 8, 9, 10, 28),
-        new Region(1,  TRAI_DAT,          "Nhánh Thành phố",          20, 1650f, 20, 22, 21),
+        new Region(1,  TUONG_LAI,         "Nhánh Thành phố",          20, 1650f, 20, 22, 21),
         new Region(2,  TRAI_DAT,          "Nhánh Sa mạc Manta",       33, 320f,  33, 29, 30, 31, 32),
         new Region(3,  TRAI_DAT,          "Nhánh Núi đá và Karin",     40, 320f,  40, 41, 42, 43, 16, 17, 18, 19),
-        new Region(4,  TRAI_DAT,          "Nhánh Vực U Linh",         44, 320f,  44, 45, 46, 47, 48),
-        new Region(5,  TRAI_DAT,          "Đại hội võ thuật",         35, 700f,  35),
+        new Region(4,  TUONG_LAI,         "Nhánh Vực U Linh",         44, 320f,  44, 45, 46, 47, 48),
+        new Region(5,  TRAI_DAT,          "Đại hội võ thuật",         35, 700f,  35, 36, 37),
 
         // ---- B. HÀNH TINH NAMẾC & CHIẾN TRƯỜNG FIDE (Lv.1 -> Lv.30) ----
         new Region(6,  NAMEC,             "Khởi đầu Namếc",           3,  3100f, 1, 2, 3, 4, 5),
@@ -109,9 +111,10 @@ public final class WorldRegions {
         new Region(11, KANASSA,           "Endgame Kanassa",          49, 620f,  49, 50, 51),
         new Region(12, VAMPA,             "Endgame Vampa",            60, 620f,  60, 61, 62, 63, 64, 65),
 
-        // ---- Sàn thi đấu phụ ĐHVT & Vùng Kugan gốc TLR (#1..#71) ----
+        // ---- Vùng Kugan dự trữ & Võ đài Xên Bọ Hung (#34) + Vùng Ma Giới (#72..#75) ----
         new Region(13, KANASSA,           "Vùng Kugan",               57, 420f,  57, 58, 59),
-        new Region(14, TUONG_LAI,         "Sàn thi đấu phụ ĐHVT",     34, 700f,  34, 36, 37)
+        new Region(14, TUONG_LAI,         "Võ đài Xên Bọ Hung",       34, 1270f, 34),
+        new Region(15, MA_GIOI,           "Vùng Ma Giới (Đại Chiến Ma Bư)", 72, 480f, 72, 73, 74, 75)
     };
 
     private static final Map<Integer, Region> REGION_BY_MAP = new HashMap<>();
@@ -142,6 +145,22 @@ public final class WorldRegions {
     }
 
     public static boolean isDoanhTraiMap(int mapId) { return doanhTraiRoomIndex(mapId) >= 0; }
+
+    public static boolean isEndgameExpansionMap(int mapId) {
+        return (mapId >= 49 && mapId <= 51) || (mapId >= 57 && mapId <= 65);
+    }
+
+    public static boolean isFutureMap(int mapId) {
+        return (mapId >= 20 && mapId <= 22) || (mapId >= 44 && mapId <= 48) || mapId == 34;
+    }
+
+    public static boolean isFutureWastelandMap(int mapId) {
+        return mapId >= 44 && mapId <= 48;
+    }
+
+    public static boolean isMaGioiMap(int mapId) {
+        return mapId >= 72 && mapId <= 75;
+    }
 
     public static int doanhTraiRoomIndex(int mapId) {
         for (int i = 0; i < DOANH_TRAI_ROOMS.length; i++) {

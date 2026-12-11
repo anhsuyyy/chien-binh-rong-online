@@ -12,6 +12,10 @@ final class PetCombatDamageHandler {
         if (z == null || master == null || master.hp <= 0L || attackerActorId <= 0 || attackerActorId == master.playerId) {
             return;
         }
+        if (attackerActorId >= PrivateDuelBossManager.PRIVATE_DUEL_PLAYER_ID_BASE) {
+            BossAiManager.BossRuntime br = BossAiManager.getBossByPlayerId(attackerActorId);
+            if (br != null && br.isPrivateDuel() && br.duelOwnerPlayerId != master.playerId) return;
+        }
         if (!PetZoneSyncService.isPetVisibleInWorld(master)) return;
         PlayerAccount.PetData pet = master.pet;
         if (pet == null || pet.hp <= 0L || (pet.status != 1 && pet.status != 2)) {

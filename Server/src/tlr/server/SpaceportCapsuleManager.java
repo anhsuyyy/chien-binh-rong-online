@@ -40,6 +40,17 @@ public final class SpaceportCapsuleManager {
         labels.add("Về nhà (" + (homeMd != null ? homeMd.name : ("Map " + homeMap)) + ")");
 
         for (WorldRegions.Planet pl : WorldRegions.PLANETS) {
+            if ((pl.id == WorldRegions.KANASSA || pl.id == WorldRegions.VAMPA)
+                    && !FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS) {
+                continue;
+            }
+            if (pl.id == WorldRegions.MA_GIOI) {
+                if (QuestManager.checkMapGateReason(p, pl.entryMapId) != null) continue;
+                String label = pl.name + (here != null && here.id == pl.id ? " (đang ở đây)" : "");
+                rows.add(new int[]{1, pl.entryMapId, Math.round(pl.entryX), 0});
+                labels.add(label);
+                continue;
+            }
             if (!pl.starterPlanet && pl.id != WorldRegions.COLD) continue;
             String label = pl.name.startsWith("Hành tinh") ? pl.name : ("Hành tinh " + pl.name);
             if (here != null && here.id == pl.id) label += " (đang ở đây)";
@@ -52,7 +63,6 @@ public final class SpaceportCapsuleManager {
     private static final int[][] CAPSULE_HUBS = new int[][]{
         {8,  2790}, // Làng Aru (Trái Đất)
         {28, 1050}, // Đảo Kame (Trái Đất)
-        {20, 1750}, // Thành phố phía tây (Trái Đất)
         {30, 1850}, // Thị trấn Manta (Sa mạc Manta)
         {16, 800},  // Thánh địa Karin
         {19, 1300}, // Rừng Karin (Phó bản Trại Độc Nhãn)
@@ -60,12 +70,11 @@ public final class SpaceportCapsuleManager {
         {35, 700},  // Đại hội võ thuật
         {3,  3100}, // Làng Neiru (Namếc -> Chiến trường Fide)
         {4,  320},  // Đảo Guru (Namếc)
-        {13, 2500}  // Làng Kakarot (Xayda — Bardock/Vua Vegeta)
+        {13, 2500}  // Làng Kakarot (Xayda)
     };
     private static final String[] CAPSULE_HUB_LABELS = new String[]{
         "Làng Aru - Trái Đất",
         "Đảo Kame - Trái Đất",
-        "TP phía tây - Trái Đất",
         "Thị trấn Manta",
         "Thánh địa Karin",
         "Rừng Karin",
@@ -108,6 +117,11 @@ public final class SpaceportCapsuleManager {
             rows.add(new int[]{2, mid, sx, 1});
             labels.add(label);
         }
+        if (QuestManager.checkMapGateReason(p, 72) == null) {
+            String mgLabel = "Vùng Ma Giới - Cửa Tàu Babidi" + (p.mapId == 72 ? " (đang ở đây)" : "");
+            rows.add(new int[]{2, 72, 480, 1});
+            labels.add(mgLabel);
+        }
         sendShipMenu(p, rows, labels);
     }
 
@@ -147,8 +161,11 @@ public final class SpaceportCapsuleManager {
             return;
         }
 
-        // Spaceport (type=1) allows starter planets + Hành tinh Cold (#54); Capsule (type=2) allows starter planets only.
-        boolean allowDest = WorldRegions.isStarterPlanetMap(targetMapId) || (type == 1 && targetMapId == 54);
+        // Spaceport (type=1) allows starter planets + Hành tinh Cold (#54) + Vùng Ma Giới (#72 when unlocked);
+        // Capsule (type=2) allows starter planets + Vùng Ma Giới (#72 when unlocked), NEVER Tương Lai or Endgame expansion!
+        boolean allowDest = WorldRegions.isStarterPlanetMap(targetMapId)
+            || (type == 1 && targetMapId == 54)
+            || (targetMapId == 72 && QuestManager.checkMapGateReason(p, 72) == null);
         if (!allowDest) {
             PacketWriter.sendToast(p.conn, "Khu vực này cần di chuyển qua NPC vận chuyển tương ứng!");
             p.shipMenu = null;
@@ -185,5 +202,122 @@ public final class SpaceportCapsuleManager {
         if (now - p.lastMapChangeMs < 1200L || now < p.skillLockUntilMs) return false;
         if (p.energyRecovUntilMs > 0L) cancelEnergyRecovery(p);
         return true;
+    }
+
+    static boolean tryHandleRegionNpcTalk(
+        PlayerAccount p, int npcTemplateId, String portraitStr, String npcName, boolean isQuestTarget
+    ) {
+        if (npcTemplateId == 41 && (p.mapId == 8 || p.mapId == 20)) {
+            boolean canDarkAbyss = QuestManager.checkMapGateReason(p, 44) == null;
+            if (p.mapId == 8) {
+                if (QuestManager.checkMapGateReason(p, 20) != null) {
+                    NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                        "Cỗ máy thời gian cần vượt qua thử thách Chương 2! Hãy đánh bại Fide Đại Đế trước khi đến Tương Lai.",
+                        NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đóng"));
+                    return true;
+                }
+                String[] opts = canDarkAbyss
+                    ? NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đến Tương Lai (TP.Phía Tây)", "Đến Vực U Linh (Tương Lai)", "Đóng")
+                    : NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đến Tương Lai (TP.Phía Tây)", "Đóng");
+                NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                    "Ta là Trunks Tương Lai! Cỗ máy thời gian đã sẵn sàng đưa bạn tới Thế giới Tương Lai.", opts);
+                return true;
+            }
+            String[] opts = canDarkAbyss
+                ? NpcDialogueManager.withOptionalQuest(isQuestTarget, "Quay về Hiện Tại (Làng Aru)", "Đến Vực U Linh (Tương Lai)", "Đóng")
+                : NpcDialogueManager.withOptionalQuest(isQuestTarget, "Quay về Hiện Tại (Làng Aru)", "Đóng");
+            NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                "Thành phố Tương Lai đang bị đe dọa, bạn muốn di chuyển tới đâu?", opts);
+            return true;
+        }
+        if (npcTemplateId == 42 && (p.mapId == 18 || p.mapId == 72)) {
+            if (p.mapId == 18) {
+                if (QuestManager.checkMapGateReason(p, 72) == null) {
+                    NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                        "Ta là Thần Vũ Trụ Shin! Phong ấn Ma Giới đã mở, hãy cùng ta tiến tới Cửa Tàu Babidi để ngăn chặn Ma Bư!",
+                        NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đến Vùng Ma Giới (Cửa Tàu Babidi)", "Đóng"));
+                } else {
+                    NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                        "Cánh cổng tới Vùng Ma Giới đang phong ấn! Hãy đánh bại Hoàng Đế Băng Giá Cooler (Chương 5) trước.",
+                        NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đóng"));
+                }
+                return true;
+            }
+            NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                "Không gian Ma Giới đầy rẫy hiểm nguy, bạn muốn quay về Thần Điện không?",
+                NpcDialogueManager.withOptionalQuest(isQuestTarget, "Quay về Thần Điện (#18)", "Đóng"));
+            return true;
+        }
+        if (npcTemplateId == 26 && p.mapId == 35) {
+            if (QuestManager.checkMapGateReason(p, 34) == null) {
+                NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                    "Võ đài Xên Bọ Hung đang mở! Chiến binh muốn bước thẳng lên sàn đấu chứ?",
+                    NpcDialogueManager.withOptionalQuest(isQuestTarget, "Vào Võ đài Xên Bọ Hung", "Đóng"));
+            } else {
+                NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                    "Hãy hoàn thành nhiệm vụ dẫn tới Võ đài Xên Bọ Hung trước khi bước vào sàn đấu!",
+                    NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đóng"));
+            }
+            return true;
+        }
+        if ((npcTemplateId == 31 || npcTemplateId == 9) && p.mapId == 13) {
+            if (!FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS) {
+                NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                    "Cánh cổng tới Hành tinh Kanassa / Vampa đang phong ấn — sẽ mở khi ra bản mở rộng Lv.80 → Lv.150!",
+                    NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đóng"));
+                return true;
+            }
+            if (npcTemplateId == 31) {
+                NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                    "Ta là Bardock! Chiến binh muốn hành quân tới Hành tinh Kanassa chứ?",
+                    NpcDialogueManager.withOptionalQuest(isQuestTarget, "Tới Kanassa", "Đóng"));
+            } else {
+                NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
+                    "Hành tinh Vampa đầy hiểm nguy, ngươi có dám tới thử sức không?",
+                    NpcDialogueManager.withOptionalQuest(isQuestTarget, "Tới Vampa", "Đóng"));
+            }
+            return true;
+        }
+        return false;
+    }
+
+    static boolean tryHandleRegionNpcSelect(PlayerAccount p, int npcId, String chosen) {
+        if (p == null || chosen == null) return false;
+        switch (chosen) {
+            case "Đến Tương Lai (TP.Phía Tây)":
+                NpcDialogueManager.travelViaNpc(p, 20, 620f);
+                return true;
+            case "Đến Vực U Linh (Tương Lai)":
+                NpcDialogueManager.travelViaNpc(p, 44, 420f);
+                return true;
+            case "Quay về Hiện Tại (Làng Aru)":
+                NpcDialogueManager.travelViaNpc(p, 8, 1650f);
+                return true;
+            case "Đến Vùng Ma Giới (Cửa Tàu Babidi)":
+                NpcDialogueManager.travelViaNpc(p, 72, 480f);
+                return true;
+            case "Quay về Thần Điện (#18)":
+                NpcDialogueManager.travelViaNpc(p, 18, 1460f);
+                return true;
+            case "Vào Võ đài Xên Bọ Hung":
+                NpcDialogueManager.travelViaNpc(p, 34, 360f);
+                return true;
+            case "Tới Kanassa":
+                if (!FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS) {
+                    PacketWriter.sendToast(p.conn, "Cánh cổng tới Hành tinh Kanassa / Vampa đang phong ấn — sẽ mở khi ra bản mở rộng Lv.80 → Lv.150!");
+                    return true;
+                }
+                NpcDialogueManager.travelViaNpc(p, 49, 620f);
+                return true;
+            case "Tới Vampa":
+                if (!FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS) {
+                    PacketWriter.sendToast(p.conn, "Cánh cổng tới Hành tinh Kanassa / Vampa đang phong ấn — sẽ mở khi ra bản mở rộng Lv.80 → Lv.150!");
+                    return true;
+                }
+                NpcDialogueManager.travelViaNpc(p, 60, 620f);
+                return true;
+            default:
+                return false;
+        }
     }
 }

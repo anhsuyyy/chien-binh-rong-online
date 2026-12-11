@@ -55,6 +55,7 @@ final class BossDamagePassiveHandler {
 
         synchronized (BossAiManager.BOSS_LOCK) {
             if (rt == null || !BossSpawnSyncService.isBossAttackableInZone(rt, z)) return 0L;
+            if (rt.isPrivateDuel() && !PrivateDuelBossManager.canPlayerDamageBoss(rt, attacker, attackerActorId > 0)) return 0L;
             if (rawPlayerDmg > 0L) touchBossPlayerDamageTimerLocked(rt, now);
             if (attackerActorId != 0 && rt.targetPlayerId == 0) {
                 rt.targetPlayerId = attackerActorId;
@@ -285,7 +286,7 @@ final class BossDamagePassiveHandler {
         rt.nextDrainAtMs = now + (minD == maxD ? minD : ThreadLocalRandom.current().nextLong(minD, maxD + 1L));
 
         List<PlayerAccount> drainPool = new ArrayList<>();
-        for (PlayerAccount cand : BossMovementAi.collectLivingCombatantsInZone(z)) {
+        for (PlayerAccount cand : BossMovementAi.collectCombatantsForBoss(z, rt)) {
             if (cand.hp > 1L && Math.hypot(cand.x - rt.actor.x, cand.y - rt.actor.y) <= 850.0) drainPool.add(cand);
         }
         if (drainPool.isEmpty()) return null;

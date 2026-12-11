@@ -171,6 +171,7 @@ final class BossMovementAi {
     }
 
     static PlayerAccount getPlayerAttackLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
+        if (rt.isPrivateDuel()) return PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now);
         if (rt.targetPlayerId != 0 && rt.countChangePlayerAttack < rt.targetCountChangePlayerAttack) {
             PlayerAccount cur = findCombatantInZone(z, rt.targetPlayerId);
             if (cur != null && cur.hp > 0L && Math.hypot(cur.x - rt.actor.x, cur.y - rt.actor.y) <= BossRuntime.BOSS_AGGRO_LEASH_DIST) {
@@ -197,6 +198,20 @@ final class BossMovementAi {
         rt.countChangePlayerAttack = 0;
         rt.targetCountChangePlayerAttack = ThreadLocalRandom.current().nextInt(12, 22);
         return picked;
+    }
+
+    static List<PlayerAccount> collectCombatantsForBoss(GameWorld.ZoneInstance z, BossRuntime rt) {
+        if (rt == null || !rt.isPrivateDuel()) return collectLivingCombatantsInZone(z);
+        List<PlayerAccount> list = new ArrayList<>(1);
+        if (z != null) {
+            for (PlayerAccount p : z.players) {
+                if (p != null && p.playerId == rt.duelOwnerPlayerId && p.conn != null && p.conn.isConnected() && p.hp > 0L) {
+                    list.add(p);
+                    break;
+                }
+            }
+        }
+        return list;
     }
 
     static List<PlayerAccount> collectLivingCombatantsInZone(GameWorld.ZoneInstance z) {

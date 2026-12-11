@@ -161,7 +161,7 @@ public final class LegacyAuxSkillExecutor {
                     Map<Integer, Long> dmgs = new LinkedHashMap<>();
                     for (LiveMob hm : hits) dmgs.put(hm.mobId, applyMobDamage(z, p, hm, expPct, true));
 
-                    List<BossAiManager.BossRuntime> bHits = BossAiManager.findAttackableBossesNear(z, p.x, p.y, 550f);
+                    List<BossAiManager.BossRuntime> bHits = BossAiManager.findAttackableBossesNear(z, p.x, p.y, 550f, p.playerId);
                     Map<Integer, Long> bossDmgs = new LinkedHashMap<>();
                     for (BossAiManager.BossRuntime br : bHits) {
                         long raw = computeRawPlayerSkillDamage(p, expPct, true);
@@ -197,7 +197,7 @@ public final class LegacyAuxSkillExecutor {
                     schedule(() -> {
                         long tNow = System.currentTimeMillis();
                         List<LiveMob> hits = findMobsNear(z, p.x, p.y, 650f);
-                        List<BossAiManager.BossRuntime> bHits = BossAiManager.findAttackableBossesNear(z, p.x, p.y, 650f);
+                        List<BossAiManager.BossRuntime> bHits = BossAiManager.findAttackableBossesNear(z, p.x, p.y, 650f, p.playerId);
                         if (hits.isEmpty() && bHits.isEmpty()) return;
                         Map<Integer, Long> dmgs = new LinkedHashMap<>();
                         for (LiveMob hm : hits) {

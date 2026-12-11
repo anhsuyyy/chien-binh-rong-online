@@ -1,9 +1,10 @@
 package tlr.server;
 
 import static tlr.server.QuestManager.*;
+import static tlr.server.StoryQuestLateDefinitions.*;
 
 /**
- * Định nghĩa 36 Nhiệm Vụ Chính Tuyến chuẩn NRO (văn phong tối giản, thích ứng theo FeatureFlags).
+ * Định nghĩa Nhiệm Vụ Chính Tuyến 1..25 (Chương 1..3 · Không ràng buộc Level / Không Tinh Anh / Không Thủ Lĩnh).
  */
 public final class StoryQuestDefinitions {
     private StoryQuestDefinitions() {}
@@ -22,11 +23,11 @@ public final class StoryQuestDefinitions {
             v.targetMapId = -1;
             return v;
         }
-        v.qId = Math.max(1, Math.min(36, p.mainQuestId));
+        v.qId = Math.max(1, Math.min(43, p.mainQuestId));
         v.stepId = Math.max(1, p.mainQuestStep);
         if (v.qId <= 3) buildTutorialQuest(v, p);
-        else if (v.qId <= 24) buildEarlyAndFideQuest(v, p);
-        else buildCityToEndgameQuest(v, p);
+        else if (v.qId <= 25) buildChapter1To3Quest(v, p);
+        else StoryQuestLateDefinitions.buildLateQuest(v, p);
         return v;
     }
 
@@ -85,12 +86,12 @@ public final class StoryQuestDefinitions {
         }
     }
 
-    private static void buildEarlyAndFideQuest(QuestView v, PlayerAccount p) {
+    private static void buildChapter1To3Quest(QuestView v, PlayerAccount p) {
         int elderNpc = elderNpcFor(p.classId), homeMap = WorldConfig.homeMapForClass(p.classId), vilMap = villageMapFor(p.classId);
-        int shopNpc = villageShopNpcFor(p.classId), shipNpc = villageShipNpcFor(p.classId), leadNpc = villageLeaderNpcFor(p.classId);
+        int shopNpc = villageShopNpcFor(p.classId), shipNpc = villageShipNpcFor(p.classId);
         String elderName = elderNameFor(p.classId), homeName = homeMapNameFor(p.classId), t1Name = tier1MapNameFor(p.classId);
-        String vilName = villageMapNameFor(p.classId), shopName = nName(shopNpc), shipName = nName(shipNpc), leadName = nName(leadNpc);
-        String neiru = "Neiru tại Làng Neiru";
+        String vilName = villageMapNameFor(p.classId), shopName = nName(shopNpc), shipName = nName(shipNpc);
+        String neiru = "Neiru tại Làng Neiru", trunks = "Trunks Tương Lai";
 
         switch (v.qId) {
             case 4: {
@@ -112,252 +113,231 @@ public final class StoryQuestDefinitions {
                     {"Gặp " + shipName, "Đến sân đỗ tàu vũ trụ tại " + vilName + " gặp " + shipName}};
                 v.curStepIdx = (v.stepId <= 1) ? 0 : 1;
                 v.targetCount = 1;
+                v.progress = 1;
                 v.goldReward = 300_000;
                 v.expReward = 15_000;
                 v.targetNpcId = (v.stepId <= 1) ? shopNpc : shipNpc;
                 v.targetMapId = vilMap;
                 return;
             case 7: {
-                String m = WorldConfig.isXaydaClass(p.classId) ? "Linh cẩu Saiyan" : WorldConfig.isNamekClass(p.classId) ? "Heo rừng Namek" : "Heo Tím";
-                setupKillOrCollect(v, p, "Dự Trữ Lương Thực", "Săn " + m + " tại " + vilName + " thu thập 10 Thịt heo rừng đem về cho " + shopName + ".",
-                    "Thu thập 10 Thịt heo rừng", "Đánh " + m + " tại " + vilName + " nhặt đủ 10 Thịt heo rừng", 10, shopNpc, vilMap, shopName, 450_000, 24_000, 224, 5);
+                String m1 = WorldConfig.isXaydaClass(p.classId) ? "Linh cẩu Saiyan" : WorldConfig.isNamekClass(p.classId) ? "Heo rừng Namek" : "Heo Tím";
+                String m2 = WorldConfig.isXaydaClass(p.classId) ? "Rồng 2 sừng" : WorldConfig.isNamekClass(p.classId) ? "Thằn lằn da xanh" : "Diều hâu";
+                setupDualMobFarmQuest(v, p, "Lương Thực và Bầu Trời",
+                    "Thu thập 10 Thịt heo rừng và 10 Lông vũ tại " + vilName + " rồi giao cho " + shipName + " để mở khóa du hành.",
+                    "Thu thập 10 Thịt heo rừng", "Đánh " + m1 + " tại " + vilName + " nhặt đủ 10 Thịt heo rừng", 10,
+                    "Thu thập 10 Lông vũ", "Bay lên tại " + vilName + ", đánh " + m2 + " nhặt đủ 10 Lông vũ", 10,
+                    shipNpc, vilMap, shipName, 650_000, 40_000, 224, 5);
                 return;
             }
             case 8: {
-                String m = WorldConfig.isXaydaClass(p.classId) ? "Rồng 2 sừng" : WorldConfig.isNamekClass(p.classId) ? "Thằn lằn da xanh" : "Diều hâu";
-                setupKillOrCollect(v, p, "Chinh Phục Bầu Trời", "Bay lên không trung tại " + vilName + " đánh " + m + " thu thập 10 Lông vũ.",
-                    "Thu thập 10 Lông vũ", "Bay lên tại " + vilName + ", đánh " + m + " nhặt 10 Lông vũ", 10, shipNpc, vilMap, shipName, 550_000, 32_000, 102, 2);
+                String outer = WorldConfig.isXaydaClass(p.classId) ? "Thảo nguyên hoặc Đồng bằng Zita"
+                    : WorldConfig.isNamekClass(p.classId) ? "Đảo Guru hoặc Nam Guru" : "Thác nước hoặc Sông Naoki";
+                int reward8 = FeatureFlags.STRICT_4_EQUIP_SLOTS ? 204 : 248;
+                setupDualMobFarmQuest(v, p, "Hành Trình Đảo Kame",
+                    "Tiêu diệt 25 quái tại " + outer + ", rồi sang Đảo Kame thu thập 15 Vỏ ốc anh vũ tặng Quy lão Kame.",
+                    "Tiêu diệt 25 quái ngoại ô", "Diệt 25 quái vật tại " + outer, 25,
+                    "Thu thập 15 Vỏ ốc anh vũ", "Tới Đảo Kame đánh quái nhặt đủ 15 Vỏ ốc anh vũ", 15,
+                    7, 28, "Quy lão Kame tại Đảo Kame", 1_500_000, 120_000, reward8, 1);
                 return;
             }
             case 9:
-                setupKillOrCollect(v, p, "Đối Đầu Tinh Anh", "Hạ 1 quái Tinh Anh hoặc Thủ Lĩnh vùng Làng để mở khóa du hành liên vùng.",
-                    "Hạ 1 Tinh Anh hoặc Thủ Lĩnh", "Tìm quái Tinh Anh hoặc Thủ Lĩnh để tiêu diệt", 1, leadNpc, vilMap, leadName, 800_000, 50_000, 207, 1);
+                if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) {
+                    setupSequentialPhaseQuest(v, p, "Sát Thủ Tàu Pảy Pảy",
+                        "Gặp Bora tại Thánh địa Karin, leo Tháp Karin hỏi thăm Thần mèo Karin rồi quay xuống khiêu chiến 1v1 hạ Tàu Pảy Pảy.",
+                        new String[][]{
+                            {"Gặp Bora tại Thánh địa Karin", "Tiến vào Thánh địa Karin trò chuyện với Bora"},
+                            {"Gặp Thần mèo Karin", "Leo lên Tháp Karin gặp Thần mèo Karin"},
+                            {"Khiêu chiến hạ Tàu Pảy Pảy", "Quay xuống gặp Bora bấm Khiêu chiến Tàu Pảy Pảy và đánh bại hắn"},
+                            {"Báo cáo Bora tại Thánh địa Karin", "Nói chuyện lại với Bora để nhận thưởng"}
+                        }, 14, 16, 1_800_000, 160_000, 237, 2);
+                    if (v.stepId == 1) { v.targetNpcId = 14; v.targetMapId = 16; v.progress = 1; }
+                    else if (v.stepId == 2) { v.targetNpcId = 16; v.targetMapId = 17; v.progress = 1; }
+                } else {
+                    setupSequentialPhaseQuest(v, p, "Thử Thách Thánh Địa Karin",
+                        "Gặp Bora tại Thánh địa Karin, leo Tháp Karin gặp Thần mèo Karin rồi diệt 25 quái Thánh địa Karin.",
+                        new String[][]{
+                            {"Gặp Bora tại Thánh địa Karin", "Tiến vào Thánh địa Karin trò chuyện với Bora"},
+                            {"Gặp Thần mèo Karin", "Leo lên Tháp Karin gặp Thần mèo Karin"},
+                            {"Tiêu diệt 25 quái Thánh địa Karin", "Quay xuống Thánh địa Karin tiêu diệt 25 quái vật"},
+                            {"Báo cáo Bora tại Thánh địa Karin", "Nói chuyện lại với Bora để nhận thưởng"}
+                        }, 14, 16, 1_800_000, 160_000, 237, 2);
+                    if (v.stepId == 1) { v.targetNpcId = 14; v.targetMapId = 16; v.progress = 1; }
+                    else if (v.stepId == 2) { v.targetNpcId = 16; v.targetMapId = 17; v.progress = 1; }
+                    else if (v.stepId == 3) { v.targetCount = 25; v.progress = Math.min(25, p.mainQuestProgress); }
+                }
                 return;
-            case 10: {
-                String r = WorldConfig.isXaydaClass(p.classId) ? "Thảo nguyên Zita" : WorldConfig.isNamekClass(p.classId) ? "Đảo Guru" : "Thác nước Naoki";
-                setupKillOrCollect(v, p, "Luyện Cấp Ngoại Ô", "Tiến sang " + r + " tiêu diệt 25 quái vật để tăng cấp.",
-                    "Tiêu diệt 25 quái " + r, "Luyện cấp và tiêu diệt 25 quái tại " + r, 25, shopNpc, vilMap, shopName, 900_000, 65_000, 145, 2);
+            case 10:
+                if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) {
+                    setupSequentialPhaseQuest(v, p, "Khách Không Mời Từ Vũ Trụ",
+                        "Lên Thần điện diện kiến Thượng đế, khiêu chiến 1v1 đánh bại Raditz rồi báo cáo lại Thượng đế.",
+                        new String[][]{
+                            {"Diện kiến Thượng đế", "Lên Thần điện nói chuyện với Thượng đế"},
+                            {"Khiêu chiến hạ Raditz", "Bấm Khiêu chiến Raditz tại Thượng đế và đánh bại hắn"},
+                            {"Báo cáo Thượng đế tại Thần điện", "Nói chuyện lại với Thượng đế để hoàn thành"}
+                        }, 18, 18, 2_400_000, 240_000, 204, 1);
+                    if (v.stepId == 1) { v.targetNpcId = 18; v.targetMapId = 18; v.progress = 1; }
+                } else {
+                    setupSequentialPhaseQuest(v, p, "Khảo Nghiệm Thần Điện",
+                        "Lên Thần điện gặp Thượng đế rồi xuống Rừng Karin tiêu diệt 25 quái vật.",
+                        new String[][]{
+                            {"Diện kiến Thượng đế", "Lên Thần điện nói chuyện với Thượng đế"},
+                            {"Tiêu diệt 25 quái Rừng Karin", "Xuống Rừng Karin tiêu diệt 25 quái vật"},
+                            {"Báo cáo Thượng đế tại Thần điện", "Quay lên Thần điện báo cáo Thượng đế"}
+                        }, 18, 18, 2_400_000, 240_000, 204, 1);
+                    if (v.stepId == 1) { v.targetNpcId = 18; v.targetMapId = 18; v.progress = 1; }
+                    else if (v.stepId == 2) { v.targetCount = 25; v.progress = Math.min(25, p.mainQuestProgress); }
+                }
                 return;
-            }
-            case 11: {
-                String r = WorldConfig.isXaydaClass(p.classId) ? "Đồng bằng Zita" : WorldConfig.isNamekClass(p.classId) ? "Nam Guru" : "Sông Naoki hoặc Núi đá";
-                setupKillOrCollect(v, p, "Chinh Phục Hành Tinh", "Tiến sâu vào " + r + " diệt 30 quái vật rồi đến Đảo Kame gặp Quy lão Kame.",
-                    "Tiêu diệt 30 quái vùng sâu", "Luyện cấp và tiêu diệt 30 quái tại " + r, 30, 7, 28, "Quy lão Kame tại Đảo Kame", 1_200_000, 90_000, 102, 3);
+            case 11:
+                setupKillOrCollect(v, p, "Tín Hiệu Cầu Cứu Từ Namek",
+                    "Tiêu diệt 30 quái vật tại Rừng Karin rồi bay tới Làng Neiru gặp Neiru mở đường ra Chiến trường Fide.",
+                    "Tiêu diệt 30 quái Rừng Karin", "Xuống Rừng Karin đánh 30 quái vật", 30,
+                    12, 3, neiru, 3_200_000, 340_000, 204, 1);
                 return;
-            }
             case 12:
-                setupKillOrCollect(v, p, "Quà Biếu Quy Lão", "Thu thập 15 Vỏ ốc anh vũ tại Đảo Kame tặng Quy lão Kame để mở đường lên Rừng Karin.",
-                    "Thu thập 15 Vỏ ốc anh vũ", "Đánh quái tại Đảo Kame nhặt 15 Vỏ ốc anh vũ", 15, 7, 28, "Quy lão Kame",
-                    1_500_000, 120_000, FeatureFlags.STRICT_4_EQUIP_SLOTS ? 204 : 248, 1);
+                setupDualMobFarmQuest(v, p, "Đổ Bộ Cao Nguyên Nazin",
+                    "Từ Thị trấn Neiru sang Cao nguyên Nazin diệt 80 Soldier và 100 Blueberry rồi báo cáo Neiru.",
+                    "Tiêu diệt 80 Soldier", "Đánh 80 Soldier tại Cao nguyên Nazin", 80,
+                    "Tiêu diệt 100 Blueberry", "Đánh 100 Blueberry tại Cao nguyên Nazin hoặc Đỉnh núi mờ sương", 100,
+                    12, 3, neiru, 4_000_000, 480_000, 102, 4);
                 return;
             case 13:
-                setupSequentialPhaseQuest(v, p, "Leo Tháp Karin và Thần Điện",
-                    "Từ Thác nước Naoki qua Núi đá vào Thánh địa Karin, leo lên Tháp Karin gặp Thần mèo Karin rồi lên Thần điện gặp Thượng đế.",
-                    new String[][]{{"Gặp Bora tại Thánh địa Karin", "Tiến vào Thánh địa Karin nói chuyện với Bora"},
-                        {"Gặp Thần mèo Karin", "Bước vào cổng chân tháp leo lên Tháp Karin gặp Thần mèo Karin"},
-                        {"Diện kiến Thượng đế", "Tiến lên Thần điện nói chuyện với Thượng đế"}}, 18, 18, 2_200_000, 200_000, 237, 2);
-                v.progress = 1;
-                if (v.stepId == 1) { v.targetNpcId = 14; v.targetMapId = 16; }
-                else if (v.stepId == 2) { v.targetNpcId = 16; v.targetMapId = 17; }
+                if (FeatureFlags.ENABLE_WORLD_BOSSES) {
+                    setupSequentialPhaseQuest(v, p, "Tìm Diệt Đệ Tử Fide",
+                        "Truy quét Chiến trường Fide đánh bại lần lượt Kuku, Mập Đầu Đinh và Rambo rồi báo cáo Neiru.",
+                        new String[][]{
+                            {"Hạ Boss Kuku", "Tìm và đánh bại Kuku tại Chiến trường Fide"},
+                            {"Hạ Boss Mập Đầu Đinh", "Tìm và đánh bại Mập Đầu Đinh tại Chiến trường Fide"},
+                            {"Hạ Boss Rambo", "Tìm và đánh bại Rambo tại Chiến trường Fide"},
+                            {"Báo cáo " + neiru, "Quay về Làng Neiru báo cáo Neiru"}
+                        }, 12, 3, 6_000_000, 800_000, 207, 2);
+                } else {
+                    setupKillOrCollect(v, p, "Truy Quét Chiến Trường Fide",
+                        "Tiêu diệt 60 quái vật tại Chiến trường Fide rồi báo cáo Neiru.",
+                        "Tiêu diệt 60 quái Chiến trường Fide", "Đánh 60 quái tại Cao nguyên Nazin, Đỉnh núi mờ sương hoặc Dốc ba tầng", 60,
+                        12, 3, neiru, 6_000_000, 800_000, 207, 2);
+                }
                 return;
             case 14:
-                if (FeatureFlags.ENABLE_DOANH_TRAI) {
-                    setupKillOrCollect(v, p, "Phó Bản Doanh Trại Độc Nhãn", "Gặp Lính canh tháp tại Rừng Karin mở Phó bản Doanh Trại Độc Nhãn, diệt 30 quân Độc Nhãn để mở Chiến trường Fide.",
-                        "Diệt 30 quân Độc Nhãn", "Gặp Lính canh tháp tại Rừng Karin vào Phó bản Trại Độc Nhãn", 30, 35, 19, "Lính canh tháp tại Rừng Karin", 3_000_000, 320_000, 250, 2);
-                } else {
-                    setupDualMobFarmQuest(v, p, "Thử Thách Rừng Karin", "Tiến xuống Rừng Karin tiêu diệt 40 quái vật, hạ 2 quái Tinh Anh hoặc Thủ Lĩnh rồi báo cáo Lính canh tháp.",
-                        "Tiêu diệt 40 quái Rừng Karin", "Đánh 40 quái vật tại Rừng Karin", 40,
-                        "Hạ 2 Tinh Anh hoặc Thủ Lĩnh tại Rừng Karin", "Tìm và hạ 2 Tinh Anh hoặc Thủ Lĩnh tại Rừng Karin", 2, 35, 19, "Lính canh tháp tại Rừng Karin", 3_000_000, 320_000, 204, 1);
-                }
+                setupDualMobFarmQuest(v, p, "Xuyên Thủng Phòng Tuyến Namek",
+                    "Quét sạch 130 Raspberry tại Dốc ba tầng và 160 Nabana hoặc Beeta tại Núi Maima rồi báo cáo Neiru.",
+                    "Tiêu diệt 130 Raspberry", "Đánh 130 Raspberry tại Dốc ba tầng", 130,
+                    "Tiêu diệt 160 Nabana hoặc Beeta", "Đánh 160 Nabana hoặc Beeta tại Núi Maima", 160,
+                    12, 3, neiru, 7_500_000, 1_100_000, 102, 5);
                 return;
             case 15:
-                setupDualMobFarmQuest(v, p, "Quét Sạch Cao Nguyên Nazin", "Từ Thị trấn Neiru sang Cao nguyên Nazin, diệt 80 Soldier và 80 Blueberry rồi báo cáo Neiru.",
-                    "Tiêu diệt 80 Soldier", "Đánh 80 Soldier tại Cao nguyên Nazin", 80, "Tiêu diệt 80 Blueberry", "Đánh 80 Blueberry tại Cao nguyên Nazin", 80, 12, 3, neiru, 4_000_000, 480_000, 102, 4);
+                if (FeatureFlags.ENABLE_WORLD_BOSSES) {
+                    setupSequentialPhaseQuest(v, p, "Tiểu Đội Sát Thủ Ginyu",
+                        "Đánh bại lần lượt 5 thành viên Tiểu đội Sát Thủ Ginyu tại Chiến trường Fide rồi báo cáo Neiru.",
+                        new String[][]{
+                            {"Hạ Số 4 Guldo", "Tìm và hạ Số 4 Guldo tại Chiến trường Fide"},
+                            {"Hạ Số 3 Recoome", "Tiếp tục hạ Số 3 Recoome"},
+                            {"Hạ Số 2 Burter", "Tiếp tục hạ Số 2 Burter"},
+                            {"Hạ Số 1 Jeice", "Tiếp tục hạ Số 1 Jeice"},
+                            {"Hạ Đội Trưởng Ginyu", "Hạ gục Đội Trưởng Ginyu để kết thúc tiểu đội"},
+                            {"Báo cáo " + neiru, "Quay về Làng Neiru báo cáo Neiru"}
+                        }, 12, 3, 10_500_000, 1_600_000, 205, 1);
+                } else {
+                    setupKillOrCollect(v, p, "Phá Vòng Vây Fide",
+                        "Tiêu diệt 120 quái vật tại Dốc ba tầng, Núi Maima hoặc Thung lũng Namek rồi báo cáo Neiru.",
+                        "Tiêu diệt 120 quái vùng sâu Fide", "Đánh 120 quái tại Dốc ba tầng, Núi Maima hoặc Thung lũng Namek", 120,
+                        12, 3, neiru, 10_500_000, 1_600_000, 205, 1);
+                }
                 return;
             case 16:
-                setupAdaptive(v, p, "Cận Vệ Kiwi", "Boss Kiwi", "Săn Boss Kiwi tại Chiến trường Fide", "Cận Vệ Kiwi", "Cao nguyên Nazin hoặc Đỉnh núi mờ sương", 3, 12, 3, neiru, 5_200_000, 650_000, 207, 1);
+                setupKillOrCollect(v, p, "Tiến Vào Thung Lũng Namek",
+                    "Tiến vào Thung lũng Namek tiêu diệt 180 Yuno hoặc Muno rồi báo cáo Neiru.",
+                    "Tiêu diệt 180 Yuno hoặc Muno", "Đánh 180 Yuno hoặc Muno tại Thung lũng Namek", 180,
+                    12, 3, neiru, 11_500_000, 1_850_000, 102, 5);
                 return;
             case 17:
-                setupDualMobFarmQuest(v, p, "Chinh Phục Đỉnh Núi Mờ Sương", "Tiến sang Đỉnh núi mờ sương, diệt 100 Blueberry và 100 Raspberry rồi báo cáo Neiru.",
-                    "Tiêu diệt 100 Blueberry", "Đánh 100 Blueberry tại Đỉnh núi mờ sương", 100, "Tiêu diệt 100 Raspberry", "Đánh 100 Raspberry tại Đỉnh núi mờ sương", 100, 12, 3, neiru, 5_800_000, 760_000, 102, 4);
+                setupDualMobFarmQuest(v, p, "Càn Quét Chiến Trường Namek",
+                    "Vào Chiến trường Namek diệt 200 Salza hoặc Neiz và 200 Dore hoặc Glacius rồi báo cáo Neiru.",
+                    "Tiêu diệt 200 Salza hoặc Neiz", "Đánh 200 Salza hoặc Neiz tại Chiến trường Namek", 200,
+                    "Tiêu diệt 200 Dore hoặc Glacius", "Đánh 200 Dore hoặc Glacius tại Chiến trường Namek", 200,
+                    12, 3, neiru, 13_000_000, 2_100_000, 102, 6);
                 return;
             case 18:
-                setupAdaptive(v, p, "Mập Đầu Đinh Dodoria", "Boss Dodoria", "Săn Boss Dodoria tại Chiến trường Fide", "Mập Đầu Đinh Dodoria", "Đỉnh núi mờ sương hoặc Dốc ba tầng", 3, 12, 3, neiru, 6_800_000, 900_000, 207, 1);
+                if (FeatureFlags.ENABLE_WORLD_BOSSES) {
+                    setupSequentialPhaseQuest(v, p, "Quyết Chiến Fide Đại Đế",
+                        "Vào Chiến trường Namek đánh bại lần lượt Fide Cấp 1, Cấp 2, Cấp 3 rồi về Làng Aru báo Bulma mở cổng Tương Lai.",
+                        new String[][]{
+                            {"Tiêu diệt Fide Cấp 1", "Đến Chiến trường Namek hạ gục Fide Cấp 1"},
+                            {"Tiêu diệt Fide Cấp 2", "Tiếp tục hạ gục Fide Cấp 2 tại Chiến trường Namek"},
+                            {"Tiêu diệt Fide Cấp 3", "Hạ gục Fide Cấp 3 tại Chiến trường Namek"},
+                            {"Báo cáo Bulma tại Làng Aru", "Về Làng Aru gặp Bulma mở cổng Tương Lai và Sa mạc Manta"}
+                        }, 4, 8, 16_000_000, 2_600_000, 205, 1);
+                } else {
+                    setupKillOrCollect(v, p, "Giải Phóng Chiến Trường Namek",
+                        "Tiêu diệt 250 quái tại Chiến trường Namek rồi về Làng Aru báo cáo Bulma.",
+                        "Tiêu diệt 250 quái Chiến trường Namek", "Đánh 250 quái tại Chiến trường Namek", 250,
+                        4, 8, "Bulma tại Làng Aru", 16_000_000, 2_600_000, 205, 1);
+                }
                 return;
             case 19:
-                setupDualMobFarmQuest(v, p, "Vượt Dốc Ba Tầng", "Tiến sang Dốc ba tầng, diệt 130 Raspberry và 130 Nabana rồi báo cáo Neiru.",
-                    "Tiêu diệt 130 Raspberry", "Đánh 130 Raspberry tại Dốc ba tầng", 130, "Tiêu diệt 130 Nabana", "Đánh 130 Nabana tại Dốc ba tầng", 130, 12, 3, neiru, 7_400_000, 1_020_000, 102, 5);
+                setupKillOrCollect(v, p, "Bước Qua Cánh Cổng Tương Lai",
+                    "Gặp Trunks Tương Lai tại Làng Aru sang Thành phố phía tây, diệt 250 Lưu manh hoặc Kẻ cướp rồi báo Trunks Tương Lai.",
+                    "Tiêu diệt 250 quái Thành phố phía tây", "Qua Trunks sang Thành phố phía tây đánh 250 Lưu manh hoặc Kẻ cướp", 250,
+                    41, 20, trunks, 18_500_000, 3_300_000, 102, 6);
                 return;
             case 20:
-                setupAdaptive(v, p, "Chiến Binh Zarbon", "Boss Zarbon", "Săn Boss Zarbon tại Chiến trường Fide", "Chiến Binh Zarbon", "Dốc ba tầng hoặc Núi Maima", 4, 12, 3, neiru, 8_200_000, 1_200_000, 204, 1);
+                if (FeatureFlags.ENABLE_WORLD_BOSSES) {
+                    setupSequentialPhaseQuest(v, p, "Cặp Đôi Hấp Thụ Năng Lượng",
+                        "Đánh bại lần lượt APK 19 và APK 20 tại Thành phố phía tây rồi báo cáo Trunks Tương Lai.",
+                        new String[][]{
+                            {"Hạ Boss APK 19", "Đánh bại APK 19 tại Thành phố phía tây"},
+                            {"Hạ Boss APK 20", "Tiếp tục đánh bại APK 20 tại Thành phố phía tây"},
+                            {"Báo cáo " + trunks, "Gặp Trunks Tương Lai để báo cáo"}
+                        }, 41, 20, 22_000_000, 4_200_000, 207, 2);
+                } else {
+                    setupKillOrCollect(v, p, "Bảo Vệ Thành Phố Phía Tây",
+                        "Tiêu diệt 250 quái tại Thành phố phía tây rồi báo cáo Trunks Tương Lai.",
+                        "Tiêu diệt 250 quái Thành phố phía tây", "Đánh 250 quái tại Thành phố phía tây", 250,
+                        41, 20, trunks, 22_000_000, 4_200_000, 207, 2);
+                }
                 return;
             case 21:
-                setupDualMobFarmQuest(v, p, "Tiến Quân Núi Maima và Thung Lũng Namek", "Quét sạch 160 quái tại Núi Maima và 160 quái tại Thung lũng Namek rồi báo cáo Neiru.",
-                    "Tiêu diệt 160 quái Núi Maima", "Đánh 160 Nabana hoặc Beeta tại Núi Maima", 160, "Tiêu diệt 160 quái Thung lũng Namek", "Đánh 160 Yuno hoặc Muno tại Thung lũng Namek", 160, 12, 3, neiru, 9_200_000, 1_400_000, 102, 5);
+                setupKillOrCollect(v, p, "Giải Phóng Thành Phố Satan",
+                    "Tiến sang Thành phố Satan tiêu diệt 300 Kẻ cướp hoặc Du côn rồi báo cáo Trunks Tương Lai.",
+                    "Tiêu diệt 300 quái Thành phố Satan", "Đánh 300 Kẻ cướp hoặc Du côn tại Thành phố Satan", 300,
+                    41, 20, trunks, 24_000_000, 4_700_000, 102, 7);
                 return;
             case 22:
-                setupAdaptive(v, p, "Tiểu Đội Sát Thủ Ginyu", "Đội trưởng Ginyu", "Hạ lần lượt 5 thành viên Tiểu đội Sát Thủ Ginyu", "Tiểu Đội Sát Thủ Ginyu", "Núi Maima hoặc Thung lũng Namek", 5, 12, 3, neiru, 10_800_000, 1_700_000, 275, 2);
+                setupKillOrCollect(v, p, "Tiến Quân Thành Phố Phía Đông",
+                    "Tiến sang Thành phố phía đông tiêu diệt 350 Du côn hoặc Đầu gấu rồi báo cáo Trunks Tương Lai.",
+                    "Tiêu diệt 350 quái Thành phố phía đông", "Đánh 350 Du côn hoặc Đầu gấu tại Thành phố phía đông", 350,
+                    41, 20, trunks, 26_500_000, 5_200_000, 102, 7);
                 return;
             case 23:
-                setupDualMobFarmQuest(v, p, "Càn Quét Chiến Trường Namek", "Tiến vào Chiến trường Namek, diệt 200 Salza hoặc Neiz và 200 Dore hoặc Glacius rồi báo cáo Neiru.",
-                    "Tiêu diệt 200 Salza hoặc Neiz", "Đánh 200 Salza hoặc Neiz tại Chiến trường Namek", 200, "Tiêu diệt 200 Dore hoặc Glacius", "Đánh 200 Dore hoặc Glacius tại Chiến trường Namek", 200, 12, 3, neiru, 12_500_000, 2_000_000, 102, 6);
+                if (FeatureFlags.ENABLE_WORLD_BOSSES) {
+                    setupSequentialPhaseQuest(v, p, "Bộ Ba Người Máy Sát Thủ",
+                        "Hạ gục lần lượt Pic, Poc và King Kong tại Thành phố phía đông rồi báo cáo Trunks Tương Lai.",
+                        new String[][]{
+                            {"Hạ Boss Pic", "Đánh bại Pic tại Thành phố phía đông"},
+                            {"Hạ Boss Poc", "Tiếp tục đánh bại Poc tại Thành phố phía đông"},
+                            {"Hạ Boss King Kong", "Hạ gục King Kong tại Thành phố phía đông"},
+                            {"Báo cáo " + trunks, "Quay gặp Trunks Tương Lai để báo cáo"}
+                        }, 41, 20, 30_000_000, 6_000_000, 205, 1);
+                } else {
+                    setupKillOrCollect(v, p, "Giải Phóng Thành Phố Phía Đông",
+                        "Tiêu diệt 350 quái tại Thành phố phía đông rồi báo cáo Trunks Tương Lai.",
+                        "Tiêu diệt 350 quái Thành phố phía đông", "Đánh 350 quái tại Thành phố phía đông", 350,
+                        41, 20, trunks, 30_000_000, 6_000_000, 205, 1);
+                }
                 return;
             case 24:
-                if (FeatureFlags.ENABLE_WORLD_BOSSES) {
-                    setupSequentialPhaseQuest(v, p, "Quyết Chiến Fide Đại Đế", "Tiến vào Chiến trường Namek đánh bại lần lượt Fide Cấp 1, Cấp 2, Cấp 3 rồi gặp Bulma tại Làng Aru.",
-                        new String[][]{{"Tiêu diệt Fide Cấp 1", "Đến Chiến trường Namek hạ gục Fide Cấp 1"}, {"Tiêu diệt Fide Cấp 2", "Tiếp tục hạ gục Fide Cấp 2 tại Chiến trường Namek"},
-                            {"Tiêu diệt Fide Cấp 3", "Hạ gục Fide Cấp 3 tại Chiến trường Namek"}, {"Gặp Bulma tại Làng Aru", "Quay về Làng Aru gặp Bulma nhận thưởng mở nhánh Thành phố"}}, 4, 8, 16_000_000, 2_600_000, 205, 1);
-                } else {
-                    setupKillOrCollect(v, p, "Quyết Chiến Tại Chiến Trường Namek", "Hạ 6 quái Tinh Anh hoặc Thủ Lĩnh tại Chiến trường Namek rồi báo cáo Bulma tại Làng Aru.",
-                        "Hạ 6 Tinh Anh hoặc Thủ Lĩnh", "Săn 6 Tinh Anh hoặc Thủ Lĩnh tại Chiến trường Namek", 6, 4, 8, "Bulma tại Làng Aru", 16_000_000, 2_600_000, 205, 1);
-                }
-        }
-    }
-
-    private static void buildCityToEndgameQuest(QuestView v, PlayerAccount p) {
-        String trunks = "Trunks Tương Lai", suno = "Suno tại Làng Jingle";
-        switch (v.qId) {
-            case 25:
-                setupKillOrCollect(v, p, "Giải Cứu Thành Phố Phía Tây", "Từ Thác nước Naoki sang Thành phố phía tây, diệt 300 Lưu manh hoặc Kẻ cướp rồi báo cáo Trunks Tương Lai.",
-                    "Tiêu diệt 300 quái Thành phố phía tây", "Đánh 300 Lưu manh hoặc Kẻ cướp tại Thành phố phía tây", 300, 41, 20, trunks, 18_500_000, 3_300_000, 102, 6);
+                setupDualMobFarmQuest(v, p, "Vượt Sa Mạc Manta Đợt 1",
+                    "Tiêu diệt 400 quái tại Thung lũng cát và 400 quái tại Sa mạc quỷ rồi báo cáo Trunks Tương Lai.",
+                    "Tiêu diệt 400 quái Thung lũng cát", "Đánh 400 quái tại Thung lũng cát", 400,
+                    "Tiêu diệt 400 quái Sa mạc quỷ", "Tiến sang Sa mạc quỷ đánh 400 quái", 400,
+                    41, 20, trunks, 33_000_000, 6_600_000, 102, 7);
                 return;
-            case 26:
-                setupAdaptive(v, p, "Cặp Android APK 19 và 20", "Boss APK 19 và APK 20", "Hạ lần lượt APK 19 rồi APK 20 tại Thành phố phía tây", "Truy Quét Thành Phố Phía Tây", "Thành phố phía tây", 5, 41, 20, trunks, 22_000_000, 4_200_000, 207, 2);
-                return;
-            case 27:
-                setupKillOrCollect(v, p, "Dọn Sạch Thành Phố Satan và Phía Đông", "Qua Thành phố Satan sang Thành phố phía đông, diệt 400 Du côn hoặc Đầu gấu rồi báo cáo Trunks Tương Lai.",
-                    "Tiêu diệt 400 quái Thành phố Satan và Phía Đông", "Đánh 400 Kẻ cướp, Du côn hoặc Đầu gấu tại Thành phố Satan và Phía Đông", 400, 41, 20, trunks, 25_000_000, 4_900_000, 102, 7);
-                return;
-            case 28:
-                setupAdaptive(v, p, "Bộ Ba Pic, Poc và King Kong", "Boss Pic, Poc và King Kong", "Hạ lần lượt Pic, Poc rồi King Kong tại Thành phố phía đông", "Truy Quét Thành Phố Phía Đông", "Thành phố phía đông", 6, 41, 20, trunks, 29_000_000, 5_800_000, 205, 1);
-                return;
-            case 29:
-                setupDualMobFarmQuest(v, p, "Băng Qua Sa Mạc Manta", "Từ Làng Aru vào Sa mạc Manta, diệt 450 quái vùng đầu và 450 quái vùng sâu rồi báo cáo Trunks Tương Lai.",
-                    "Tiêu diệt 450 quái Thung lũng cát hoặc Sa mạc quỷ", "Đánh 450 quái tại Thung lũng cát hoặc Sa mạc quỷ", 450,
-                    "Tiêu diệt 450 quái Manta, Ốc đảo hoặc Làng cát", "Đánh 450 quái tại Thị trấn Manta, Ốc đảo hoặc Làng cát", 450, 41, 20, trunks, 33_000_000, 6_600_000, 102, 7);
-                return;
-            case 30:
-                setupDualMobFarmQuest(v, p, "Đột Kích Vực U Linh", "Từ Đông Karin vào Vực U Linh, diệt 600 quái Vách núi đen hoặc Sương mù và 600 quái Vực u linh.",
-                    "Tiêu diệt 600 quái Vách núi đen hoặc Sương mù", "Đánh 600 quái tại Vách núi đen, Thung lũng hoặc Bờ vực sương mù", 600,
-                    "Tiêu diệt 600 quái Vực u linh hoặc Dòng sông chết", "Đánh 600 quái tại Vực u linh hoặc Dòng sông chết", 600, 41, 20, trunks, 36_000_000, 7_200_000, 102, 8);
-                return;
-            case 31:
-                if (FeatureFlags.ENABLE_WORLD_BOSSES) {
-                    setupSequentialPhaseQuest(v, p, "Xên Bọ Hung Tiến Hóa", "Tiến vào Vực u linh đánh bại lần lượt Xên Sơ Sinh, Xên Bán Hoàn Thiện và Xên Hoàn Thiện.",
-                        new String[][]{{"Tiêu diệt Xên Sơ Sinh", "Đến Vực u linh hạ gục Xên Bọ Hung Cấp 1"}, {"Tiêu diệt Xên Bán Hoàn Thiện", "Tiếp tục hạ gục Xên Bọ Hung Cấp 2 tại Vực u linh"},
-                            {"Tiêu diệt Xên Hoàn Thiện", "Hạ gục Xên Bọ Hung Cấp 3 tại Vực u linh"}, {"Báo cáo Trunks Tương Lai", "Quay về Thành phố phía tây báo cáo Trunks Tương Lai"}}, 41, 20, 42_000_000, 8_500_000, 205, 2);
-                } else {
-                    setupKillOrCollect(v, p, "Chinh Phục Vực U Linh", "Hạ 8 quái Tinh Anh hoặc Thủ Lĩnh tại Vực u linh rồi báo cáo Trunks Tương Lai.",
-                        "Hạ 8 Tinh Anh hoặc Thủ Lĩnh", "Săn 8 Tinh Anh hoặc Thủ Lĩnh tại Vực u linh", 8, 41, 20, trunks, 42_000_000, 8_500_000, 205, 2);
-                }
-                return;
-            case 32:
-                setupAdaptive(v, p, "Xên Hoàn Thiện và 7 Xên Con", "Xên Hoàn Thiện tại Dòng sông chết", "Chiến thắng tại Dòng sông chết rồi về Làng Aru gặp Tiến sĩ Brief", "Thủ Lĩnh Dòng Sông Chết", "Dòng sông chết", 6, 11, 8, "Tiến sĩ Brief tại Làng Aru", 50_000_000, 11_000_000, 207, 2);
-                return;
-            case 33:
-                setupDualMobFarmQuest(v, p, "Cơn Lạnh Làng Jingle và Núi Băng", "Bay từ Trạm tàu vũ trụ sang Làng Jingle, diệt 1,000 quái Làng Jingle và 1,000 quái Núi băng rồi báo cáo Suno.",
-                    "Tiêu diệt 1,000 quái Làng Jingle", "Đánh 1,000 Cánh cụt hoặc Cáo tuyết tại Làng Jingle", 1_000,
-                    "Tiêu diệt 1,000 quái Núi băng", "Đánh 1,000 Cáo tuyết, Báo tuyết hoặc Cú tuyết tại Núi băng", 1_000, 36, 54, suno, 75_000_000, 18_000_000, 102, 8);
-                return;
-            case 34:
-                setupDualMobFarmQuest(v, p, "Chinh Phục Rừng Băng và Cánh Đồng Tuyết", "Qua Rừng băng, Cánh đồng tuyết và Dòng sông băng, diệt 1,200 quái Rừng băng và 1,500 quái Tuyết.",
-                    "Tiêu diệt 1,200 quái Rừng băng", "Đánh 1,200 Báo tuyết, Gấu tuyết hoặc Cú tuyết tại Rừng băng", 1_200,
-                    "Tiêu diệt 1,500 quái Cánh đồng tuyết và Sông băng", "Đánh 1,500 Gấu tuyết, Sói tuyết hoặc Người tuyết tại Cánh đồng tuyết và Dòng sông băng", 1_500, 36, 54, suno, 95_000_000, 25_000_000, 102, 10);
-                return;
-            case 35: {
-                int bonus35 = FeatureFlags.ENABLE_PETS ? 338 : 205;
-                int qty35 = FeatureFlags.ENABLE_PETS ? 1 : 3;
-                if (FeatureFlags.ENABLE_WORLD_BOSSES) {
-                    setupSequentialPhaseQuest(v, p, "Hoàng Đế Băng Giá Cooler", "Tiến tới Dòng sông băng đánh bại lần lượt Cooler Thường và Cooler Hoàn Thiện để mở khóa Kanassa và Vampa.",
-                        new String[][]{{"Tiêu diệt Cooler Thường", "Đến Dòng sông băng hạ gục Cooler Cấp 1"}, {"Tiêu diệt Cooler Hoàn Thiện", "Tiếp tục hạ gục Cooler Hoàn Thiện tại Dòng sông băng"},
-                            {"Báo cáo Suno tại Làng Jingle", "Quay về Làng Jingle báo cáo Suno nhận thưởng tối thượng"}}, 36, 54, 120_000_000, 35_000_000, bonus35, qty35);
-                } else {
-                    setupKillOrCollect(v, p, "Chinh Phục Dòng Sông Băng", "Hạ 10 quái Tinh Anh hoặc Thủ Lĩnh tại Cánh đồng tuyết hoặc Dòng sông băng rồi báo cáo Suno tại Làng Jingle.",
-                        "Hạ 10 Tinh Anh hoặc Thủ Lĩnh", "Săn 10 Tinh Anh hoặc Thủ Lĩnh tại Cánh đồng tuyết hoặc Dòng sông băng", 10, 36, 54, suno, 120_000_000, 35_000_000, bonus35, qty35);
-                }
-                return;
-            }
             default:
-                v.title = "Huyền Thoại Chiến Binh Rồng";
-                v.desc = "Bạn đã mở toàn bộ lộ trình tới vùng đất tối thượng! Hãy chinh phục Hành tinh Kanassa qua Bardock và Hành tinh Vampa qua Vua Vegeta tại Làng Kakarot.";
-                v.steps = new String[][]{{"Chinh phục Kanassa và Vampa", "Gặp Bardock hoặc Vua Vegeta tại Làng Kakarot để tới Kanassa và Vampa"}};
-                v.curStepIdx = 0;
-                v.targetCount = 1;
-                v.progress = 1;
-                v.goldReward = 1_000_000;
-                v.expReward = 100_000;
-                v.targetNpcId = -1;
-                v.targetMapId = -1;
+                setupDualMobFarmQuest(v, p, "Bí Ẩn Cỗ Máy Thời Gian",
+                    "Tiêu diệt 450 quái tại Thị trấn Manta hoặc Ốc đảo và 450 quái tại Làng cát rồi báo Trunks nhận Máy dò Capsule.",
+                    "Tiêu diệt 450 quái Manta hoặc Ốc đảo", "Đánh 450 quái tại Thị trấn Manta hoặc Ốc đảo", 450,
+                    "Tiêu diệt 450 quái Làng cát", "Tiến tới Làng cát đánh 450 quái", 450,
+                    41, 20, trunks, 36_000_000, 7_200_000, MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR, 3);
         }
-    }
-
-    private static void setupAdaptive(
-            QuestView v, PlayerAccount p, String bossTitle, String bossStepTarget, String bossHint,
-            String eliteTitle, String mapDesc, int eliteCount, int reportNpcId, int reportMapId,
-            String reportNpcLabel, int gold, int exp, int bonusItem, int bonusQty) {
-        if (FeatureFlags.ENABLE_WORLD_BOSSES) {
-            setupKillOrCollect(v, p, bossTitle, "Tìm và đánh bại " + bossStepTarget + " rồi báo cáo " + reportNpcLabel + ".",
-                "Hạ " + bossStepTarget, bossHint, 1, reportNpcId, reportMapId, reportNpcLabel, gold, exp, bonusItem, bonusQty);
-        } else {
-            setupKillOrCollect(v, p, eliteTitle, "Hạ " + eliteCount + " quái Tinh Anh hoặc Thủ Lĩnh tại " + mapDesc + " rồi báo cáo " + reportNpcLabel + ".",
-                "Hạ " + eliteCount + " Tinh Anh hoặc Thủ Lĩnh", "Săn " + eliteCount + " Tinh Anh hoặc Thủ Lĩnh tại " + mapDesc,
-                eliteCount, reportNpcId, reportMapId, reportNpcLabel, gold, exp, bonusItem, bonusQty);
-        }
-    }
-
-    private static void setupSequentialPhaseQuest(
-            QuestView v, PlayerAccount p, String title, String desc, String[][] steps,
-            int reportNpcId, int reportMapId, int gold, int exp, int bonusItem, int bonusQty) {
-        v.title = title;
-        v.desc = desc;
-        v.steps = steps;
-        int lastIdx = steps.length - 1;
-        v.curStepIdx = Math.max(0, Math.min(lastIdx, v.stepId - 1));
-        v.targetCount = 1;
-        v.progress = (v.curStepIdx == lastIdx) ? 1 : 0;
-        v.goldReward = gold;
-        v.expReward = exp;
-        v.bonusItemId = bonusItem;
-        v.bonusItemQty = bonusQty;
-        v.targetNpcId = (v.curStepIdx == lastIdx) ? reportNpcId : -1;
-        v.targetMapId = (v.curStepIdx == lastIdx) ? reportMapId : -1;
-    }
-
-    private static void setupDualMobFarmQuest(
-            QuestView v, PlayerAccount p, String title, String desc,
-            String s1Title, String s1Hint, int c1, String s2Title, String s2Hint, int c2,
-            int reportNpcId, int reportMapId, String reportNpcLabel, int gold, int exp, int bonusItem, int bonusQty) {
-        v.title = title;
-        v.desc = desc;
-        v.steps = new String[][]{{s1Title, s1Hint}, {s2Title, s2Hint},
-            {"Báo cáo với " + reportNpcLabel, "Đến gặp " + reportNpcLabel + " để hoàn thành nhiệm vụ"}};
-        v.curStepIdx = Math.max(0, Math.min(2, v.stepId - 1));
-        v.targetCount = (v.curStepIdx == 0) ? c1 : (v.curStepIdx == 1) ? c2 : 1;
-        v.progress = (v.curStepIdx < 2) ? Math.min(v.targetCount, p.mainQuestProgress) : 1;
-        v.targetNpcId = (v.curStepIdx == 2) ? reportNpcId : -1;
-        v.targetMapId = (v.curStepIdx == 2) ? reportMapId : -1;
-        v.goldReward = gold;
-        v.expReward = exp;
-        v.bonusItemId = bonusItem;
-        v.bonusItemQty = bonusQty;
-    }
-
-    private static void setupKillOrCollect(
-            QuestView v, PlayerAccount p, String title, String desc,
-            String s1Title, String s1Hint, int count, int reportNpcId, int reportMapId,
-            String reportNpcLabel, int gold, int exp, int bonusItem, int bonusQty) {
-        v.title = title;
-        v.desc = desc;
-        v.steps = new String[][]{{s1Title, s1Hint},
-            {"Báo cáo với " + reportNpcLabel, "Đến gặp " + reportNpcLabel + " để nhận phần thưởng nhiệm vụ"}};
-        v.curStepIdx = (v.stepId <= 1) ? 0 : 1;
-        v.targetCount = (v.stepId <= 1) ? count : 1;
-        v.progress = (v.stepId <= 1) ? Math.min(count, p.mainQuestProgress) : 1;
-        v.goldReward = gold;
-        v.expReward = exp;
-        v.bonusItemId = bonusItem;
-        v.bonusItemQty = bonusQty;
-        v.targetNpcId = (v.stepId >= 2) ? reportNpcId : -1;
-        v.targetMapId = (v.stepId >= 2) ? reportMapId : -1;
     }
 }

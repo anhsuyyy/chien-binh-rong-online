@@ -251,7 +251,7 @@ public class PlayerAccount {
     public final Map<Integer, Long> savedItemBuffRemMs = new LinkedHashMap<>();
 
     public static final int[] PERSISTENT_BUFF_ITEM_ORDER = new int[]{
-        320, 317, 306, 318, 307, 308, 319, 238, 254, 222, 223, 237, 273, 418, 419, 420, 421, 422, 423
+        320, 317, 306, 318, 307, 308, 319, 238, 254, 222, 223, 237, 273, 316, 418, 419, 420, 421, 422, 423
     };
 
     public boolean hasActiveItemBuff(int itemId, long now) {

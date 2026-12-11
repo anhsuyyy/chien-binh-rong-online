@@ -45,3 +45,5 @@ scratch/
 *.zip
 *.rar
 *.log
+__pycache__/
+*.pyc

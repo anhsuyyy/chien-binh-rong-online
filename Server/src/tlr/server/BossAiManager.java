@@ -109,10 +109,22 @@ public final class BossAiManager {
         return BossSpawnSyncService.findNearestAttackableBossInZone(z, px, py, maxRx, maxRy);
     }
 
+    public static BossRuntime findNearestAttackableBossInZone(
+        GameWorld.ZoneInstance z, float px, float py, float maxRx, float maxRy, int attackerPlayerId
+    ) {
+        return BossSpawnSyncService.findNearestAttackableBossInZone(z, px, py, maxRx, maxRy, attackerPlayerId);
+    }
+
     public static List<BossRuntime> findAttackableBossesNear(
         GameWorld.ZoneInstance z, float cx, float cy, float radius
     ) {
         return BossSpawnSyncService.findAttackableBossesNear(z, cx, cy, radius);
+    }
+
+    public static List<BossRuntime> findAttackableBossesNear(
+        GameWorld.ZoneInstance z, float cx, float cy, float radius, int attackerPlayerId
+    ) {
+        return BossSpawnSyncService.findAttackableBossesNear(z, cx, cy, radius, attackerPlayerId);
     }
 
     public static void spawnSquadIntoWorld(String squadKey, long now, boolean announceWorld) {

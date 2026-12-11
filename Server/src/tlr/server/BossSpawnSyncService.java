@@ -126,10 +126,17 @@ final class BossSpawnSyncService {
     static BossAiManager.BossRuntime findNearestAttackableBossInZone(
         GameWorld.ZoneInstance z, float px, float py, float maxRx, float maxRy
     ) {
+        return findNearestAttackableBossInZone(z, px, py, maxRx, maxRy, 0);
+    }
+
+    static BossAiManager.BossRuntime findNearestAttackableBossInZone(
+        GameWorld.ZoneInstance z, float px, float py, float maxRx, float maxRy, int attackerPlayerId
+    ) {
         BossAiManager.BossRuntime best = null;
         double bestDist = Double.MAX_VALUE;
         for (BossAiManager.BossRuntime rt : RUNTIMES_BY_PLAYER_ID.values()) {
             if (!isBossAttackableInZone(rt, z)) continue;
+            if (attackerPlayerId > 0 && rt.isPrivateDuel() && rt.duelOwnerPlayerId != attackerPlayerId) continue;
             if (Math.abs(rt.actor.x - px) > maxRx || Math.abs(rt.actor.y - py) > maxRy) continue;
             double d = Math.hypot(rt.actor.x - px, rt.actor.y - py);
             if (d < bestDist) {
@@ -143,8 +150,15 @@ final class BossSpawnSyncService {
     static List<BossAiManager.BossRuntime> findAttackableBossesNear(
         GameWorld.ZoneInstance z, float cx, float cy, float radius
     ) {
+        return findAttackableBossesNear(z, cx, cy, radius, 0);
+    }
+
+    static List<BossAiManager.BossRuntime> findAttackableBossesNear(
+        GameWorld.ZoneInstance z, float cx, float cy, float radius, int attackerPlayerId
+    ) {
         List<BossAiManager.BossRuntime> list = new ArrayList<>();
         for (BossAiManager.BossRuntime rt : RUNTIMES_BY_PLAYER_ID.values()) {
+            if (attackerPlayerId > 0 && rt.isPrivateDuel() && rt.duelOwnerPlayerId != attackerPlayerId) continue;
             if (isBossAttackableInZone(rt, z) && Math.hypot(rt.actor.x - cx, rt.actor.y - cy) <= radius) {
                 list.add(rt);
             }

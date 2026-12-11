@@ -15,8 +15,11 @@ public final class ItemTradePolicy {
     public static boolean isNonTradable(int templateId) {
         if (templateId <= 0) return false;
         // Ngoại lệ giao dịch tự do nằm trong các nhóm bị khóa theo type
-        if (templateId == ForgeConfig.ITEM_REMOVE_CHARM || templateId == 175) {
-            return false; // #448 Bùa gỡ đá khảm (type=75), #175 Thỏi vàng (type=15)
+        if (templateId == ForgeConfig.ITEM_REMOVE_CHARM
+                || templateId == 175
+                || templateId == MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR
+                || templateId == MysteryCapsuleManager.ITEM_MYSTERY_CAPSULE) {
+            return false; // #448 Bùa gỡ đá khảm, #175 Thỏi vàng, #316 Máy dò Capsule, #505 Capsule Kỳ Bí
         }
         if (isExplicitNonTradableId(templateId)) {
             return true;
