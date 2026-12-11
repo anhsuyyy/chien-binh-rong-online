@@ -31,6 +31,7 @@ public final class CombatDamageEngine {
     public static boolean canPlayerAttackPlayer(PlayerAccount attacker, PlayerAccount victim, long now) {
         if (attacker == null || victim == null || attacker.playerId == victim.playerId) return false;
         if (victim.isBoss || victim.playerId <= 0 || victim.playerId >= 100_000 || victim.hp <= 0L) return false;
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM && ClanPartyFarmService.isSameClanAlly(attacker, victim)) return false;
         if (attacker.pkType == 3 || victim.pkType == 3) return true; // PK Đồ sát
         if ((attacker.pkType == 2 || attacker.pkType == 4) && (victim.pkType == 2 || victim.pkType == 4)) return true; // Cờ PK
         if (attacker.pkType == 1 && victim.pkType == 1) return true; // Thách đấu
@@ -390,6 +391,16 @@ public final class CombatDamageEngine {
         });
     }
 
+    private static void dispatchMobHitExp(ZoneInstance z, PlayerAccount p, LiveMob m, long dealt, long tnGain, int impactDropDelayMs) {
+        if (impactDropDelayMs > 0) {
+            schedule(() -> {
+                if (p.conn != null && p.conn.isConnected()) ClanPartyFarmService.grantHitExpOnImpact(z, p, m, dealt, tnGain);
+            }, impactDropDelayMs);
+        } else {
+            ClanPartyFarmService.grantHitExpOnImpact(z, p, m, dealt, tnGain);
+        }
+    }
+
     /**
      * Applies pure Equipment-based fixed damage (used by #9 Quả cầu kênh khi, #12 Tự phát nổ, #22 Makankosappo):
      * NEVER crits, NEVER consumes dcttNextHitCrit, and NEVER multiplies by Sôcôla or Thôi miên wake bonus!
@@ -403,13 +414,7 @@ public final class CombatDamageEngine {
         final long tnGain = PlayerExpLevelManager.computeNroHitTiemNang(p, m, dmg);
         if (m.templateId == 95) {
             m.hp = m.maxHp;
-            if (impactDropDelayMs > 0) {
-                schedule(() -> {
-                    if (p.conn != null && p.conn.isConnected()) PlayerExpLevelManager.addPlayerExp(p, tnGain);
-                }, impactDropDelayMs);
-            } else {
-                PlayerExpLevelManager.addPlayerExp(p, tnGain);
-            }
+            dispatchMobHitExp(z, p, m, dmg, tnGain, impactDropDelayMs);
             return dmg;
         }
 
@@ -418,14 +423,7 @@ public final class CombatDamageEngine {
         long actualDealtToMob = Math.min(m.hp, dmg);
         m.hp = Math.max(0L, m.hp - dmg);
         applyPlayerLeechOnHit(p, actualDealtToMob);
-
-        if (impactDropDelayMs > 0) {
-            schedule(() -> {
-                if (p.conn != null && p.conn.isConnected()) PlayerExpLevelManager.addPlayerExp(p, tnGain);
-            }, impactDropDelayMs);
-        } else {
-            PlayerExpLevelManager.addPlayerExp(p, tnGain);
-        }
+        dispatchMobHitExp(z, p, m, dmg, tnGain, impactDropDelayMs);
 
         if (m.hp <= 0L) {
             m.aggroPlayerId = -1;
@@ -465,13 +463,7 @@ public final class CombatDamageEngine {
         if (m.templateId == 95) {
             // Punching machine / Cọc gỗ (#95) measures damage AND grants NRO per-hit Tiềm năng ON IMPACT without dying!
             m.hp = m.maxHp;
-            if (impactDropDelayMs > 0) {
-                schedule(() -> {
-                    if (p.conn != null && p.conn.isConnected()) PlayerExpLevelManager.addPlayerExp(p, tnGain);
-                }, impactDropDelayMs);
-            } else {
-                PlayerExpLevelManager.addPlayerExp(p, tnGain);
-            }
+            dispatchMobHitExp(z, p, m, dmg, tnGain, impactDropDelayMs);
             return dmg;
         }
 
@@ -484,13 +476,7 @@ public final class CombatDamageEngine {
         applyPlayerLeechOnHit(p, actualDealtToMob);
 
         // Credit +Tiềm năng STRICTLY when the skill explodes/hits the target, NEVER while charging!
-        if (impactDropDelayMs > 0) {
-            schedule(() -> {
-                if (p.conn != null && p.conn.isConnected()) PlayerExpLevelManager.addPlayerExp(p, tnGain);
-            }, impactDropDelayMs);
-        } else {
-            PlayerExpLevelManager.addPlayerExp(p, tnGain);
-        }
+        dispatchMobHitExp(z, p, m, dmg, tnGain, impactDropDelayMs);
 
         if (m.hp <= 0L) {
             m.aggroPlayerId = -1;

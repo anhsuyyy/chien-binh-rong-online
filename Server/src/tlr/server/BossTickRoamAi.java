@@ -194,6 +194,7 @@ final class BossTickRoamAi {
             if ((rt.actor.hp < rt.actor.maxHp || rt.state == BossRuntime.STATE_ACTIVE) && now - rt.lastCombatActivityMs > 15_000L) {
                 rt.actor.hp = rt.actor.maxHp;
                 rt.targetPlayerId = 0;
+                rt.damageContributorIds.clear();
                 if (!rt.isCellJrMinion) {
                     rt.actor.pkType = 0;
                     rt.state = BossRuntime.STATE_TALK_BEFORE;

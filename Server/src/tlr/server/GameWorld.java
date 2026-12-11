@@ -599,7 +599,11 @@ public final class GameWorld {
     }
 
     static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) {
-        MobDropPickupManager.onMobKilled(z, killer, m);
+        MobDropPickupManager.onMobKilled(z, killer, m, null);
+    }
+
+    static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m, Set<Integer> bossDamagers) {
+        MobDropPickupManager.onMobKilled(z, killer, m, bossDamagers);
     }
 
     static void spawnDrop(ZoneInstance z, List<GroundDrop> list, int tplId, int qty, long goldAmt, float x, float y, int ownerId, long now) {

@@ -31,12 +31,16 @@ public final class NamekSkillExecutor {
                         allySet.add(tp);
                     }
                 }
-                for (PlayerAccount other : z.players) {
-                    if (other != null && other.playerId != p.playerId && !other.isBoss
-                            && !NroSkillPvpHelper.isHostilePk(p, other, now)
-                            && (other.hp <= 0L || other.hp < other.maxHp || other.mp < other.maxMp)
-                            && Math.hypot(other.x - p.x, other.y - p.y) <= healRadius) {
-                        allySet.add(other);
+                for (int pass = 0; pass < 2; pass++) {
+                    for (PlayerAccount other : z.players) {
+                        if (other == null || other.playerId == p.playerId || other.isBoss) continue;
+                        boolean sameClan = ClanPartyFarmService.isSameClanAlly(p, other);
+                        if ((pass == 0) != sameClan) continue;
+                        if (!NroSkillPvpHelper.isHostilePk(p, other, now)
+                                && (other.hp <= 0L || other.hp < other.maxHp || other.mp < other.maxMp)
+                                && Math.hypot(other.x - p.x, other.y - p.y) <= healRadius) {
+                            allySet.add(other);
+                        }
                     }
                 }
                 for (PlayerAccount ally : allySet) {

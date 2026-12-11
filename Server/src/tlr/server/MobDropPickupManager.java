@@ -73,12 +73,17 @@ public final class MobDropPickupManager {
     }
 
     static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) {
+        onMobKilled(z, killer, m, null);
+    }
+
+    static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m, Set<Integer> bossDamagers) {
         if (m.isWorldBoss) {
             DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
             PacketWriter.sendToast(killer.conn, "Chiến công hiển hách! Bạn đã hạ gục Boss "
                 + (m.bossDisplayName != null ? m.bossDisplayName : "") + " tại " + (md != null ? md.name : "") + "!");
         }
         if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.onMobKilled(killer, m);
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanPartyFarmService.onMobKilledByClanMember(z, killer, m, bossDamagers);
         if (m.templateId == 20 || m.templateId == 95) return;
 
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
@@ -95,7 +100,8 @@ public final class MobDropPickupManager {
             double dropScale = dMult * (weakZone ? (1.0 / 3.0) : 1.0);
             long goldMult = m.isWorldBoss ? 25L : (m.variantId == 2 ? 8L : (m.variantId == 1 ? 4L : 1L));
             long baseGold = (120L + (long) m.level * 150L + rng.nextInt(100)) * goldMult;
-            double goldBonusMult = 1.0 + Math.max(0, killer.bonusGoldPct) / 100.0;
+            int partyGoldPct = FeatureFlags.ENABLE_CLAN_SYSTEM ? ClanPartyFarmService.getPartyGoldDropBonusPct(z, killer) : 0;
+            double goldBonusMult = 1.0 + (Math.max(0, killer.bonusGoldPct) + partyGoldPct) / 100.0;
             if (weakZone) baseGold = Math.max(10L, baseGold / 2L);
             long finalGold = Math.max(1L, Math.round(baseGold * dMult * goldBonusMult));
             if (FeatureFlags.ENABLE_STORY_QUESTS) { // Vật phẩm NV giữ 100% ở mọi bãi

@@ -255,6 +255,7 @@ final class BossSpawnSyncService {
         rt.berserkActive = false;
         rt.nextDrainAtMs = 0L;
         rt.nextIdleRegenAtMs = 0L;
+        rt.damageContributorIds.clear();
         WorldConfig.BossPhaseSpec p0 = rt.phases.isEmpty()
             ? new WorldConfig.BossPhaseSpec(rt.spec.displayName, rt.spec.charDataId, rt.spec.avatarIconId, rt.spec.mobTemplateId, rt.spec.dame, rt.spec.maxHp, rt.spec.specialDropItems)
             : rt.phases.get(0);

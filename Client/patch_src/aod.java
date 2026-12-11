@@ -102,7 +102,7 @@ public class aod extends alv {
             clanBtn.addListener(new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
-                    adz.a().s();
+                    ClanUiHelper.onOpenClanTab();
                 }
             });
         }
@@ -195,6 +195,7 @@ public class aod extends alv {
 
     @Override
     public void b() {
+        ClanUiHelper.syncClanSkillTemplates();
         syncPetTabVisibility();
         layoutCompactTabs();
         super.b();

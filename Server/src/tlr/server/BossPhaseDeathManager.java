@@ -100,12 +100,16 @@ final class BossPhaseDeathManager {
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
         float dropY = (md != null ? md.findGroundY(rt.actor.x) : (rt.actor.y - 68f)) + 22f;
         final GameWorld.LiveMob mobSnapshot = copyMobSnapshot(rt.mob, finishedName, rt.actor.x, dropY);
+        final Set<Integer> damagers = new HashSet<>(rt.damageContributorIds);
 
         // Sole caller of QuestManager.onBossPhaseDefeated for mid-phase defeats (prevents double-advance)
         return () -> {
             if (attacker != null) {
                 QuestManager.onBossPhaseDefeated(attacker, finishedName, finishedPhaseNum);
-                GameWorld.onMobKilled(z, attacker, mobSnapshot);
+                if (!rt.isCellJrMinion && !rt.isDungeonBoss && !rt.isPrivateDuel()) {
+                    ClanPartyFarmService.onWorldBossPhaseDefeatedByClanMember(z, attacker, finishedName, finishedPhaseNum, damagers);
+                }
+                GameWorld.onMobKilled(z, attacker, mobSnapshot, damagers);
             }
         };
     }
@@ -280,6 +284,7 @@ final class BossPhaseDeathManager {
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
         float dropY = (md != null ? md.findGroundY(rt.actor.x) : (rt.actor.y - 68f)) + 22f;
         final GameWorld.LiveMob mobSnapshot = copyMobSnapshot(rt.mob, defeatedBossName, rt.actor.x, dropY);
+        final Set<Integer> damagers = new HashSet<>(rt.damageContributorIds);
 
         return () -> {
             synchronized (BossAiManager.BOSS_LOCK) {
@@ -294,11 +299,14 @@ final class BossPhaseDeathManager {
             if (killer != null) {
                 if (allowQuestAndPet) {
                     QuestManager.onBossPhaseDefeated(killer, defeatedBossName, finalPhaseNum);
+                    if (!rt.isPrivateDuel()) {
+                        ClanPartyFarmService.onWorldBossPhaseDefeatedByClanMember(z, killer, defeatedBossName, finalPhaseNum, damagers);
+                    }
                     if (FeatureFlags.ENABLE_PETS) {
                         PetManager.tryGrantDiscipleFromSuperBroly(killer, defeatedBossName, defeatedMobTplId);
                     }
                 }
-                GameWorld.onMobKilled(z, killer, mobSnapshot);
+                GameWorld.onMobKilled(z, killer, mobSnapshot, damagers);
             }
         };
     }
@@ -306,6 +314,7 @@ final class BossPhaseDeathManager {
     static void finalizeBossDeathAndDespawnLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
         PlayerAccount killer = rt.finalKiller;
         rt.finalKiller = null;
+        rt.damageContributorIds.clear();
         rt.state = BossRuntime.STATE_REST;
 
         if (rt.isDungeonBoss || rt.isCellJrMinion || rt.isPrivateDuel()) {

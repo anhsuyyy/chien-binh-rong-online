@@ -174,6 +174,9 @@ final class BossDamagePassiveHandler {
             if (attackerActorId > 0 && attacker != null) {
                 attacker.lastHitBossId = rt.actor.playerId;
                 attacker.lastHitBossUntilMs = now + 12_000L;
+                if (!rt.isPrivateDuel() && dmg > 0L) {
+                    rt.damageContributorIds.add(attacker.playerId);
+                }
             }
             rt.lastCombatActivityMs = now;
 
@@ -231,12 +234,15 @@ final class BossDamagePassiveHandler {
         // Run player EXP, leech, reflect, quest/drop rewards, and scheduled HP sync strictly OUTSIDE BOSS_LOCK
         if (grantTn) {
             final long finalTn = tnGain;
+            final long finalDealt = Math.max(1L, returnDmg);
             if (impactDropDelayMs > 0) {
                 GameWorld.schedule(() -> {
-                    if (attacker.conn != null && attacker.conn.isConnected()) GameWorld.addPlayerExp(attacker, finalTn);
+                    if (attacker.conn != null && attacker.conn.isConnected()) {
+                        ClanPartyFarmService.grantHitExpOnImpact(z, attacker, rt.mob, finalDealt, finalTn);
+                    }
                 }, impactDropDelayMs);
             } else {
-                GameWorld.addPlayerExp(attacker, finalTn);
+                ClanPartyFarmService.grantHitExpOnImpact(z, attacker, rt.mob, finalDealt, finalTn);
             }
         }
         if (attacker != null && leechDealt > 0L) {

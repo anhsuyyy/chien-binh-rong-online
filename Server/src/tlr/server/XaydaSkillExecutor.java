@@ -308,24 +308,28 @@ public final class XaydaSkillExecutor {
                 final float radPx = DataMain.getSkillExtraRadiusPx(46, clampedLv, 450f);
 
                 List<Integer> buffedIds = new ArrayList<>();
-                for (PlayerAccount ally : z.players) {
-                    if (ally == null || ally.isBoss || ally.hp <= 0 || Math.hypot(ally.x - p.x, ally.y - p.y) > radPx) continue;
-                    if (ally.playerId != p.playerId && NroSkillPvpHelper.isHostilePk(p, ally, now)) continue;
-                    if (ally.bindUntilMs > 0L) {
-                        ally.bindUntilMs = 0L;
-                        releaseTroiOnTarget(z, (byte) 1, ally.playerId);
-                        final int freedId = ally.playerId;
-                        z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(freedId); out.writeInt(0); });
+                for (int pass = 0; pass < 2; pass++) {
+                    for (PlayerAccount ally : z.players) {
+                        if (ally == null || ally.isBoss || ally.hp <= 0 || Math.hypot(ally.x - p.x, ally.y - p.y) > radPx) continue;
+                        boolean clanPriority = (ally.playerId == p.playerId) || ClanPartyFarmService.isSameClanAlly(p, ally);
+                        if ((pass == 0) != clanPriority) continue;
+                        if (ally.playerId != p.playerId && NroSkillPvpHelper.isHostilePk(p, ally, now)) continue;
+                        if (ally.bindUntilMs > 0L) {
+                            ally.bindUntilMs = 0L;
+                            releaseTroiOnTarget(z, (byte) 1, ally.playerId);
+                            final int freedId = ally.playerId;
+                            z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(freedId); out.writeInt(0); });
+                        }
+                        long oldMax = ally.maxHp;
+                        ally.huytSaoUntilMs = now + durMs;
+                        ally.huytSaoHpBonusPct = Math.max(ally.huytSaoHpBonusPct, hpBonusPct);
+                        ally.recalcStats(false);
+                        long gainedHp = Math.max(0L, ally.maxHp - oldMax);
+                        ally.hp = Math.min(ally.maxHp, ally.hp + gainedHp);
+                        buffedIds.add(ally.playerId);
+                        PacketWriter.sendFullMyPlayerRefresh(ally.conn, ally);
+                        PacketWriter.syncPlayerHpMpToZone(ally);
                     }
-                    long oldMax = ally.maxHp;
-                    ally.huytSaoUntilMs = now + durMs;
-                    ally.huytSaoHpBonusPct = Math.max(ally.huytSaoHpBonusPct, hpBonusPct);
-                    ally.recalcStats(false);
-                    long gainedHp = Math.max(0L, ally.maxHp - oldMax);
-                    ally.hp = Math.min(ally.maxHp, ally.hp + gainedHp);
-                    buffedIds.add(ally.playerId);
-                    PacketWriter.sendFullMyPlayerRefresh(ally.conn, ally);
-                    PacketWriter.syncPlayerHpMpToZone(ally);
                 }
                 if (p.bindUntilMs > 0L) {
                     p.bindUntilMs = 0L;

@@ -243,6 +243,14 @@ public final class SocialActionPopupHelper {
                     }
                 }));
             }
+            if (ClanUiHelper.canInviteToMyClan(targetId)) {
+                menu.add(new atu.a(ui.m, "Mời vào bang", new atu.b() {
+                    @Override
+                    public void a(Object arg) {
+                        adz.a().cj(targetId);
+                    }
+                }));
+            }
             if (isFriend(targetId)) {
                 menu.add(new atu.a(ui.m, "Huỷ kết bạn", new atu.b() {
                     @Override

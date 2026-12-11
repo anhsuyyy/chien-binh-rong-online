@@ -30,6 +30,7 @@ public final class NroSkillPvpHelper {
     public static boolean isHostilePk(PlayerAccount a, PlayerAccount b, long now) {
         if (a == null || b == null || a.playerId == b.playerId) return false;
         if (b.isBoss || b.playerId <= 0 || b.playerId >= 100_000) return true;
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM && ClanPartyFarmService.isSameClanAlly(a, b)) return false;
         if (a.pkType == 3 || b.pkType == 3) return true;
         if ((a.pkType == 2 || a.pkType == 4) && (b.pkType == 2 || b.pkType == 4)) return true;
         if (a.pkType == 1 && b.pkType == 1) return true;

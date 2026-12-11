@@ -2,8 +2,7 @@ import com.badlogic.gdx.utils.Array;
 
 /**
  * MessageTab (apf in tlr103):
- *  - Chỉ giữ đúng 3 kênh chuẩn: [Thế giới] | [Chat riêng] | [Hệ thống]
- *  - Đã loại bỏ hoàn toàn: Lân cận, Tổ đội, Bang hội.
+ *  - Giữ đủ 4 kênh chuẩn: [Thế giới] | [Bang hội] | [Chat riêng] | [Hệ thống]
  */
 public class apf extends alx {
     private apj a;
@@ -23,6 +22,8 @@ public class apf extends alx {
             worldTab.d.setMessageText("Nhập tin nhắn (5 Ngọc/lần)...");
         }
         this.a("Thế giới", worldTab);
+
+        this.a("Bang hội", new aph(this.h));
 
         this.a = new apj(this.h, afz.q);
         this.a("Chat riêng", this.a, new afc() {
