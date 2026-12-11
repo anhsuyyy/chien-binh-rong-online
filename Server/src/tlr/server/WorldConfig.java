@@ -443,12 +443,22 @@ public final class WorldConfig {
             case 486: return 268; // Cải trang Jiren Zeno
             case 487: return 183; // Cải trang Tarble
             case 488: return 185; // Cải trang Cabba
-            case 489: return 186; // Cải trang Bojack Hủy Diệt
+            case 489: return 274; // Cải trang Bojack Hủy Diệt
             case 490: return 190; // Cải trang Garlic Jr.
             case 491: return 269; // Cải trang Tàu Pảy Pảy
             case 492: return 270; // Cải trang Cumber
             case 493: return 271; // Cải trang Super Cumber
             case 494: return 272; // Cải trang King Kong Gorilla
+            case 495: return 273; // Cải trang Bojack
+            case 496: return 275; // Cải trang Đại Ma Vương Piccolo
+            case 497: return 276; // Cải trang Đại Ma Vương Piccolo Trẻ
+            case 498: return 277; // Cải trang Ma Bư Gầy
+            case 499: return 278; // Cải trang Dabura
+            case 500: return 279; // Cải trang Thiên Sứ Whis
+            case 501: return 280; // Cải trang Toppo
+            case 502: return 281; // Cải trang Toppo Thần Hủy Diệt
+            case 503: return 282; // Cải trang Zamasu Hợp Thể
+            case 504: return 283; // Cải trang Zamasu Dị Dạng
             default: return -1;
         }
     }
@@ -691,9 +701,9 @@ public final class WorldConfig {
             .withAppearance(130, 131, 113000, 113100)
             .addPhase("Nappa", 131, 113100, 38, 2_800L, 480_000L, new int[]{161, 204, 102, 239}));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 31,  0,   "Tàu Pảy Pảy",            16, 3350f, 36,  12_000L,  3_500_000L,     15, new int[]{491, 102, 250, 207, 103}).withAppearance(269, 0,   126900, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 56,  0,   "Đại Ma Vương Piccolo",   43, 3850f, 33,  9_500L,   2_800_000L,     15, new int[]{207, 184, 185, 204})
-            .withAppearance(155, 209, 115500, 120900)
-            .addPhase("Đại Ma Vương Piccolo Trẻ", 209, 120900, 56, 14_000L, 4_500_000L, new int[]{207, 184, 205, 105}));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 56,  0,   "Đại Ma Vương Piccolo",   43, 3850f, 33,  9_500L,   2_800_000L,     15, new int[]{496, 207, 184, 185, 204})
+            .withAppearance(275, 276, 127500, 127600)
+            .addPhase("Đại Ma Vương Piccolo Trẻ", 276, 127600, 56, 14_000L, 4_500_000L, new int[]{497, 207, 184, 205, 105}));
 
         // Giai đoạn 2: Chiến trường Fide (#23..#27 Random 5 Maps + #71 Fide 3 Phase!)
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Kiwi",                   23, 3600f, 18,  2_500L,   1_200_000L,     15, new int[]{386, 392, 393, 146})
@@ -764,7 +774,9 @@ public final class WorldConfig {
             .addPhase("Super Broly Vampa", 180, 118000, 117, 155_000L, 1_250_000_000L, new int[]{337, 312}));
 
         // 7 Boss Tối Thượng giữ Ngọc Rồng Sao Đen (#289..295) — cân bằng cho trần Lv.80 MAX!
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "Bojack Hủy Diệt",        49, 3850f, 72,  85_000L,  420_000_000L,   15, new int[]{290, 489, 205}).withAppearance(186, 0,   118699, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "Bojack",                 49, 3850f, 72,  72_000L,  320_000_000L,   15, new int[]{495, 205})
+            .withAppearance(273, 274, 127300, 127400)
+            .addPhase("Bojack Hủy Diệt", 274, 127400, 103, 85_000L, 420_000_000L, new int[]{290, 489, 205}));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 106, 0,   "Super Android 17",       61, 4350f, 75,  96_000L,  520_000_000L,   15, new int[]{293, 380, 205}).withAppearance(195, 0,   119500, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 107, 0,   "Janemba Ác Thần",        62, 3950f, 77,  108_000L, 620_000_000L,   15, new int[]{294, 329, 205}).withAppearance(187, 0,   118700, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Golden Fide",            64, 3950f, 79,  120_000L, 750_000_000L,   15, new int[]{295, 479, 205}).withAppearance(261, 0,   126100, 0));
