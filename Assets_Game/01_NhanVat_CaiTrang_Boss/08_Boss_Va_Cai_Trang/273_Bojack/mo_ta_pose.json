@@ -1,0 +1,255 @@
+{
+  "charDataId": 273,
+  "tenBo": "Bojack",
+  "iconDaiDien": "127300.png",
+  "anhChetLinhHon": [
+    "127301.png",
+    "127302.png"
+  ],
+  "tongSoPose": 54,
+  "chiTietPose": {
+    "127301.png": [
+      "death"
+    ],
+    "127302.png": [
+      "death"
+    ],
+    "127303.png": [
+      "idle"
+    ],
+    "127304.png": [
+      "idle"
+    ],
+    "127305.png": [
+      "run"
+    ],
+    "127306.png": [
+      "run"
+    ],
+    "127307.png": [
+      "run"
+    ],
+    "127308.png": [
+      "run"
+    ],
+    "127309.png": [
+      "jump",
+      "fly_up",
+      "genki_dama_go_up"
+    ],
+    "127310.png": [
+      "fall"
+    ],
+    "127311.png": [
+      "fly_move"
+    ],
+    "127312.png": [
+      "hurt"
+    ],
+    "127313.png": [
+      "melee_1"
+    ],
+    "127314.png": [
+      "melee_1",
+      "melee_3",
+      "melee_crit"
+    ],
+    "127315.png": [
+      "melee_1",
+      "melee_crit",
+      "atomic_blast",
+      "atomic_blast_throw_2"
+    ],
+    "127316.png": [
+      "melee_1_air"
+    ],
+    "127317.png": [
+      "melee_1_air",
+      "melee_3_air",
+      "melee_crit_air"
+    ],
+    "127318.png": [
+      "melee_1_air",
+      "melee_crit_air",
+      "atomic_blast_air",
+      "atomic_blast_throw_2_air"
+    ],
+    "127319.png": [
+      "melee_2",
+      "melee_crit",
+      "lien_hoan_chuong_prepare_2",
+      "multiple_explosion"
+    ],
+    "127320.png": [
+      "melee_2",
+      "melee_crit"
+    ],
+    "127321.png": [
+      "melee_2"
+    ],
+    "127322.png": [
+      "melee_2_air",
+      "melee_crit_air",
+      "multiple_explosion_air"
+    ],
+    "127323.png": [
+      "melee_2_air",
+      "melee_crit_air"
+    ],
+    "127324.png": [
+      "melee_2_air"
+    ],
+    "127325.png": [
+      "melee_3",
+      "lien_hoan_chuong_prepare_1"
+    ],
+    "127326.png": [
+      "melee_3",
+      "atomic_blast",
+      "atomic_blast_prepare_2"
+    ],
+    "127327.png": [
+      "melee_3_air"
+    ],
+    "127328.png": [
+      "melee_3_air",
+      "atomic_blast_air",
+      "atomic_blast_prepare_2_air"
+    ],
+    "127329.png": [
+      "atomic_blast",
+      "atomic_blast_prepare_1",
+      "kienzan_prepare"
+    ],
+    "127330.png": [
+      "atomic_blast",
+      "atomic_blast_throw_1",
+      "kienzan_throw",
+      "lien_hoan_chuong_throw_1",
+      "multiple_explosion"
+    ],
+    "127331.png": [
+      "atomic_blast_air",
+      "atomic_blast_prepare_1_air",
+      "kienzan_prepare_air"
+    ],
+    "127332.png": [
+      "atomic_blast_air",
+      "atomic_blast_throw_1_air",
+      "kienzan_throw_air",
+      "multiple_explosion_air"
+    ],
+    "127333.png": [
+      "big_bang_attack_prepare",
+      "big_bang_attack_throw",
+      "lien_hoan_chuong_throw_2",
+      "masenko_prepare",
+      "masenko_throw"
+    ],
+    "127334.png": [
+      "big_bang_attack_prepare_air",
+      "big_bang_attack_throw_air",
+      "masenko_prepare_air",
+      "masenko_throw_air"
+    ],
+    "127335.png": [
+      "burning_attack_prepare",
+      "burning_attack_throw",
+      "final_flash",
+      "god_bind_2",
+      "healing",
+      "ki_blast_prepare",
+      "ki_blast_throw"
+    ],
+    "127336.png": [
+      "burning_attack_prepare_air",
+      "burning_attack_throw_air",
+      "final_flash_air",
+      "god_bind_2_air",
+      "healing_air",
+      "ki_blast_prepare_air",
+      "ki_blast_throw_air"
+    ],
+    "127337.png": [
+      "demon_wave"
+    ],
+    "127338.png": [
+      "demon_wave_air",
+      "genki_dama_prepare",
+      "genki_dama_throw"
+    ],
+    "127339.png": [
+      "demon_wave_air_prepare"
+    ],
+    "127340.png": [
+      "demon_wave_prepare"
+    ],
+    "127341.png": [
+      "energy_recovery",
+      "final_explosion",
+      "final_explosion_prepare",
+      "final_flash_prepare",
+      "god_bind_1",
+      "kaioken",
+      "multi_ki_blast",
+      "shield",
+      "transform_monkey",
+      "transform_to_huge"
+    ],
+    "127342.png": [
+      "energy_recovery_air",
+      "final_explosion_air_prepare",
+      "final_flash_prepare_air",
+      "god_bind_1_air",
+      "kaioken_air",
+      "multi_ki_blast_air",
+      "shield_air",
+      "transform_monkey_air",
+      "transform_to_huge_air"
+    ],
+    "127343.png": [
+      "eyes_laser",
+      "taiyoken"
+    ],
+    "127344.png": [
+      "galick_ho",
+      "galick_ho_air",
+      "kamejoko",
+      "kamejoko_throw"
+    ],
+    "127345.png": [
+      "galick_ho_prepare",
+      "galick_ho_prepare_air"
+    ],
+    "127346.png": [
+      "genki_dama_throw"
+    ],
+    "127347.png": [
+      "kamejoko",
+      "kamejoko_prepare"
+    ],
+    "127348.png": [
+      "kamejoko_air",
+      "kamejoko_prepare_air"
+    ],
+    "127349.png": [
+      "kamejoko_air",
+      "kamejoko_throw_air"
+    ],
+    "127350.png": [
+      "makankosappo"
+    ],
+    "127351.png": [
+      "makankosappo_air"
+    ],
+    "127352.png": [
+      "makankosappo_air_prepare"
+    ],
+    "127353.png": [
+      "makankosappo_prepare"
+    ],
+    "127354.png": [
+      "taiyoken_air"
+    ]
+  }
+}

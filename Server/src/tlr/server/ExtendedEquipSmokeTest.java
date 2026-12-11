@@ -192,7 +192,7 @@ public final class ExtendedEquipSmokeTest {
             "Cải trang bậc 1 #157 không được chống lạnh");
         check(p.maxHp < baseHp && p.attack < baseAtk, "Mặc #157 trên Cold vẫn phải bị giảm 50%");
 
-        // Mặc Cải trang bậc 2 (#152) & bậc 3 (#404, #474) -> Hết lạnh 100%, hồi đủ + bonus!
+        // Mặc Cải trang bậc 2 (#152, #494) & bậc 3 (#404, #474, #492, #493) -> Hết lạnh 100%, hồi đủ + bonus!
         for (int cid : new int[]{152, 404, 474}) {
             p.bodyItems[4] = PlayerAccount.createStandardEquipItem(cid);
             p.recalcStats(true);
@@ -201,6 +201,19 @@ public final class ExtendedEquipSmokeTest {
             check(p.maxHp > baseHp && p.attack > baseAtk, "Hết lạnh với #" + cid + " phải cộng đủ chỉ số dương");
             check(PacketWriter.computeHudBuffSignature(p, now) == sigWarm,
                 "Hết lạnh với #" + cid + " phải tắt cờ Cold khỏi HUD signature");
+        }
+        // Kiểm chứng cải trang mới (#489, #492..#504)
+        int[][] newCostumes = {{489,274,127400,3,30,450},{492,270,127000,3,28,400},{493,271,127100,3,30,500},{494,272,127200,2,22,200},
+            {495,273,127300,3,28,400},{496,275,127500,2,22,200},{497,276,127600,2,22,200},{498,277,127700,3,28,400},
+            {499,278,127800,3,28,400},{500,279,127900,3,30,500},{501,280,128000,3,28,400},{502,281,128100,3,30,500},{503,282,128200,3,30,500},{504,283,128300,3,30,500}};
+        for (int[] nc : newCostumes) {
+            DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(nc[0]);
+            ExtendedEquipManager.CostumeSpec sp = ExtendedEquipManager.getCostumeSpec(nc[0]);
+            check(tpl != null && tpl.type == 6 && tpl.iconId == nc[2], "Sai template cải trang #" + nc[0]);
+            check(WorldConfig.mapCostumeToCharData(nc[0]) == nc[1] && DataMain.VALID_CHAR_ANIMS.contains(nc[1]), "Thiếu charDataId #" + nc[1]);
+            check(sp.tier == nc[3] && sp.pctBonus == nc[4] && sp.gemPrice == nc[5] && sp.coldResist, "Sai spec #" + nc[0]);
+            p.bodyItems[4] = PlayerAccount.createStandardEquipItem(nc[0]); p.recalcStats(true);
+            check(p.getCharDataId() == nc[1] && !ExtendedEquipManager.isColdDebuffActive(p) && ItemTradePolicy.isNonTradable(p.bodyItems[4]), "Lỗi mặc #" + nc[0]);
         }
 
         // Tháo cải trang -> lạnh lại -> mặc Áo khoác mùa đông #432 vào Ô 7 qua BagEquipManager -> hết lạnh 100%

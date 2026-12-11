@@ -2,9 +2,14 @@
   "charDataId": 213,
   "tenBo": "Than_Kaio",
   "iconDaiDien": "121300.png",
-  "anhChetLinhHon": [],
-  "tongSoPose": 52,
+  "anhChetLinhHon": [
+    "121301.png"
+  ],
+  "tongSoPose": 53,
   "chiTietPose": {
+    "121301.png": [
+      "death"
+    ],
     "121303.png": [
       "idle"
     ],
@@ -535,7 +540,7 @@
       121346
     ],
     "death": [
-      8911
+      121301
     ],
     "makankosappo_air": [
       121350

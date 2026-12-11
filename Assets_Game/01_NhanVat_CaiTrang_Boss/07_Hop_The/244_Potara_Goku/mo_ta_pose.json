@@ -6,7 +6,7 @@
     "124401.png",
     "124402.png"
   ],
-  "tongSoPose": 53,
+  "tongSoPose": 52,
   "chiTietPose": {
     "124401.png": [
       "death"
@@ -232,9 +232,6 @@
       "kamejoko_air",
       "kamejoko_prepare_air"
     ],
-    "124448.png": [
-      "kamejoko_prepare"
-    ],
     "124449.png": [
       "makankosappo"
     ],
@@ -431,7 +428,7 @@
     ],
     "kamejoko_prepare": [
       124446,
-      124448
+      124446
     ],
     "eyes_laser": [
       124440

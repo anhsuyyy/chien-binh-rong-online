@@ -13,7 +13,7 @@ description: >-
 - **Self-Contained Entity Principle ("Sửa 1 chỗ")**: Every Character, Costume, Boss, Pet, Fusion, Mob, NPC, Skill, and Map folder inside `Assets_Game/` holds **100% of its own isolated assets** (dedicated Icon/Avatar + dedicated Death/Soul frames + dedicated Poses/VFX/Backgrounds). **NEVER share sprite/background IDs across two different entities or maps** — editing an image inside one entity's folder MUST only affect that exact entity!
 - **`Tham_Khao/Assets_ThamKhao/` (Reference Vault — NEVER Auto-Synced to Players)**:
   - Holds archived legacy icons (`Icon_Chua_Dung/`), unused map backgrounds, and reference sprite packs.
-  - **STRICT RULE**: NEVER copy unused/unrequested reference images into `Assets_Game/` or `Server/resources/` unless explicitly requested by the user!
+  - **STRICT RULE**: NEVER read, list, search, inspect, or copy ANY file from `Tham_Khao/` (including `Tham_Khao/Assets_ThamKhao/`) into `Assets_Game/` or `Server/resources/` unless explicitly requested by the user!
 
 ## 2. Structured 6-Digit Pure Numeric ID Convention (No Text Suffixes in `.png` Filenames)
 Each entity folder includes a descriptive `mo_ta_*.json` / `danh_sach_vat_pham.json` mapping pure numeric filenames to pose/item names:
