@@ -362,6 +362,7 @@ public final class ClanDataStore {
                 String s = v.asString();
                 if (s != null && !s.isEmpty()) c.notices.add(s);
             }
+            for (int i = c.notices.size() - 1; i >= 0; i--) c.chatHistory.addLast(new ChatEntry(0, "BANG HỘI", c.notices.get(i), c.createdAtMs));
             JsonValue sks = r.get("skills");
             if (sks != null) for (JsonValue v = sks.child; v != null; v = v.next) {
                 int slot = v.getInt("slot", -1);

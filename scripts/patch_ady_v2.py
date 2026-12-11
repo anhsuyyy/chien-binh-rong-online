@@ -1407,6 +1407,7 @@ def patch_clan_ui_hooks():
             ),
         )
 
+    patch_tail_helper("amw.class", "j", "()V", 99, "reorderClanTabs")
     patch_tail_helper("amw$a.class", "a", "()V", 66, "decorateChestTab")
     patch_tail_helper("amw$b.class", "a", "()V", 9, "decorateClanInfoTab")
     patch_tail_helper("amy$a.class", "a", "()V", 9, "decorateNoClanTab")

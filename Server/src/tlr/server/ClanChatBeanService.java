@@ -25,10 +25,12 @@ public final class ClanChatBeanService {
 
     static void appendNoticeLocked(ClanRecord c, String text) {
         if (c == null || text == null || text.trim().isEmpty()) return;
-        c.notices.addFirst(text.trim());
+        String clean = text.trim();
+        c.notices.addFirst(clean);
         while (c.notices.size() > MAX_NOTICES) {
             c.notices.removeLast();
         }
+        appendChatLocked(c, 0, "BANG HỘI", clean, System.currentTimeMillis());
     }
 
     static void appendChatLocked(ClanRecord c, int senderId, String senderName, String msg, long nowMs) {
@@ -93,13 +95,11 @@ public final class ClanChatBeanService {
             m.lastBeanRequestMs = nowMs;
             LAST_BEAN_REQUEST_AT_MS.put(p.playerId, nowMs);
             appendNoticeLocked(c, p.name + " đang xin " + count + " Đậu thần!");
-            appendChatLocked(c, 0, "BANG HỘI", p.name + " đang xin " + count + " Đậu thần!", nowMs);
             clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
         ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         PacketWriter.sendToast(p.conn, "Đã gửi lời xin " + count + " Đậu thần tới bang hội!");
         ClanPacketWriter.broadcastNotices(c);
-        ClanPacketWriter.broadcastChatHistory(c);
         ClanPacketWriter.broadcastBeanRequests(c);
     }
 
@@ -180,7 +180,6 @@ public final class ClanChatBeanService {
                     c.contributionPoints += DONATE_BEAN_CONTRIBUTION;
                     leveledUp = ClanManager.checkLevelUpLocked(c);
                     appendNoticeLocked(c, donor.name + " đã cho " + receiver.name + " 1 Đậu thần (+" + DONATE_BEAN_CONTRIBUTION + " CH).");
-                    appendChatLocked(c, 0, "BANG HỘI", donor.name + " đã tặng " + receiver.name + " 1 Đậu thần!", nowMs);
                     clanJson = ClanDataStore.snapshotClanJsonLocked(c);
                 }
             }
@@ -195,7 +194,6 @@ public final class ClanChatBeanService {
         PacketWriter.sendToast(donor.conn, "Đã cho " + receiver.name + " 1 Đậu thần (+" + DONATE_BEAN_CONTRIBUTION + " điểm cống hiến)!");
         PacketWriter.sendToast(receiver.conn, donor.name + " vừa tặng bạn 1 Đậu thần!");
         ClanPacketWriter.broadcastNotices(c);
-        ClanPacketWriter.broadcastChatHistory(c);
         ClanPacketWriter.broadcastBeanRequests(c);
         if (leveledUp) ClanPacketWriter.broadcastMyClan(c);
         else ClanPacketWriter.sendMyClan(donor, c);

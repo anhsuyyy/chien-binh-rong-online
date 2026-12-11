@@ -11,11 +11,11 @@ import com.github.tommyettinger.textra.TextraLabel;
 import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * Helper giao diện & giao thức Bang hội Client (<= 400 dòng):
  *  - Đồng bộ 5 Kỹ năng Bang khớp Server (TNSM, HP, KI, SĐ, Vàng rơi).
+ *  - Đẩy tab Thông báo thành [Chat bang] nằm ngay cạnh [Thông tin] kiểu NRO.
  *  - Nút Cất đồ vào rương (cmd=95 sub=21), Cửa hàng bang (adz.s), Xin đậu / Cho đậu (sub=23/24/29).
  *  - Menu thành viên (phong Tài chủ / Kim chủ / Công thần sub=25), Hủy đơn (sub=27), Mời vào bang (sub=12).
  */
@@ -35,12 +35,6 @@ public final class ClanUiHelper {
         }
     }
 
-    private static final class NoticeHolder {
-        final Table beanRows;
-        int lastVer = -1;
-        NoticeHolder(Table beanRows) { this.beanRows = beanRows; }
-    }
-
     private static final String[] SKILL_NAMES = {
         "Tăng TNSM đánh quái", "Tăng HP tối đa", "Tăng KI tối đa", "Tăng Sức đánh", "Tăng Vàng rơi"
     };
@@ -54,10 +48,36 @@ public final class ClanUiHelper {
 
     public static final Array<BeanReq> BEAN_REQUESTS = new Array<BeanReq>();
     private static volatile int beanListVersion = 0;
-    private static final Map<Object, NoticeHolder> NOTICE_HOLDERS = new WeakHashMap<Object, NoticeHolder>();
     private static final Map<String, Field> FIELD_CACHE = new HashMap<String, Field>();
 
     private ClanUiHelper() {}
+
+    static int getBeanListVersion() {
+        return beanListVersion;
+    }
+
+    public static void reorderClanTabs(Object amwObj) {
+        if (!(amwObj instanceof alw)) return;
+        alw tabs = (alw) amwObj;
+        Array<alw.a> items = tabs.a();
+        if (items == null || items.size < 5) {
+            if (items != null) {
+                for (int i = 0; i < items.size; i++) tabs.a(items.get(i));
+            }
+            return;
+        }
+        alw.a infoTab = items.get(0);
+        alw.a chatNoticeTab = items.get(4);
+        chatNoticeTab.a("Chat bang");
+        if (infoTab.a() != null) infoTab.a().setVisible(true);
+        tabs.a(infoTab);
+        tabs.a(chatNoticeTab);
+        tabs.a(items.get(1));
+        tabs.a(items.get(2));
+        tabs.a(items.get(3));
+        for (int i = 5; i < items.size; i++) tabs.a(items.get(i));
+        tabs.b(0);
+    }
 
     public static void onOpenClanTab() {
         syncClanSkillTemplates();
@@ -155,7 +175,7 @@ public final class ClanUiHelper {
         } catch (Throwable ignored) {}
     }
 
-    private static alg makeBtn(acw gfx, String text, int size, final Runnable action) {
+    static alg makeBtn(acw gfx, String text, int size, final Runnable action) {
         alg btn = new alg(gfx, aeh.g, size, text);
         btn.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) { action.run(); }
@@ -192,82 +212,11 @@ public final class ClanUiHelper {
     }
 
     public static void decorateNoticeTab(Object tabObj) {
-        if (!(tabObj instanceof aly)) return;
-        aly tab = (aly) tabObj;
-        acw gfx = getGraphics(tab);
-        Table contentTbl = (Table) getField(tabObj, "a");
-        TextraLabel noticeLbl = (TextraLabel) getField(tabObj, "b");
-        if (gfx == null || contentTbl == null || noticeLbl == null) return;
-
-        noticeLbl.setFont(aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, 1.35f), true);
-        noticeLbl.setAlignment(Align.topLeft);
-
-        Table bar = new Table();
-        bar.add(makeBtn(gfx, "Xin đậu", (int) UiPalette.SIZE_BTN, new Runnable() {
-            @Override public void run() { sendRequestBean(); }
-        })).size(170.0f, 52.0f).padRight(12.0f);
-        bar.add(makeBtn(gfx, "Làm mới", (int) UiPalette.SIZE_BTN, new Runnable() {
-            @Override public void run() { sendCmd95Sub(29); }
-        })).size(170.0f, 52.0f);
-
-        Table beanRows = new Table().top().left();
-        TextraLabel logTitle = new TextraLabel(UiPalette.TAG_GOLD + "Nhật ký thông báo bang", aeh.a(aeh.g, (int) UiPalette.SIZE_TITLE, 1.32f));
-        logTitle.setAlignment(Align.left);
-
-        contentTbl.clearChildren();
-        contentTbl.add(bar).left().padBottom(10.0f).row();
-        contentTbl.add(beanRows).growX().left().padBottom(10.0f).row();
-        contentTbl.add(logTitle).growX().left().padBottom(6.0f).row();
-        contentTbl.add(noticeLbl).grow().left();
-
-        NoticeHolder holder = new NoticeHolder(beanRows);
-        NOTICE_HOLDERS.put(tabObj, holder);
-        rebuildBeanRows(holder, gfx);
+        ClanChatNoticeHelper.decorateNoticeTab(tabObj);
     }
 
     public static void refreshNoticeTab(Object tabObj) {
-        NoticeHolder holder = NOTICE_HOLDERS.get(tabObj);
-        if (holder == null || holder.lastVer == beanListVersion) return;
-        acw gfx = (tabObj instanceof aly) ? getGraphics((aly) tabObj) : null;
-        if (gfx != null) rebuildBeanRows(holder, gfx);
-    }
-
-    private static void rebuildBeanRows(NoticeHolder holder, acw gfx) {
-        holder.beanRows.clearChildren();
-        holder.lastVer = beanListVersion;
-        abh me = abh.aa();
-        int myId = (me != null) ? me.a : -1;
-        long now = System.currentTimeMillis();
-        int shown = 0;
-        Font descFont = aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, 1.35f);
-        synchronized (BEAN_REQUESTS) {
-            for (int i = 0; i < BEAN_REQUESTS.size; i++) {
-                final BeanReq req = BEAN_REQUESTS.get(i);
-                if (req == null || req.recCount >= req.reqCount) continue;
-                if (req.expiresAtMs > 0L && now >= req.expiresAtMs) continue;
-                shown++;
-                TextraLabel lbl = new TextraLabel(
-                    UiPalette.TAG_WHITE + "- " + req.requesterName + " xin "
-                        + UiPalette.TAG_GOLD + req.recCount + "/" + req.reqCount
-                        + UiPalette.TAG_WHITE + " Đậu thần",
-                    descFont
-                );
-                lbl.setWrap(true);
-                lbl.setAlignment(Align.left);
-                holder.beanRows.add(lbl).growX().left().padRight(10.0f);
-                if (req.requesterId != myId) {
-                    holder.beanRows.add(makeBtn(gfx, "Cho đậu", (int) UiPalette.SIZE_BTN, new Runnable() {
-                        @Override public void run() { sendDonateBean(req.requesterId); }
-                    })).size(145.0f, 48.0f);
-                }
-                holder.beanRows.row().padTop(6.0f);
-            }
-        }
-        if (shown == 0) {
-            TextraLabel empty = new TextraLabel(UiPalette.TAG_UNLEARNED + "Chưa có yêu cầu xin đậu nào", descFont);
-            empty.setAlignment(Align.left);
-            holder.beanRows.add(empty).left();
-        }
+        ClanChatNoticeHelper.refreshNoticeTab(tabObj);
     }
 
     public static void decorateNoClanTab(Object tabObj) {
@@ -366,7 +315,7 @@ public final class ClanUiHelper {
         popup.setPosition(Math.max(16.0f, Math.min(maxW, popup.getX())), Math.max(16.0f, Math.min(maxH, popup.getY())));
     }
 
-    private static acw getGraphics(aly tab) {
+    static acw getGraphics(aly tab) {
         Object g = getField(tab, "h");
         return (g instanceof acw) ? (acw) g : null;
     }

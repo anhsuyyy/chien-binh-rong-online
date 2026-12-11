@@ -39,7 +39,7 @@ public class CharacterFunctionTab extends aly {
 
         Table row1 = new Table();
         row1.center();
-        addCard(row1, "Thông báo", "Thế giới, Chat riêng,\nHệ thống", new Runnable() {
+        addCard(row1, "Thông báo", "Thế giới, Bang hội,\nChat riêng, Hệ thống", new Runnable() {
             @Override
             public void run() {
                 closeCharDialogThenRun(new Runnable() {

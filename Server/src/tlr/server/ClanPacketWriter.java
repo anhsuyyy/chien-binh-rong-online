@@ -115,12 +115,17 @@ public final class ClanPacketWriter {
     public static void broadcastNotices(ClanRecord c) {
         if (c == null) return;
         List<String> copy;
+        List<ChatEntry> chatCopy;
         List<Integer> pids;
         synchronized (CLAN_LOCK) {
             copy = new ArrayList<>(c.notices);
+            chatCopy = new ArrayList<>(c.chatHistory);
             pids = collectMemberIdsLocked(c);
         }
-        sendToOnline(pids, m -> sendNoticesPayload(m, copy));
+        sendToOnline(pids, m -> {
+            sendNoticesPayload(m, copy);
+            sendChatPayload(m, chatCopy);
+        });
     }
 
     private static void sendNoticesPayload(PlayerAccount p, List<String> list) {

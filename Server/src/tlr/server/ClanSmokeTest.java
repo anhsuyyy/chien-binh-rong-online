@@ -200,12 +200,13 @@ public final class ClanSmokeTest {
         ClanChestService.useOrWithdrawChestItem(ld, logoSlot);
         check(c.iconId == 2 && c.chestItems[logoSlot] == null, "Kích hoạt type=40 từ Rương bang phải đổi iconId=2");
 
-        // 6. Chat bang miễn phí + Thông báo <= 30 dòng + Xin/Cho đậu (5p, max 5, +2 CH)
-        long gBefore = ld.gold, gemBefore = ld.gem;
+        // 6. Chat bang miễn phí + Thông báo <= 30 dòng (đồng bộ vào luồng Chat bang) + Xin/Cho đậu (5p, max 5, +2 CH)
+        long gBefore = ld.gold, gemBefore = ld.gem; int chatBefore = c.chatHistory.size();
         ClanChatBeanService.handleClanChat(ld, "Anh em chuẩn bị săn Boss!");
-        check(ld.gold == gBefore && ld.gem == gemBefore && c.chatHistory.size() == 1, "Chat bang phải miễn phí");
+        check(ld.gold == gBefore && ld.gem == gemBefore && c.chatHistory.size() == chatBefore + 1
+            && "Anh em chuẩn bị săn Boss!".equals(c.chatHistory.getLast().message), "Chat bang phải miễn phí & ghi vào chatHistory");
         for (int i = 0; i < 40; i++) synchronized (ClanDataStore.CLAN_LOCK) { ClanChatBeanService.appendNoticeLocked(c, "Log " + i); }
-        check(c.notices.size() == 30, "Thông báo bang tối đa 30 dòng");
+        check(c.notices.size() == 30 && c.chatHistory.getLast().senderId == 0 && "Log 39".equals(c.chatHistory.getLast().message), "Thông báo bang tối đa 30 dòng & đẩy vào luồng Chat bang");
 
         long t0 = 5_000_000L; ClanChatBeanService.requestBeanAt(mem, 9, t0);
         check(c.beanRequests.size() == 1 && c.beanRequests.get(0).requestedCount == 5, "Xin đậu phải cap tối đa 5");
@@ -220,7 +221,8 @@ public final class ClanSmokeTest {
         check(Files.isRegularFile(savedFile) && !Files.exists(tmpDir.resolve("clan_" + c.id + ".json.tmp")), "Phải ghi atomic clan_<id>.json");
         int cidCheck = c.id; ClanDataStore.loadAll();
         ClanDataStore.ClanRecord reloaded = ClanDataStore.CLANS_BY_ID.get(cidCheck);
-        check(reloaded != null && reloaded.iconId == 2 && reloaded.level == 10 && reloaded.members.size() == 2, "loadAll() phải khôi phục đủ dữ liệu bang");
+        check(reloaded != null && reloaded.iconId == 2 && reloaded.level == 10 && reloaded.members.size() == 2
+            && reloaded.chatHistory.size() == reloaded.notices.size(), "loadAll() phải khôi phục đủ dữ liệu & lịch sử thông báo chat bang");
         ClanMembershipService.disbandClan(ld); z.players.remove(ld); z.players.remove(mem);
     }
 
