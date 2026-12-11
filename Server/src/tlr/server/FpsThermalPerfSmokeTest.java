@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.File;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
@@ -68,8 +69,15 @@ public final class FpsThermalPerfSmokeTest {
         check(tipSrc.contains("highlightDescStatNumbers(") && tipSrc.contains("UiPalette.TAG_GOLD"),
             "ExtendedEquipTooltipHelper phải tô vàng số chỉ số trong mô tả vật phẩm");
         String bossEngSrc = Files.readString(cli.resolve("BossEngine.java"), StandardCharsets.UTF_8);
-        check(bossEngSrc.contains("applyClientDamageHp(") && patchPy.contains("patch_abh()") && patchPy.contains("abh.class"),
-            "BossEngine + patch_ady_v2.py phải vá abh.a(xy,long,boolean) chống mất focus Boss khi gần chết");
+        check(bossEngSrc.contains("applyClientDamageHp(") && bossEngSrc.contains("onMobStatsSynced(")
+            && patchPy.contains("patch_abh()") && patchPy.contains("abh.class") && patchPy.contains("onMobStatsSynced"),
+            "BossEngine + patch_ady_v2.py phải vá abh.a và aat.a(BBJJ)V chống mất focus Boss và kẹt quái chết ngoài màn hình");
+        String addSrc = Files.readString(cli.resolve("add.java"), StandardCharsets.UTF_8);
+        check(addSrc.contains("dispatchFrameCallbacks()") && addSrc.indexOf("dispatchFrameCallbacks()") < addSrc.indexOf("public G e()"),
+            "add.java phải kích hoạt callback animation trong a(float) kể cả khi thực thể ngoài vùng nhìn thấy");
+        String abmSrc = Files.readString(cli.resolve("abm.java"), StandardCharsets.UTF_8);
+        check(abmSrc.contains("hit.a.f_()"),
+            "abm.java phải chặn gắn tia trúng đòn zr cho mục tiêu ngoài màn hình");
         for (int sid = 117; sid <= 151; sid++) {
             DataMain.ItemTemplateDef st = DataMain.ITEMS.get(sid);
             check(st != null && st.desc != null && st.desc.contains("Bà Hạt Mít") && st.desc.contains("+ "),
@@ -142,12 +150,18 @@ public final class FpsThermalPerfSmokeTest {
 
     private static int verifyBuiltClientJar(Path rootDir, Path gameJar) throws Exception {
         byte[] ajxBytes;
+        byte[] aatBytes;
         try (ZipFile zf = new ZipFile(gameJar.toFile())) {
             ZipEntry e = zf.getEntry("ajx.class");
             check(e != null, "Client/game.jar thiếu ajx.class");
             ajxBytes = zf.getInputStream(e).readAllBytes();
+            ZipEntry eMob = zf.getEntry("aat.class");
+            check(eMob != null, "Client/game.jar thiếu aat.class");
+            aatBytes = zf.getInputStream(eMob).readAllBytes();
         }
         verifyAjxBytecode(ajxBytes);
+        check(new String(aatBytes, StandardCharsets.ISO_8859_1).contains("onMobStatsSynced"),
+            "aat.class trong Client/game.jar phải gắn hook BossEngine.onMobStatsSynced");
 
         String prevProp = System.getProperty("tlr.assetsGame");
         System.setProperty("tlr.assetsGame", rootDir.resolve("Assets_Game").toString());
@@ -164,11 +178,37 @@ public final class FpsThermalPerfSmokeTest {
             double missMs = (System.nanoTime() - t0) / 1_000_000.0;
             check(miss == null && missMs < 5.0,
                 "auy miss phải trả null và < 5 ms (thực tế: " + missMs + " ms)");
+            verifyOffscreenAnimCallbacksRuntime(cl);
         } finally {
             if (prevProp == null) System.clearProperty("tlr.assetsGame");
             else System.setProperty("tlr.assetsGame", prevProp);
         }
-        return 4;
+        return 7;
+    }
+
+    private static void verifyOffscreenAnimCallbacksRuntime(URLClassLoader cl) throws Exception {
+        Class<?> arrCls = Class.forName("com.badlogic.gdx.utils.Array", true, cl);
+        Class<?> addCls = Class.forName("add", true, cl);
+        Class<?> acoCls = Class.forName("aco", true, cl);
+        Object frames = arrCls.getConstructor().newInstance();
+        Method addItem = arrCls.getMethod("add", Object.class);
+        addItem.invoke(frames, "f0");
+        addItem.invoke(frames, "f1");
+        Object anim = addCls.getConstructor(int.class, arrCls).newInstance(10, frames);
+        int[] fired = new int[]{0};
+        Object cb = Proxy.newProxyInstance(cl, new Class<?>[]{acoCls}, (proxy, method, args) -> {
+            if ("a".equals(method.getName())) fired[0]++;
+            return null;
+        });
+        addCls.getMethod("a", acoCls).invoke(anim, cb);
+        addCls.getMethod("a").invoke(anim);
+        Method tick = addCls.getMethod("a", float.class);
+        tick.invoke(anim, 0.05f);
+        check(fired[0] == 0, "Frame 0 chưa được kích hoạt callback cuối clip");
+        tick.invoke(anim, 0.08f);
+        check(fired[0] == 1, "add.a(float) phải kích hoạt callback khi chạy ngoài màn hình (không gọi e())");
+        addCls.getMethod("e").invoke(anim);
+        check(fired[0] == 1, "add.e() khi render trên màn hình không được kích hoạt lặp callback");
     }
 
     private static void verifyAjxBytecode(byte[] raw) throws Exception {

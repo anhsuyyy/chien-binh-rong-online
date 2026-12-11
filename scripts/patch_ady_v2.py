@@ -1407,6 +1407,16 @@ def patch_clan_ui_hooks():
             ),
         )
 
+    patch_method(
+        "aat.class", "a", "(BBJJ)V", 138, "tail",
+        lambda u8, cls, nat, mref, ref: (
+            bytearray([0x2A, 0xB8])
+            + struct.pack(">H", mref(cls(u8("BossEngine")), nat(u8("onMobStatsSynced"), u8("(Laat;)V"))))
+            + bytearray([0xB1]),
+            1,
+        ),
+    )
+
     patch_tail_helper("amw.class", "j", "()V", 99, "reorderClanTabs")
     patch_tail_helper("amw$a.class", "a", "()V", 66, "decorateChestTab")
     patch_tail_helper("amw$b.class", "a", "()V", 9, "decorateClanInfoTab")

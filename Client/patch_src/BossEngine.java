@@ -104,6 +104,19 @@ public final class BossEngine {
         return false;
     }
 
+    public static void onMobStatsSynced(aat mob) {
+        if (mob == null || mob.t <= 0L) {
+            return;
+        }
+        xp st = mob.h();
+        if (mob.f() && (st == xp.cx || st == xp.cy || st == xp.h)) {
+            if (mob.q != null) {
+                mob.a(mob.q, 0.0f);
+            }
+            mob.a(xp.db);
+        }
+    }
+
     public static void updateBossMovement(aat mob, float delta) {
         // No-op: Bosses use abx PlayerMovement natively!
     }

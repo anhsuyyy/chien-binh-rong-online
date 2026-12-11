@@ -920,11 +920,13 @@ public final class V2SkillEngine {
                     if (mob != null) {
                         if (!isIdle || caster.v == null) {
                             mob.a(caster, dmg, crit);
-                            zr spark = zr.t.obtain();
-                            spark.a(caster.aa ? zr.s : zr.r, caster.aa ? 0.0f : 0.3f, caster.aa ? 0.0f : 0.2f);
-                            spark.b(mob);
-                            spark.c(caster.i);
-                            mob.a(new xv[]{spark});
+                            if (mob.f_()) {
+                                zr spark = zr.t.obtain();
+                                spark.a(caster.aa ? zr.s : zr.r, caster.aa ? 0.0f : 0.3f, caster.aa ? 0.0f : 0.2f);
+                                spark.b(mob);
+                                spark.c(caster.i);
+                                mob.a(new xv[]{spark});
+                            }
                         } else {
                             caster.v.ak.add(new ajb(mob, dmg, crit));
                         }
@@ -939,11 +941,13 @@ public final class V2SkillEngine {
                     if (pl != null) {
                         if (!isIdle || caster.v == null) {
                             pl.a(caster, dmg, crit);
-                            zr spark = zr.t.obtain();
-                            spark.a(caster.aa ? zr.s : zr.r, caster.aa ? 0.0f : 0.3f, caster.aa ? 0.0f : 0.2f);
-                            spark.b(pl);
-                            spark.c(caster.i);
-                            pl.a(new xv[]{spark});
+                            if (pl.f_()) {
+                                zr spark = zr.t.obtain();
+                                spark.a(caster.aa ? zr.s : zr.r, caster.aa ? 0.0f : 0.3f, caster.aa ? 0.0f : 0.2f);
+                                spark.b(pl);
+                                spark.c(caster.i);
+                                pl.a(new xv[]{spark});
+                            }
                         } else {
                             caster.v.ak.add(new ajb(pl, dmg, crit));
                         }
