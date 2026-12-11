@@ -42,11 +42,11 @@ public final class RegressionSmokeVerifier {
         );
         WorldConfig.buildWorld();
 
-        check(DataMain.MAPS.size() == 71, "Số lượng bản đồ chuẩn phải là 71 (hiện tại: " + DataMain.MAPS.size() + ")");
-        for (int m = 1; m <= 71; m++) {
-            check(DataMain.MAPS.containsKey(m), "Thiếu bản đồ gốc #" + m);
+        check(DataMain.MAPS.size() == 75, "Số lượng bản đồ chuẩn phải là 75 (hiện tại: " + DataMain.MAPS.size() + ")");
+        for (int m = 1; m <= 75; m++) {
+            check(DataMain.MAPS.containsKey(m), "Thiếu bản đồ #" + m);
         }
-        check(!DataMain.MAPS.containsKey(72) && !DataMain.MAPS.containsKey(84), "Còn sót bản đồ ngoài phạm vi #1..#71");
+        check(!DataMain.MAPS.containsKey(76) && !DataMain.MAPS.containsKey(84), "Còn sót bản đồ ngoài phạm vi #1..#75");
         check(DataMain.CLASSES.size() == 5, "Phải có đủ 5 nhân vật (Goku, Vegeta, Piccolo, Gohan, Trunks)");
         check(DataMain.ITEMS.size() >= 480, "Bảng vật phẩm thiếu dữ liệu: " + DataMain.ITEMS.size());
 
@@ -176,7 +176,7 @@ public final class RegressionSmokeVerifier {
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
                             "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java", "NroSkillPvpHelper.java", "NroEightSkillsSmokeTest.java",
-                            "DoanhTraiBossSpawner.java", "WorldBossSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java").contains(fn)) maxAllowed = 400;
+                            "DoanhTraiBossSpawner.java", "WorldBossSmokeTest.java", "PrivateDuelBossManager.java", "MysteryCapsuleManager.java", "PrivateDuelBossSmokeTest.java", "MysteryCapsuleSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java").contains(fn)) maxAllowed = 400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
                 else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
                 else if ("WorldConfig.java".equals(fn)) maxAllowed = 1200;
@@ -191,7 +191,7 @@ public final class RegressionSmokeVerifier {
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
         verifyMonkeyDeathAndClientPatches(root);
-        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root) + PetFusionSmokeTest.verifyAll(root) + WebStudioSmokeTest.runAll();
+        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + PrivateDuelBossSmokeTest.verifyAll(root) + MysteryCapsuleSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root) + PetFusionSmokeTest.verifyAll(root) + WebStudioSmokeTest.runAll();
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 

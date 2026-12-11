@@ -6,7 +6,7 @@ package tlr.server;
  * Nguyên tắc chống lỗi chéo (Zero Regression):
  *  - Bản main đầu tiên chỉ bật bộ khung cốt lõi đã kiểm chứng:
  *      + Đăng nhập / Tạo nhân vật (5 nhân vật - 3 hành tinh) & Lưu trữ hồ sơ
- *      + 71 Bản đồ gốc (#1..#71), Cổng di chuyển, Tàu vũ trụ, Phi thuyền Capsule & NPC chuẩn V2
+ *      + 75 Bản đồ (#1..#75), Cổng di chuyển, Tàu vũ trụ, Phi thuyền Capsule & NPC chuẩn V2
  *      + Mở giới hạn Level (50 -> 60 -> 70 -> 80 MAX tại Quốc Vương Namek #8 Đảo Guru)
  *      + Hệ thống 5 Chỉ Số gốc (HP, KI, Sức đánh, Giáp, Chí mạng: lên 1 cấp tự +1 điểm cả 5 chỉ số + 10 điểm tự do)
  *      + 28 Kỹ năng nhân vật, Đánh quái (luật chênh cấp +-5), Thu hoạch & Ăn Đậu thần, Auto đánh quái cơ bản
@@ -54,4 +54,16 @@ public final class FeatureFlags {
 
     /** Hệ thống chống spam/flood (IP Auth limit, KryoNet PPS/cooldown, Admin HTTP guard, WsTcpBridge cap, gom ghi đĩa bất đồng bộ). */
     public static final boolean ENABLE_SERVER_ANTI_SPAM = true;
+
+    /** Boss khiêu chiến 1v1 riêng Chương 1 (Tàu Pảy Pảy, Raditz, Yajirobe). */
+    public static final boolean ENABLE_PRIVATE_DUEL_BOSS = true;
+
+    /** Cơ chế Máy dò Capsule (#316) & Capsule Kỳ Bí (#505) bên Vùng Tương Lai. */
+    public static final boolean ENABLE_MYSTERY_CAPSULE = true;
+
+    /** Khóa dự trữ 3 vùng Endgame Kanassa (#49..#51), Kugan (#57..#59), Vampa (#60..#65) cho bản mở rộng Lv.80 -> Lv.150. */
+    public static final boolean ENABLE_ENDGAME_EXPANSION_REGIONS = false;
+
+    /** Tách riêng Boss sự kiện mùa (Võ Sĩ Dracula #212 & Garlic Jr. #190). */
+    public static final boolean ENABLE_EVENT_BOSSES = false;
 }

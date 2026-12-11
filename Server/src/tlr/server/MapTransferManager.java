@@ -10,7 +10,7 @@ import static tlr.server.GameWorld.*;
 import static tlr.server.CombatDamageEngine.*;
 
 /**
- * Quản lý Vào Thế Giới, Chuyển Cổng Waypoint, Đổi Khu Vực & Đồng Bộ Người Chơi Giữa 71 Bản Đồ.
+ * Quản lý Vào Thế Giới, Chuyển Cổng Waypoint, Đổi Khu Vực & Đồng Bộ Người Chơi Giữa 75 Bản Đồ.
  */
 public final class MapTransferManager {
     private MapTransferManager() {}
@@ -37,6 +37,13 @@ public final class MapTransferManager {
             p.x = DoanhTraiDungeon.EXIT_X;
             DataMain.MapDef exitMd = DataMain.MAPS.get(p.mapId);
             p.y = exitMd != null ? (exitMd.findGroundY(p.x) + 68f) : 360f;
+        }
+        if (!FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS && WorldRegions.isEndgameExpansionMap(p.mapId)) {
+            DataMain.MapDef kakarot = DataMain.MAPS.get(13);
+            p.mapId = 13;
+            p.zoneId = 0;
+            p.x = 2500f;
+            p.y = (kakarot != null ? kakarot.findGroundY(2500f) : 493f) + 68f;
         }
         DataMain.MapDef md = DataMain.MAPS.get(p.mapId);
         if (p.x < 60f || p.x > md.pixelW - 60f) {
@@ -263,7 +270,7 @@ public final class MapTransferManager {
                 });
             }
         }
-        if (FeatureFlags.ENABLE_WORLD_BOSSES) {
+        if (FeatureFlags.ENABLE_WORLD_BOSSES || FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) {
             BossAiManager.syncBossesOnJoinZone(conn, z);
         }
         if (FeatureFlags.ENABLE_PETS) {
@@ -348,6 +355,9 @@ public final class MapTransferManager {
     }
 
     public static void removeFromCurrentZone(PlayerAccount p, byte exitType) {
+        if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS && p != null) {
+            PrivateDuelBossManager.despawnByOwner(p.playerId);
+        }
         if (p != null && p.holdingTroiUntilMs > 0L) {
             releaseCasterTroi(p);
         }

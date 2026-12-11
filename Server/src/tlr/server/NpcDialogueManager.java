@@ -16,13 +16,13 @@ public final class NpcDialogueManager {
     private NpcDialogueManager() {}
 
     // === NPC INTERACTION, HD PORTRAITS & DIALOGUE (cmd=54, 61, 89) ===
-    // 100% Authentic Tinh Linh Rồng (71 maps, 5 planets + Phó bản Doanh Trại Độc Nhãn):
+    // 100% Authentic Tinh Linh Rồng (75 maps, 5 planets + Phó bản Doanh Trại Độc Nhãn):
     //  - 3 starter spaceports (#8/#20 Brief, #3 Neiru, #13 Ginger): ONLY travel between Trái Đất / Namếc / Xayda (+ Về nhà).
     //  - Bardock (#31 at #13 Làng Kakarot): gateway to Hành tinh Kanassa (#49..#51).
     //  - Vua Vegeta (#9 at #13 Làng Kakarot): gateway to Hành tinh Vampa (#60..#65).
     //  - Lính canh tháp (#35 at #19 Rừng Karin): opens Phó bản Doanh Trại Độc Nhãn (7 rooms, 30 min, room-clear lock!).
 
-    private static String[] withOptionalQuest(boolean isQuestTarget, String... baseOpts) {
+    static String[] withOptionalQuest(boolean isQuestTarget, String... baseOpts) {
         if (!isQuestTarget) return baseOpts;
         String[] out = new String[baseOpts.length + 1];
         out[0] = "Báo cáo nhiệm vụ";
@@ -83,7 +83,7 @@ public final class NpcDialogueManager {
                 withOptionalQuest(isQuest25, "Cửa hàng", "Đóng"));
             return;
         }
-        if (npcTemplateId == 16) { // Thần mèo Karin (#16 tại #17 Tháp Karin)
+        if (npcTemplateId == 16 && !FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) { // Thần mèo Karin (#16 tại #17 Tháp Karin)
             boolean isQuest16 = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
                 "Meow! Leo được lên Tháp Karin là khá lắm, cứ chăm chỉ luyện tập nhé.",
@@ -159,19 +159,12 @@ public final class NpcDialogueManager {
             return;
         }
 
-        // 3. Hành tinh Kanassa (#49..#51) — đi qua Bardock (#31) tại Làng Kakarot (#13, Xayda)
-        if (npcTemplateId == 31 && p.mapId == 13) {
-            openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Ta là Bardock! Chiến binh muốn hành quân tới Hành tinh Kanassa chứ?",
-                withOptionalQuest(isQuestTarget, "Tới Kanassa", "Đóng"));
+        // 3-4. Boss Khiêu chiến 1v1 (#14/#18/#16) & NPC Vận chuyển vùng (Trunks #41, Shin #42, Trọng tài #26, Bardock #31, Vua Vegeta #9)
+        if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS
+                && PrivateDuelBossManager.tryHandleDuelNpcTalk(p, npcTemplateId, portraitStr, npcName, isQuestTarget)) {
             return;
         }
-
-        // 4. Hành tinh Vampa (#60..#65) — đi qua Vua Vegeta (#9) tại Làng Kakarot (#13, Xayda)
-        if (npcTemplateId == 9 && p.mapId == 13) {
-            openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Hành tinh Vampa đầy hiểm nguy, ngươi có dám tới thử sức không?",
-                withOptionalQuest(isQuestTarget, "Tới Vampa", "Đóng"));
+        if (SpaceportCapsuleManager.tryHandleRegionNpcTalk(p, npcTemplateId, portraitStr, npcName, isQuestTarget)) {
             return;
         }
 
@@ -316,6 +309,12 @@ public final class NpcDialogueManager {
             return;
         }
 
+        if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS && PrivateDuelBossManager.tryHandleDuelNpcSelect(p, npcId, chosen)) {
+            return;
+        }
+        if (SpaceportCapsuleManager.tryHandleRegionNpcSelect(p, npcId, chosen)) {
+            return;
+        }
         switch (chosen) {
             case "Báo cáo nhiệm vụ": {
                 String reply = QuestManager.handleQuestStepOrTurnIn(p, npcId);
@@ -343,12 +342,6 @@ public final class NpcDialogueManager {
             case "Về Namếc":
                 travelViaNpc(p, 3, 3100f);
                 return;
-            case "Tới Kanassa":
-                travelViaNpc(p, 49, 620f);
-                return;
-            case "Tới Vampa":
-                travelViaNpc(p, 60, 620f);
-                return;
             case "Về Xayda":
             case "Về Kakarot":
             case "Về Làng Kakarot (Xayda)":
@@ -369,6 +362,10 @@ public final class NpcDialogueManager {
     }
 
     static void travelViaNpc(PlayerAccount p, int targetMapId, float targetX) {
+        if (!FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS && WorldRegions.isEndgameExpansionMap(targetMapId)) {
+            PacketWriter.sendToast(p.conn, "Cánh cổng tới Hành tinh Kanassa / Vampa đang phong ấn — sẽ mở khi ra bản mở rộng Lv.80 → Lv.150!");
+            return;
+        }
         String gateMsg = QuestManager.checkMapGateReason(p, targetMapId);
         if (gateMsg != null) {
             PacketWriter.sendToast(p.conn, gateMsg);

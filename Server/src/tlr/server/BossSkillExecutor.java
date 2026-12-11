@@ -116,6 +116,9 @@ final class BossSkillExecutor {
         if (died) {
             synchronized (BossAiManager.BOSS_LOCK) {
                 if (rt.targetPlayerId == victim.playerId) rt.targetPlayerId = 0;
+                if (rt.isPrivateDuel() && victim.playerId == rt.duelOwnerPlayerId) {
+                    PrivateDuelBossManager.despawnPrivateDuelLocked(z, rt, null);
+                }
             }
             XaydaSkillExecutor.clearMonkeyOnDeathIfActive(victim);
             GameWorld.clearMonkeyAndMobMeOnDeath(z, victim);

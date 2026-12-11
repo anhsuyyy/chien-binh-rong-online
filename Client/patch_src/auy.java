@@ -218,6 +218,9 @@ public class auy {
     }
 
     private static FileHandle resolveLocalHandle(String rawPath) {
+        if (Gdx.files == null) {
+            return null;
+        }
         String norm = normalizeResourcePath(rawPath);
         if (isDesktop()) {
             ensureAssetsGameIndexed(false);
@@ -265,26 +268,33 @@ public class auy {
         return Gdx.files.getLocalStoragePath();
     }
 
+    private static FileHandle resolveServerCacheHandle(String norm) {
+        if (norm == null || !norm.startsWith("resources/")
+                || norm.startsWith("resources/server_cache/")
+                || norm.startsWith("resources/temp/")) {
+            return null;
+        }
+        FileHandle cached = resolveLocalHandle("resources/server_cache/" + norm.substring("resources/".length()));
+        return (cached != null && cached.exists()) ? cached : null;
+    }
+
     public static boolean b(String string) {
-        if (resolveAssetsGameFile(string) != null) {
-            return true;
-        }
-        FileHandle localFh = resolveLocalHandle(string);
-        if (localFh != null && localFh.exists()) {
-            return true;
-        }
-        return Gdx.files.internal(normalizeResourcePath(string)).exists();
+        return c(string);
     }
 
     public static boolean c(String string) {
-        if (resolveAssetsGameFile(string) != null) {
+        String norm = normalizeResourcePath(string);
+        if (resolveAssetsGameFile(norm) != null) {
             return true;
         }
-        FileHandle localFh = resolveLocalHandle(string);
+        if (resolveServerCacheHandle(norm) != null) {
+            return true;
+        }
+        FileHandle localFh = resolveLocalHandle(norm);
         if (localFh != null && localFh.exists()) {
             return true;
         }
-        return Gdx.files.internal(normalizeResourcePath(string)).exists();
+        return Gdx.files != null && Gdx.files.internal(norm).exists();
     }
 
     public static boolean d(String string) {
@@ -304,23 +314,29 @@ public class auy {
     }
 
     public static FileHandle f(String string) {
-        if (string != null && (string.startsWith("resources/temp/") || string.startsWith("resources/server_cache/"))) {
-            return localWrite(string);
+        String norm = normalizeResourcePath(string);
+        if (norm.startsWith("resources/temp/") || norm.startsWith("resources/server_cache/")) {
+            return localWrite(norm);
         }
-        File agFile = resolveAssetsGameFile(string);
+        File agFile = resolveAssetsGameFile(norm);
         if (agFile != null) {
             return Gdx.files.absolute(agFile.getAbsolutePath());
         }
-        FileHandle localFh = resolveLocalHandle(string);
+        FileHandle cachedFh = resolveServerCacheHandle(norm);
+        if (cachedFh != null) {
+            return cachedFh;
+        }
+        FileHandle localFh = resolveLocalHandle(norm);
         if (localFh != null && localFh.exists()) {
             return localFh;
         }
-        String norm = normalizeResourcePath(string);
-        FileHandle internalFh = Gdx.files.internal(norm);
-        if (internalFh.exists()) {
-            return internalFh;
+        if (Gdx.files != null) {
+            FileHandle internalFh = Gdx.files.internal(norm);
+            if (internalFh.exists()) {
+                return internalFh;
+            }
         }
-        return localWrite(string);
+        return localWrite(norm);
     }
 
     public static void a(String string, byte[] byArray) {
@@ -337,14 +353,18 @@ public class auy {
     }
 
     public static byte[] g(String string) {
-        File agFile = resolveAssetsGameFile(string);
+        String norm = normalizeResourcePath(string);
+        File agFile = resolveAssetsGameFile(norm);
         if (agFile != null) {
             return Gdx.files.absolute(agFile.getAbsolutePath()).readBytes();
         }
-        String norm = normalizeResourcePath(string);
-        FileHandle localFh = resolveLocalHandle(string);
-        FileHandle internalFh = Gdx.files.internal(norm);
-        if (norm.startsWith("version-") && internalFh.exists()) {
+        FileHandle cachedFh = resolveServerCacheHandle(norm);
+        if (cachedFh != null) {
+            return cachedFh.readBytes();
+        }
+        FileHandle localFh = resolveLocalHandle(norm);
+        FileHandle internalFh = Gdx.files != null ? Gdx.files.internal(norm) : null;
+        if (norm.startsWith("version-") && internalFh != null && internalFh.exists()) {
             byte[] intBytes = internalFh.readBytes();
             if (localFh == null || !localFh.exists()) {
                 return intBytes;

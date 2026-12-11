@@ -50,20 +50,19 @@ public final class WorldBossSmokeTest {
     }
 
     private static int verifyFlagsAndRoster() {
-        check(FeatureFlags.ENABLE_WORLD_BOSSES, "ENABLE_WORLD_BOSSES phải bật true");
-        check(!FeatureFlags.ENABLE_BLACK_STAR_BOSSES, "ENABLE_BLACK_STAR_BOSSES phải tắt false");
-        check(FeatureFlags.ENABLE_BROLY_BOSSES, "ENABLE_BROLY_BOSSES phải bật true");
-        check(FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_DOANH_TRAI, "ENABLE_PETS phải bật true và ENABLE_DOANH_TRAI phải tắt false");
-
+        check(FeatureFlags.ENABLE_WORLD_BOSSES && FeatureFlags.ENABLE_BROLY_BOSSES && FeatureFlags.ENABLE_PETS
+            && !FeatureFlags.ENABLE_BLACK_STAR_BOSSES && !FeatureFlags.ENABLE_EVENT_BOSSES
+            && !FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS && !FeatureFlags.ENABLE_DOANH_TRAI,
+            "FeatureFlags Boss Thế Giới không khớp cấu hình chuẩn");
         BossAiManager.initBosses();
-        check(WorldConfig.WORLD_BOSSES.size() == 36, "WorldConfig phải giữ đủ 36 spec Boss (hiện tại=" + WorldConfig.WORLD_BOSSES.size() + ")");
-        check(GameWorld.ACTIVE_WORLD_BOSSES.size() == 29, "Phải nạp đúng 29/36 Boss theo cờ 2B/3B + Broly (hiện tại=" + GameWorld.ACTIVE_WORLD_BOSSES.size() + ")");
-
+        check(WorldConfig.WORLD_BOSSES.size() == 38, "WorldConfig phải giữ đủ 38 spec Boss (hiện tại=" + WorldConfig.WORLD_BOSSES.size() + ")");
+        check(GameWorld.ACTIVE_WORLD_BOSSES.size() == 26, "Phải nạp đúng 26/38 Boss theo cờ hiện hành (hiện tại=" + GameWorld.ACTIVE_WORLD_BOSSES.size() + ")");
         int ginyu = 0, apk = 0, pic = 0, bardock = 0;
-        boolean hasFide3 = false, hasXen3 = false, hasXenHt = false, hasCooler2 = false, hasEarly = false, hasKanassa = false;
+        boolean hasFide3 = false, hasXen3 = false, hasXenHt = false, hasCooler2 = false, hasEarly = false, hasAndroid21 = false, hasBojack = false, hasMaGioi = false;
         for (WorldConfig.WorldBossSpec bs : WorldConfig.WORLD_BOSSES) {
+            if ("BARDOCK".equals(bs.squadKey)) bardock++;
             BossAiManager.BossRuntime rt = BossAiManager.getRuntimeByWorldBossId(bs.id);
-            if (BossRuntime.isBlackStarBossSpec(bs)) {
+            if (BossRuntime.isBlackStarBossSpec(bs) || BossRuntime.isEventBossSpec(bs) || BossRuntime.isEndgameExpansionBossSpec(bs)) {
                 check(rt == null && !BossRuntime.isWorldBossSpecEnabled(bs), "Boss khóa cờ không được phép nạp: " + bs.displayName);
                 continue;
             }
@@ -72,16 +71,18 @@ public final class WorldBossSmokeTest {
             if ("GINYU".equals(bs.squadKey)) ginyu++;
             else if ("APK_19_20".equals(bs.squadKey)) apk++;
             else if ("PIC_POC_KK".equals(bs.squadKey)) pic++;
-            else if ("BARDOCK".equals(bs.squadKey)) bardock++;
             if (bs.displayName.contains("Fide") && rt.phases.size() == 3) hasFide3 = true;
             if (bs.mapId == 47 && bs.displayName.contains("Xên") && rt.phases.size() == 3) hasXen3 = true;
-            if (bs.mapId == 48 && bs.summonCellJrAtHalfHp) hasXenHt = true;
+            if (bs.mapId == 34 && bs.summonCellJrAtHalfHp) hasXenHt = true;
             if (bs.mapId == 56 && bs.displayName.contains("Cooler") && rt.phases.size() == 2) hasCooler2 = true;
-            if (bs.id == 1 && bs.displayName.contains("Garlic")) hasEarly = true;
-            if (bs.mapId == 50 && bs.displayName.contains("Android 21")) hasKanassa = true;
+            if (bs.id == 1 && bs.displayName.contains("Nappa")) hasEarly = true;
+            if (bs.mapId == 53 && bs.displayName.contains("Android 21")) hasAndroid21 = true;
+            if (bs.mapId == 30 && bs.displayName.contains("Bojack")) hasBojack = true;
+            if (bs.mapId == 75 && bs.displayName.contains("Super Bư")) hasMaGioi = true;
         }
         check(ginyu == 5 && apk == 2 && pic == 3 && bardock == 4, "Thiếu thành viên 4 Tiểu đội Boss");
-        check(hasFide3 && hasXen3 && hasXenHt && hasCooler2 && hasEarly && hasKanassa, "Thiếu nhóm Boss Cốt truyện / Early / Kanassa");
+        check(hasFide3 && hasXen3 && hasXenHt && hasCooler2 && hasEarly && hasAndroid21 && hasBojack && hasMaGioi,
+            "Thiếu nhóm Boss Cốt truyện / Early / Cold / Bojack / Ma Giới");
         return 8;
     }
 
@@ -93,7 +94,7 @@ public final class WorldBossSmokeTest {
         List<GameWorld.GroundDrop> beforeDrops = new ArrayList<>(z71.drops.values());
         PlayerAccount killer = mkPlayer("LastHitter", 4, 9201, 71, fide.actor.zoneId, fide.actor.x, fide.actor.y);
         PlayerAccount other = mkPlayer("LootThief", 1, 9202, 71, fide.actor.zoneId, fide.actor.x, fide.actor.y);
-        killer.mainQuestId = 24;
+        killer.mainQuestId = 18;
         killer.mainQuestStep = 1;
         z71.players.addAll(Arrays.asList(killer, other));
         try {
@@ -106,7 +107,7 @@ public final class WorldBossSmokeTest {
             }
             long dmg1 = BossAiManager.applyPlayerHitToBoss(z71, killer, fide, 200_000L, true, 0, now);
             check(dmg1 == 49_999L && fide.actor.hp == 1L && fide.state == BossRuntime.STATE_TRANSFORMING, "Phase 1 chết phải vào TRANSFORMING ở 1 HP");
-            check(killer.mainQuestId == 24 && killer.mainQuestStep == 2, "Hạ Fide Phase 1 phải lên đúng bước 2 (cấm nhảy cóc sang 3), actual=" + killer.mainQuestStep);
+            check(killer.mainQuestId == 18 && killer.mainQuestStep == 2, "Hạ Fide Phase 1 phải lên đúng bước 2 (cấm nhảy cóc sang 3), actual=" + killer.mainQuestStep);
 
             // Kiểm tra 1A: đồ rơi thuộc killer 30s đầu, người khác bị chặn, hết 30s nhặt tự do (lọc đúng drop qty=3)
             GameWorld.GroundDrop auroraDrop = null;
@@ -138,41 +139,46 @@ public final class WorldBossSmokeTest {
             BossAiManager.tickAllBosses(now + 10_000L);
             synchronized (BossAiManager.BOSS_LOCK) { fide.actor.hp = 10_000L; }
             BossAiManager.applyPlayerHitToBoss(z71, killer, fide, 50_000L, true, 0, now + 10_200L);
-            check(killer.mainQuestStep == 4 && killer.mainQuestProgress == 1, "Hạ Fide Phase 3 phải lên bước 4 sẵn sàng trả NV24");
+            check(killer.mainQuestStep == 4 && killer.mainQuestProgress == 1, "Hạ Fide Phase 3 phải lên bước 4 sẵn sàng trả NV18");
 
-            // Xên #47 vs Xên Hoàn Thiện #48 & Cooler #56
-            killer.mainQuestId = 31; killer.mainQuestStep = 1; killer.mainQuestProgress = 0; killer.mapId = 48;
+            // Xên #47 (NV 29) vs Xên Hoàn Thiện #34 (NV 32) & Cooler #56 (NV 36)
+            killer.mainQuestId = 29; killer.mainQuestStep = 1; killer.mainQuestProgress = 0; killer.mapId = 34;
             QuestManager.onBossPhaseDefeated(killer, "Xên Hoàn Thiện", 1);
-            check(killer.mainQuestStep == 1, "Hạ Xên Hoàn Thiện tại #48 không được làm nhảy bước NV31 tại #47");
+            check(killer.mainQuestStep == 1, "Hạ Xên Hoàn Thiện tại #34 không được làm nhảy bước NV29 tại #47");
             killer.mapId = 47;
             QuestManager.onBossPhaseDefeated(killer, "Xên Bọ Hung Cấp 1", 1);
             QuestManager.onBossPhaseDefeated(killer, "Xên Bọ Hung Cấp 2", 2);
-            QuestManager.onBossPhaseDefeated(killer, "Xên Hoàn Thiện Cấp 3", 3);
-            check(killer.mainQuestStep == 4 && killer.mainQuestProgress == 1, "NV31 Xên 3 Phase phải lên 1->2->3->4");
+            QuestManager.onBossPhaseDefeated(killer, "Xên Hoàn Thiện", 3);
+            check(killer.mainQuestStep == 4 && killer.mainQuestProgress == 1, "NV29 Xên 3 Phase phải lên 1->2->3->4");
 
-            killer.mainQuestId = 35; killer.mainQuestStep = 1; killer.mainQuestProgress = 0; killer.mapId = 56;
+            killer.mainQuestId = 36; killer.mainQuestStep = 1; killer.mainQuestProgress = 0; killer.mapId = 56;
             QuestManager.onBossPhaseDefeated(killer, "Cooler", 1);
-            check(killer.mainQuestStep == 2, "NV35 Cooler Phase 1 phải lên bước 2");
+            check(killer.mainQuestStep == 2, "NV36 Cooler Phase 1 phải lên bước 2");
             QuestManager.onBossPhaseDefeated(killer, "Cooler Hoàn Thiện", 2);
-            check(killer.mainQuestStep == 3 && killer.mainQuestProgress == 1, "NV35 Cooler Phase 2 phải lên bước 3");
+            check(killer.mainQuestStep == 3 && killer.mainQuestProgress == 1, "NV36 Cooler Phase 2 phải lên bước 3");
 
-            // Kiểm tra Boss rớt #102 qty == 3 (100%) và bossSpecialDrops không bắt buộc rơi 100%
+            // Kiểm tra Boss rớt #102 qty == 3 (100%), Bojack rớt Ngọc + Thỏi vàng
             GameWorld.ZoneInstance zDrop = new GameWorld.ZoneInstance(71, (byte) 9);
             GameWorld.LiveMob fakeBoss = new GameWorld.LiveMob();
-            fakeBoss.mobId = 99999; fakeBoss.templateId = 155; fakeBoss.level = 50;
-            fakeBoss.isWorldBoss = true; fakeBoss.bossDisplayName = "Fide";
-            fakeBoss.bossSpecialDrops = new int[]{205};
+            fakeBoss.mobId = 99999; fakeBoss.templateId = 155; fakeBoss.level = 50; fakeBoss.isWorldBoss = true;
+            fakeBoss.bossDisplayName = "Fide"; fakeBoss.bossSpecialDrops = new int[]{205};
             int aurora3Cnt = 0, specialCnt = 0;
             for (int r = 0; r < 50; r++) {
-                zDrop.drops.clear();
-                MobDropPickupManager.onMobKilled(zDrop, killer, fakeBoss);
+                zDrop.drops.clear(); MobDropPickupManager.onMobKilled(zDrop, killer, fakeBoss);
                 for (GameWorld.GroundDrop d : zDrop.drops.values()) {
                     if (d.templateId == ForgeConfig.ITEM_AURORA_STONE && d.quantity == 3) aurora3Cnt++;
                     if (d.templateId == 205) specialCnt++;
                 }
             }
-            check(aurora3Cnt == 50 && specialCnt < 50,
-                "Boss phải rớt #102 qty=3 100% và bossSpecialDrops không rơi 100% (special=" + specialCnt + "/50)");
+            check(aurora3Cnt == 50 && specialCnt < 50, "Boss phải rớt #102 qty=3 100% và special < 100%");
+            zDrop.drops.clear();
+            GameWorld.LiveMob bojack = new GameWorld.LiveMob();
+            bojack.mobId = 99997; bojack.templateId = 103; bojack.level = 55; bojack.isWorldBoss = true;
+            bojack.bossDisplayName = "Bojack Hủy Diệt"; bojack.bossSpecialDrops = new int[]{489, 175, 205};
+            MobDropPickupManager.onMobKilled(zDrop, killer, bojack);
+            int bjGem = 0, bjBar = 0;
+            for (GameWorld.GroundDrop d : zDrop.drops.values()) { if (d.templateId == 174) bjGem += d.quantity; if (d.templateId == 175) bjBar += d.quantity; }
+            check(bjGem >= 22 && bjGem <= 30 && bjBar >= 2 && bjBar <= 3, "Bojack P2 sai Ngọc/Thỏi vàng: " + bjGem + "/" + bjBar);
         } finally {
             z71.players.removeAll(Arrays.asList(killer, other));
             z71.drops.clear();
@@ -271,14 +277,14 @@ public final class WorldBossSmokeTest {
                     "Boss Phase 2 không được còn dính bất kỳ debuff nào từ Phase 1");
             }
 
-            // Xên Hoàn Thiện 50% HP gọi 7 Xên Con
-            BossAiManager.BossRuntime cellHt = findRuntimeByMapAndName(48, "Xên Hoàn Thiện");
-            check(cellHt != null && cellHt.spec.summonCellJrAtHalfHp, "Thiếu Xên Hoàn Thiện tại #48");
-            GameWorld.ZoneInstance z48 = GameWorld.getZone(48, cellHt.actor.zoneId);
+            // Xên Hoàn Thiện 50% HP gọi 7 Xên Con tại #34
+            BossAiManager.BossRuntime cellHt = findRuntimeByMapAndName(34, "Xên Hoàn Thiện");
+            check(cellHt != null && cellHt.spec.summonCellJrAtHalfHp, "Thiếu Xên Hoàn Thiện tại #34");
+            GameWorld.ZoneInstance z34 = GameWorld.getZone(34, cellHt.actor.zoneId);
             synchronized (BossAiManager.BOSS_LOCK) {
                 cellHt.state = BossRuntime.STATE_ACTIVE; cellHt.actor.pkType = 3;
                 cellHt.actor.hp = cellHt.actor.maxHp / 2L;
-                BossPhaseDeathManager.summonSevenCellJuniorsLocked(z48, cellHt, hero, now);
+                BossPhaseDeathManager.summonSevenCellJuniorsLocked(z34, cellHt, hero, now);
                 check(cellHt.state == BossRuntime.STATE_CELL_WAIT_JR
                     && BossPhaseDeathManager.countAliveCellJrMinionsLocked(cellHt.actor.playerId) == 7,
                     "Xên Hoàn Thiện 50% HP phải triệu hồi đủ 7 Xên Con và chờ");
@@ -294,33 +300,26 @@ public final class WorldBossSmokeTest {
 
     private static int verifyDelayedDropSpawnGenGuard() throws Exception {
         long now = System.currentTimeMillis();
-        BossAiManager.BossRuntime garlic = findRuntimeByMapAndName(4, "Garlic");
-        check(garlic != null, "Thiếu Garlic Jr. tại #4");
-        GameWorld.ZoneInstance z4 = GameWorld.getZone(4, garlic.actor.zoneId);
-        PlayerAccount killer = mkPlayer("DelayGuard", 1, 9207, 4, garlic.actor.zoneId, garlic.actor.x, garlic.actor.y);
-        z4.players.add(killer);
+        BossAiManager.BossRuntime nappa = findRuntimeByMapAndName(15, "Nappa");
+        check(nappa != null, "Thiếu Nappa tại #15");
+        GameWorld.ZoneInstance z15 = GameWorld.getZone(15, nappa.actor.zoneId);
+        PlayerAccount killer = mkPlayer("DelayGuard", 1, 9207, 15, nappa.actor.zoneId, nappa.actor.x, nappa.actor.y);
+        z15.players.add(killer);
         try {
             int genBefore;
             synchronized (BossAiManager.BOSS_LOCK) {
-                garlic.state = BossRuntime.STATE_ACTIVE;
-                garlic.actor.pkType = 3;
-                garlic.actor.hp = 1_000L;
-                garlic.shieldUntilMs = 0L;
-                genBefore = garlic.spawnGen;
+                nappa.state = BossRuntime.STATE_ACTIVE; nappa.actor.pkType = 3;
+                nappa.actor.hp = 1_000L; nappa.shieldUntilMs = 0L; genBefore = nappa.spawnGen;
             }
-            BossAiManager.applyPlayerHitToBoss(z4, killer, garlic, 10_000L, true, 80, now);
-            check(garlic.state == BossRuntime.STATE_DYING, "Garlic hết HP phải vào STATE_DYING");
-            BossAiManager.forceSpawnNow(garlic);
-            check(garlic.spawnGen == genBefore + 1 && garlic.actor.hp == garlic.actor.maxHp && garlic.actor.hp > 0L,
+            BossAiManager.applyPlayerHitToBoss(z15, killer, nappa, 10_000L, true, 80, now);
+            check(nappa.state == BossRuntime.STATE_DYING, "Nappa hết HP phải vào STATE_DYING");
+            BossAiManager.forceSpawnNow(nappa);
+            check(nappa.spawnGen == genBefore + 1 && nappa.actor.hp == nappa.actor.maxHp && nappa.actor.hp > 0L,
                 "forceSpawnNow phải tăng spawnGen và hồi đầy HP Boss mới");
             Thread.sleep(160L);
-            check(garlic.actor.hp == garlic.actor.maxHp && garlic.actor.hp > 0L && garlic.state != BossRuntime.STATE_DYING,
+            check(nappa.actor.hp == nappa.actor.maxHp && nappa.actor.hp > 0L && nappa.state != BossRuntime.STATE_DYING,
                 "spawnGen guard phải chặn lambda cũ đặt hp = 0 lên Boss mới force-spawn");
-        } finally {
-            z4.players.remove(killer);
-            z4.drops.clear();
-            BossAiManager.spawnBossIntoWorld(garlic, System.currentTimeMillis(), false);
-        }
+        } finally { z15.players.remove(killer); z15.drops.clear(); BossAiManager.spawnBossIntoWorld(nappa, System.currentTimeMillis(), false); }
         return 2;
     }
 

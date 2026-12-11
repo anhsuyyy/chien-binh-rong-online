@@ -19,17 +19,16 @@
 
 ---
 
-## Chương 2. Thế Giới 71 Bản Đồ, Di Chuyển & Quy Hoạch NPC
+## Chương 2. Thế Giới 75 Bản Đồ, Di Chuyển & Quy Hoạch NPC
 
-### 2.1. Hệ thống 71 Bản đồ chuẩn (`#1 → #71`)
-- Giữ nguyên vẹn **71 bản đồ gốc** chia theo các khu vực:
-  - **Hành tinh Trái Đất**: Nhà Gohan (`#6`), Làng Aru (`#7`), Trạm tàu Trái Đất (`#8`), Đảo Kame (`#28`), Rừng Karin (`#19`), Tháp Karin (`#17`), Thần Điện (`#18`) và chuỗi rừng/thung lũng/thành phố.
-  - **Hành tinh Namếc**: Nhà Moori (`#1`), Làng Moori (`#2`), Trạm tàu Namếc (`#3`), Đảo Guru (`#4`) và các vùng đầm lầy/thung lũng Namếc.
-  - **Hành tinh Xayda**: Nhà Vegeta (`#11`), Làng Kakarot (`#12`), Trạm tàu Xayda (`#13`) và các vùng núi đá/hẻm vực Xayda.
-  - **Các hành tinh viễn chinh cấp cao**:
-    - **Hành tinh Kanassa (`#49 → #51`)**: Đi qua **Bardock (`#31`)** tại `#13 Trạm tàu Xayda`.
-    - **Hành tinh Vampa (`#60 → #65`)**: Đi qua **Vua Vegeta (`#9`)** tại `#13 Trạm tàu Xayda`.
-    - **Hành tinh Cold (`#54 → #59`)**: Đi qua `3` Trạm tàu vũ trụ khởi đầu (`#8, #3, #13`).
+### 2.1. Hệ thống 75 Bản đồ (`#1 → #75`)
+- Gồm **71 bản đồ gốc** (`#34` đổi tên thành **Võ đài Xên Bọ Hung**) cộng **4 bản đồ Vùng Ma Giới (`#72 → #75`)** mở `24/7`:
+  - **Hành tinh Trái Đất**: Nhà Gohan (`#6`), Làng Aru (`#7`), Trạm tàu Trái Đất (`#8`), Đảo Kame (`#28`), Rừng Karin (`#19`), Tháp Karin (`#17`), Thần Điện (`#18`) và chuỗi rừng/thung lũng/thành phố/sa mạc/vực u linh/Võ đài Xên (`#34`).
+  - **Hành tinh Namếc**: Nhà Moori (`#1`), Làng Moori (`#2`), Trạm tàu Namếc (`#3`), Đảo Guru (`#4`) và Chiến trường Fide (`#23..#27, #71`).
+  - **Hành tinh Xayda**: Nhà Vegeta (`#11`), Làng Kakarot (`#12`), Trạm tàu Xayda (`#13`) và Thảo nguyên/Đồng bằng Zita (`#14, #15`).
+  - **Hành tinh Cold (`#52 → #56`)**: Đi qua `3` Trạm tàu vũ trụ khởi đầu (`#8, #3, #13`).
+  - **Vùng Ma Giới (`#72 → #75`)**: Cửa Tàu Babidi (`#72`) → Tầng Hầm Ma Giới (`#73`) → Phòng Kén Ma Bư (`#74`) → Thánh Địa Kaio (`#75`), vào qua **Thần Vũ Trụ Shin (`#42`)** tại `#18 Thần Điện` hoặc Capsule sau Chương 5.
+  - **Vùng mở rộng dự trữ (`ENABLE_ENDGAME_EXPANSION_REGIONS = false`)**: Kanassa (`#49..#51`), Kugan (`#57..#59`), Vampa (`#60..#65`) tạm phong ấn chờ bản mở rộng `Lv.80 → Lv.150`.
   - **Phó bản Doanh Trại Độc Nhãn (`7` phòng)**: Cổng vào qua **Lính canh tháp (`#35`)** tại `#19 Rừng Karin` *(mở trên nhánh `feature/doanh-trai`)*.
 
 ### 2.2. Di chuyển & Phương tiện
@@ -43,7 +42,7 @@
 - **Rương đồ (`#23`)**: Chỉ đặt duy nhất tại **3 Map Nhà** (`#6 Nhà Gohan`, `#1 Nhà Moori`, `#11 Nhà Vegeta`).
 - **Cây Đậu thần (`#20, #21, #22`)**: Thu hoạch Đậu thần Senzu định kỳ tại sân nhà.
 - **Đảo Kame (`#28`) — Trung tâm giao thương & rèn đúc Trái Đất**:
-  - **Quy Lão Kame (`#17`)**: Hướng dẫn & hồi phục.
+  - **Quy Lão Kame (`#7`)**: Hướng dẫn & hồi phục.
   - **Bà Hạt Mít (`#10`)**: Cường hóa trang bị (`+1 → +10`), Khảm/Tháo Đá Ngũ Sắc (`5` ô), Ghép Đá Ngũ Sắc (`2 đá 50%` / `3 đá 100%`), Ghép Đá Cực Quang (`10 → 1`) và Cửa hàng Bảo vệ & Gỡ đá (`#239, #448`).
   - **Mr. Satan (`#25`)**: Cửa hàng bán **Cải trang**, **Phụ kiện / Ván bay** bằng Ngọc (`#174`) & **3 cấp Giáp Luyện Tập (`#219, #221, #220`)** bằng Vàng (`#170`).
 - **Đảo Guru (`#4`) — Thánh địa Namếc**:
@@ -292,5 +291,6 @@ Toàn bộ các hệ thống nâng cao dưới đây được mở tuần tự t
 7. **`feature/extended-equips`** *(Đã hoàn thiện & gộp vào `main`)*: Mở `STRICT_4_EQUIP_SLOTS = false` (`8` ô `4×2`), Shop NPC `4` tab phân tầng giá Ngọc (ẩn `#374` & Broly theo cờ), Shop Suno `#36` (`#54`) bán Áo khoác mùa đông `#432..#436` bằng `500,000 Vàng`, Cải trang `3` bậc (`+15/+22/+28..30%`, bậc `2/3` chống lạnh Cold `-50%`), Phụ kiện `4` bậc, Thú cưỡi/Ván bay phân bậc tốc chạy/bay + miễn KI khi bay, kèm cảnh báo HUD `Lạnh -50%` & tooltip trang bị *(Danh hiệu/Pet bay tách sang nhánh sau)*.
 8. **`feature/story-quests` & `feature/quest-items-ram-hardening`** *(Đã hoàn thiện)*: Bật `ENABLE_STORY_QUESTS = true`, tách chuẩn file đơn nhiệm `<= 400` dòng (`QuestManager`, `StoryQuestDefinitions`, `StoryQuestProgressHandler`, `DailyQuestManager`), chuỗi `36` Nhiệm vụ chính tuyến `3` hành tinh với đường cong quái NRO gốc (`5–25` → `80–200` → `300–600` → `1,000–1,500` tại Cold), thích ứng thưởng theo cờ (`NV 12/14 → #204`, `NV 22 → #275`, `NV 35 → #205 ×3`), chống mất thưởng khi đầy túi (chặn trả NV chính & chuyển thưởng NV ngày vào `boxItems`), mở sử dụng `#162 Hỗ trợ nhiệm vụ` & `#275 Vé chiến trường` (bay tới `#49 Kanassa`), khóa kiểm thử RAM `QuestItemsRamSmokeTest` và UI `arr`/`ars`/`aoa`/`amc`.
 9. **`feature/item-balance-tradelock`** *(Đã hoàn thiện & gộp vào `main`)*: Chuẩn hóa công thức chỉ số 1 ngoặc `%`, tách `hpRegen`/`mpRegen`, 4 món chính (`Áo/Quần/Găng/Giày`) Shop trắng `100%` và rớt 3 phẩm chất **Trắng / Vàng / Đỏ** (`opt 124`), Phụ kiện Rada & `9` Ván bay cân bằng 3 hành tinh, Áo khoác mùa đông `+6,000 HP / +150 Giáp`, bảng Cường hóa `+1..+10` & `5` Đá Ngũ Sắc mới, ép `1..5` lỗ sao chung `7` Ngọc Rồng (`#182..#188`) + `7` Linh Hồn Rồng (`#103..#109` chuẩn màu PNG), hạ spawn TA `1.5%` / TL `0.4%` + max `2` món + bãi yếu `1/3`, phân định Vàng vs Ngọc, cập nhật `version_item v165` và chính sách Khóa giao dịch (`ItemTradePolicy.java`, icon `11561` trong `all.java`, `ItemBalanceTradeLockSmokeTest.java`).
-10. **`feature/font-barmeneb-anti-spam`** *(Đang hoàn thiện trên nhánh tính năng)*: Đổi font toàn game sang NRO (`barmeneb.ttf` + `chelthm.ttf` trong `aeh.java`), phòng thủ Server 5 lớp chống spam/flood/Async atomic save (`ServerRateLimiter`, `PlayerSaveScheduler`, `WsTcpBridge`), khóa **Quy Chuẩn UI Vĩnh Viễn (`UiPalette`)** áp dụng cho mọi chức năng sau: **4 tầng cỡ chữ** (`34/30` tên ngoài map, `30–33` tiêu đề/tab, `25–27` HUD/chỉ số/nút, `24–25` mô tả bé hơn chỉ số `2–3px`), **6 nhóm màu chuẩn** (Tiêu đề/Số Vàng `#FFE040` cả trong mô tả vật phẩm, 3 bậc đồ rớt Trắng `#FFFFFF` / Vàng `#FFE040` / Đỏ `#FF5555`, Mô tả Trắng `#FFFFFF` / Nâu `#562705` nền kem, Cấp độ chỉ Trắng/Vàng/Đỏ, Đạt/Gợi ý Xanh lá `#7CFF5B`, Đặc biệt Xanh băng `#7AE8FF`, Cảnh báo/Khóa Đỏ cam `#FF6B5B`), giãn dòng `1.32–1.42`, căn giữa chuẩn tâm `Align.center`/`acv.e`, phóng HUD nhân vật `+15%` đồng bộ **HUD Boss nền Cam**, vá triệt để lỗi Tự động đánh tự tắt sau 1–2 quái, và vá lỗi mất focus Boss gần chết (`abh.a` -> `BossEngine.applyClientDamageHp` + debounce `scheduleSafeHpSync`).
-11. **`feature/shenron` & `feature/clan`**: Triệu hồi Rồng Thần ước Ngọc Rồng `1–7` sao, Giao dịch người chơi & Bang hội.
+10. **`feature/font-barmeneb-anti-spam`** *(Đã hoàn thiện)*: Đổi font toàn game sang NRO (`barmeneb.ttf` + `chelthm.ttf` trong `aeh.java`), phòng thủ Server 5 lớp chống spam/flood/Async atomic save (`ServerRateLimiter`, `PlayerSaveScheduler`, `WsTcpBridge`), khóa **Quy Chuẩn UI Vĩnh Viễn (`UiPalette`)** (`4` tầng cỡ chữ `>= 24pt`, `6` nhóm màu chuẩn, giãn dòng `1.32–1.42`, căn giữa chuẩn tâm `Align.center`/`acv.e`, HUD Cam đồng bộ), vá Tự động đánh và focus Boss gần chết.
+11. **`feature/storyline-v2-cskb-duel`** *(Đã hoàn thiện trên nhánh tính năng)*: Mở rộng `75` bản đồ (`#72..#75` Vùng Ma Giới mở `24/7`, đổi tên `#34 Võ đài Xên Bọ Hung`), tạm khóa `3` vùng Endgame (`ENABLE_ENDGAME_EXPANSION_REGIONS = false`) & `2` Boss Sự kiện (`ENABLE_EVENT_BOSSES = false`, tổng **26/38** Boss Thế Giới hoạt động gồm Dabura/Ma Bư/Super+Kid Bư & Bojack), thiết kế lại chuỗi **42 Nhiệm Vụ Chính Tuyến (`6` Chương · `Lv.1 → Lv.80 MAX`)** trong `StoryQuestDefinitions` (`1..25`) + `StoryQuestLateDefinitions` (`26..42`), **KHÔNG ràng buộc Level**, **KHÔNG Tinh Anh / Thủ Lĩnh**, tích hợp **Boss Khiêu chiến 1v1 (`PrivateDuelBossManager`: Tàu Pảy Pảy, Raditz, Yajirobe)** và **Máy dò `#316` (`50k Vàng`, `30p`) + Capsule Kỳ Bí `#505` (`MysteryCapsuleManager`: rơi `18/45/80%` CHỈ ở `#44..#48` cho `NV 27`/`NV 30` không xóa túi khi trả NV)**, khóa hồi quy bằng `PrivateDuelBossSmokeTest` + `MysteryCapsuleSmokeTest` + `StoryQuestSmokeTest`.
+12. **`feature/shenron` & `feature/clan`**: Triệu hồi Rồng Thần ước Ngọc Rồng `1–7` sao, Giao dịch người chơi & Bang hội.

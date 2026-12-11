@@ -21,12 +21,8 @@ public final class MobDropPickupManager {
     public static int resolveDropGlowTier(GroundDrop d) {
         if (d == null) return 0;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(d.templateId);
-        if (tpl != null && tpl.type >= 1 && tpl.type <= 4) {
-            if (d.equipQuality == 2) return 2;
-            if (d.equipQuality == 1) return 1;
-            return 0;
-        }
-        return 0;
+        return (tpl != null && tpl.type >= 1 && tpl.type <= 4 && (d.equipQuality == 1 || d.equipQuality == 2))
+            ? d.equipQuality : 0;
     }
 
     /** Đóng gói thời gian tồn tại (ms) kèm chữ số cuối là cấp nhấp nháy (0/1/2). */
@@ -88,32 +84,33 @@ public final class MobDropPickupManager {
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
         float dropX = m.x;
         float dropY = (md != null ? md.findSurfaceBelow(dropX, m.y) : m.y) + 22f;
-        double dMult = DataMain.studioDropMultiplier;
         long now = System.currentTimeMillis();
-        ThreadLocalRandom rng = ThreadLocalRandom.current();
-
-        boolean weakZone = !m.isWorldBoss && (killer.level - m.level > 10);
-        double dropScale = dMult * (weakZone ? (1.0 / 3.0) : 1.0);
-        long goldMult = m.isWorldBoss ? 25L : (m.variantId == 2 ? 8L : (m.variantId == 1 ? 4L : 1L));
-        long baseGold = (120L + (long) m.level * 150L + rng.nextInt(100)) * goldMult;
-        double goldBonusMult = 1.0 + Math.max(0, killer.bonusGoldPct) / 100.0;
-        if (weakZone) baseGold = Math.max(10L, baseGold / 2L);
-        long finalGold = Math.max(1L, Math.round(baseGold * dMult * goldBonusMult));
-
         List<GroundDrop> spawned = new ArrayList<>();
-        if (FeatureFlags.ENABLE_STORY_QUESTS) { // Vật phẩm NV giữ 100% ở mọi bãi
-            int questItem = QuestManager.rollQuestItemDrop(killer, m);
-            if (questItem > 0 && DataMain.ITEMS.containsKey(questItem)) {
-                spawnDrop(z, spawned, questItem, 1, 0L, dropX - 30f, dropY, killer.playerId, now);
+        if (m.worldBossId <= -100_000) {
+            PrivateDuelBossManager.tryDropDuelBonus(z, spawned, killer, m, dropX, dropY, now);
+        } else {
+            double dMult = DataMain.studioDropMultiplier;
+            ThreadLocalRandom rng = ThreadLocalRandom.current();
+            boolean weakZone = !m.isWorldBoss && (killer.level - m.level > 10);
+            double dropScale = dMult * (weakZone ? (1.0 / 3.0) : 1.0);
+            long goldMult = m.isWorldBoss ? 25L : (m.variantId == 2 ? 8L : (m.variantId == 1 ? 4L : 1L));
+            long baseGold = (120L + (long) m.level * 150L + rng.nextInt(100)) * goldMult;
+            double goldBonusMult = 1.0 + Math.max(0, killer.bonusGoldPct) / 100.0;
+            if (weakZone) baseGold = Math.max(10L, baseGold / 2L);
+            long finalGold = Math.max(1L, Math.round(baseGold * dMult * goldBonusMult));
+            if (FeatureFlags.ENABLE_STORY_QUESTS) { // Vật phẩm NV giữ 100% ở mọi bãi
+                int questItem = QuestManager.rollQuestItemDrop(killer, m);
+                if (questItem > 0 && DataMain.ITEMS.containsKey(questItem)) {
+                    spawnDrop(z, spawned, questItem, 1, 0L, dropX - 30f, dropY, killer.playerId, now);
+                }
             }
+            if (m.isWorldBoss) dropWorldBossLoot(z, spawned, killer, m, finalGold, dMult, dropX, dropY, now, rng);
+            else if (m.variantId == 2) dropLeaderLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
+            else if (m.variantId == 1) dropEliteLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
+            else dropRegularLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
+            MysteryCapsuleManager.tryDropMysteryCapsule(z, spawned, killer, m, dropX, dropY, now);
+            if (FeatureFlags.ENABLE_DOANH_TRAI) DoanhTraiDungeon.onDungeonMobKilled(z, killer, m, spawned, now);
         }
-
-        if (m.isWorldBoss) dropWorldBossLoot(z, spawned, killer, m, finalGold, dMult, dropX, dropY, now, rng);
-        else if (m.variantId == 2) dropLeaderLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
-        else if (m.variantId == 1) dropEliteLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
-        else dropRegularLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
-
-        if (FeatureFlags.ENABLE_DOANH_TRAI) DoanhTraiDungeon.onDungeonMobKilled(z, killer, m, spawned, now);
         broadcastSpawnedDrops(z, m, spawned, now);
     }
 
@@ -206,7 +203,11 @@ public final class MobDropPickupManager {
     private static void dropWorldBossLoot(ZoneInstance z, List<GroundDrop> spawned, PlayerAccount killer, LiveMob m,
                                           long finalGold, double dMult, float dropX, float dropY, long now, ThreadLocalRandom rng) {
         spawnGoldDrop(z, spawned, finalGold, dropX, dropY, killer.playerId, now);
-        int gemQty = Math.max(5, Math.min(15, 5 + m.level / 7));
+        boolean isBojack = m.bossDisplayName != null && m.bossDisplayName.contains("Bojack");
+        boolean isBojackP2 = isBojack && m.bossDisplayName.contains("Hủy Diệt");
+        int gemQty = isBojack
+            ? (isBojackP2 ? rng.nextInt(22, 31) : rng.nextInt(15, 24))
+            : Math.max(5, Math.min(15, 5 + m.level / 7));
         spawnDrop(z, spawned, 174, gemQty, 0L, dropX - 52f, dropY, killer.playerId, now);
         if (FeatureFlags.ENABLE_FORGE) {
             spawnDrop(z, spawned, ForgeConfig.ITEM_AURORA_STONE, 3, 0L, dropX + 52f, dropY, killer.playerId, now);
@@ -224,7 +225,7 @@ public final class MobDropPickupManager {
         int[] specialPool = StudioDataExportService.spawnBossCustomRateDrops(z, spawned, killer, m, dMult, dropX, dropY, now, rng);
         if (specialPool != null && specialPool.length > 0 && rollPer1000(rng, 250 * dMult)) {
             int s1 = specialPool[rng.nextInt(specialPool.length)];
-            if (DataMain.ITEMS.containsKey(s1)) {
+            if (!(isBojack && s1 == 175) && DataMain.ITEMS.containsKey(s1)) {
                 GroundDrop sd = addDrop(z, spawned, s1, 1, 0L, dropX - 76f, dropY, killer.playerId, now);
                 DataMain.ItemTemplateDef stpl = DataMain.ITEMS.get(s1);
                 if (stpl != null && stpl.type >= 1 && stpl.type <= 4) {
@@ -232,7 +233,12 @@ public final class MobDropPickupManager {
                 }
             }
         }
-        if (m.level >= 40 && rollPer1000(rng, 150 * dMult)) spawnDrop(z, spawned, 175, 1, 0L, dropX + 74f, dropY, killer.playerId, now);
+        if (isBojack && DataMain.ITEMS.containsKey(175)) {
+            int goldBarQty = isBojackP2 ? (2 + rng.nextInt(2)) : 1;
+            spawnDrop(z, spawned, 175, goldBarQty, 0L, dropX + 74f, dropY, killer.playerId, now);
+        } else if (m.level >= 40 && rollPer1000(rng, 150 * dMult)) {
+            spawnDrop(z, spawned, 175, 1, 0L, dropX + 74f, dropY, killer.playerId, now);
+        }
     }
 
     private static void spawnTieredDragonBall(ZoneInstance z, List<GroundDrop> spawned, float x, float y, int ownerId,

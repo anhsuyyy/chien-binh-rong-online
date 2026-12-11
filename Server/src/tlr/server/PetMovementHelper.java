@@ -50,7 +50,8 @@ final class PetMovementHelper {
                 pet.revengeUntilMs = 0L;
             } else if (pet.revengeTargetActorId >= 100_000) {
                 BossAiManager.BossRuntime revBoss = BossAiManager.findAttackableBossInZone(z, pet.revengeTargetActorId);
-                if (revBoss != null && Math.hypot(revBoss.actor.x - master.x, revBoss.actor.y - master.y) <= scanRadius) {
+                if (revBoss != null && PrivateDuelBossManager.canPlayerDamageBoss(revBoss, master, false)
+                        && Math.hypot(revBoss.actor.x - master.x, revBoss.actor.y - master.y) <= scanRadius) {
                     targetBoss = revBoss;
                     pet.revengeUntilMs = Math.max(pet.revengeUntilMs, now + 15_000L);
                 }
@@ -96,14 +97,15 @@ final class PetMovementHelper {
             if (targetMob == null || (master.lastHitBossId > 0 && now < master.lastHitBossUntilMs)) {
                 if (master.lastHitBossId > 0 && now < master.lastHitBossUntilMs) {
                     BossAiManager.BossRuntime hitBr = BossAiManager.findAttackableBossInZone(z, master.lastHitBossId);
-                    if (hitBr != null && Math.hypot(hitBr.actor.x - master.x, hitBr.actor.y - master.y) <= scanRadius) {
+                    if (hitBr != null && PrivateDuelBossManager.canPlayerDamageBoss(hitBr, master, false)
+                            && Math.hypot(hitBr.actor.x - master.x, hitBr.actor.y - master.y) <= scanRadius) {
                         targetBoss = hitBr;
                         targetMob = null;
                     }
                 }
                 if (targetBoss == null && targetMob == null) {
                     double bestBossDist = Double.MAX_VALUE;
-                    for (BossAiManager.BossRuntime br : BossAiManager.findAttackableBossesNear(z, master.x, master.y, scanRadius)) {
+                    for (BossAiManager.BossRuntime br : BossAiManager.findAttackableBossesNear(z, master.x, master.y, scanRadius, master.playerId)) {
                         double dPet = Math.hypot(br.actor.x - pet.x, br.actor.y - pet.y);
                         if (dPet < bestBossDist) { bestBossDist = dPet; targetBoss = br; }
                     }

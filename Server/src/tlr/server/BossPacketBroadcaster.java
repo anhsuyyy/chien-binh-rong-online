@@ -145,11 +145,20 @@ final class BossPacketBroadcaster {
                 {"Các ngươi chờ đấy, ta sẽ quay lại sau!"}
             };
         }
-        if (nm.contains("Fide") || nm.contains("Frieza") || nm.contains("Cooler") || nm.contains("Zarbon") || nm.contains("Dodoria") || nm.contains("Kiwi")) {
+        if (nm.contains("Fide") || nm.contains("Frieza") || nm.contains("Cooler")
+            || nm.contains("Zarbon") || nm.contains("Dodoria") || nm.contains("Kiwi")
+            || nm.contains("Kuku") || nm.contains("Mập Đầu Đinh") || nm.contains("Rambo")) {
             return new String[][]{
                 {"Xem bản lĩnh của ngươi tới đâu nào!", "Các ngươi tới số mới gặp phải bản đại vương!"},
                 {"Ta chính là bá chủ vũ trụ!", "Đỡ lấy Đĩa Hủy Diệt này!!", "Quá chậm chạp!"},
                 {multiPhase ? "Ác quỷ biến hình, hêy aaa......." : "Không thể tin nổi... ta lại bại dưới tay ngươi..."}
+            };
+        }
+        if (nm.contains("Dabura") || nm.contains("Ma Bư") || nm.contains("Super Bư") || nm.contains("Kid Bư")) {
+            return new String[][]{
+                {"Khí lực Ma Giới đã hồi sinh!! Bước vào đây chỉ có đường chết!", "Ma vương Babidi sẽ thống trị vũ trụ này!"},
+                {"Hahahaha! Biến thành sôcôla hết đi!!", "Sức mạnh Ma Giới là bất diệt!!", "Ngươi không đủ sức chống lại Ma Bư đâu!"},
+                {multiPhase ? "Nộ khí Ma Bư bùng nổ! Tiến hóa hình thái mới!!" : "Không thể nào... sức mạnh Ma Giới của ta...!!"}
             };
         }
         if ("GINYU".equals(squadKey)) {

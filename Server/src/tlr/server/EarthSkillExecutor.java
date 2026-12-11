@@ -24,7 +24,7 @@ public final class EarthSkillExecutor {
                 float defaultBlindRad = (lvDef != null && lvDef.rangeX > 0f) ? lvDef.rangeX : (260f + clampedLv * 62f);
                 float blindRadius = DataMain.getSkillExtraRadiusPx(3, clampedLv, defaultBlindRad);
                 List<LiveMob> hitMobs = findMobsNear(z, p.x, p.y, blindRadius);
-                List<BossAiManager.BossRuntime> rawBosses = BossAiManager.findAttackableBossesNear(z, p.x, p.y, blindRadius);
+                List<BossAiManager.BossRuntime> rawBosses = BossAiManager.findAttackableBossesNear(z, p.x, p.y, blindRadius, p.playerId);
                 List<BossAiManager.BossRuntime> hitBosses = new ArrayList<>();
                 for (BossAiManager.BossRuntime br : rawBosses) {
                     if (BossAiManager.isBossImmuneCc(br)) {
@@ -269,7 +269,7 @@ public final class EarthSkillExecutor {
                         mobDmgs.put(hm.mobId, applyFixedEquipMobDamage(z, p, hm, fixedQckkDmg, flightImpactMs));
                     }
 
-                    List<BossAiManager.BossRuntime> bHits = BossAiManager.findAttackableBossesNear(z, cx, cy, aoeRadius);
+                    List<BossAiManager.BossRuntime> bHits = BossAiManager.findAttackableBossesNear(z, cx, cy, aoeRadius, p.playerId);
                     if (useBossPrimary && BossAiManager.isBossAttackableInZone(bossPrimary, z)) {
                         bHits.remove(bossPrimary);
                         bHits.add(0, bossPrimary);

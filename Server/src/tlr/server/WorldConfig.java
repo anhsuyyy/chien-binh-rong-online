@@ -486,17 +486,16 @@ public final class WorldConfig {
         // =========================================================
         // 1) HÀNH TINH TRÁI ĐẤT (Khớp 100% Bản đồ Trái Đất gốc TLR)
         linkChain(new int[]{6, 7, 8, 9, 10, 28});         // Núi Paozu -> Thung lũng Aru -> Làng Aru -> Thác nước Naoki -> Sông Naoki -> Đảo Kame
-        linkMaps(9, 20);
-        linkChain(new int[]{20, 22, 21});                 // Thác nước Naoki -> TP.phía tây -> TP.Satan -> TP.phía đông
         linkMaps(8, 33);
         linkChain(new int[]{33, 29, 30, 31, 32});         // Làng Aru -> Thung lũng cát -> Sa mạc quỷ -> Thị trấn Manta -> Ốc đảo -> Làng cát
         linkMaps(9, 40);
         linkChain(new int[]{40, 41, 42, 43, 16, 19});     // Thác nước Naoki -> Núi đá -> Thung lũng đá -> Cao nguyên đá -> Đông Karin -> Thánh địa Karin -> Rừng Karin
-        linkMaps(43, 44);
-        linkChain(new int[]{44, 45, 46, 47, 48});         // Đông Karin -> Vách núi đen -> Thung lũng sương mù -> Bờ vực sương mù -> Vực u linh -> Dòng sông chết
         linkCustomPortal(16, 1480f, 396f, 17, 780f, 569f, true); // Thánh địa Karin -> Tháp Karin
         linkCustomPortal(17, 1780f, 569f, 18, 460f, 343f, true); // Tháp Karin -> Thần điện
         linkCustomPortal(8, 3550f, 486f, 35, 360f, 258f, true);  // Làng Aru -> Đại hội võ thuật (#35)
+
+        // 1b) VÙNG TƯƠNG LAI (Tách riêng — vào qua Trunks Tương Lai #41 tại #8)
+        linkChain(new int[]{20, 22, 21, 44, 45, 46, 47, 48, 34}); // TP.Phía Tây -> TP.Satan -> TP.Phía Đông -> Vách núi đen..Dòng sông chết -> Võ đài Xên Bọ Hung
 
         // 2) HÀNH TINH NAMẾC & CHIẾN TRƯỜNG FIDE (Khớp 100% Bản đồ Namếc gốc TLR)
         linkChain(new int[]{1, 2, 3, 4, 5});              // Núi Moori -> Thị trấn Neiru -> Làng Neiru -> Đảo Guru -> Nam Guru
@@ -506,18 +505,21 @@ public final class WorldConfig {
         // 3) HÀNH TINH XAYDA (Khớp 100% Bản đồ Xayda gốc TLR)
         linkChain(new int[]{11, 12, 13, 14, 15});         // Núi Savah -> Cao nguyên Savah -> Làng Kakarot -> Thảo nguyên Zita -> Đồng bằng Zita
 
-        // 4) HÀNH TINH COLD / VÙNG TUYẾT Làng Jingle (5 maps Lv.61-75 — qua Tàu vũ trụ)
+        // 4) HÀNH TINH COLD / VÙNG TUYẾT Làng Jingle (5 maps Lv.61-70 — qua Tàu vũ trụ)
         linkChain(new int[]{54, 52, 53, 55, 56});
 
-        // 5) KHU FARM ENDGAME: HÀNH TINH KANASSA (3 maps + 3 maps Kugan) & HÀNH TINH VAMPA (6 maps)
+        // 5) KHU FARM ENDGAME DỰ TRỮ (Kanassa/Kugan & Vampa — ENABLE_ENDGAME_EXPANSION_REGIONS)
         linkChain(new int[]{49, 50, 51, 57, 58, 59});
         linkChain(new int[]{60, 61, 62, 63, 64, 65});
 
         // 6) PHÓ BẢN DOANH TRẠI ĐỘC NHÃN (7 phòng — vào qua Lính canh tháp #35 ở Rừng Karin #19)
         linkChain(new int[]{38, 39, 68, 67, 66, 69, 70});
 
+        // 7) VÙNG MA GIỚI (#72..#75 — mở 24/7, vào qua Thần Vũ Trụ Shin #42 / Capsule)
+        linkChain(new int[]{72, 73, 74, 75});
+
         // =========================================================
-        // 2. QUY HOẠCH NPC CHUẨN V2 TRÊN 71 BẢN ĐỒ GỐC
+        // 2. QUY HOẠCH NPC CHUẨN V2 TRÊN 75 BẢN ĐỒ
         // =========================================================
         // 1) 3 Map Nhà Khởi Đầu — DUY NHẤT có Rương đồ (#23) + Cây Đậu Thần + Trưởng lão
         addNpcOnSurface(6, 20, 785f, 732.1f);    // Cây Đậu Thần (Trái Đất)
@@ -534,6 +536,7 @@ public final class WorldConfig {
 
         // 2) 3 Làng Trung Tâm & Trạm Tàu Vũ Trụ (Đã bỏ Rương đồ & Baba)
         addNpcOnSurface(8, 4, 1320f, 510f);      // Bulma (Shop Trái Đất)
+        addNpcOnGround(8,  41, 1650f);           // Trunks Tương Lai (Vận chuyển & NV Tương Lai)
         addNpcOnSurface(8, 11, 2930f, 486f);     // Tiến sĩ Brief (Trạm tàu Làng Aru)
 
         addNpcOnSurface(3, 5, 2320f, 684f);      // Dende (Shop Namếc)
@@ -576,9 +579,10 @@ public final class WorldConfig {
         addNpcOnGround(60,  34, 430f);           // Cheelai (Tàu Đồi hoang Vampa -> Về Làng Kakarot #13)
         addNpcOnSurface(63, 33, 430f, 741f);     // Lemo (Tàu Núi Vampa -> Về Làng Kakarot #13)
         addNpcOnSurface(63, 34, 990f, 741f);     // Cheelai (Núi Vampa)
+        addNpcOnGround(72,  42, 420f);           // Thần Vũ Trụ Shin (Cửa Tàu Babidi -> NV Ma Giới & về #18)
 
         // =========================================================
-        // 3. 71-MAP RELAY MONSTER TABLE (WEST -> EAST + SKY FLYING)
+        // 3. 75-MAP RELAY MONSTER TABLE (WEST -> EAST + SKY FLYING)
         // =========================================================
         // 0. Home Maps: 5x Người rơm (#20, Lv.1, 10 HP) in eastern valley
         addStrawMen(6, new float[]{1920f, 2320f, 2920f, 3820f, 4420f});
@@ -614,13 +618,13 @@ public final class WorldConfig {
         placeRelayMapMobs(15, 40, 12, 41, 14,  0, 0,   240f, 4900f, true);   // Đồng bằng Zita: Zikku Lv12 -> Moah Lv14
         appendExtraGroundMobs(15, 42, 15, new float[]{4200f, 4720f});        // + Tomo Lv15
 
-        // 3. Nhánh Núi đá & Karin (#9 -> #40 -> #41 -> #42 -> #43 -> #16 -> #19): Lv.12 -> Lv.42 tăng dần mượt!
-        placeRelayMapMobs(40, 9, 12,  8, 15,   0, 0,   240f, 4900f, true);   // Núi đá: Thỏ ốm Lv12 -> Thỏ mập Lv15
-        placeRelayMapMobs(41, 8, 18,  10, 21,  6, 22,  240f, 4900f, true);   // Thung lũng đá: Thỏ mập Lv18 -> Chuỳ gai Lv21 + Tambourine Lv22
-        placeRelayMapMobs(42, 10, 24, 4, 27,   6, 28,  240f, 4900f, true);   // Cao nguyên đá: Chuỳ gai Lv24 -> Khỉ giáp vàng Lv27 + Tambourine Lv28
-        placeRelayMapMobs(43, 4, 30,  12, 32,  6, 33,  240f, 4900f, true);   // Đông Karin: Khỉ giáp vàng Lv30 -> Piano Lv32 + Tambourine Lv33
-        placeRelayMapMobs(16, 12, 35, 13, 38,  0, 0,   1850f, 3980f, true);  // Thánh địa Karin: Piano Lv35 -> Drum Lv38
-        placeRelayMapMobs(19, 13, 39, 4, 41,   6, 42,  240f, 4900f, true);   // Rừng Karin: Drum Lv39 -> Khỉ giáp vàng Lv41 + Tambourine Lv42
+        // 3. Nhánh Núi đá & Karin (#9 -> #40 -> #41 -> #42 -> #43 -> #16 -> #19): Lv.12 -> Lv.16 tuyến tính!
+        placeRelayMapMobs(40, 9, 12,  8, 13,   0, 0,   240f, 4900f, true);   // Núi đá: Thỏ ốm Lv12 -> Thỏ mập Lv13
+        placeRelayMapMobs(41, 8, 13,  10, 14,  6, 14,  240f, 4900f, true);   // Thung lũng đá: Thỏ mập Lv13 -> Chuỳ gai Lv14 + Tambourine Lv14
+        placeRelayMapMobs(42, 10, 14, 4, 15,   6, 15,  240f, 4900f, true);   // Cao nguyên đá: Chuỳ gai Lv14 -> Khỉ giáp vàng Lv15 + Tambourine Lv15
+        placeRelayMapMobs(43, 4, 15,  12, 15,  6, 16,  240f, 4900f, true);   // Đông Karin: Khỉ giáp vàng Lv15 -> Piano Lv15 + Tambourine Lv16
+        placeRelayMapMobs(16, 12, 15, 13, 16,  0, 0,   1850f, 3980f, true);  // Thánh địa Karin: Piano Lv15 -> Drum Lv16
+        placeRelayMapMobs(19, 13, 16, 4, 16,   6, 16,  240f, 4900f, true);   // Rừng Karin: Drum Lv16 -> Khỉ giáp vàng Lv16 + Tambourine Lv16
 
         // 4. Nhánh Sa mạc Manta (#8 -> #33 -> #29 -> #30 -> #31 -> #32): Lv.36 -> Lv.51 tăng dần mượt!
         placeRelayMapMobs(33, 65, 36, 66, 38,  22, 38, 260f, 6320f, true);   // Thung lũng cát: Bọ cạp sa mạc Lv36 -> Lạc đà cát Lv38 + Rồng cát Lv38
@@ -646,12 +650,12 @@ public final class WorldConfig {
         placeRelayMapMobs(69, 81, 58, 128, 59, 0, 0,  260f, 2650f, false);   // Tầng 4: Robot titan + Lính canh tháp (+ Boss Đại tá Violet!)
         placeRelayMapMobs(70, 88, 59, 81, 60, 0, 0,   260f, 1150f, false);   // Hầm quái vật: Sói đỏ + Robot titan (+ Boss cuối Buyon!)
 
-        // 5b. Vùng Tuyết / Hành tinh Cold (#54 -> #52 -> #53 -> #55 -> #56): Lv.55 -> Lv.65!
-        placeRelayMapMobs(54, 126, 55, 122, 56, 0,   0,  260f, 6320f, false); // Làng Jingle: Cánh cụt Lv55 -> Cáo tuyết Lv56
-        placeRelayMapMobs(52, 122, 57, 123, 58, 124, 58, 260f, 6320f, true);  // Núi băng: Cáo tuyết Lv57 -> Báo tuyết Lv58 + Cú tuyết Lv58
-        placeRelayMapMobs(53, 123, 59, 121, 61, 124, 61, 260f, 6320f, true);  // Rừng băng: Báo tuyết Lv59 -> Gấu tuyết Lv61 + Cú tuyết Lv61
-        placeRelayMapMobs(55, 121, 61, 127, 63, 147, 63, 260f, 6320f, true);  // Cánh đồng tuyết: Gấu tuyết Lv61 -> Sói tuyết Lv63 + Người tuyết Lv63
-        placeRelayMapMobs(56, 127, 63, 121, 65, 147, 65, 260f, 6320f, true);  // Dòng sông băng: Sói tuyết Lv63 -> Gấu tuyết Lv65 + Người tuyết Lv65
+        // 5b. Vùng Tuyết / Hành tinh Cold (#54 -> #52 -> #53 -> #55 -> #56): Lv.61 -> Lv.70!
+        placeRelayMapMobs(54, 126, 61, 122, 62, 0,   0,  260f, 6320f, false); // Làng Jingle: Cánh cụt Lv61 -> Cáo tuyết Lv62
+        placeRelayMapMobs(52, 122, 63, 123, 64, 124, 64, 260f, 6320f, true);  // Núi băng: Cáo tuyết Lv63 -> Báo tuyết Lv64 + Cú tuyết Lv64
+        placeRelayMapMobs(53, 123, 65, 121, 66, 124, 66, 260f, 6320f, true);  // Rừng băng: Báo tuyết Lv65 -> Gấu tuyết Lv66 + Cú tuyết Lv66
+        placeRelayMapMobs(55, 121, 67, 127, 68, 147, 68, 260f, 6320f, true);  // Cánh đồng tuyết: Gấu tuyết Lv67 -> Sói tuyết Lv68 + Người tuyết Lv68
+        placeRelayMapMobs(56, 127, 69, 121, 70, 147, 70, 260f, 6320f, true);  // Dòng sông băng: Sói tuyết Lv69 -> Gấu tuyết Lv70 + Người tuyết Lv70
 
         // 6. Chiến trường Fide (#2 -> #23 -> #24 -> #25 -> #26 -> #27 -> #71): Lv.16 -> Lv.30!
         placeRelayMapMobs(23, 46,  16, 47,  18, 0, 0,   260f, 6320f, true);   // Cao nguyên Nazin: Soldier Lv16 -> Blueberry Lv18
@@ -677,6 +681,12 @@ public final class WorldConfig {
         placeRelayMapMobs(64, 118, 78, 119, 79, 0, 0,  260f, 6320f, true);   // Cao nguyên Vampa: Bọ MA Lv78 -> BA Lv79
         placeRelayMapMobs(65, 119, 79, 120, 80, 0, 0,  260f, 6320f, true);   // Đồi cánh cứng: BA Lv79 -> Cua hoàng đế Lv80 MAX!
 
+        // 8. Vùng Ma Giới (#72 -> #73 -> #74 -> #75): Lv.71 -> Lv.80 MAX!
+        placeRelayMapMobs(72, 96,  71, 97,  72, 72,  72, 240f, 2960f, true);  // Cửa Tàu Babidi: Tooro Lv71 -> Davol Lv72 + Dơi hút máu Lv72
+        placeRelayMapMobs(73, 129, 73, 130, 75, 146, 75, 240f, 2960f, true);  // Tầng Hầm Ma Giới: Renkon Lv73 -> Bokka Lv75 + Usher Lv75
+        placeRelayMapMobs(74, 130, 76, 131, 78, 146, 78, 240f, 2960f, true);  // Phòng Kén Ma Bư: Bokka Lv76 -> Kabocha Lv78 + Usher Lv78
+        placeRelayMapMobs(75, 131, 79, 132, 80, 146, 80, 240f, 2960f, true);  // Thánh Địa Kaio: Kabocha Lv79 -> Chibana Lv80 + Usher Lv80 MAX!
+
         // =========================================================
         // 4. APPLY WEB STUDIO CUSTOM MAP VISUAL EDITOR OVERRIDES
         // =========================================================
@@ -694,25 +704,20 @@ public final class WorldConfig {
         int bid = 1;
         int[] fide5Maps = new int[]{23, 24, 25, 26, 27};
 
-        // Giai đoạn 1: Trái Đất / Namếc / Xayda early-mid World Bosses
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 5,   0,   "Garlic Jr.",             4,  4350f, 14,  420L,     65_000L,        15, new int[]{490, 186, 187, 188, 102}).withAppearance(190, 0,   119000, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 39,  0,   "Võ Sĩ Dracula",          9,  4450f, 14,  420L,     65_000L,        15, new int[]{413, 245, 187, 188, 102}).withAppearance(212, 0,   121200, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 38,  0,   "Raditz",                 15, 3850f, 15,  1_800L,   250_000L,       15, new int[]{249, 160, 161, 132})
-            .withAppearance(130, 131, 113000, 113100)
-            .addPhase("Nappa", 131, 113100, 38, 2_800L, 480_000L, new int[]{161, 204, 102, 239}));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 31,  0,   "Tàu Pảy Pảy",            16, 3350f, 36,  12_000L,  3_500_000L,     15, new int[]{491, 102, 250, 207, 103}).withAppearance(269, 0,   126900, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 56,  0,   "Đại Ma Vương Piccolo",   43, 3850f, 33,  9_500L,   2_800_000L,     15, new int[]{496, 207, 184, 185, 204})
+        // Giai đoạn 1: Trái Đất / Namếc / Xayda tự do
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 38,  0,   "Nappa",                  15, 3850f, 25,  2_800L,   480_000L,       20, new int[]{161, 204, 102, 239}).withAppearance(131, 0, 113100, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 56,  0,   "Đại Ma Vương Piccolo",   43, 3850f, 33,  9_500L,   2_800_000L,     20, new int[]{496, 207, 184, 185, 204})
             .withAppearance(275, 276, 127500, 127600)
             .addPhase("Đại Ma Vương Piccolo Trẻ", 276, 127600, 56, 14_000L, 4_500_000L, new int[]{497, 207, 184, 205, 105}));
 
         // Giai đoạn 2: Chiến trường Fide (#23..#27 Random 5 Maps + #71 Fide 3 Phase!)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Kiwi",                   23, 3600f, 18,  2_500L,   1_200_000L,     15, new int[]{386, 392, 393, 146})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Kuku",                   23, 3600f, 18,  2_500L,   1_200_000L,     10, new int[]{386, 392, 393, 146})
             .withAppearance(199, 0, 119900, 0)
             .withRandomMaps(fide5Maps, 3600f));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 142, 0,   "Dodoria",                24, 3800f, 22,  4_200L,   2_400_000L,     15, new int[]{381, 391, 392, 118})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 142, 0,   "Mập Đầu Đinh",           24, 3800f, 22,  4_200L,   2_400_000L,     10, new int[]{381, 391, 392, 118})
             .withAppearance(196, 0, 119600, 0)
             .withRandomMaps(fide5Maps, 3800f));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 141, 0,   "Zarbon",                 25, 4100f, 25,  6_000L,   4_200_000L,     15, new int[]{387, 390, 391, 204})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 141, 0,   "Rambo",                  25, 4100f, 25,  6_000L,   4_200_000L,     10, new int[]{387, 390, 391, 204})
             .withAppearance(198, 0, 119800, 0)
             .withRandomMaps(fide5Maps, 4100f));
 
@@ -723,19 +728,19 @@ public final class WorldConfig {
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 36,  0,   "Số 1 (Jeice)",           26, 3700f, 29,  11_200L,  12_500_000L,    15, new int[]{208, 389, 205}).withSquad("GINYU", 3).withAppearance(137, 0, 113700, 0).withRandomMaps(fide5Maps, 3700f));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 35,  0,   "Đội Trưởng Ginyu",       26, 3860f, 30,  13_500L,  16_000_000L,    15, new int[]{212, 388, 389, 205}).withSquad("GINYU", 4).withAppearance(141, 0, 114100, 0).withRandomMaps(fide5Maps, 3860f));
 
-        // Fide 3 Phase tại #71 Chiến trường Namek (Lv.30, charDataId 127 -> 128 -> 129)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Fide Cấp 1",             71, 3600f, 30,  16_000L,  22_000_000L,    15, new int[]{152, 204, 102})
+        // Fide 3 Phase tại #71 Chiến trường Namek (Lv.30, charDataId 127 -> 128 -> 129, chốt chương 30p)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Fide Cấp 1",             71, 3600f, 30,  16_000L,  22_000_000L,    30, new int[]{152, 204, 102})
             .withAppearance(127, 128, 112700, 112800)
             .addPhase("Fide Cấp 2", 128, 112800, 109, 20_000L, 32_000_000L, new int[]{153, 205, 102})
             .addPhase("Fide Cấp 3", 129, 112900, 110, 25_000L, 48_000_000L, new int[]{154, 205, 207}));
 
-        // Giai đoạn 3: Nhánh Thành phố (#20 APK 19/20: 249..250 -> #21 Pic/Poc/KK: 251..253) & Nhánh Vực U Linh (#47 Xên 3 Phase: 254..256 -> #48 Xên Hoàn Thiện + 7 Xên Con: 257!)
+        // Giai đoạn 3: Tương Lai (#20 APK 19/20 -> #21 Pic/Poc/KK -> #47 Xên 3 Phase -> #34 Võ đài Xên Bọ Hung!)
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  0,   "APK 19",                 20, 3550f, 35,  18_000L,  35_000_000L,    15, new int[]{467, 204, 102, 245}).withSquad("APK_19_20", 0).withAppearance(249, 0, 124900, 0).withAbsorbBeam(100));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 94,  0,   "APK 20",                 20, 3730f, 37,  22_000L,  48_000_000L,    15, new int[]{468, 207, 205, 102}).withSquad("APK_19_20", 1).withAppearance(250, 0, 125000, 0).withAbsorbBeam(100));
 
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Pic",                    21, 3380f, 40,  25_000L,  60_000_000L,    15, new int[]{469, 204, 102}).withSquad("PIC_POC_KK", 0).withAppearance(251, 0, 125100, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 141, 0,   "Poc",                    21, 3550f, 41,  28_000L,  75_000_000L,    15, new int[]{470, 205, 102}).withSquad("PIC_POC_KK", 1).withAppearance(252, 0, 125200, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "King Kong",              21, 3720f, 42,  32_000L,  95_000_000L,    15, new int[]{471, 205, 207, 102}).withSquad("PIC_POC_KK", 2).withAppearance(253, 0, 125300, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Pic",                    21, 3380f, 40,  25_000L,  60_000_000L,    30, new int[]{469, 204, 102}).withSquad("PIC_POC_KK", 0).withAppearance(251, 0, 125100, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 141, 0,   "Poc",                    21, 3550f, 41,  28_000L,  75_000_000L,    30, new int[]{470, 205, 102}).withSquad("PIC_POC_KK", 1).withAppearance(252, 0, 125200, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "King Kong",              21, 3720f, 42,  32_000L,  95_000_000L,    30, new int[]{471, 205, 207, 102}).withSquad("PIC_POC_KK", 2).withAppearance(253, 0, 125300, 0));
 
         // Xên Bọ Hung 3 Phase tại #47 Vực u linh (Lv.58, charDataId 254 -> 255 -> 256)
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 107, 108, "Xên Bọ Hung Cấp 1",      47, 3400f, 56,  38_000L,  120_000_000L,   15, new int[]{472, 204, 102})
@@ -743,40 +748,52 @@ public final class WorldConfig {
             .addPhase("Xên Bọ Hung Cấp 2", 255, 125500, 107, 44_000L,  160_000_000L, new int[]{473, 205, 102})
             .addPhase("Xên Hoàn Thiện", 256, 125600, 108, 52_000L, 220_000_000L, new int[]{474, 205, 207, 102}));
 
-        // Siêu Xên Hoàn Thiện + 7 Xên Con tại #48 Dòng sông chết (Lv.60, 50% HP -> 50% tỉ lệ gọi 7 Xên Con charDataId 257!)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Xên Hoàn Thiện",         48, 3400f, 60,  58_000L,  280_000_000L,   15, new int[]{474, 205, 207, 102})
+        // Siêu Xên Hoàn Thiện + 7 Xên Con tại #34 Võ đài Xên Bọ Hung (Lv.60, 50% HP -> gọi 7 Xên Con charDataId 257!)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Xên Hoàn Thiện",         34, 1270f, 60,  58_000L,  280_000_000L,   30, new int[]{474, 205, 207, 102})
             .withAppearance(256, 0, 125600, 0)
             .withCellJr50Pct(true));
 
-        // Giai đoạn 4: Vùng Tuyết / Hành tinh Cold — Cooler 2 Phase tại #56 Dòng sông băng (Lv.65, charDataId 176 -> 177)!
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Cooler",                 56, 3600f, 65,  68_000L,  360_000_000L,   15, new int[]{280, 182, 102})
+        // Giai đoạn 4: Vùng Tuyết / Hành tinh Cold — Cooler 2 Phase (#56, 30p) & Android 21 (#53, 30p)!
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Cooler",                 56, 3600f, 65,  68_000L,  360_000_000L,   30, new int[]{280, 182, 102})
             .withAppearance(176, 177, 117600, 117700)
             .addPhase("Cooler Hoàn Thiện", 177, 117700, 110, 82_000L, 500_000_000L, new int[]{281, 183, 338}));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  94,  "Android 21",             53, 3450f, 68,  78_000L,  320_000_000L,   30, new int[]{263, 176, 239, 106})
+            .withAppearance(145, 146, 114500, 114600)
+            .addPhase("Majin Android 21", 146, 114600, 94, 95_000L, 480_000_000L, new int[]{264, 411, 205, 108, 109}));
 
-        // Giai đoạn 5: Khu Farm Endgame Kanassa (#49..#51, Lv.66-72) & Vampa (#60..#65, Lv.73-80 MAX)!
+        // Giai đoạn 4b: Broly, Broly Vampa & Bojack (Mở săn tự do Lv.1-80 khi 3 vùng Endgame đang khóa!)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 33,  32,  "Broly Type A",           9,  2500f, 50,  55_000L,  15_000_000L,    15, new int[]{465, 205, 245})
+            .withAppearance(134, 135, 113400, 113500)
+            .withRandomMaps(new int[]{9, 4, 14, 29, 31, 44}, 2500f)
+            .addPhase("Super Broly Huyền Thoại", 135, 113500, 32, 95_000L, 420_000_000L, new int[]{466, 205, 245}));
+        int brolyVampaMap = FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS ? 63 : 55;
+        float brolyVampaX = FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS ? 4150f : 3200f;
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 115, 117, "Broly Vampa",            brolyVampaMap, brolyVampaX, 78, 105_000L, 600_000_000L, 30, new int[]{310, 205})
+            .withAppearance(178, 179, 117800, 117900)
+            .addPhase("SSJ Broly Vampa", 179, 117900, 117, 130_000L, 900_000_000L, new int[]{311, 205})
+            .addPhase("Super Broly Vampa", 180, 118000, 117, 155_000L, 1_250_000_000L, new int[]{337, 312}));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "Bojack",                 30, 3200f, 55,  72_000L,  320_000_000L,   30, new int[]{495, 175, 205})
+            .withAppearance(273, 274, 127300, 127400)
+            .withRandomMaps(new int[]{30, 31, 32}, 3200f)
+            .addPhase("Bojack Hủy Diệt", 274, 127400, 103, 85_000L, 420_000_000L, new int[]{489, 175, 205}));
+
+        // Giai đoạn 5: Vùng Ma Giới (#73, #74, #75 — Dabura, Ma Bư, Super Bư -> Kid Bư)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 146, 0,   "Vua Ma Giới Dabura",     73, 1800f, 75,  88_000L,  520_000_000L,   15, new int[]{499, 205, 175})
+            .withAppearance(278, 0, 127800, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 96,  97,  "Ma Bư Mập",              74, 1800f, 78,  95_000L,  600_000_000L,   15, new int[]{476, 205})
+            .withAppearance(258, 277, 125800, 127700)
+            .addPhase("Ma Bư Gầy", 277, 127700, 97, 112_000L, 760_000_000L, new int[]{498, 205, 175}));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 130, 132, "Super Bư",               75, 1800f, 80,  115_000L, 900_000_000L,   30, new int[]{477, 205, 175})
+            .withAppearance(259, 260, 125900, 126000)
+            .addPhase("Kid Bư", 260, 126000, 132, 145_000L, 1_200_000_000L, new int[]{478, 182, 175, 205}));
+
+        // Giai đoạn 6: Khu Farm Endgame Dự Trữ (ENABLE_ENDGAME_EXPANSION_REGIONS) & Boss Sao Đen (ENABLE_BLACK_STAR_BOSSES)
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 98,  0,   "Tarble",                 51, 3200f, 68,  65_000L,  220_000_000L,   15, new int[]{487, 253, 205, 245}).withSquad("BARDOCK", 0).withAppearance(183, 0, 118399, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 99,  0,   "Cabba",                  51, 3380f, 70,  72_000L,  260_000_000L,   15, new int[]{488, 253, 205, 245}).withSquad("BARDOCK", 1).withAppearance(185, 0, 118599, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 100, 0,   "Nappa",                  51, 3560f, 71,  78_000L,  310_000_000L,   15, new int[]{161, 205, 245}).withSquad("BARDOCK", 2).withAppearance(131, 0, 113100, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 101, 0,   "Đội Trưởng Bardock",     51, 3740f, 72,  86_000L,  380_000_000L,   15, new int[]{253, 205, 207}).withSquad("BARDOCK", 3).withAppearance(142, 0, 114200, 0));
 
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  94,  "Android 21",             50, 3450f, 71,  78_000L,  320_000_000L,   15, new int[]{263, 176, 239, 106})
-            .withAppearance(145, 146, 114500, 114600)
-            .addPhase("Majin Android 21", 146, 114600, 94, 95_000L, 480_000_000L, new int[]{264, 411, 205, 108, 109}));
-        // Boss Broly Type A (2 Phase liền nhau charDataId 134 -> 135, cải trang #465 -> #466; hạ P2 cấp Đệ Thường)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 33,  32,  "Broly Type A",           60, 4200f, 74,  55_000L,  15_000_000L,    15, new int[]{465, 205, 245})
-            .withAppearance(134, 135, 113400, 113500)
-            .withRandomMaps(new int[]{60, 61, 62}, 4200f)
-            .addPhase("Super Broly Huyền Thoại", 135, 113500, 32, 95_000L, 420_000_000L, new int[]{466, 205, 245}));
-        // Boss Broly Vampa (3 Phase liền nhau charDataId 178 -> 179 -> 180, cải trang #310 -> #311 -> #312; P3 rớt #337 20%)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 115, 117, "Broly Vampa",            63, 4150f, 78,  105_000L, 600_000_000L,   15, new int[]{310, 205})
-            .withAppearance(178, 179, 117800, 117900)
-            .addPhase("SSJ Broly Vampa", 179, 117900, 117, 130_000L, 900_000_000L, new int[]{311, 205})
-            .addPhase("Super Broly Vampa", 180, 118000, 117, 155_000L, 1_250_000_000L, new int[]{337, 312}));
-
-        // 7 Boss Tối Thượng giữ Ngọc Rồng Sao Đen (#289..295) — cân bằng cho trần Lv.80 MAX!
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "Bojack",                 49, 3850f, 72,  72_000L,  320_000_000L,   15, new int[]{495, 205})
-            .withAppearance(273, 274, 127300, 127400)
-            .addPhase("Bojack Hủy Diệt", 274, 127400, 103, 85_000L, 420_000_000L, new int[]{290, 489, 205}));
+        // 6 Boss Tối Thượng giữ Ngọc Rồng Sao Đen (#289, #291..#295) — cân bằng cho bản mở rộng!
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 106, 0,   "Super Android 17",       61, 4350f, 75,  96_000L,  520_000_000L,   15, new int[]{293, 380, 205}).withAppearance(195, 0,   119500, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 107, 0,   "Janemba Ác Thần",        62, 3950f, 77,  108_000L, 620_000_000L,   15, new int[]{294, 329, 205}).withAppearance(187, 0,   118700, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Golden Fide",            64, 3950f, 79,  120_000L, 750_000_000L,   15, new int[]{295, 479, 205}).withAppearance(261, 0,   126100, 0));
@@ -785,6 +802,10 @@ public final class WorldConfig {
             .withAppearance(265, 266, 126500, 126600)
             .addPhase("Jiren Cuồng Nộ", 266, 126600, 104, 165_000L, 1_300_000_000L, new int[]{291, 484, 485}));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 102, 0,   "Rồng Omega",             65, 5350f, 80,  160_000L, 1_350_000_000L, 15, new int[]{289, 409, 205}).withAppearance(210, 0,   121000, 0));
+
+        // Giai đoạn 7: Boss Sự Kiện mùa (ENABLE_EVENT_BOSSES)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 5,   0,   "Garlic Jr.",             4,  4350f, 14,  420L,     65_000L,        15, new int[]{490, 186, 187, 188, 102}).withAppearance(190, 0,   119000, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 39,  0,   "Võ Sĩ Dracula",          9,  4450f, 14,  420L,     65_000L,        15, new int[]{413, 245, 187, 188, 102}).withAppearance(212, 0,   121200, 0));
 
         // Apply Web Studio Boss Overrides & Custom Bosses!
         if (!DataMain.studioDeletedBossIds.isEmpty()) {

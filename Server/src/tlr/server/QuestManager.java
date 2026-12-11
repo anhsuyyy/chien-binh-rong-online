@@ -3,7 +3,7 @@ package tlr.server;
 import com.esotericsoftware.kryonet.Connection;
 
 /**
- * Facade điều phối Chuỗi Nhiệm Vụ Chính Tuyến (1..36), Khóa Cổng Bản Đồ, Đồng Bộ Nhân Vật Cũ & NV Hàng Ngày.
+ * Facade điều phối Chuỗi Nhiệm Vụ Chính Tuyến (1..42), Khóa Cổng Bản Đồ, Đồng Bộ Nhân Vật Cũ & NV Hàng Ngày.
  */
 public final class QuestManager {
     private QuestManager() {}
@@ -78,65 +78,88 @@ public final class QuestManager {
         if (!FeatureFlags.ENABLE_STORY_QUESTS || p == null || DataMain.studioUnlockAllMaps || DataMain.studioUnlockAllSkillsMax) {
             return null;
         }
+        if (WorldRegions.isEndgameExpansionMap(toMapId)) {
+            if (!FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS) {
+                return "Vùng đất mở rộng Kanassa / Kugan / Vampa đang phong ấn — sẽ mở trong bản mở rộng Lv.80 → Lv.150!";
+            }
+            if (p.mainQuestId < 43) {
+                return "Hãy hoàn thành toàn bộ 6 Chương cốt truyện (đánh bại Kid Bư) để mở khóa Kanassa, Kugan và Vampa!";
+            }
+            return null;
+        }
         if ((toMapId == 7 || toMapId == 2 || toMapId == 12) && p.mainQuestId < 4) {
             return "Hãy hoàn thành nhiệm vụ tân thủ của " + elderNameFor(p.classId) + " trước khi rời sân nhà!";
         }
         if ((toMapId == 8 || toMapId == 3 || toMapId == 13) && p.mainQuestId < 6) {
             return "Hãy hoàn thành nhiệm vụ tại " + tier1MapNameFor(p.classId) + " trước khi tiến vào Làng chính!";
         }
-        if ((toMapId == 9 || toMapId == 4 || toMapId == 14 || toMapId == 10 || toMapId == 5 || toMapId == 15
-                || toMapId == 40 || toMapId == 28) && p.mainQuestId < 10) {
-            return "Cần hoàn thành Chương 1 tại " + villageMapNameFor(p.classId) + " để mở khóa các vùng luyện cấp hành tinh!";
+        if ((toMapId == 9 || toMapId == 4 || toMapId == 14 || toMapId == 10 || toMapId == 5 || toMapId == 15 || toMapId == 28)
+                && p.mainQuestId < 8) {
+            return "Hãy hoàn thành nhiệm vụ Lương Thực và Bầu Trời tại " + villageMapNameFor(p.classId) + " để ra Ngoại ô và Đảo Kame!";
         }
-        if ((toMapId == 41 || toMapId == 42 || toMapId == 43
-                || toMapId == 16 || toMapId == 17 || toMapId == 18 || toMapId == 19) && p.mainQuestId < 13) {
+        if ((toMapId == 40 || toMapId == 41 || toMapId == 42 || toMapId == 43
+                || toMapId == 16 || toMapId == 17 || toMapId == 18 || toMapId == 19) && p.mainQuestId < 9) {
             return "Hãy hoàn thành nhiệm vụ giao Vỏ ốc anh vũ cho Quy lão Kame tại Đảo Kame trước!";
         }
         if (WorldRegions.isDoanhTraiMap(toMapId)) {
             if (!FeatureFlags.ENABLE_DOANH_TRAI) {
                 return "Phó bản Trại Độc Nhãn hiện chưa mở!";
             }
-            if (p.mainQuestId < 14) {
-                return "Hãy hoàn thành nhiệm vụ Leo Tháp Karin và diện kiến Thượng đế để mở Phó bản Doanh Trại Độc Nhãn!";
+            if (p.mainQuestId < 11) {
+                return "Hãy hoàn thành nhiệm vụ đánh bại Raditz tại Thần điện để mở Phó bản Doanh Trại Độc Nhãn!";
             }
         }
-        if (((toMapId >= 23 && toMapId <= 27) || toMapId == 71) && p.mainQuestId < 15) {
-            return "Hãy hoàn thành nhiệm vụ tại Rừng Karin trước khi tiến vào Chiến trường Fide!";
+        if (((toMapId >= 23 && toMapId <= 27) || toMapId == 71) && p.mainQuestId < 12) {
+            return "Hãy hoàn thành Chương 1 tại Rừng Karin trước khi tiến vào Chiến trường Fide!";
         }
-        if (((toMapId >= 20 && toMapId <= 22) || (toMapId >= 29 && toMapId <= 33) || (toMapId >= 44 && toMapId <= 48)) && p.mainQuestId < 25) {
-            return "Hãy hoàn thành nhiệm vụ Chiến trường Namek để mở nhánh Thành phố, Sa mạc Manta và Vực U Linh!";
+        if (((toMapId >= 20 && toMapId <= 22) || (toMapId >= 29 && toMapId <= 33)) && p.mainQuestId < 19) {
+            return "Hãy đánh bại Fide Đại Đế (Chương 2) để mở khóa Thành phố Tương Lai và Sa mạc Manta!";
+        }
+        if ((toMapId >= 44 && toMapId <= 48) && p.mainQuestId < 26) {
+            return "Hãy hoàn thành Chương 3 tại Sa mạc Manta để mở khóa Vùng Tương Lai Đổ Nát!";
+        }
+        if (toMapId == 34 && p.mainQuestId < 32) {
+            return "Hãy hoàn thành nhiệm vụ Dòng sông chết để mở lối bước lên Võ đài Xên Bọ Hung!";
         }
         if ((toMapId >= 52 && toMapId <= 56) && p.mainQuestId < 33) {
-            return "Hãy hoàn thành nhiệm vụ Dòng sông chết để bay tới Hành tinh Cold!";
+            return "Hãy đánh bại Xên Hoàn Thiện tại Võ đài Xên Bọ Hung (Chương 4) để bay tới Hành tinh Cold!";
         }
-        if (((toMapId >= 49 && toMapId <= 51) || (toMapId >= 57 && toMapId <= 65)) && p.mainQuestId < 36) {
-            return "Hãy hoàn thành chuỗi nhiệm vụ Hành tinh Cold để mở khóa Kanassa và Vampa!";
+        if (WorldRegions.isMaGioiMap(toMapId) && p.mainQuestId < 37) {
+            return "Hãy đánh bại Hoàng Đế Băng Giá Cooler (Chương 5) để mở cổng Vùng Ma Giới!";
         }
         return null;
     }
 
     /**
-     * Đồng bộ tự động 1 lần cho nhân vật cũ đã lên cấp cao từ thời tắt quest.
+     * Đồng bộ an toàn cho nhân vật cũ (clamp > 43 về 43; đồng bộ tự động 1 lần cho acc cũ chưa chạm quest).
      */
     public static void syncLegacyHighLevelQuestIfUntouched(PlayerAccount p) {
         if (!FeatureFlags.ENABLE_STORY_QUESTS || p == null) return;
+        if (p.mainQuestId > 43) {
+            p.mainQuestId = 43;
+            p.mainQuestStep = 1;
+            p.mainQuestProgress = 0;
+            p.save();
+            return;
+        }
         if (p.mainQuestId != 1 || p.mainQuestStep != 1 || p.mainQuestProgress != 0) return;
         String curMapGate = checkMapGateReason(p, p.mapId);
         if (p.level < 5 && curMapGate == null) return;
 
         int targetQuestId = 1;
-        if (p.level >= 66) targetQuestId = 36;
-        else if (p.level >= 55) targetQuestId = 33;
-        else if (p.level >= 31) targetQuestId = 25;
-        else if (p.level >= 16) targetQuestId = 15;
-        else if (p.level >= 10) targetQuestId = 10;
+        if (p.level >= 71) targetQuestId = 37;
+        else if (p.level >= 61) targetQuestId = 33;
+        else if (p.level >= 48) targetQuestId = 26;
+        else if (p.level >= 31) targetQuestId = 19;
+        else if (p.level >= 16) targetQuestId = 12;
+        else if (p.level >= 10) targetQuestId = 8;
         else if (p.level >= 5) targetQuestId = 6;
 
         p.mainQuestId = targetQuestId;
         p.mainQuestStep = 1;
         p.mainQuestProgress = 0;
 
-        int[] chapterMilestones = {4, 6, 10, 13, 14, 15, 25, 33, 36};
+        int[] chapterMilestones = {4, 6, 8, 9, 12, 19, 26, 32, 33, 37, 43};
         for (int milestone : chapterMilestones) {
             if (checkMapGateReason(p, p.mapId) == null) break;
             if (p.mainQuestId < milestone) {

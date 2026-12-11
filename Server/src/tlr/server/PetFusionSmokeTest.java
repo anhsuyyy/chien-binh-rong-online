@@ -339,12 +339,10 @@ public final class PetFusionSmokeTest {
         }
         check(ServerRateLimiter.cooldownMsFor((byte) 100, (byte) 3) == 80L && ServerRateLimiter.cooldownMsFor((byte) 100, (byte) 0) == 200L,
             "ServerRateLimiter cmd=100 phải là 80ms (sub=3) và 200ms (sub!=3)");
-        WorldConfig.WorldBossSpec vampaSpec = WorldConfig.WORLD_BOSSES.stream().filter(b -> b.id == 29).findFirst().orElse(null);
-        BossAiManager.BossRuntime vampaRt = BossAiManager.getRuntimeByWorldBossId(29);
-        check(vampaSpec != null && "Broly Vampa".equals(vampaSpec.displayName)
-            && vampaSpec.level == 78 && vampaSpec.maxHp == 600_000_000L && vampaRt != null && vampaRt.phases.size() == 3
-            && vampaRt.phases.get(0).charDataId == 178 && vampaRt.phases.get(1).charDataId == 179 && vampaRt.phases.get(2).charDataId == 180,
-            "Broly Vampa (#29) phải đủ 3 phase liền nhau 178->179->180 (Lv.78, 600M HP)");
+        WorldConfig.WorldBossSpec vampaSpec = WorldConfig.WORLD_BOSSES.stream()
+            .filter(b -> "Broly Vampa".equals(b.displayName) && b.mobTemplateId == 115).findFirst().orElse(null);
+        BossAiManager.BossRuntime vampaRt = vampaSpec != null ? BossAiManager.getRuntimeByWorldBossId(vampaSpec.id) : null;
+        check(vampaSpec != null && vampaSpec.mapId == 55 && "Broly Vampa".equals(vampaSpec.displayName) && vampaSpec.level == 78 && vampaSpec.maxHp == 600_000_000L && vampaRt != null && vampaRt.phases.size() == 3 && vampaRt.phases.get(0).charDataId == 178 && vampaRt.phases.get(1).charDataId == 179 && vampaRt.phases.get(2).charDataId == 180, "Broly Vampa tại #55 phải đủ 3 phase liền nhau 178->179->180 (Lv.78, 600M HP)");
         for (WorldConfig.BossPhaseSpec ph : vampaRt.phases) {
             if (ph.dropItems != null) for (int d : ph.dropItems) check(d != 374, "Broly Vampa không được còn drop #374");
         }
