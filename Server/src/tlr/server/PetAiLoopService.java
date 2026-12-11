@@ -154,6 +154,7 @@ final class PetAiLoopService {
             pet.mobMeUntilMs = 0L;
             z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(43); out.writeByte(2); });
         }
+        PetCombatDamageHandler.tickPetHuytSaoExpiry(z, master, now);
 
         if (pet.ttnlUntilMs > 0L) {
             if (now >= pet.ttnlUntilMs || (pet.hp >= pet.maxHp && pet.mp >= pet.maxMp)) {

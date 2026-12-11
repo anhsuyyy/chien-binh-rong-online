@@ -374,10 +374,13 @@ public final class ClanSmokeTest {
         check(!NroSkillPvpHelper.isHostilePk(killer, nearAlly, 1000L) && !CombatDamageEngine.canPlayerAttackPlayer(killer, nearAlly, 1000L), "Phải chặn đánh nhầm đồng đội cùng bang khi pkType=3");
         check(CombatDamageEngine.canPlayerAttackPlayer(killer, otherClan, 1000L), "Vẫn PK bình thường với người khác bang");
         nearAlly.hp = 1L; otherClan.hp = 1L;
+        PetManager.grantOrReplaceDisciple(otherClan, false, false); otherClan.pet.x = 680f; otherClan.pet.y = 260f; otherClan.pet.hp = 0L;
         NamekSkillExecutor.tryExecute(z, killer, 18, 5, 5, DataMain.SKILLS.get(18).getLevel(5), 0, 0L, 0, 0, 2000L);
-        check(nearAlly.hp > 1L && otherClan.hp == 1L, "#18 Trị thương phải hồi cho đồng đội cùng bang");
-        XaydaSkillExecutor.tryExecute(z, killer, 46, 5, 5, DataMain.SKILLS.get(46).getLevel(5), 0, 0L, 0, 0, 3000L);
-        check(nearAlly.huytSaoUntilMs > 3000L && otherClan.huytSaoUntilMs == 0L, "#46 Huýt sáo phải buff đồng đội cùng bang");
+        check(nearAlly.hp > 1L && otherClan.hp > 1L && otherClan.pet.hp > 0L, "#18 Trị thương phải hồi/hồi sinh mọi nhân vật & Đệ tử trong tầm");
+        long otherPetBaseMax = otherClan.pet.maxHp;
+        XaydaSkillExecutor.tryExecute(z, killer, 46, 5, 5, DataMain.SKILLS.get(46).getLevel(5), 0, 0L, 0, 0, System.currentTimeMillis());
+        check(nearAlly.huytSaoUntilMs > 0L && otherClan.huytSaoUntilMs > 0L && otherClan.pet.huytSaoUntilMs > 0L && otherClan.pet.maxHp > otherPetBaseMax,
+            "#46 Huýt sáo phải buff mọi nhân vật & Đệ tử trong tầm");
     }
 
     private static void deleteTree(Path dir) {

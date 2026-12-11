@@ -195,6 +195,7 @@ final class PetCombatDamageHandler {
         }
         pet.shieldUntilMs = 0L;
         pet.mobMeUntilMs = 0L;
+        pet.huytSaoUntilMs = 0L; pet.huytSaoHpBonusPct = 0;
         pet.revengeTargetActorId = 0;
         pet.revengeUntilMs = 0L;
         pet.lastTargetMobId = 0;
@@ -208,5 +209,31 @@ final class PetCombatDamageHandler {
             PetZoneSyncService.broadcastPetChat(z, master, deathChat);
         }
         PetZoneSyncService.sendPetFullInfo(master.conn, master);
+    }
+
+    /** Xóa toàn bộ buff/trạng thái tạm trên Đệ tử trước khi Hợp thể để Đệ tử về đúng chỉ số chuẩn. */
+    static void clearAllPetBuffsBeforeFusionLocked(GameWorld.ZoneInstance z, PlayerAccount master) {
+        if (master == null || master.pet == null || !master.pet.exists) return;
+        PlayerAccount.PetData pet = master.pet;
+        final int petId = -Math.abs(master.playerId);
+        if (z != null) {
+            if (pet.isMonkey) z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(7); out.writeByte(2); });
+            if (pet.shieldUntilMs > 0L) z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(16); out.writeByte(1); });
+            if (pet.mobMeUntilMs > 0L) z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(43); out.writeByte(2); });
+            if (pet.ttnlUntilMs > 0L) z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(21); out.writeByte(1); });
+            if (pet.clientStunLocked || pet.blindUntilMs > 0L) z.broadcast(79, out -> { out.writeByte(12); out.writeInt(petId); out.writeBoolean(false); });
+        }
+        pet.isMonkey = false; pet.monkeyUntilMs = 0L; pet.ssjLevel = 0;
+        pet.huytSaoUntilMs = 0L; pet.huytSaoHpBonusPct = 0;
+        pet.shieldUntilMs = 0L; pet.mobMeUntilMs = 0L; pet.ttnlUntilMs = 0L; pet.lastTtnlTickMs = 0L;
+        pet.blindUntilMs = 0L; pet.clientStunLocked = false;
+        PlayerAccount.recalcInlinePetStats(pet);
+    }
+
+    static void tickPetHuytSaoExpiry(GameWorld.ZoneInstance z, PlayerAccount master, long now) {
+        if (master == null || master.pet == null || master.pet.huytSaoUntilMs <= 0L || now < master.pet.huytSaoUntilMs) return;
+        master.pet.huytSaoUntilMs = 0L; master.pet.huytSaoHpBonusPct = 0;
+        PlayerAccount.recalcInlinePetStats(master.pet);
+        PetZoneSyncService.syncPetHpMpToZone(z, master); PetZoneSyncService.sendPetStatsOnly(master.conn, master);
     }
 }

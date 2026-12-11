@@ -191,21 +191,18 @@ final class PetSkillCastExecutor {
             return true;
         }
         if (skillId == 46) {
-            int durMs = 30_000;
-            int hpBonus = (clampedLv + 3) * 10;
-            long oldMax = master.maxHp;
-            master.huytSaoUntilMs = now + durMs;
-            master.huytSaoHpBonusPct = Math.max(master.huytSaoHpBonusPct, hpBonus);
-            master.recalcStats(false);
-            master.hp = Math.min(master.maxHp, master.hp + Math.max(0L, master.maxHp - oldMax));
-            PacketWriter.sendFullMyPlayerRefresh(master.conn, master);
+            int durMs = DataMain.getSkillExtraDurationMs(46, clampedLv, 30_000);
+            int hpBonus = DataMain.getSkillExtraEffectPct(46, clampedLv, (clampedLv + 3) * 10);
+            float radPx = DataMain.getSkillExtraRadiusPx(46, clampedLv, 450f);
+            List<Integer> buffedIds = XaydaSkillExecutor.applyHuytSaoAoE(z, pet.x, pet.y, radPx, hpBonus, durMs, now);
+            final int count = Math.min(127, buffedIds.size());
             z.broadcast(18, out -> {
                 out.writeInt(petId);
                 out.writeByte(46);
                 out.writeByte((byte) clampedLv);
                 out.writeInt(3000);
-                out.writeByte(1);
-                out.writeInt(master.playerId);
+                out.writeByte(count);
+                for (int i = 0; i < count; i++) out.writeInt(buffedIds.get(i));
             });
             return true;
         }

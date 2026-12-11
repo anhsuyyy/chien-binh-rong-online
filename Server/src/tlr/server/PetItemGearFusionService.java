@@ -212,6 +212,7 @@ final class PetItemGearFusionService {
         ++master.pet.pendingFusionSeq;
         master.pet.pendingFusion = false;
         GameWorld.ZoneInstance z = GameWorld.getZone(master.mapId, master.zoneId);
+        PetCombatDamageHandler.clearAllPetBuffsBeforeFusionLocked(z, master);
         PetZoneSyncService.despawnPetFromZone(z, master, (byte) 0);
 
         long oldMaxHp = master.maxHp;

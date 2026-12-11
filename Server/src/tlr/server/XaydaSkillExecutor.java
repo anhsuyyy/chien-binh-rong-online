@@ -302,48 +302,26 @@ public final class XaydaSkillExecutor {
                 break;
             }
             case 46: {
-                // #46 Huýt sáo (Xayda, NRO tid=21): +40% -> +100% MaxHP 30s cho bản thân & đồng đội (450px) và giải Trói (không +Crit)!
+                // #46 Huýt sáo (Xayda, NRO tid=21): +40% -> +100% MaxHP 30s cho MỌI nhân vật & Đệ tử trong phạm vi (450px) và giải Trói (không +Crit)!
                 final int durMs = DataMain.getSkillExtraDurationMs(46, clampedLv, 30_000);
                 final int hpBonusPct = DataMain.getSkillExtraEffectPct(46, clampedLv, (clampedLv + 3) * 10);
                 final float radPx = DataMain.getSkillExtraRadiusPx(46, clampedLv, 450f);
 
-                List<Integer> buffedIds = new ArrayList<>();
-                for (int pass = 0; pass < 2; pass++) {
-                    for (PlayerAccount ally : z.players) {
-                        if (ally == null || ally.isBoss || ally.hp <= 0 || Math.hypot(ally.x - p.x, ally.y - p.y) > radPx) continue;
-                        boolean clanPriority = (ally.playerId == p.playerId) || ClanPartyFarmService.isSameClanAlly(p, ally);
-                        if ((pass == 0) != clanPriority) continue;
-                        if (ally.playerId != p.playerId && NroSkillPvpHelper.isHostilePk(p, ally, now)) continue;
-                        if (ally.bindUntilMs > 0L) {
-                            ally.bindUntilMs = 0L;
-                            releaseTroiOnTarget(z, (byte) 1, ally.playerId);
-                            final int freedId = ally.playerId;
-                            z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(freedId); out.writeInt(0); });
-                        }
-                        long oldMax = ally.maxHp;
-                        ally.huytSaoUntilMs = now + durMs;
-                        ally.huytSaoHpBonusPct = Math.max(ally.huytSaoHpBonusPct, hpBonusPct);
-                        ally.recalcStats(false);
-                        long gainedHp = Math.max(0L, ally.maxHp - oldMax);
-                        ally.hp = Math.min(ally.maxHp, ally.hp + gainedHp);
-                        buffedIds.add(ally.playerId);
-                        PacketWriter.sendFullMyPlayerRefresh(ally.conn, ally);
-                        PacketWriter.syncPlayerHpMpToZone(ally);
-                    }
-                }
+                List<Integer> buffedIds = applyHuytSaoAoE(z, p.x, p.y, radPx, hpBonusPct, durMs, now);
                 if (p.bindUntilMs > 0L) {
                     p.bindUntilMs = 0L;
                     releaseTroiOnTarget(z, (byte) 1, p.playerId);
                 }
                 final int vfxMs = 3000; // 3s overhead musical notes right on cast (HUD icon counts down full 30s)
+                final int count = Math.min(127, buffedIds.size());
                 z.broadcast(18, out -> {
                     out.writeInt(p.playerId);
                     out.writeByte(46);
                     out.writeByte((byte) clampedLv);
                     out.writeInt(vfxMs);
-                    out.writeByte(buffedIds.size());
-                    for (int aid : buffedIds) {
-                        out.writeInt(aid);
+                    out.writeByte(count);
+                    for (int i = 0; i < count; i++) {
+                        out.writeInt(buffedIds.get(i));
                     }
                 });
                 break;
@@ -425,6 +403,45 @@ public final class XaydaSkillExecutor {
                 return false;
         }
         return true;
+    }
+
+    /** Áp dụng #46 Huýt sáo cho MỌI nhân vật và Đệ tử còn sống trong bán kính radPx tính từ (originX, originY). */
+    static List<Integer> applyHuytSaoAoE(ZoneInstance z, float originX, float originY, float radPx, int hpBonusPct, int durMs, long now) {
+        List<Integer> buffedIds = new ArrayList<>();
+        if (z == null) return buffedIds;
+        for (PlayerAccount target : z.players) {
+            if (target == null || target.isBoss) continue;
+            if (target.hp > 0L && Math.hypot(target.x - originX, target.y - originY) <= radPx) {
+                if (target.bindUntilMs > 0L) {
+                    target.bindUntilMs = 0L;
+                    releaseTroiOnTarget(z, (byte) 1, target.playerId);
+                    final int freedId = target.playerId;
+                    z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(freedId); out.writeInt(0); });
+                }
+                long oldMax = target.maxHp;
+                target.huytSaoUntilMs = now + durMs;
+                target.huytSaoHpBonusPct = Math.max(target.huytSaoHpBonusPct, hpBonusPct);
+                target.recalcStats(false);
+                target.hp = Math.min(target.maxHp, target.hp + Math.max(0L, target.maxHp - oldMax));
+                buffedIds.add(target.playerId);
+                PacketWriter.sendFullMyPlayerRefresh(target.conn, target);
+                PacketWriter.syncPlayerHpMpToZone(target);
+            }
+            if (FeatureFlags.ENABLE_PETS && target.pet != null && target.pet.exists
+                    && PetZoneSyncService.isPetVisibleInWorld(target) && target.pet.hp > 0L
+                    && Math.hypot(target.pet.x - originX, target.pet.y - originY) <= radPx) {
+                PlayerAccount.PetData pet = target.pet;
+                long oldPetMax = pet.maxHp;
+                pet.huytSaoUntilMs = now + durMs;
+                pet.huytSaoHpBonusPct = Math.max(pet.huytSaoHpBonusPct, hpBonusPct);
+                PlayerAccount.recalcInlinePetStats(pet);
+                pet.hp = Math.min(pet.maxHp, pet.hp + Math.max(0L, pet.maxHp - oldPetMax));
+                buffedIds.add(-Math.abs(target.playerId));
+                PetZoneSyncService.syncPetHpMpToZone(z, target);
+                PetZoneSyncService.sendPetStatsOnly(target.conn, target);
+            }
+        }
+        return buffedIds;
     }
 
     /** Hủy ngay trạng thái Biến khỉ khi nhân vật bị hạ gục (hp <= 0) và đồng bộ về dáng gốc. */

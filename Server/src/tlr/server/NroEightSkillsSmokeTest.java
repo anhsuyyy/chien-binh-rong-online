@@ -184,7 +184,8 @@ public final class NroEightSkillsSmokeTest {
             check(shBreak == 1L && enemy.hp == 998L && enemy.shieldUntilMs == 0L,
                 "Đòn > 1.0x MaxHP phải làm vỡ Khiên NHƯNG đòn vỡ vẫn chỉ trừ 1 HP (hp=" + enemy.hp + ")");
 
-            // 4) Trị thương (#18): bỏ qua bystander đã đầy 100% HP & KI; hồi sinh đồng đội chết trong 900px + tự hồi
+            // 4) Trị thương (#18): bỏ qua bystander đã đầy 100% HP & KI; hồi sinh bất kỳ nhân vật nào trong 900px + tự hồi
+            enemy.hp = enemy.maxHp; enemy.mp = enemy.maxMp; earth.hp = earth.maxHp; earth.mp = earth.maxMp;
             xayda.x = 1350f; xayda.y = 300f; xayda.hp = xayda.maxHp; xayda.mp = xayda.maxMp;
             namek.x = 500f; namek.y = 300f; namek.hp = 1000L; namek.maxHp = 5000L; namek.mp = 1000L; namek.maxMp = 5000L;
             NamekSkillExecutor.tryExecute(z, namek, 18, 7, 7, DataMain.SKILLS.get(18).getLevel(7), 0, 0L, 1, namek.playerId, now);

@@ -98,6 +98,7 @@ public class PlayerAccount {
         public transient long mobMeUntilMs = 0L;
         public transient long ttnlUntilMs = 0L;
         public transient long blindUntilMs = 0L;
+        public transient long huytSaoUntilMs = 0L; public transient int huytSaoHpBonusPct = 0;
         public transient boolean clientStunLocked = false;
         public transient long lastTtnlTickMs = 0L;
         public transient long reviveAtMs = 0L;
@@ -1239,12 +1240,14 @@ public class PlayerAccount {
             accumulateEquippedItem(eq, eb);
         }
 
-        int petPctHp = eb.pctHp + (pet.isMonkey ? 60 : 0);
+        boolean petActiveMonkey = pet.isMonkey && pet.status != 4;
+        int petHuytSaoPct = (pet.status != 4 && System.currentTimeMillis() < pet.huytSaoUntilMs && pet.huytSaoHpBonusPct > 0) ? pet.huytSaoHpBonusPct : 0;
+        int petPctHp = eb.pctHp + (petActiveMonkey ? 60 : 0) + petHuytSaoPct;
         pet.maxHp = Math.max(400L, Math.round((pet.nroHpg + eb.flatHp) * Math.max(0.10, 1.0 + petPctHp / 100.0)));
         pet.maxMp = Math.max(400L, Math.round((pet.nroMpg + eb.flatMp) * Math.max(0.10, 1.0 + eb.pctMp / 100.0)));
         pet.attack = Math.max(20L, Math.round((pet.nroDameg + eb.flatAtk) * Math.max(0.10, 1.0 + eb.pctAtk / 100.0)));
         pet.defense = Math.max(0L, Math.round((pet.nroDefg + eb.flatDef) * Math.max(0.10, 1.0 + eb.pctDef / 100.0)));
-        pet.crit = pet.isMonkey ? 1000L : Math.min(950L, Math.max(0L, totalCritPts + eb.critTenths));
+        pet.crit = petActiveMonkey ? 1000L : Math.min(950L, Math.max(0L, totalCritPts + eb.critTenths));
         pet.critDmgPct = Math.max(1000L, 1000L + eb.critDmgTenths);
         pet.bonusExpPct = Math.max(0, eb.expPct);          pet.bonusGoldPct = Math.max(0, eb.goldPct);
         pet.leechHpPct = Math.min(50, Math.max(0, eb.leechHpPct));
