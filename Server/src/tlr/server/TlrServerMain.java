@@ -56,6 +56,7 @@ public final class TlrServerMain {
         DataMain.loadAll(versionsDir, studioJsonPath);
         WorldConfig.buildWorld();
         PlayerAccount.initStorage(baseDir.resolve("data/players"));
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanDataStore.loadAll();
         if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) PlayerSaveScheduler.start();
         GameWorld.init();
 
@@ -569,6 +570,7 @@ public final class TlrServerMain {
                     PickupAntiSpamGuard.onPlayerRemoved(p.playerId);
                     TerrainAntiUndergroundGuard.onPlayerRemoved(p.playerId);
                     if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) FriendSocialManager.onPlayerOffline(p);
+                    if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanManager.onPlayerOffline(p);
                     System.out.println("[KryoNet] Player disconnected: " + p.name + " (" + p.username + ")");
                 }
             }
@@ -766,6 +768,10 @@ public final class TlrServerMain {
             }
             case 91: {
                 if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.handleCmd91(p, in);
+                break;
+            }
+            case 95: case 96: case 98: {
+                if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanPacketHandler.handlePacket(p, cmd, in);
                 break;
             }
             case 82: {
@@ -1046,16 +1052,22 @@ public final class TlrServerMain {
             case 61: {
                 byte sub = in.readByte();
                 if (sub == 0) {
-                    in.readInt();
+                    int shopId = in.readInt();
                     int tabIdx = in.readInt();
                     in.readInt();
                     int itemTplId = in.readInt();
                     int qty = in.readInt();
-                    GameWorld.handleShopBuy(p, tabIdx, itemTplId, qty);
+                    if (FeatureFlags.ENABLE_CLAN_SYSTEM && shopId == ClanSkillChestService.CLAN_SHOP_ID) {
+                        ClanSkillChestService.handleClanShopBuy(p, tabIdx, itemTplId, qty);
+                    } else {
+                        GameWorld.handleShopBuy(p, tabIdx, itemTplId, qty);
+                    }
                 } else if (sub == 1) {
                     int slotIdx = in.readInt();
                     byte container = in.readByte();
                     ShopManager.handleShopSell(p, slotIdx, container);
+                } else if (sub == 4 && FeatureFlags.ENABLE_CLAN_SYSTEM) {
+                    ClanSkillChestService.openClanShop(p);
                 }
                 break;
             }
@@ -1105,6 +1117,8 @@ public final class TlrServerMain {
                     }
                 } else if (sub == 9 && FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) {
                     PrivateChatInspectManager.handleOpenPrivateChat(p, in);
+                } else if ((sub == 3 || sub == 4) && FeatureFlags.ENABLE_CLAN_SYSTEM) {
+                    ClanPacketHandler.handleCmd5ClanChat(p, in);
                 }
                 break;
             }

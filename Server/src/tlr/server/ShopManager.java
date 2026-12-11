@@ -38,7 +38,8 @@ public final class ShopManager {
             || templateId == ForgeSystem.ITEM_REMOVE_CHARM
             || templateId == 192
             || templateId == 235
-            || templateId == 374;
+            || templateId == 374
+            || (FeatureFlags.ENABLE_CLAN_SYSTEM && templateId == ClanManager.ITEM_CLAN_FLAG);
     }
 
     public static boolean isGemShopItem(int templateId) {
@@ -72,9 +73,10 @@ public final class ShopManager {
     }
 
     static List<PlayerAccount.ItemInst> buildSatanPrivilegeTab() {
-        return FeatureFlags.ENABLE_PETS
-            ? Collections.singletonList(new PlayerAccount.ItemInst(374, 1))
-            : Collections.emptyList();
+        List<PlayerAccount.ItemInst> list = new ArrayList<>(2);
+        if (FeatureFlags.ENABLE_PETS) list.add(new PlayerAccount.ItemInst(374, 1));
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM) list.add(new PlayerAccount.ItemInst(ClanManager.ITEM_CLAN_FLAG, 1));
+        return list;
     }
 
     /** Cửa hàng 3 Hành tinh (Bunma / Dende / Appule): 2 tab Trang bị (Vàng) & Vật phẩm (Vàng + Đặc quyền Ngọc). */
@@ -163,6 +165,9 @@ public final class ShopManager {
 
     static long getBaseItemShopPrice(int templateId, int currencyTplId) {
         if (currencyTplId == 174) {
+            if (FeatureFlags.ENABLE_CLAN_SYSTEM && templateId == ClanManager.ITEM_CLAN_FLAG) {
+                return ClanManager.CLAN_FLAG_GEM_PRICE;
+            }
             return ExtendedEquipManager.getShopGemPrice(templateId);
         }
         if (ExtendedEquipManager.isWinterCoatId(templateId)) {
@@ -222,6 +227,9 @@ public final class ShopManager {
             return true;
         }
         if (itemTemplateId == 374 && FeatureFlags.ENABLE_PETS) {
+            return p.mapId == 28 && !FeatureFlags.STRICT_4_EQUIP_SLOTS;
+        }
+        if (itemTemplateId == ClanManager.ITEM_CLAN_FLAG && FeatureFlags.ENABLE_CLAN_SYSTEM) {
             return p.mapId == 28 && !FeatureFlags.STRICT_4_EQUIP_SLOTS;
         }
         for (PlayerAccount.ItemInst it : buildSupportTab(p.classId, !FeatureFlags.STRICT_4_EQUIP_SLOTS)) {

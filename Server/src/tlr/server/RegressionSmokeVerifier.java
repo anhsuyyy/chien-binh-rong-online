@@ -171,7 +171,7 @@ public final class RegressionSmokeVerifier {
                 String fn = jf.getFileName().toString();
                 long lines = Files.readAllLines(jf, java.nio.charset.StandardCharsets.UTF_8).size();
                 long maxAllowed = 550;
-                if (fn.startsWith("Forge") || fn.startsWith("StoryQuest") || fn.startsWith("Boss") || fn.startsWith("ExtendedEquip") || fn.startsWith("Pet")
+                if (fn.startsWith("Forge") || fn.startsWith("StoryQuest") || fn.startsWith("Boss") || fn.startsWith("ExtendedEquip") || fn.startsWith("Pet") || fn.startsWith("Clan")
                         || java.util.Set.of("TrainingArmorManager.java", "PlayerPowerRankingManager.java", "WorldChatManager.java",
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",

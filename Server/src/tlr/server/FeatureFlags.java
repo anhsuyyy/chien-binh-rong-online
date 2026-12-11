@@ -69,4 +69,7 @@ public final class FeatureFlags {
 
     /** Hệ thống Giao dịch trực tiếp giữa người chơi 0% thuế (cmd=91). */
     public static final boolean ENABLE_PLAYER_TRADE = true;
+
+    /** Hệ thống Bang hội đầy đủ (tạo bang #247, 6 chức vụ, hiến vàng/ngọc, 5 kỹ năng bang, rương/shop/chat/xin đậu bang). */
+    public static final boolean ENABLE_CLAN_SYSTEM = true;
 }

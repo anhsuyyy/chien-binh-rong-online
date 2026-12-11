@@ -139,7 +139,7 @@ public class PlayerAccount {
 
     public int playerId;
     public String name = "";
-    public String subtitleName = "";
+    public String subtitleName = ""; public int clanId = 0;
     public byte classId = 1; // 1=Goku, 2=Vegeta, 3=Piccolo, 4=Gohan, 5=Trunks
     // Exact fresh Lv.1 values verified from live setup102 ("testgame"):
     public int level = 1;
@@ -1050,6 +1050,7 @@ public class PlayerAccount {
                 || TrainingArmorManager.isTrainingArmorId(bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR].templateId))) {
             TrainingArmorManager.applyToPlayerStats(this, eb);
         }
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanSkillChestService.accumulateClanSkillBonuses(this, eb);
 
         long baseHp = this.nroHpg + eb.flatHp;
         long baseMp = this.nroMpg + eb.flatMp;
@@ -1374,7 +1375,7 @@ public class PlayerAccount {
             sb.append("  \"password2\": ").append(q(password2)).append(",\n");
             sb.append("  \"hasCharacter\": ").append(hasCharacter).append(",\n");
             sb.append("  \"playerId\": ").append(playerId).append(",\n");
-            sb.append("  \"name\": ").append(q(name)).append(",\n");
+            sb.append("  \"name\": ").append(q(name)).append(",\n  \"clanId\": ").append(clanId).append(",\n");
             sb.append("  \"classId\": ").append(classId).append(",\n");
             sb.append("  \"level\": ").append(level).append(",\n");
             sb.append("  \"exp\": ").append(exp).append(",\n");
@@ -1578,7 +1579,7 @@ public class PlayerAccount {
             a.password2 = r.getString("password2", "");
             a.hasCharacter = r.getBoolean("hasCharacter", false);
             a.playerId = r.getInt("playerId", NEXT_ID.incrementAndGet());
-            a.name = r.getString("name", "");
+            a.name = r.getString("name", ""); a.clanId = Math.max(0, r.getInt("clanId", 0));
             a.classId = (byte) r.getInt("classId", 1);
             a.level = Math.max(1, Math.min(80, r.getInt("level", 1)));
             int inferredMinCap = a.level > 70 ? 80 : (a.level > 60 ? 70 : (a.level > 50 ? 60 : 50));
@@ -1793,7 +1794,7 @@ public class PlayerAccount {
         }
     }
 
-    private static String q(String s) {
+    static String q(String s) {
         return s == null ? "\"\"" : "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 }
