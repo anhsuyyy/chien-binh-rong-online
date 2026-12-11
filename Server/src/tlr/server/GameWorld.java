@@ -176,6 +176,7 @@ public final class GameWorld {
             }, 100, 100, TimeUnit.MILLISECONDS);
             SCHEDULER.scheduleAtFixedRate(() -> {
                 if (FeatureFlags.ENABLE_PETS) PetManager.tickAllPets(System.currentTimeMillis());
+                if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.tick(System.currentTimeMillis());
             }, 100, 100, TimeUnit.MILLISECONDS);
             SCHEDULER.scheduleAtFixedRate(MobZoneAiLoop::tickWorld, 250, 250, TimeUnit.MILLISECONDS);
         }
@@ -344,6 +345,7 @@ public final class GameWorld {
 
     public static void clearMonkeyAndMobMeOnDeath(ZoneInstance z, PlayerAccount p) {
         if (p == null) return;
+        if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.onPlayerDied(p);
         p.skillLockUntilMs = 0L;
         p.dcttNextHitCrit = false;
         if (p.energyRecovUntilMs > 0L) {

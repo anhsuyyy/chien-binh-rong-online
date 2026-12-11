@@ -104,6 +104,7 @@ def add_methodref(cls_idx, nat_idx):
 mref_v2 = add_methodref(add_class(add_utf8("V2SkillEngine")), add_nat(add_utf8("handleCmd18"), add_utf8("(Lajx;Labh;IZLaee;)V")))
 mref_boss = add_methodref(add_class(add_utf8("BossEngine")), add_nat(add_utf8("handleCmd92"), add_utf8("(Lajx;ILaee;)V")))
 mref_wchat = add_methodref(add_class(add_utf8("WorldChatTopHudHelper")), add_nat(add_utf8("handleCmd5Sub2"), add_utf8("(Lajx;Laee;)V")))
+mref_trade = add_methodref(add_class(add_utf8("TradeUiHelper")), add_nat(add_utf8("handleCmd91Extra"), add_utf8("(Lajx;ILaee;)V")))
 
 
 def parse_last_stackmap_offset(s_data):
@@ -179,6 +180,7 @@ p += 2
 patched_bd = False
 patched_x = False
 patched_r = False
+patched_ax = False
 out_methods = bytearray()
 m_start_pos = p
 
@@ -188,7 +190,7 @@ for _ in range(mcnt):
     p += 8
     mname = cp[ni][1]
     mdesc = cp[di][1]
-    if not (mdesc == "(Laee;)V" and mname in ("bd", "x", "r")):
+    if not (mdesc == "(Laee;)V" and mname in ("bd", "x", "r", "ax")):
         for _ in range(ac):
             p += 2
             alen = struct.unpack_from(">I", raw, p)[0]
@@ -237,6 +239,15 @@ for _ in range(mcnt):
             expected_last = 876
             ff = bytearray([255]) + struct.pack(">HH", 0, 3) + struct.pack(">BH", 7, 46) + struct.pack(">BH", 7, 86) + bytearray([1]) + struct.pack(">H", 0)
             patched_x = True
+        elif mname == "ax":
+            assert code_len == 219 and code[218] == 0xB1 and code[10] == 0xAA
+            ts_pad_end = (10 + 4) & ~3
+            struct.pack_into(">i", code, ts_pad_end, 219 - 10)
+            code.extend(bytearray([0x2A, 0xB4, (field_b_idx >> 8) & 0xFF, field_b_idx & 0xFF, 0x1D, 0x2B, 0xB8, (mref_trade >> 8) & 0xFF, mref_trade & 0xFF, 0xB1]))
+            new_max_stack = max(max_stack, 4)
+            expected_last = 218
+            ff = bytearray([255]) + struct.pack(">HH", 0, 4) + struct.pack(">BH", 7, 46) + struct.pack(">BH", 7, 86) + struct.pack(">BH", 7, 178) + bytearray([1]) + struct.pack(">H", 0)
+            patched_ax = True
         else:
             assert code_len == 540 and code[539] == 0xB1 and code[352] == 0x2B and code[470] == 0xA7 and code[473] == 0x2B
             # Đặt 110 byte nop ở 352..461 rồi mới chèn invoke + goto 539 ở 462..472
@@ -283,7 +294,7 @@ for _ in range(mcnt):
         out_methods.extend(struct.pack(">HI", ani, len(new_code_attr)))
         out_methods.extend(new_code_attr)
 
-assert patched_bd and patched_x and patched_r
+assert patched_bd and patched_x and patched_r and patched_ax
 final_cls = bytearray(raw[:8]) + struct.pack(">H", next_cp) + raw[10:cp_end_pos] + new_cp_bytes + raw[cp_end_pos:m_start_pos] + out_methods + raw[p:]
 
 out_path = os.path.join(ROOT, "Client", "patch_classes", "ady.class")
@@ -1075,4 +1086,160 @@ def patch_abh():
 
 
 patch_abh()
+
+
+def patch_trade_ui_hooks():
+    """Hook atq$18.a, atb$1.clicked, atb$2.clicked, atc$1.clicked -> TradeUiHelper (safe UI & anti-lock)."""
+    def patch_cls(cname, mname, mdesc, expected_len, build_code):
+        with zipfile.ZipFile(jar_path, "r") as zf:
+            raw = bytearray(zf.read(cname))
+        pos = 8
+        cp_cnt = struct.unpack_from(">H", raw, pos)[0]
+        pos += 2
+        cp = [None]
+        i = 1
+        while i < cp_cnt:
+            t = raw[pos]
+            pos += 1
+            if t == 1:
+                ln = struct.unpack_from(">H", raw, pos)[0]
+                pos += 2
+                cp.append((t, raw[pos : pos + ln].decode("utf-8", errors="surrogatepass")))
+                pos += ln
+            elif t in (3, 4):
+                cp.append((t, raw[pos : pos + 4]))
+                pos += 4
+            elif t in (5, 6):
+                cp.append((t, raw[pos : pos + 8]))
+                pos += 8
+                cp.append(None)
+                i += 1
+            elif t in (7, 8, 16, 19, 20):
+                cp.append((t, struct.unpack_from(">H", raw, pos)[0]))
+                pos += 2
+            elif t in (9, 10, 11, 12, 17, 18):
+                v1, v2 = struct.unpack_from(">HH", raw, pos)
+                cp.append((t, v1, v2))
+                pos += 4
+            elif t == 15:
+                v1, v2 = struct.unpack_from(">BH", raw, pos)
+                cp.append((t, v1, v2))
+                pos += 3
+            else:
+                raise RuntimeError(f"Unknown CP tag {t} in {cname}")
+            i += 1
+        cp_end = pos
+        ext_cp = bytearray()
+        ext_next = [cp_cnt]
+
+        def add_u8(v):
+            b = v.encode("utf-8")
+            ext_cp.append(1)
+            ext_cp.extend(struct.pack(">H", len(b)))
+            ext_cp.extend(b)
+            r = ext_next[0]
+            ext_next[0] += 1
+            return r
+
+        def add_cls(u):
+            ext_cp.append(7)
+            ext_cp.extend(struct.pack(">H", u))
+            r = ext_next[0]
+            ext_next[0] += 1
+            return r
+
+        def add_nat(nu, du):
+            ext_cp.append(12)
+            ext_cp.extend(struct.pack(">HH", nu, du))
+            r = ext_next[0]
+            ext_next[0] += 1
+            return r
+
+        def add_mref(ci, nati):
+            ext_cp.append(10)
+            ext_cp.extend(struct.pack(">HH", ci, nati))
+            r = ext_next[0]
+            ext_next[0] += 1
+            return r
+
+        def find_ref(tag, c_name, n_name, d_name):
+            for idx, e in enumerate(cp):
+                if e and e[0] == tag:
+                    cn = cp[cp[e[1]][1]][1]
+                    nt = cp[e[2]]
+                    if cn == c_name and cp[nt[1]][1] == n_name and cp[nt[2]][1] == d_name:
+                        return idx
+            raise RuntimeError(f"Missing ref {c_name}.{n_name}:{d_name} in {cname}")
+
+        new_stack, new_locals, new_code = build_code(add_u8, add_cls, add_nat, add_mref, find_ref)
+        tp = cp_end + 6
+        tp += 2 + 2 * struct.unpack_from(">H", raw, tp)[0]
+        fcnt = struct.unpack_from(">H", raw, tp)[0]
+        tp += 2
+        for _ in range(fcnt):
+            tp += 6
+            ac = struct.unpack_from(">H", raw, tp)[0]
+            tp += 2
+            for _ in range(ac):
+                tp += 2
+                tp += 4 + struct.unpack_from(">I", raw, tp)[0]
+        mcnt = struct.unpack_from(">H", raw, tp)[0]
+        tp += 2
+        m_start = tp
+        out_m = bytearray()
+        patched = False
+        for _ in range(mcnt):
+            m0 = tp
+            _, ni, di, ac = struct.unpack_from(">HHHH", raw, tp)
+            tp += 8
+            if not (cp[ni][1] == mname and cp[di][1] == mdesc):
+                for _ in range(ac):
+                    tp += 2
+                    tp += 4 + struct.unpack_from(">I", raw, tp)[0]
+                out_m.extend(raw[m0:tp])
+                continue
+            out_m.extend(raw[m0:tp])
+            for _ in range(ac):
+                ani = struct.unpack_from(">H", raw, tp)[0]
+                tp += 2
+                alen = struct.unpack_from(">I", raw, tp)[0]
+                tp += 4
+                body = bytearray(raw[tp : tp + alen])
+                tp += alen
+                if cp[ani][1] != "Code":
+                    out_m.extend(struct.pack(">HI", ani, alen))
+                    out_m.extend(body)
+                    continue
+                clen = struct.unpack_from(">I", body, 4)[0]
+                assert clen == expected_len, f"Unexpected {cname}.{mname} len={clen}"
+                new_body = struct.pack(">HHI", new_stack, new_locals, len(new_code)) + new_code + struct.pack(">HH", 0, 0)
+                out_m.extend(struct.pack(">HI", ani, len(new_body)))
+                out_m.extend(new_body)
+                patched = True
+        assert patched, f"Failed to patch {cname}.{mname}"
+        final_bytes = bytearray(raw[:8]) + struct.pack(">H", ext_next[0]) + raw[10:cp_end] + ext_cp + raw[cp_end:m_start] + out_m + raw[tp:]
+        out_path = os.path.join(ROOT, "Client", "patch_classes", cname)
+        with open(out_path, "wb") as f:
+            f.write(final_bytes)
+        print(f"Patched {out_path} ({len(final_bytes)} bytes)")
+
+    patch_cls("atq$18.class", "a", "(Lagh;)V", 141, lambda u8, cls, nat, mref, ref: (
+        1, 2, bytearray([0x2B, 0xB8]) + struct.pack(">H", mref(cls(u8("TradeUiHelper")), nat(u8("onPickBagItemForTrade"), u8("(Lagh;)V")))) + bytearray([0xB1])
+    ))
+    patch_cls("atb$1.class", "clicked", "(Lcom/badlogic/gdx/scenes/scene2d/InputEvent;FF)V", 49, lambda u8, cls, nat, mref, ref: (
+        1, 4, bytearray([0x2A, 0xB4]) + struct.pack(">H", ref(9, "atb$1", "a", "Lall;")) + bytearray([0xB8]) + struct.pack(">H", mref(cls(u8("TradeUiHelper")), nat(u8("onClickTradeSlot"), u8("(Lall;)V")))) + bytearray([0xB1])
+    ))
+    patch_cls("atb$2.class", "clicked", "(Lcom/badlogic/gdx/scenes/scene2d/InputEvent;FF)V", 35, lambda u8, cls, nat, mref, ref: (
+        0, 4, bytearray([0xB8]) + struct.pack(">H", mref(cls(u8("TradeUiHelper")), nat(u8("onClickMyGoldBox"), u8("()V")))) + bytearray([0xB1])
+    ))
+    patch_cls("atc$1.class", "clicked", "(Lcom/badlogic/gdx/scenes/scene2d/InputEvent;FF)V", 73, lambda u8, cls, nat, mref, ref: (
+        2, 4,
+        bytearray([0x2A, 0xB4]) + struct.pack(">H", ref(9, "atc$1", "a", "Latc;"))
+        + bytearray([0x59, 0xB8]) + struct.pack(">H", ref(10, "atc", "a", "(Latc;)Lajq;"))
+        + bytearray([0xB8]) + struct.pack(">H", mref(cls(u8("TradeUiHelper")), nat(u8("onClickTradeAction"), u8("(Latc;Lajq;)V"))))
+        + bytearray([0xB1])
+    ))
+
+
+patch_trade_ui_hooks()
 

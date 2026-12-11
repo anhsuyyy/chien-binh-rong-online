@@ -355,6 +355,9 @@ public final class MapTransferManager {
     }
 
     public static void removeFromCurrentZone(PlayerAccount p, byte exitType) {
+        if (FeatureFlags.ENABLE_PLAYER_TRADE && p != null) {
+            PlayerTradeManager.onPlayerChangeZoneOrMap(p);
+        }
         if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS && p != null) {
             PrivateDuelBossManager.despawnByOwner(p.playerId);
         }

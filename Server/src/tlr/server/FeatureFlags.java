@@ -66,4 +66,7 @@ public final class FeatureFlags {
 
     /** Tách riêng Boss sự kiện mùa (Võ Sĩ Dracula #212 & Garlic Jr. #190). */
     public static final boolean ENABLE_EVENT_BOSSES = false;
+
+    /** Hệ thống Giao dịch trực tiếp giữa người chơi 0% thuế (cmd=91). */
+    public static final boolean ENABLE_PLAYER_TRADE = true;
 }

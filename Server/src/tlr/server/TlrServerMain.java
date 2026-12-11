@@ -562,6 +562,7 @@ public final class TlrServerMain {
                 if (p != null && p.conn == connection) {
                     long logoutNow = System.currentTimeMillis();
                     p.freezeItemBuffTimersOnLogout(logoutNow); p.clearAllSkillBuffFieldsOnly();
+                    if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.onPlayerDisconnect(p);
                     if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) PrivateDuelBossManager.despawnByOwner(p.playerId);
                     GameWorld.removeFromCurrentZone(p, (byte) 0);
                     p.recalcStats(false); p.conn = null; p.saveNow();
@@ -761,6 +762,10 @@ public final class TlrServerMain {
                     out.writeInt(reqMapId);
                     out.writeByte(0);
                 });
+                break;
+            }
+            case 91: {
+                if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.handleCmd91(p, in);
                 break;
             }
             case 82: {
