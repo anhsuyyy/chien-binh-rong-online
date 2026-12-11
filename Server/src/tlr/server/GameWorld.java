@@ -175,8 +175,10 @@ public final class GameWorld {
                 }
             }, 100, 100, TimeUnit.MILLISECONDS);
             SCHEDULER.scheduleAtFixedRate(() -> {
-                if (FeatureFlags.ENABLE_PETS) PetManager.tickAllPets(System.currentTimeMillis());
-                if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.tick(System.currentTimeMillis());
+                long now = System.currentTimeMillis();
+                if (FeatureFlags.ENABLE_PETS) PetManager.tickAllPets(now);
+                if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.tick(now);
+                if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanDataStore.flushDirtyClansIfDue(now);
             }, 100, 100, TimeUnit.MILLISECONDS);
             SCHEDULER.scheduleAtFixedRate(MobZoneAiLoop::tickWorld, 250, 250, TimeUnit.MILLISECONDS);
         }

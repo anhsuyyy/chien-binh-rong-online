@@ -16,7 +16,7 @@ public final class ItemUseManager {
     private ItemUseManager() {}
 
     static void useConsumable(PlayerAccount p, int bagIdx, int qty) {
-        if (p == null || bagIdx < 0 || bagIdx >= p.bagItems.length || p.bagItems[bagIdx] == null) return;
+        if (p == null || PlayerTradeManager.rejectIfTrading(p) || bagIdx < 0 || bagIdx >= p.bagItems.length || p.bagItems[bagIdx] == null) return;
         PlayerAccount.ItemInst it = p.bagItems[bagIdx];
         if (it.quantity <= 0) { p.bagItems[bagIdx] = null; return; }
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(it.templateId);

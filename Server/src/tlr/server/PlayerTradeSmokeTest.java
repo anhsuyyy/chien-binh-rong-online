@@ -40,8 +40,7 @@ public final class PlayerTradeSmokeTest {
             try {
                 if (mGetCmd == null) {
                     Class<?> b = Class.forName("NetBridge");
-                    mGetCmd = b.getMethod("getCmd", Object.class);
-                    mGetData = b.getMethod("getData", Object.class);
+                    mGetCmd = b.getMethod("getCmd", Object.class); mGetData = b.getMethod("getData", Object.class);
                 }
                 int cmd = ((Byte) mGetCmd.invoke(null, obj)) & 0xFF;
                 byte[] d = (byte[]) mGetData.invoke(null, obj);
@@ -50,17 +49,10 @@ public final class PlayerTradeSmokeTest {
             return 1;
         }
         String lastToast() throws IOException {
-            for (int i = sent.size() - 1; i >= 0; i--) {
-                if (sent.get(i).cmd == 9) return new DataInputStream(new ByteArrayInputStream(sent.get(i).data)).readUTF();
-            }
+            for (int i = sent.size() - 1; i >= 0; i--) if (sent.get(i).cmd == 9) return new DataInputStream(new ByteArrayInputStream(sent.get(i).data)).readUTF();
             return "";
         }
-        boolean hasCmd91Sub(int sub) {
-            for (SentPkt p : sent) {
-                if (p.cmd == 91 && p.data.length > 0 && (p.data[0] & 0xFF) == sub) return true;
-            }
-            return false;
-        }
+        boolean hasCmd91Sub(int sub) { return lastCmd91Sub(sub) != null; }
         SentPkt lastCmd91Sub(int sub) {
             for (int i = sent.size() - 1; i >= 0; i--) {
                 SentPkt p = sent.get(i);
@@ -73,17 +65,9 @@ public final class PlayerTradeSmokeTest {
     private static PlayerAccount mkTrader(GameWorld.ZoneInstance z, int pid, String name, float x, long gold) {
         PlayerAccount p = new PlayerAccount();
         p.username = "__trade_smoke_" + pid + "__";
-        p.initCharacter(name, 1);
-        p.playerId = pid;
-        p.mapId = z.mapId;
-        p.zoneId = z.zoneId;
-        p.x = x;
-        p.y = 300f;
-        p.level = (pid % 2 == 0) ? 2 : 1; // Khẳng định không khóa Level
-        p.gold = gold;
-        p.recalcStats(true);
-        p.conn = new RecordingConn();
-        z.players.add(p);
+        p.initCharacter(name, 1); p.playerId = pid; p.mapId = z.mapId; p.zoneId = z.zoneId;
+        p.x = x; p.y = 300f; p.level = (pid % 2 == 0) ? 2 : 1; p.gold = gold;
+        p.recalcStats(true); p.conn = new RecordingConn(); z.players.add(p);
         return p;
     }
 
@@ -121,6 +105,9 @@ public final class PlayerTradeSmokeTest {
             verifyFullBagRollbackAndExactSwap(z);
             PlayerTradeManager.resetForTest();
             verifyAutoCancelsAndPreconditions(z);
+            PlayerTradeManager.resetForTest();
+            verifyBaitAndSwitchAndBagGuards(z);
+            verifyStackOverflowAndLockedSeparation();
             verifyRateLimiterRules();
         } finally {
             PlayerTradeManager.resetForTest();
@@ -341,14 +328,66 @@ public final class PlayerTradeSmokeTest {
         }
     }
 
+    private static void verifyBaitAndSwitchAndBagGuards(GameWorld.ZoneInstance z) throws Exception {
+        PlayerAccount p1 = mkTrader(z, 9111, "GuardA", 500f, 100_000L);
+        PlayerAccount p2 = mkTrader(z, 9112, "GuardB", 550f, 100_000L);
+        try {
+            PlayerAccount.ItemInst forged = PlayerAccount.createStandardEquipItem(1);
+            ForgeSystem.setOptParam(forged, ForgeConfig.OPT_UPGRADE_LEVEL, 10);
+            forged.socketStones.add(new PlayerAccount.ItemInst(145, 1));
+            ForgeSystem.repairLegacyForgedOptions(forged);
+            p1.bagItems[0] = forged;
+            long t = 600_000L;
+            PlayerTradeManager.handleCmd91At(p1, pktInt(0, p2.playerId), t);
+            PlayerTradeManager.handleCmd91At(p2, pktInt(1, p1.playerId), t + 100);
+            check(PlayerTradeManager.isInActiveTrade(p1.playerId), "isInActiveTrade phải true khi đang GD");
+            PlayerTradeManager.handleCmd91At(p1, pktLock(0L, new int[]{0, 1, 1}), t + 200);
+            PlayerTradeManager.handleCmd91At(p2, pktLock(0L), t + 300);
+
+            BagEquipManager.handleInventoryAction(p1, (byte) 0, 0, 0);
+            check(p1.bodyItems[0] == null && ((RecordingConn) p1.conn).lastToast().contains("Đang giao dịch"), "Phải chặn mặc đồ khi đang GD");
+            ShopManager.handleShopSell(p1, 0, (byte) 1);
+            check(p1.bagItems[0] != null && ((RecordingConn) p1.conn).lastToast().contains("Đang giao dịch"), "Phải chặn bán đồ khi đang GD");
+            ForgeUpgradeManager.handleCmd46(p1, new DataInputStream(new ByteArrayInputStream(new byte[]{2})));
+            check(((RecordingConn) p1.conn).lastToast().contains("Đang giao dịch"), "Phải chặn đập đồ khi đang GD");
+            ClanChestService.depositBagSlotToChest(p1, 0);
+            check(((RecordingConn) p1.conn).lastToast().contains("Đang giao dịch"), "Phải chặn cất rương bang khi đang GD");
+
+            // Tráo sang món khác cùng templateId=1 (sạch +0) -> phải chặn commit
+            p1.bagItems[0] = PlayerAccount.createStandardEquipItem(1);
+            PlayerTradeManager.handleCmd91At(p1, pktInt(4, p2.playerId), t + 3_500);
+            PlayerTradeManager.handleCmd91At(p2, pktInt(4, p1.playerId), t + 3_600);
+            check(!PlayerTradeManager.isInActiveTrade(p1.playerId) && p2.countItemInBag(1) == 0, "Phải chặn tráo đồ cùng templateId");
+
+            // Đột biến in-place trên cùng ItemInst ref -> phải chặn commit
+            PlayerTradeManager.resetForTest();
+            p1.bagItems[0] = forged;
+            PlayerTradeManager.handleCmd91At(p1, pktInt(0, p2.playerId), t + 10_000);
+            PlayerTradeManager.handleCmd91At(p2, pktInt(1, p1.playerId), t + 10_100);
+            PlayerTradeManager.handleCmd91At(p1, pktLock(0L, new int[]{0, 1, 1}), t + 10_200);
+            PlayerTradeManager.handleCmd91At(p2, pktLock(0L), t + 10_300);
+            ForgeSystem.setOptParam(forged, ForgeConfig.OPT_UPGRADE_LEVEL, 1);
+            PlayerTradeManager.handleCmd91At(p1, pktInt(4, p2.playerId), t + 13_500);
+            PlayerTradeManager.handleCmd91At(p2, pktInt(4, p1.playerId), t + 13_600);
+            check(!PlayerTradeManager.isInActiveTrade(p1.playerId) && p2.countItemInBag(1) == 0, "Phải chặn sửa thuộc tính item sau khi Khóa");
+        } finally { z.players.remove(p1); z.players.remove(p2); }
+    }
+
+    private static void verifyStackOverflowAndLockedSeparation() {
+        PlayerAccount p = new PlayerAccount(); p.initCharacter("StackGuard", 1);
+        p.bagItems[0] = new PlayerAccount.ItemInst(175, Integer.MAX_VALUE - 2);
+        PlayerAccount.ItemInst lk = new PlayerAccount.ItemInst(175, 1); lk.locked = true; p.bagItems[1] = lk;
+        int slot = p.addItemToBag(new PlayerAccount.ItemInst(175, 5));
+        check(slot == 2 && p.bagItems[0].quantity == Integer.MAX_VALUE - 2 && p.bagItems[1].quantity == 1 && p.bagItems[1].locked
+            && p.bagItems[2] != null && p.bagItems[2].quantity == 5, "addItemToBag không được tràn int hoặc trộn stack locked");
+    }
+
     private static void verifyRateLimiterRules() {
-        long t = 5_000_000L;
-        int c = 9910;
-        ServerRateLimiter.onConnectionClosed(c);
-        check(ServerRateLimiter.checkPacket(c, (byte) 91, (byte) 0, 8, t) == ServerRateLimiter.PacketDecision.ALLOW, "cmd=91 sub=0 hợp lệ phải ALLOW");
-        check(ServerRateLimiter.checkPacket(c, (byte) 91, (byte) 2, 8, t + 20) == ServerRateLimiter.PacketDecision.ALLOW, "cmd=91 sub=2 hủy ngay phải ALLOW");
-        check(ServerRateLimiter.checkPacket(c, (byte) 91, (byte) 3, 20, t + 120) == ServerRateLimiter.PacketDecision.ALLOW, "cmd=91 sub=3 >=100ms phải ALLOW");
-        check(ServerRateLimiter.checkPacket(c, (byte) 91, (byte) 4, 8, t + 140) == ServerRateLimiter.PacketDecision.DROP, "cmd=91 spam <100ms phải DROP");
+        long t = 5_000_000L; int c = 9910; ServerRateLimiter.onConnectionClosed(c);
+        check(ServerRateLimiter.checkPacket(c, (byte) 91, (byte) 0, 8, t) == ServerRateLimiter.PacketDecision.ALLOW
+            && ServerRateLimiter.checkPacket(c, (byte) 91, (byte) 2, 8, t + 20) == ServerRateLimiter.PacketDecision.ALLOW
+            && ServerRateLimiter.checkPacket(c, (byte) 91, (byte) 3, 20, t + 120) == ServerRateLimiter.PacketDecision.ALLOW
+            && ServerRateLimiter.checkPacket(c, (byte) 91, (byte) 4, 8, t + 140) == ServerRateLimiter.PacketDecision.DROP, "Sai rule ServerRateLimiter cmd=91");
         ServerRateLimiter.onConnectionClosed(c);
     }
 }

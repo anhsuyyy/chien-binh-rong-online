@@ -357,7 +357,7 @@ public final class ClanPacketWriter {
         out.writeByte(s.unlockedSkillIds.size());
         for (int sid : s.unlockedSkillIds) out.writeInt(sid);
         out.writeBoolean(s.canOpenSkill);
-        out.writeUTF(s.nextSkillDesc);
+        if (s.canOpenSkill) out.writeUTF(s.nextSkillDesc);
         out.writeInt(s.namekBallPoints);
     }
 }

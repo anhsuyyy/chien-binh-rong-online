@@ -48,6 +48,7 @@ public final class ForgeStoneManager {
     }
 
     public static void handleCmd11(PlayerAccount p, DataInputStream in) throws IOException {
+        if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
         ForgeSession s = session(p);
         byte sub = in.readByte();
         if (sub == 0) {
@@ -174,6 +175,7 @@ public final class ForgeStoneManager {
     }
 
     public static void handleCmd43(PlayerAccount p, DataInputStream in) throws IOException {
+        if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
         ForgeSession s = session(p);
         byte sub = in.readByte();
         if (sub == 0) {
@@ -268,6 +270,7 @@ public final class ForgeStoneManager {
     }
 
     public static void handleCmd68(PlayerAccount p, DataInputStream in) throws IOException {
+        if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
         ForgeSession s = session(p);
         byte sub = in.readByte();
         if (sub == 0) {

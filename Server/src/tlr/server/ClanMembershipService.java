@@ -15,6 +15,7 @@ public final class ClanMembershipService {
         if (!FeatureFlags.ENABLE_CLAN_SYSTEM || actor == null || targetPid <= 0 || actor.playerId == targetPid) return;
         ClanRecord c;
         PlayerAccount targetAcc = ClanManager.findAccountById(targetPid);
+        String clanJson;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(actor);
             if (c == null) return;
@@ -28,8 +29,9 @@ public final class ClanMembershipService {
             tm.role = promote ? ROLE_DEPUTY : ROLE_MEMBER;
             if (promote) tm.specialRole = TITLE_NONE;
             ClanChatBeanService.appendNoticeLocked(c, tm.name + (promote ? " được phong làm Bang phó." : " bị cắt chức Bang phó."));
-            ClanDataStore.saveClan(c);
+            clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastNotices(c);
         if (ClanPacketWriter.isOnline(targetAcc)) ClanPacketWriter.broadcastBadgeInZone(targetAcc, c);
@@ -40,6 +42,7 @@ public final class ClanMembershipService {
         if (specialRole < TITLE_NONE || specialRole > TITLE_CONG_THAN) return;
         ClanRecord c;
         PlayerAccount targetAcc = ClanManager.findAccountById(targetPid);
+        String clanJson;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(actor);
             if (c == null) return;
@@ -54,8 +57,9 @@ public final class ClanMembershipService {
                 return;
             }
             tm.specialRole = specialRole;
-            ClanDataStore.saveClan(c);
+            clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         ClanPacketWriter.broadcastMyClan(c);
         if (ClanPacketWriter.isOnline(targetAcc)) ClanPacketWriter.broadcastBadgeInZone(targetAcc, c);
     }
@@ -64,6 +68,7 @@ public final class ClanMembershipService {
         if (!FeatureFlags.ENABLE_CLAN_SYSTEM || actor == null || targetPid <= 0 || actor.playerId == targetPid) return;
         ClanRecord c;
         PlayerAccount targetAcc = ClanManager.findAccountById(targetPid);
+        String clanJson;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(actor);
             if (c == null) return;
@@ -78,8 +83,9 @@ public final class ClanMembershipService {
             tm.role = ROLE_LEADER;
             tm.specialRole = TITLE_NONE;
             ClanChatBeanService.appendNoticeLocked(c, actor.name + " đã nhường chức Bang chủ cho " + tm.name + "!");
-            ClanDataStore.saveClan(c);
+            clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastNotices(c);
         ClanPacketWriter.broadcastBadgeInZone(actor, c);
@@ -90,7 +96,7 @@ public final class ClanMembershipService {
         if (!FeatureFlags.ENABLE_CLAN_SYSTEM || actor == null || targetPid <= 0 || actor.playerId == targetPid) return;
         ClanRecord c;
         PlayerAccount targetAcc = ClanManager.findAccountById(targetPid);
-        String kickedName;
+        String kickedName, clanJson;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(actor);
             if (c == null) return;
@@ -109,12 +115,13 @@ public final class ClanMembershipService {
                 synchronized (targetAcc) {
                     if (targetAcc.clanId == c.id) targetAcc.clanId = 0;
                     targetAcc.recalcStats(false);
-                    targetAcc.saveNow();
                 }
             }
             ClanChatBeanService.appendNoticeLocked(c, kickedName + " đã bị trục xuất khỏi bang hội.");
-            ClanDataStore.saveClan(c);
+            clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
+        if (targetAcc != null) targetAcc.saveNow();
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastNotices(c);
         if (ClanPacketWriter.isOnline(targetAcc)) {
@@ -129,6 +136,7 @@ public final class ClanMembershipService {
         if (!FeatureFlags.ENABLE_CLAN_SYSTEM || actor == null) return;
         ClanRecord c;
         boolean shouldDisband = false;
+        String clanJson = null;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(actor);
             if (c == null) return;
@@ -146,16 +154,17 @@ public final class ClanMembershipService {
                 synchronized (actor) {
                     actor.clanId = 0;
                     actor.recalcStats(false);
-                    actor.saveNow();
                 }
                 ClanChatBeanService.appendNoticeLocked(c, actor.name + " đã rời khỏi bang hội.");
-                ClanDataStore.saveClan(c);
+                clanJson = ClanDataStore.snapshotClanJsonLocked(c);
             }
         }
         if (shouldDisband) {
             disbandClan(actor);
             return;
         }
+        actor.saveNow();
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastNotices(c);
         ClanPacketWriter.sendMyClan(actor, null);
@@ -169,6 +178,7 @@ public final class ClanMembershipService {
         List<Integer> memberIds;
         String clanName;
         int clanId;
+        List<PlayerAccount> updatedAccs = new java.util.ArrayList<>();
         synchronized (CLAN_LOCK) {
             ClanRecord c = ClanManager.getPlayerClanLocked(actor);
             if (c == null) return;
@@ -185,18 +195,20 @@ public final class ClanMembershipService {
             c.beanRequests.clear();
             CLANS_BY_ID.remove(clanId);
             CLAN_NAME_INDEX.remove(clanName.toLowerCase(Locale.ROOT));
-            ClanDataStore.deleteClanFile(clanId);
+            ClanDataStore.markDeletedLocked(clanId);
             for (int pid : memberIds) {
                 PlayerAccount acc = ClanManager.findAccountById(pid);
                 if (acc != null) {
                     synchronized (acc) {
                         if (acc.clanId == clanId) acc.clanId = 0;
                         acc.recalcStats(false);
-                        acc.saveNow();
                     }
+                    updatedAccs.add(acc);
                 }
             }
         }
+        for (PlayerAccount acc : updatedAccs) acc.saveNow();
+        ClanDataStore.deleteClanFile(clanId);
         for (int pid : memberIds) {
             PlayerAccount acc = PlayerTradeExecutor.findOnlinePlayer(pid);
             if (ClanPacketWriter.isOnline(acc)) {

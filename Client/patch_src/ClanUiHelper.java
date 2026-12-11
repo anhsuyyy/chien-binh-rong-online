@@ -5,9 +5,11 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Array;
+import com.github.tommyettinger.textra.Font;
 import com.github.tommyettinger.textra.TextraLabel;
 
 import java.lang.reflect.Field;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -53,7 +55,7 @@ public final class ClanUiHelper {
     public static final Array<BeanReq> BEAN_REQUESTS = new Array<BeanReq>();
     private static volatile int beanListVersion = 0;
     private static final Map<Object, NoticeHolder> NOTICE_HOLDERS = new WeakHashMap<Object, NoticeHolder>();
-    private static final Map<String, Field> FIELD_CACHE = new WeakHashMap<String, Field>();
+    private static final Map<String, Field> FIELD_CACHE = new HashMap<String, Field>();
 
     private ClanUiHelper() {}
 
@@ -237,6 +239,7 @@ public final class ClanUiHelper {
         int myId = (me != null) ? me.a : -1;
         long now = System.currentTimeMillis();
         int shown = 0;
+        Font descFont = aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, 1.35f);
         synchronized (BEAN_REQUESTS) {
             for (int i = 0; i < BEAN_REQUESTS.size; i++) {
                 final BeanReq req = BEAN_REQUESTS.get(i);
@@ -247,7 +250,7 @@ public final class ClanUiHelper {
                     UiPalette.TAG_WHITE + "- " + req.requesterName + " xin "
                         + UiPalette.TAG_GOLD + req.recCount + "/" + req.reqCount
                         + UiPalette.TAG_WHITE + " Đậu thần",
-                    aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, 1.35f)
+                    descFont
                 );
                 lbl.setWrap(true);
                 lbl.setAlignment(Align.left);
@@ -261,7 +264,7 @@ public final class ClanUiHelper {
             }
         }
         if (shown == 0) {
-            TextraLabel empty = new TextraLabel(UiPalette.TAG_UNLEARNED + "Chưa có yêu cầu xin đậu nào", aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, 1.35f));
+            TextraLabel empty = new TextraLabel(UiPalette.TAG_UNLEARNED + "Chưa có yêu cầu xin đậu nào", descFont);
             empty.setAlignment(Align.left);
             holder.beanRows.add(empty).left();
         }
@@ -280,6 +283,20 @@ public final class ClanUiHelper {
             reqLbl.setText(UiPalette.TAG_RED + "Yêu cầu: cần 1 Cờ lệnh bang (#247)");
             reqLbl.setAlignment(Align.center);
         }
+    }
+
+    public static void onClickClanChestSlot(all slot) {
+        if (slot == null) return;
+        agh item = slot.a();
+        if (item == null || item.b() || item.c == null) return;
+        int role = getMyClanRole();
+        if (item.c.b == 40) {
+            if (role == 0) atq.a().a(atq.bj, (Actor) slot, item, amc.ATQ_MODE_C, atq.bj, atq.m);
+            else atq.a().a((Actor) slot, item, amc.ATQ_MODE_C, atq.m);
+            return;
+        }
+        if (role == 0 || role == 1) atq.a().a(atq.bj, (Actor) slot, item, amc.ATQ_MODE_C, atq.bi, atq.bj);
+        else atq.a().a((Actor) slot, item, amc.ATQ_MODE_C, atq.m);
     }
 
     public static void onClickClanMember(amn row, float x, float y) {
@@ -308,7 +325,7 @@ public final class ClanUiHelper {
         } else if (myRole == 1 && mem.a == 2) {
             menu.add(atu.p.a(Integer.valueOf(mem.c)));
         }
-        atu.a().a((Actor) row, x, 0.0f, menu);
+        showClampedPopup((Actor) row, x, menu);
     }
 
     private static void addSpecialRoleOption(Array<atu.a> menu, acw gfx, String label, final int targetId, final byte spRole) {
@@ -338,7 +355,15 @@ public final class ClanUiHelper {
                 }
             }
         }));
-        atu.a().a((Actor) row, x, 0.0f, menu);
+        showClampedPopup((Actor) row, x, menu);
+    }
+
+    private static void showClampedPopup(Actor anchor, float x, Array<atu.a> menu) {
+        atu popup = atu.a();
+        popup.a(anchor, x, 0.0f, menu);
+        float maxW = Math.max(16.0f, (float) ye.i - popup.getWidth() - 16.0f);
+        float maxH = Math.max(16.0f, (float) ye.j - popup.getHeight() - 16.0f);
+        popup.setPosition(Math.max(16.0f, Math.min(maxW, popup.getX())), Math.max(16.0f, Math.min(maxH, popup.getY())));
     }
 
     private static acw getGraphics(aly tab) {

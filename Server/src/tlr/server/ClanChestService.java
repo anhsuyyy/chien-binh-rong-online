@@ -14,7 +14,7 @@ import static tlr.server.ClanDataStore.*;
  */
 public final class ClanChestService {
     private static final Map<Integer, PendingDistribute> DISTRIBUTE_PROMPTS = new ConcurrentHashMap<>();
-    private static final Map<Integer, Long> DEPOSIT_PICKERS = new ConcurrentHashMap<>();
+    private static final Map<Integer, PendingDeposit> DEPOSIT_PICKERS = new ConcurrentHashMap<>();
     private static final AtomicInteger NEXT_ACTION_ID = new AtomicInteger(200_000);
 
     private static final class PendingDistribute {
@@ -26,12 +26,21 @@ public final class ClanChestService {
         }
     }
 
+    private static final class PendingDeposit {
+        final int ownerPlayerId;
+        final int[] bagSlots;
+        final long expiresAtMs;
+        PendingDeposit(int ownerPlayerId, int[] bagSlots, long expiresAtMs) {
+            this.ownerPlayerId = ownerPlayerId; this.bagSlots = bagSlots; this.expiresAtMs = expiresAtMs;
+        }
+    }
+
     private ClanChestService() {}
 
     public static void depositBagSlotToChest(PlayerAccount p, int bagSlot) {
-        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || p == null || !p.hasCharacter) return;
+        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || p == null || !p.hasCharacter || PlayerTradeManager.rejectIfTrading(p)) return;
         ClanRecord c;
-        String itemName;
+        String itemName, clanJson;
         int qty;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(p);
@@ -53,11 +62,12 @@ public final class ClanChestService {
                     return;
                 }
                 p.bagItems[bagSlot] = null;
-                p.saveNow();
                 ClanChatBeanService.appendNoticeLocked(c, p.name + " đã cất " + itemName + " x" + qty + " vào rương bang.");
-                ClanDataStore.saveClan(c);
+                clanJson = ClanDataStore.snapshotClanJsonLocked(c);
             }
         }
+        p.saveNow();
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         PacketWriter.sendBagItems(p.conn, p);
         PacketWriter.sendItemShortcuts(p.conn, p);
         ClanPacketWriter.broadcastChest(c);
@@ -66,15 +76,17 @@ public final class ClanChestService {
     }
 
     public static void openDepositItemPicker(PlayerAccount p) {
-        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || p == null || !ClanPacketWriter.isOnline(p)) return;
+        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || p == null || !ClanPacketWriter.isOnline(p) || PlayerTradeManager.rejectIfTrading(p)) return;
         if (ClanManager.getPlayerClan(p) == null) { PacketWriter.sendToast(p.conn, "Bạn chưa gia nhập bang hội!"); return; }
         List<PlayerAccount.ItemInst> pickerItems = new ArrayList<>();
+        int[] rawSlots = new int[40];
         synchronized (p) {
             if (p.bagItems != null) {
-                for (PlayerAccount.ItemInst it : p.bagItems) {
+                for (int i = 0; i < p.bagItems.length && pickerItems.size() < 40; i++) {
+                    PlayerAccount.ItemInst it = p.bagItems[i];
                     if (it != null && !ItemTradePolicy.isNonTradable(it)) {
+                        rawSlots[pickerItems.size()] = i;
                         pickerItems.add(PlayerTradeExecutor.cloneItem(it, Math.max(1, it.quantity)));
-                        if (pickerItems.size() >= 40) break;
                     }
                 }
             }
@@ -83,8 +95,10 @@ public final class ClanChestService {
             PacketWriter.sendToast(p.conn, "Không có vật phẩm nào hợp lệ (tự do giao dịch) để cất vào rương bang!");
             return;
         }
+        long now = System.currentTimeMillis();
+        DEPOSIT_PICKERS.values().removeIf(pd -> now >= pd.expiresAtMs || pd.ownerPlayerId == p.playerId);
         int actionId = NEXT_ACTION_ID.getAndIncrement();
-        DEPOSIT_PICKERS.put(actionId, System.currentTimeMillis() + 60_000L);
+        DEPOSIT_PICKERS.put(actionId, new PendingDeposit(p.playerId, Arrays.copyOf(rawSlots, pickerItems.size()), now + 60_000L));
         PacketWriter.send(p.conn, 98, out -> {
             out.writeInt(actionId);
             out.writeUTF("Chọn vật phẩm cất vào rương bang");
@@ -94,27 +108,31 @@ public final class ClanChestService {
     }
 
     static boolean handleDepositPickerResponse(PlayerAccount p, int actionId, int pickerIdx) {
-        Long exp = DEPOSIT_PICKERS.remove(actionId);
-        if (exp == null) return false;
-        if (p == null || System.currentTimeMillis() >= exp || pickerIdx < 0) return true;
-        int targetBagSlot = -1;
-        int cur = 0;
+        long now = System.currentTimeMillis();
+        PendingDeposit pd = DEPOSIT_PICKERS.get(actionId);
+        if (pd == null) {
+            DEPOSIT_PICKERS.values().removeIf(e -> now >= e.expiresAtMs);
+            return false;
+        }
+        if (p == null || p.playerId != pd.ownerPlayerId) {
+            if (now >= pd.expiresAtMs) DEPOSIT_PICKERS.remove(actionId, pd);
+            return true;
+        }
+        if (!DEPOSIT_PICKERS.remove(actionId, pd) || now >= pd.expiresAtMs || pickerIdx < 0 || pickerIdx >= pd.bagSlots.length) return true;
+        int realSlot = pd.bagSlots[pickerIdx];
         synchronized (p) {
-            if (p.bagItems != null) {
-                for (int i = 0; i < p.bagItems.length; i++) {
-                    if (p.bagItems[i] != null && !ItemTradePolicy.isNonTradable(p.bagItems[i])) {
-                        if (cur == pickerIdx) { targetBagSlot = i; break; }
-                        cur++;
-                    }
-                }
+            if (p.bagItems == null || realSlot < 0 || realSlot >= p.bagItems.length
+                    || p.bagItems[realSlot] == null || ItemTradePolicy.isNonTradable(p.bagItems[realSlot])) {
+                PacketWriter.sendToast(p.conn, "Vật phẩm trong hành trang đã thay đổi hoặc bị khoá giao dịch!");
+                return true;
             }
         }
-        if (targetBagSlot >= 0) depositBagSlotToChest(p, targetBagSlot);
+        depositBagSlotToChest(p, realSlot);
         return true;
     }
 
     public static void promptDistributeChestItem(PlayerAccount actor, int chestSlot) {
-        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || actor == null) return;
+        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || actor == null || PlayerTradeManager.rejectIfTrading(actor)) return;
         ClanRecord c;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(actor);
@@ -138,9 +156,17 @@ public final class ClanChestService {
     }
 
     static boolean completeDistributePrompt(PlayerAccount actor, int actionId, String memberName) {
-        PendingDistribute pd = DISTRIBUTE_PROMPTS.remove(actionId);
-        if (pd == null) return false;
-        if (actor == null || actor.playerId != pd.actorId || System.currentTimeMillis() >= pd.expiresAtMs) return true;
+        long now = System.currentTimeMillis();
+        PendingDistribute pd = DISTRIBUTE_PROMPTS.get(actionId);
+        if (pd == null) {
+            DISTRIBUTE_PROMPTS.values().removeIf(pr -> now >= pr.expiresAtMs);
+            return false;
+        }
+        if (actor == null || actor.playerId != pd.actorId) {
+            if (now >= pd.expiresAtMs) DISTRIBUTE_PROMPTS.remove(actionId, pd);
+            return true;
+        }
+        if (!DISTRIBUTE_PROMPTS.remove(actionId, pd) || now >= pd.expiresAtMs) return true;
         PlayerAccount target = ClanManager.findAccountByName(memberName);
         if (target == null) {
             PacketWriter.sendToast(actor.conn, "Không tìm thấy thành viên tên \"" + memberName + "\"!");
@@ -157,11 +183,16 @@ public final class ClanChestService {
 
     public static void withdrawOrDistributeChestItem(PlayerAccount actor, int chestSlot, PlayerAccount receiver, int requestedQty) {
         if (!FeatureFlags.ENABLE_CLAN_SYSTEM || actor == null || receiver == null || requestedQty <= 0) return;
+        if (PlayerTradeManager.rejectIfTrading(actor)) return;
+        if (FeatureFlags.ENABLE_PLAYER_TRADE && PlayerTradeManager.isInActiveTrade(receiver.playerId)) {
+            PacketWriter.sendToast(actor.conn, "Đang giao dịch, không thể thực hiện thao tác này!");
+            return;
+        }
         PlayerAccount firstLock = actor.playerId <= receiver.playerId ? actor : receiver;
         PlayerAccount secondLock = actor.playerId <= receiver.playerId ? receiver : actor;
         ClanRecord c;
-        boolean activatedLogo = false;
-        String itemName;
+        boolean activatedLogo = false, saveReceiver = false;
+        String itemName, clanJson;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(actor);
             if (c == null) return;
@@ -195,7 +226,7 @@ public final class ClanChestService {
                 else src.quantity--;
                 activatedLogo = true;
                 ClanChatBeanService.appendNoticeLocked(c, actor.name + " đã đổi biểu tượng bang sang [" + itemName + "].");
-                ClanDataStore.saveClan(c);
+                clanJson = ClanDataStore.snapshotClanJsonLocked(c);
             } else {
                 if (src.locked || (ItemTradePolicy.isNonTradable(src) && !ClanSkillChestService.isClanShopDistributableItem(src.templateId))) {
                     PacketWriter.sendToast(actor.conn, "Vật phẩm này bị khoá giao dịch, không thể rút/phát!");
@@ -211,16 +242,18 @@ public final class ClanChestService {
                         }
                         if (moveQty >= src.quantity) c.chestItems[chestSlot] = null;
                         else src.quantity -= moveQty;
-                        receiver.saveNow();
+                        saveReceiver = true;
                         String msg = (actor.playerId == receiver.playerId)
                             ? (actor.name + " đã rút " + itemName + " x" + moveQty + " từ rương bang.")
                             : (actor.name + " đã phát " + itemName + " x" + moveQty + " cho " + receiver.name + ".");
                         ClanChatBeanService.appendNoticeLocked(c, msg);
-                        ClanDataStore.saveClan(c);
+                        clanJson = ClanDataStore.snapshotClanJsonLocked(c);
                     }
                 }
             }
         }
+        if (saveReceiver) receiver.saveNow();
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         if (activatedLogo) {
             ClanPacketWriter.broadcastMyClan(c);
             ClanPacketWriter.broadcastChest(c);
@@ -260,5 +293,6 @@ public final class ClanChestService {
 
     static void clearPromptsForPlayer(int playerId) {
         DISTRIBUTE_PROMPTS.values().removeIf(pr -> pr.actorId == playerId);
+        DEPOSIT_PICKERS.values().removeIf(pd -> pd.ownerPlayerId == playerId);
     }
 }

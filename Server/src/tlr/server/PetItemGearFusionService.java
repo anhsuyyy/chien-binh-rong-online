@@ -11,6 +11,7 @@ final class PetItemGearFusionService {
     /** Handles #337 Đệ tử Ưu Tú (strictly #337), #338 Đệ tử thường, #374 Bông tai Potara, #373 Táo xanh. */
     static boolean tryHandlePetConsumable(PlayerAccount p, int bagIdx, DataMain.ItemTemplateDef tpl) {
         if (p == null) return false;
+        if (PlayerTradeManager.rejectIfTrading(p)) return true;
         synchronized (p) {
             return tryHandlePetConsumableLocked(p, bagIdx, tpl);
         }
@@ -290,7 +291,7 @@ final class PetItemGearFusionService {
 
     /** Equip Bag[bagIdx] onto Pet (cmd=41 sub=12): strictly 6 slots (0..4 + slot 8 for #458 only). */
     static void handleEquipPetItem(PlayerAccount p, int bagIdx) {
-        if (p == null) return;
+        if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
         synchronized (p) {
             handleEquipPetItemLocked(p, bagIdx);
         }
@@ -342,7 +343,7 @@ final class PetItemGearFusionService {
 
     /** Unequip Pet UI slot [0..5] (0..4 -> 0..4, 5 -> 8, direct fallback 8 -> 8) back to Master's Bag. */
     static void handleUnequipPetItem(PlayerAccount p, int uiSlot) {
-        if (p == null) return;
+        if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
         synchronized (p) {
             handleUnequipPetItemLocked(p, uiSlot);
         }

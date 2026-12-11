@@ -106,6 +106,7 @@ public final class ClanSkillChestService {
         if (!FeatureFlags.ENABLE_CLAN_SYSTEM || actor == null) return;
         ClanRecord c;
         int unlockedSlot = -1;
+        String clanJson;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(actor);
             if (c == null) return;
@@ -134,8 +135,9 @@ public final class ClanSkillChestService {
             c.skills.get(unlockedSlot).level = 1;
             c.refreshSkillTiersCache();
             ClanChatBeanService.appendNoticeLocked(c, actor.name + " đã mở kỹ năng bang [" + SKILL_NAMES[unlockedSlot] + " Cấp 1] (+" + SKILL_VALUES[unlockedSlot][1] + "%).");
-            ClanDataStore.saveClan(c);
+            clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         syncAllOnlineMembersAfterSkillChange(c);
         PacketWriter.sendToast(actor.conn, "Đã mở kỹ năng [" + SKILL_NAMES[unlockedSlot] + " Cấp 1]!");
     }
@@ -149,6 +151,7 @@ public final class ClanSkillChestService {
         }
         ClanRecord c;
         int newTier;
+        String clanJson;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(actor);
             if (c == null) return;
@@ -176,8 +179,9 @@ public final class ClanSkillChestService {
             sk.level = newTier;
             c.refreshSkillTiersCache();
             ClanChatBeanService.appendNoticeLocked(c, actor.name + " đã nâng [" + SKILL_NAMES[slotIdx] + "] lên Cấp " + newTier + " (+" + SKILL_VALUES[slotIdx][newTier] + "%).");
-            ClanDataStore.saveClan(c);
+            clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         syncAllOnlineMembersAfterSkillChange(c);
         PacketWriter.sendToast(actor.conn, "Đã nâng [" + SKILL_NAMES[slotIdx] + "] lên Cấp " + newTier + "!");
     }
@@ -228,6 +232,7 @@ public final class ClanSkillChestService {
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(tplId);
         if (tpl == null) return;
         ClanRecord c;
+        String clanJson;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(p);
             if (c == null) { PacketWriter.sendToast(p.conn, "Bạn cần gia nhập bang hội trước!"); return; }
@@ -247,8 +252,9 @@ public final class ClanSkillChestService {
             }
             c.contributionPoints -= totalCost;
             ClanChatBeanService.appendNoticeLocked(c, p.name + " đã mua " + tpl.name + " x" + qty + " bằng " + totalCost + " CH bang (đưa vào Rương bang).");
-            ClanDataStore.saveClan(c);
+            clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastChest(c);
         ClanPacketWriter.broadcastNotices(c);
@@ -262,6 +268,7 @@ public final class ClanSkillChestService {
         int tplId = CLAN_SHOP_LOGOS[logoId - 1];
         int cost = CLAN_SHOP_LOGO_COSTS[logoId - 1];
         ClanRecord c;
+        String clanJson;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(p);
             if (c == null) return;
@@ -279,8 +286,9 @@ public final class ClanSkillChestService {
             c.iconExpireMs = -1L;
             DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(tplId);
             ClanChatBeanService.appendNoticeLocked(c, p.name + " đã đổi biểu tượng bang thành [" + (tpl != null ? tpl.name : ("#" + logoId)) + "].");
-            ClanDataStore.saveClan(c);
+            clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastNotices(c);
         PacketWriter.sendToast(p.conn, "Đã đổi biểu tượng bang thành công!");

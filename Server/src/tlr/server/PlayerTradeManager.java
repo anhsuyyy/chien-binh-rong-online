@@ -42,6 +42,8 @@ public final class PlayerTradeManager {
 
     static final class OfferItem {
         final int bagSlot, templateId, quantity;
+        PlayerAccount.ItemInst expectedRef;
+        String fingerprint;
         OfferItem(int bagSlot, int templateId, int quantity) {
             this.bagSlot = bagSlot; this.templateId = templateId; this.quantity = quantity;
         }
@@ -297,6 +299,8 @@ public final class PlayerTradeManager {
             }
         }
         if (committed) {
+            p1.saveNow();
+            p2.saveNow();
             syncAfterCommit(p1, p2, changedTpls);
             writeTradeAuditLog(p1, p2, s1Snap, s2Snap);
         }
@@ -361,6 +365,18 @@ public final class PlayerTradeManager {
             PENDING_INVITES.clear(); ACTIVE_SESSIONS.clear(); PLAYER_SESSION.clear(); INVITE_COOLDOWN_AT.clear();
             lastTickAtMs = 0L;
         }
+    }
+
+    public static boolean isInActiveTrade(int playerId) {
+        return playerId > 0 && PLAYER_SESSION.containsKey(playerId);
+    }
+
+    public static boolean rejectIfTrading(PlayerAccount p) {
+        if (FeatureFlags.ENABLE_PLAYER_TRADE && p != null && isInActiveTrade(p.playerId)) {
+            PacketWriter.sendToast(p.conn, "Đang giao dịch, không thể thực hiện thao tác này!");
+            return true;
+        }
+        return false;
     }
 
     static boolean hasActiveSession(int playerId) { return PLAYER_SESSION.containsKey(playerId); }

@@ -1483,6 +1483,16 @@ def patch_clan_ui_hooks():
     patch_amwf()
 
     patch_method(
+        "amw$a$1$1.class", "clicked", "(Lcom/badlogic/gdx/scenes/scene2d/InputEvent;FF)V", 148, "replace",
+        lambda u8, cls, nat, mref, ref: (
+            1, 4,
+            bytearray([0x2A, 0xB4]) + struct.pack(">H", ref(9, "amw$a$1$1", "a", "Lall;"))
+            + bytearray([0xB8])
+            + struct.pack(">H", mref(cls(u8("ClanUiHelper")), nat(u8("onClickClanChestSlot"), u8("(Lall;)V"))))
+            + bytearray([0xB1]),
+        ),
+    )
+    patch_method(
         "amw$d$1$1.class", "clicked", "(Lcom/badlogic/gdx/scenes/scene2d/InputEvent;FF)V", 335, "replace",
         lambda u8, cls, nat, mref, ref: (
             3, 4,

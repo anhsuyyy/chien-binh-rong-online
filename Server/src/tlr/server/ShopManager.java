@@ -262,7 +262,7 @@ public final class ShopManager {
     }
 
     public static void handleShopBuy(PlayerAccount p, int tabIndex, int itemTemplateId, int quantity) {
-        if (p == null) return;
+        if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(itemTemplateId);
         if (tpl == null) return;
         // Cấm mua bán các loại Đá rớt từ quái (#101, #102, Đá Ngũ Sắc), Linh Hồn Rồng (#103..#109) và đá rác cũ!
@@ -323,7 +323,7 @@ public final class ShopManager {
     }
 
     public static void handleShopSell(PlayerAccount p, int slotIdx, byte container) {
-        if (p == null || container != 1 || p.bagItems == null || slotIdx < 0 || slotIdx >= p.bagItems.length) return;
+        if (p == null || PlayerTradeManager.rejectIfTrading(p) || container != 1 || p.bagItems == null || slotIdx < 0 || slotIdx >= p.bagItems.length) return;
         synchronized (p) {
             PlayerAccount.ItemInst soldItem = p.bagItems[slotIdx];
             if (soldItem == null) return;

@@ -48,6 +48,15 @@ public final class PlayerSaveScheduler {
         return ex != null && !ex.isShutdown();
     }
 
+    static boolean submitIoIfRunning(Runnable task) {
+        ScheduledExecutorService ex = executor;
+        if (ex != null && !ex.isShutdown() && task != null) {
+            ex.execute(task);
+            return true;
+        }
+        return false;
+    }
+
     public static void markDirty(PlayerAccount p) {
         if (p != null && !p.isBoss && PlayerAccount.hasSaveDir()) {
             DIRTY_ACCOUNTS.add(p);
@@ -83,6 +92,7 @@ public final class PlayerSaveScheduler {
 
     public static void flushAllNow() {
         flushDirty();
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanDataStore.flushDirtyClansNow(true);
         for (PlayerAccount online : TlrServerMain.getOnlinePlayers()) {
             if (online != null && !online.isBoss && PlayerAccount.hasSaveDir()) {
                 try {

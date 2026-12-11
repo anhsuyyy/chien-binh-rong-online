@@ -98,6 +98,7 @@ public final class ForgeUpgradeManager {
     }
 
     public static void handleCmd46(PlayerAccount p, DataInputStream in) throws IOException {
+        if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
         ForgeSession s = session(p);
         byte sub = in.readByte();
         if (sub == 0) {

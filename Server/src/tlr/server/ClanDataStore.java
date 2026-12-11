@@ -29,13 +29,19 @@ public final class ClanDataStore {
     public static final int MAX_CHAT_HISTORY = 40;
     public static final int SKILL_COUNT = 5;
 
+    public static final long FLUSH_INTERVAL_MS = 2500L;
+
     static final Object CLAN_LOCK = new Object();
     static final ConcurrentHashMap<Integer, ClanRecord> CLANS_BY_ID = new ConcurrentHashMap<>();
     static final Map<String, Integer> CLAN_NAME_INDEX = new HashMap<>();
+    private static final Set<Integer> DIRTY_CLAN_IDS = ConcurrentHashMap.newKeySet();
+    private static final ConcurrentHashMap<Integer, String> LATEST_JSON_BY_CLAN = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Integer, Object> CLAN_IO_LOCKS = new ConcurrentHashMap<>();
     private static final AtomicInteger NEXT_CLAN_ID = new AtomicInteger(1);
     private static final AtomicInteger NEXT_BEAN_REQ_ID = new AtomicInteger(1);
     private static Path overrideStoreDir = null;
     private static volatile boolean ramOnlyTestMode = false;
+    private static volatile long lastFlushAtMs = 0L;
 
     private ClanDataStore() {}
 
@@ -146,8 +152,12 @@ public final class ClanDataStore {
             ramOnlyTestMode = ramOnly;
             CLANS_BY_ID.clear();
             CLAN_NAME_INDEX.clear();
+            DIRTY_CLAN_IDS.clear();
+            LATEST_JSON_BY_CLAN.clear();
+            lastFlushAtMs = 0L;
             NEXT_CLAN_ID.set(1);
             NEXT_BEAN_REQ_ID.set(1);
+            ClanChatBeanService.resetCooldownsForTest();
         }
     }
 
@@ -165,6 +175,8 @@ public final class ClanDataStore {
         synchronized (CLAN_LOCK) {
             CLANS_BY_ID.clear();
             CLAN_NAME_INDEX.clear();
+            DIRTY_CLAN_IDS.clear();
+            LATEST_JSON_BY_CLAN.clear();
             Path dir = overrideStoreDir != null ? overrideStoreDir : TlrServerMain.resolveDataFile("clans");
             if (dir == null || !Files.isDirectory(dir)) return;
             int maxId = 0;
@@ -185,64 +197,106 @@ public final class ClanDataStore {
         }
     }
 
-    public static void saveClan(ClanRecord c) {
-        if (c == null || c.id <= 0) return;
+    static void markDirtyLocked(int clanId) {
+        if (clanId > 0 && resolveClansDir() != null) DIRTY_CLAN_IDS.add(clanId);
+    }
+
+    static void markDeletedLocked(int clanId) {
+        DIRTY_CLAN_IDS.remove(clanId);
+        LATEST_JSON_BY_CLAN.put(clanId, "");
+    }
+
+    static String snapshotClanJsonLocked(ClanRecord c) {
+        if (c == null || c.id <= 0 || resolveClansDir() == null) return null;
+        DIRTY_CLAN_IDS.remove(c.id);
+        String json = toJson(c);
+        LATEST_JSON_BY_CLAN.put(c.id, json);
+        return json;
+    }
+
+    static void writeClanJsonAsyncOrDirect(int clanId, String json) {
+        if (clanId <= 0 || json == null) return;
         Path dir = resolveClansDir();
         if (dir == null) return;
-        try {
-            Files.createDirectories(dir);
-            String json = toJson(c);
-            Path out = dir.resolve("clan_" + c.id + ".json");
-            Path tmp = dir.resolve("clan_" + c.id + ".json.tmp");
-            Files.writeString(tmp, json, StandardCharsets.UTF_8);
-            try {
-                Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException ex) {
-                Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (Exception e) {
-            System.err.println("[ClanDataStore] Failed to save clan #" + c.id + ": " + e.getMessage());
+        Runnable task = () -> writeClanJsonDirect(dir, clanId, json);
+        if (!PlayerSaveScheduler.submitIoIfRunning(task)) task.run();
+    }
+
+    private static void writeClanJsonDirect(Path dir, int clanId, String json) {
+        synchronized (CLAN_IO_LOCKS.computeIfAbsent(clanId, k -> new Object())) {
+            String latest = LATEST_JSON_BY_CLAN.get(clanId);
+            if (latest != null && latest != json) return;
+            try { PlayerSaveScheduler.writeAtomicUtf8(dir.resolve("clan_" + clanId + ".json"), json); }
+            catch (Exception e) { System.err.println("[ClanDataStore] Failed to save clan #" + clanId + ": " + e.getMessage()); }
         }
+    }
+
+    public static void flushDirtyClansIfDue(long nowMs) {
+        if (nowMs - lastFlushAtMs < FLUSH_INTERVAL_MS) return;
+        lastFlushAtMs = nowMs;
+        flushDirtyClansNow(false);
+    }
+
+    static void flushDirtyClansNow(boolean direct) {
+        if (DIRTY_CLAN_IDS.isEmpty()) return;
+        Path dir = resolveClansDir();
+        if (dir == null) { DIRTY_CLAN_IDS.clear(); return; }
+        List<Integer> ids = new ArrayList<>();
+        for (Integer id : DIRTY_CLAN_IDS) if (id != null && DIRTY_CLAN_IDS.remove(id)) ids.add(id);
+        if (ids.isEmpty()) return;
+        List<Map.Entry<Integer, String>> batch = new ArrayList<>(ids.size());
+        synchronized (CLAN_LOCK) {
+            for (int cid : ids) {
+                String json = snapshotClanJsonLocked(CLANS_BY_ID.get(cid));
+                if (json != null) batch.add(new AbstractMap.SimpleImmutableEntry<>(cid, json));
+            }
+        }
+        for (Map.Entry<Integer, String> e : batch) {
+            if (direct) writeClanJsonDirect(dir, e.getKey(), e.getValue());
+            else writeClanJsonAsyncOrDirect(e.getKey(), e.getValue());
+        }
+    }
+
+    public static void saveClan(ClanRecord c) {
+        if (c == null || c.id <= 0) return;
+        String json;
+        synchronized (CLAN_LOCK) { json = snapshotClanJsonLocked(c); }
+        writeClanJsonAsyncOrDirect(c.id, json);
     }
 
     public static void deleteClanFile(int clanId) {
         Path dir = resolveClansDir();
         if (dir == null || clanId <= 0) return;
-        try {
-            Files.deleteIfExists(dir.resolve("clan_" + clanId + ".json"));
-            Files.deleteIfExists(dir.resolve("clan_" + clanId + ".json.tmp"));
-        } catch (Exception e) {
-            System.err.println("[ClanDataStore] Failed to delete clan #" + clanId + ": " + e.getMessage());
-        }
+        Runnable task = () -> {
+            synchronized (CLAN_IO_LOCKS.computeIfAbsent(clanId, k -> new Object())) {
+                try {
+                    Files.deleteIfExists(dir.resolve("clan_" + clanId + ".json"));
+                    Files.deleteIfExists(dir.resolve("clan_" + clanId + ".json.tmp"));
+                } catch (Exception e) { System.err.println("[ClanDataStore] Failed to delete clan #" + clanId + ": " + e.getMessage()); }
+            }
+        };
+        if (!PlayerSaveScheduler.submitIoIfRunning(task)) task.run();
     }
 
     private static String toJson(ClanRecord c) {
         StringBuilder sb = new StringBuilder(2048);
-        sb.append("{\n");
-        sb.append("  \"id\": ").append(c.id).append(",\n");
-        sb.append("  \"name\": ").append(PlayerAccount.q(c.name)).append(",\n");
-        sb.append("  \"slogan\": ").append(PlayerAccount.q(c.slogan)).append(",\n");
-        sb.append("  \"iconId\": ").append(c.iconId).append(",\n");
-        sb.append("  \"iconExpireMs\": ").append(c.iconExpireMs).append(",\n");
-        sb.append("  \"level\": ").append(c.level).append(",\n");
-        sb.append("  \"contributionPoints\": ").append(c.contributionPoints).append(",\n");
-        sb.append("  \"namekBallPoints\": ").append(c.namekBallPoints).append(",\n");
-        sb.append("  \"goldFund\": ").append(c.goldFund).append(",\n");
-        sb.append("  \"gemFund\": ").append(c.gemFund).append(",\n");
-        sb.append("  \"createdAtMs\": ").append(c.createdAtMs).append(",\n");
-        sb.append("  \"members\": [");
+        sb.append("{\n  \"id\": ").append(c.id).append(",\n  \"name\": ").append(PlayerAccount.q(c.name))
+          .append(",\n  \"slogan\": ").append(PlayerAccount.q(c.slogan)).append(",\n  \"iconId\": ").append(c.iconId)
+          .append(",\n  \"iconExpireMs\": ").append(c.iconExpireMs).append(",\n  \"level\": ").append(c.level)
+          .append(",\n  \"contributionPoints\": ").append(c.contributionPoints)
+          .append(",\n  \"namekBallPoints\": ").append(c.namekBallPoints).append(",\n  \"goldFund\": ").append(c.goldFund)
+          .append(",\n  \"gemFund\": ").append(c.gemFund).append(",\n  \"createdAtMs\": ").append(c.createdAtMs)
+          .append(",\n  \"members\": [");
         for (int i = 0; i < c.members.size(); i++) {
             if (i > 0) sb.append(",");
             ClanMember m = c.members.get(i);
             sb.append("{\"pid\":").append(m.playerId).append(",\"name\":").append(PlayerAccount.q(m.name))
-              .append(",\"cls\":").append(m.classId).append(",\"lv\":").append(m.level)
-              .append(",\"role\":").append(m.role).append(",\"spRole\":").append(m.specialRole)
-              .append(",\"gold\":").append(m.goldDonated).append(",\"gem\":").append(m.gemDonated)
-              .append(",\"contrib\":").append(m.contribution).append(",\"joined\":").append(m.joinedAtMs)
-              .append(",\"beanAt\":").append(m.lastBeanRequestMs).append("}");
+              .append(",\"cls\":").append(m.classId).append(",\"lv\":").append(m.level).append(",\"role\":").append(m.role)
+              .append(",\"spRole\":").append(m.specialRole).append(",\"gold\":").append(m.goldDonated)
+              .append(",\"gem\":").append(m.gemDonated).append(",\"contrib\":").append(m.contribution)
+              .append(",\"joined\":").append(m.joinedAtMs).append(",\"beanAt\":").append(m.lastBeanRequestMs).append("}");
         }
-        sb.append("],\n");
-        sb.append("  \"joinRequests\": [");
+        sb.append("],\n  \"joinRequests\": [");
         for (int i = 0; i < c.joinRequests.size(); i++) {
             if (i > 0) sb.append(",");
             ClanJoinRequest r = c.joinRequests.get(i);
@@ -250,33 +304,24 @@ public final class ClanDataStore {
               .append(",\"cls\":").append(r.classId).append(",\"lv\":").append(r.level)
               .append(",\"pow\":").append(r.power).append(",\"at\":").append(r.requestedAtMs).append("}");
         }
-        sb.append("],\n");
-        sb.append("  \"notices\": [");
-        for (int i = 0; i < c.notices.size(); i++) {
-            if (i > 0) sb.append(",");
-            sb.append(PlayerAccount.q(c.notices.get(i)));
-        }
-        sb.append("],\n");
-        sb.append("  \"skills\": [");
+        sb.append("],\n  \"notices\": [");
+        for (int i = 0; i < c.notices.size(); i++) { if (i > 0) sb.append(","); sb.append(PlayerAccount.q(c.notices.get(i))); }
+        sb.append("],\n  \"skills\": [");
         for (int i = 0; i < c.skills.size(); i++) {
             if (i > 0) sb.append(",");
             ClanSkillSlot sk = c.skills.get(i);
-            sb.append("{\"slot\":").append(sk.slotIndex).append(",\"id\":").append(sk.skillId)
-              .append(",\"lv\":").append(sk.level).append("}");
+            sb.append("{\"slot\":").append(sk.slotIndex).append(",\"id\":").append(sk.skillId).append(",\"lv\":").append(sk.level).append("}");
         }
-        sb.append("],\n");
-        sb.append("  \"chestItems\": ").append(PlayerAccount.itemsToJson(c.chestItems)).append(",\n");
-        sb.append("  \"beanRequests\": [");
+        sb.append("],\n  \"chestItems\": ").append(PlayerAccount.itemsToJson(c.chestItems)).append(",\n  \"beanRequests\": [");
         for (int i = 0; i < c.beanRequests.size(); i++) {
             if (i > 0) sb.append(",");
             ClanBeanRequest br = c.beanRequests.get(i);
             sb.append("{\"id\":").append(br.requestId).append(",\"pid\":").append(br.requesterId)
-              .append(",\"name\":").append(PlayerAccount.q(br.requesterName))
-              .append(",\"req\":").append(br.requestedCount).append(",\"rec\":").append(br.receivedCount)
-              .append(",\"at\":").append(br.createdAtMs).append(",\"exp\":").append(br.expiresAtMs).append("}");
+              .append(",\"name\":").append(PlayerAccount.q(br.requesterName)).append(",\"req\":").append(br.requestedCount)
+              .append(",\"rec\":").append(br.receivedCount).append(",\"at\":").append(br.createdAtMs)
+              .append(",\"exp\":").append(br.expiresAtMs).append("}");
         }
-        sb.append("]\n}\n");
-        return sb.toString();
+        return sb.append("]\n}\n").toString();
     }
 
     private static ClanRecord readClanJson(Path p) {
@@ -284,86 +329,63 @@ public final class ClanDataStore {
             JsonValue r = new JsonReader().parse(Files.readString(p, StandardCharsets.UTF_8));
             if (r == null) return null;
             ClanRecord c = new ClanRecord();
-            c.id = r.getInt("id", 0);
-            c.name = r.getString("name", "");
-            c.slogan = r.getString("slogan", "");
-            c.iconId = Math.max(1, r.getInt("iconId", 1));
-            c.iconExpireMs = r.getLong("iconExpireMs", -1L);
+            c.id = r.getInt("id", 0); c.name = r.getString("name", ""); c.slogan = r.getString("slogan", "");
+            c.iconId = Math.max(1, r.getInt("iconId", 1)); c.iconExpireMs = r.getLong("iconExpireMs", -1L);
             c.level = Math.max(1, Math.min(10, r.getInt("level", 1)));
             c.contributionPoints = Math.max(0L, r.getLong("contributionPoints", 0L));
             c.namekBallPoints = Math.max(0, r.getInt("namekBallPoints", 0));
-            c.goldFund = Math.max(0L, r.getLong("goldFund", 0L));
-            c.gemFund = Math.max(0L, r.getLong("gemFund", 0L));
+            c.goldFund = Math.max(0L, r.getLong("goldFund", 0L)); c.gemFund = Math.max(0L, r.getLong("gemFund", 0L));
             c.createdAtMs = r.getLong("createdAtMs", 0L);
 
             JsonValue mems = r.get("members");
-            if (mems != null) {
-                for (JsonValue v = mems.child; v != null; v = v.next) {
-                    ClanMember m = new ClanMember();
-                    m.playerId = v.getInt("pid", 0);
-                    m.name = v.getString("name", "");
-                    m.classId = (byte) Math.max(1, Math.min(5, v.getInt("cls", 1)));
-                    m.level = Math.max(1, v.getInt("lv", 1));
-                    m.role = (byte) Math.max(0, Math.min(2, v.getInt("role", ROLE_MEMBER)));
-                    m.specialRole = (byte) Math.max(-1, Math.min(2, v.getInt("spRole", TITLE_NONE)));
-                    m.goldDonated = Math.max(0L, v.getLong("gold", 0L));
-                    m.gemDonated = Math.max(0L, v.getLong("gem", 0L));
-                    m.contribution = Math.max(0L, v.getLong("contrib", 0L));
-                    m.joinedAtMs = v.getLong("joined", 0L);
-                    m.lastBeanRequestMs = v.getLong("beanAt", 0L);
-                    if (m.playerId > 0) c.members.add(m);
-                }
+            if (mems != null) for (JsonValue v = mems.child; v != null; v = v.next) {
+                ClanMember m = new ClanMember();
+                m.playerId = v.getInt("pid", 0); m.name = v.getString("name", "");
+                m.classId = (byte) Math.max(1, Math.min(5, v.getInt("cls", 1))); m.level = Math.max(1, v.getInt("lv", 1));
+                m.role = (byte) Math.max(0, Math.min(2, v.getInt("role", ROLE_MEMBER)));
+                m.specialRole = (byte) Math.max(-1, Math.min(2, v.getInt("spRole", TITLE_NONE)));
+                m.goldDonated = Math.max(0L, v.getLong("gold", 0L)); m.gemDonated = Math.max(0L, v.getLong("gem", 0L));
+                m.contribution = Math.max(0L, v.getLong("contrib", 0L));
+                m.joinedAtMs = v.getLong("joined", 0L); m.lastBeanRequestMs = v.getLong("beanAt", 0L);
+                if (m.playerId > 0) c.members.add(m);
             }
             JsonValue reqs = r.get("joinRequests");
-            if (reqs != null) {
-                for (JsonValue v = reqs.child; v != null; v = v.next) {
-                    ClanJoinRequest jr = new ClanJoinRequest();
-                    jr.playerId = v.getInt("pid", 0);
-                    jr.name = v.getString("name", "");
-                    jr.classId = (byte) Math.max(1, Math.min(5, v.getInt("cls", 1)));
-                    jr.level = Math.max(1, v.getInt("lv", 1));
-                    jr.power = Math.max(0L, v.getLong("pow", 0L));
-                    jr.requestedAtMs = v.getLong("at", 0L);
-                    if (jr.playerId > 0) c.joinRequests.add(jr);
-                }
+            if (reqs != null) for (JsonValue v = reqs.child; v != null; v = v.next) {
+                ClanJoinRequest jr = new ClanJoinRequest();
+                jr.playerId = v.getInt("pid", 0); jr.name = v.getString("name", "");
+                jr.classId = (byte) Math.max(1, Math.min(5, v.getInt("cls", 1))); jr.level = Math.max(1, v.getInt("lv", 1));
+                jr.power = Math.max(0L, v.getLong("pow", 0L)); jr.requestedAtMs = v.getLong("at", 0L);
+                if (jr.playerId > 0) c.joinRequests.add(jr);
             }
             JsonValue nots = r.get("notices");
-            if (nots != null) {
-                for (JsonValue v = nots.child; v != null && c.notices.size() < MAX_NOTICES; v = v.next) {
-                    String s = v.asString();
-                    if (s != null && !s.isEmpty()) c.notices.add(s);
-                }
+            if (nots != null) for (JsonValue v = nots.child; v != null && c.notices.size() < MAX_NOTICES; v = v.next) {
+                String s = v.asString();
+                if (s != null && !s.isEmpty()) c.notices.add(s);
             }
             JsonValue sks = r.get("skills");
-            if (sks != null) {
-                for (JsonValue v = sks.child; v != null; v = v.next) {
-                    int slot = v.getInt("slot", -1);
-                    if (slot >= 0 && slot < SKILL_COUNT) {
-                        ClanSkillSlot s = c.skills.get(slot);
-                        s.skillId = Math.max(1, Math.min(10, v.getInt("id", slot + 1)));
-                        s.level = Math.max(0, Math.min(4, v.getInt("lv", 0)));
-                    }
+            if (sks != null) for (JsonValue v = sks.child; v != null; v = v.next) {
+                int slot = v.getInt("slot", -1);
+                if (slot >= 0 && slot < SKILL_COUNT) {
+                    ClanSkillSlot s = c.skills.get(slot);
+                    s.skillId = Math.max(1, Math.min(10, v.getInt("id", slot + 1)));
+                    s.level = Math.max(0, Math.min(4, v.getInt("lv", 0)));
                 }
             }
             PlayerAccount.readItemsJson(r.get("chestItems"), c.chestItems);
             JsonValue brs = r.get("beanRequests");
-            if (brs != null) {
-                for (JsonValue v = brs.child; v != null; v = v.next) {
-                    ClanBeanRequest br = new ClanBeanRequest();
-                    br.requestId = v.getInt("id", nextBeanRequestId());
-                    br.requesterId = v.getInt("pid", 0);
-                    br.requesterName = v.getString("name", "");
-                    br.requestedCount = Math.max(1, Math.min(5, v.getInt("req", 5)));
-                    br.receivedCount = Math.max(0, v.getInt("rec", 0));
-                    br.createdAtMs = v.getLong("at", 0L);
-                    br.expiresAtMs = v.getLong("exp", 0L);
-                    if (br.requesterId > 0) c.beanRequests.add(br);
-                    if (br.requestId >= NEXT_BEAN_REQ_ID.get()) NEXT_BEAN_REQ_ID.set(br.requestId + 1);
-                }
+            if (brs != null) for (JsonValue v = brs.child; v != null; v = v.next) {
+                ClanBeanRequest br = new ClanBeanRequest();
+                br.requestId = v.getInt("id", nextBeanRequestId());
+                br.requesterId = v.getInt("pid", 0);
+                br.requesterName = v.getString("name", "");
+                br.requestedCount = Math.max(1, Math.min(5, v.getInt("req", 5)));
+                br.receivedCount = Math.max(0, v.getInt("rec", 0));
+                br.createdAtMs = v.getLong("at", 0L);
+                br.expiresAtMs = v.getLong("exp", 0L);
+                if (br.requesterId > 0) c.beanRequests.add(br);
+                if (br.requestId >= NEXT_BEAN_REQ_ID.get()) NEXT_BEAN_REQ_ID.set(br.requestId + 1);
             }
             return c;
-        } catch (Exception e) {
-            return null;
-        }
+        } catch (Exception e) { return null; }
     }
 }

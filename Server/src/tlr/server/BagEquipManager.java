@@ -17,6 +17,8 @@ public final class BagEquipManager {
 
     // === INVENTORY & EQUIPMENT ACTIONS (cmd=41) ===
     public static void handleInventoryAction(PlayerAccount p, byte sub, int idx1, int idx2) {
+        if (p == null) return;
+        if (sub != 9 && PlayerTradeManager.rejectIfTrading(p)) return;
         ZoneInstance z = getZone(p.mapId, p.zoneId);
         switch (sub) {
             case 0: { // Equip from Bag[idx1]

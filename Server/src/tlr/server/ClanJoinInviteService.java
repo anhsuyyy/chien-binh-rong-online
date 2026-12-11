@@ -29,6 +29,7 @@ public final class ClanJoinInviteService {
     public static void requestJoinClan(PlayerAccount p, int targetId) {
         if (!FeatureFlags.ENABLE_CLAN_SYSTEM || p == null || !p.hasCharacter) return;
         ClanRecord targetClan;
+        String clanJson;
         synchronized (CLAN_LOCK) {
             if (ClanManager.getPlayerClanLocked(p) != null) {
                 PacketWriter.sendToast(p.conn, "Bạn đã có bang hội rồi!");
@@ -59,8 +60,9 @@ public final class ClanJoinInviteService {
             jr.level = p.level; jr.power = PrivateChatInspectManager.computeWireTotalPower(p);
             jr.requestedAtMs = System.currentTimeMillis();
             targetClan.joinRequests.add(jr);
-            ClanDataStore.saveClan(targetClan);
+            clanJson = ClanDataStore.snapshotClanJsonLocked(targetClan);
         }
+        ClanDataStore.writeClanJsonAsyncOrDirect(targetClan.id, clanJson);
         PacketWriter.sendToast(p.conn, "Đã gửi đơn xin gia nhập bang [" + targetClan.name + "]!");
         ClanPacketWriter.broadcastJoinRequests(targetClan);
     }
@@ -70,11 +72,13 @@ public final class ClanJoinInviteService {
         ClanRecord c = CLANS_BY_ID.get(clanId);
         if (c == null) return;
         boolean removed;
+        String clanJson = null;
         synchronized (CLAN_LOCK) {
             removed = c.joinRequests.removeIf(r -> r.playerId == p.playerId);
-            if (removed) ClanDataStore.saveClan(c);
+            if (removed) clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
         if (removed) {
+            ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
             PacketWriter.sendToast(p.conn, "Đã hủy đơn xin gia nhập bang!");
             ClanPacketWriter.broadcastJoinRequests(c);
         }
@@ -84,7 +88,8 @@ public final class ClanJoinInviteService {
         if (!FeatureFlags.ENABLE_CLAN_SYSTEM || actor == null || targetPlayerId <= 0) return;
         ClanRecord c;
         PlayerAccount targetAcc = ClanManager.findAccountById(targetPlayerId);
-        boolean rejected = false;
+        boolean rejected = false, removedReq = false, accepted = false;
+        String clanJson = null;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(actor);
             if (c == null) return;
@@ -99,38 +104,41 @@ public final class ClanJoinInviteService {
             }
             if (req == null) { PacketWriter.sendToast(actor.conn, "Đơn xin vào bang không còn tồn tại!"); return; }
             c.joinRequests.remove(req);
+            removedReq = true;
             if (!accept) {
-                ClanDataStore.saveClan(c);
+                clanJson = ClanDataStore.snapshotClanJsonLocked(c);
                 rejected = true;
+            } else if (c.members.size() >= ClanManager.getMaxMembers(c.level)) {
+                clanJson = ClanDataStore.snapshotClanJsonLocked(c);
+                PacketWriter.sendToast(actor.conn, "Bang hội đã đạt số thành viên tối đa!");
+            } else if (targetAcc == null) {
+                clanJson = ClanDataStore.snapshotClanJsonLocked(c);
             } else {
-                if (c.members.size() >= ClanManager.getMaxMembers(c.level)) {
-                    ClanDataStore.saveClan(c);
-                    PacketWriter.sendToast(actor.conn, "Bang hội đã đạt số thành viên tối đa!");
-                    return;
-                }
-                if (targetAcc == null) { ClanDataStore.saveClan(c); return; }
                 synchronized (targetAcc) {
-                    if (targetAcc.clanId > 0 && CLANS_BY_ID.containsKey(targetAcc.clanId)) {
-                        ClanDataStore.saveClan(c);
+                    if (ClanManager.getPlayerClanLocked(targetAcc) != null) {
+                        clanJson = ClanDataStore.snapshotClanJsonLocked(c);
                         PacketWriter.sendToast(actor.conn, "Người chơi này đã gia nhập bang khác!");
-                        return;
+                    } else {
+                        c.members.add(ClanManager.buildMemberFromAccount(targetAcc, ROLE_MEMBER));
+                        targetAcc.clanId = c.id;
+                        targetAcc.recalcStats(false);
+                        ClanChatBeanService.appendNoticeLocked(c, targetAcc.name + " đã gia nhập bang hội!");
+                        clanJson = ClanDataStore.snapshotClanJsonLocked(c);
+                        accepted = true;
                     }
-                    c.members.add(ClanManager.buildMemberFromAccount(targetAcc, ROLE_MEMBER));
-                    targetAcc.clanId = c.id;
-                    targetAcc.recalcStats(false);
-                    targetAcc.saveNow();
                 }
-                ClanChatBeanService.appendNoticeLocked(c, targetAcc.name + " đã gia nhập bang hội!");
-                ClanDataStore.saveClan(c);
             }
         }
-        ClanPacketWriter.broadcastJoinRequests(c);
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
+        if (removedReq) ClanPacketWriter.broadcastJoinRequests(c);
         if (rejected) {
             if (ClanPacketWriter.isOnline(targetAcc)) {
                 PacketWriter.sendToast(targetAcc.conn, "Đơn xin vào bang [" + c.name + "] đã bị từ chối.");
             }
             return;
         }
+        if (!accepted) return;
+        targetAcc.saveNow();
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastNotices(c);
         if (ClanPacketWriter.isOnline(targetAcc)) {
@@ -182,13 +190,23 @@ public final class ClanJoinInviteService {
     }
 
     static boolean acceptPendingInvite(PlayerAccount target, int actionId) {
-        ClanInvite inv = PENDING_INVITES_BY_ACTION.remove(actionId);
-        if (inv == null) return false;
-        if (target == null || target.playerId != inv.targetPlayerId || System.currentTimeMillis() >= inv.expiresAtMs) {
-            if (target != null) PacketWriter.sendToast(target.conn, "Lời mời vào bang đã hết hạn!");
+        long now = System.currentTimeMillis();
+        ClanInvite inv = PENDING_INVITES_BY_ACTION.get(actionId);
+        if (inv == null) {
+            PENDING_INVITES_BY_ACTION.values().removeIf(e -> now >= e.expiresAtMs);
+            return false;
+        }
+        if (target == null || target.playerId != inv.targetPlayerId) {
+            if (now >= inv.expiresAtMs) PENDING_INVITES_BY_ACTION.remove(actionId, inv);
+            return true;
+        }
+        if (!PENDING_INVITES_BY_ACTION.remove(actionId, inv)) return true;
+        if (now >= inv.expiresAtMs) {
+            PacketWriter.sendToast(target.conn, "Lời mời vào bang đã hết hạn!");
             return true;
         }
         ClanRecord c;
+        String clanJson;
         synchronized (CLAN_LOCK) {
             c = CLANS_BY_ID.get(inv.clanId);
             if (c == null) { PacketWriter.sendToast(target.conn, "Bang hội không còn tồn tại!"); return true; }
@@ -205,11 +223,12 @@ public final class ClanJoinInviteService {
                 c.members.add(ClanManager.buildMemberFromAccount(target, ROLE_MEMBER));
                 target.clanId = c.id;
                 target.recalcStats(false);
-                target.saveNow();
             }
             ClanChatBeanService.appendNoticeLocked(c, target.name + " đã nhận lời mời gia nhập bang!");
-            ClanDataStore.saveClan(c);
+            clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
+        target.saveNow();
+        ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.sendFullClanSync(target, c);
         ClanPacketWriter.broadcastNotices(c);

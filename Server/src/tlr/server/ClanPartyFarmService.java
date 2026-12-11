@@ -105,6 +105,10 @@ public final class ClanPartyFarmService {
     public static void grantHitExpOnImpact(ZoneInstance z, PlayerAccount attacker, LiveMob m,
                                            long dealt, long leaderBaseExp) {
         if (attacker == null || leaderBaseExp <= 0L) return;
+        if (m != null && (m.worldBossId <= -100_000 || m.templateId == 95 || m.templateId == 20)) {
+            PlayerExpLevelManager.addPlayerExp(attacker, leaderBaseExp);
+            return;
+        }
         long leaderGain = computeLeaderPartyBonusExp(z, attacker, leaderBaseExp);
         PlayerExpLevelManager.addPlayerExp(attacker, leaderGain);
         shareHitExpToClanAllies(z, attacker, m, dealt, leaderBaseExp);
