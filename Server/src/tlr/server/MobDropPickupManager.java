@@ -120,7 +120,7 @@ public final class MobDropPickupManager {
         broadcastSpawnedDrops(z, m, spawned, now);
     }
 
-    private static void broadcastSpawnedDrops(ZoneInstance z, LiveMob m, List<GroundDrop> spawned, long now) {
+    static void broadcastSpawnedDrops(ZoneInstance z, LiveMob m, List<GroundDrop> spawned, long now) {
         if (spawned == null) return;
         spawned.removeIf(d -> d == null || !z.drops.containsKey(d.dropId));
         if (spawned.isEmpty()) return;

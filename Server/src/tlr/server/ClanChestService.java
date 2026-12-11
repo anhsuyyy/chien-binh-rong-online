@@ -222,6 +222,7 @@ public final class ClanChestService {
                 if (newLogoId <= 0) return;
                 c.iconId = newLogoId;
                 c.iconExpireMs = -1L;
+                c.refreshSkillTiersCache();
                 if (src.quantity <= 1) c.chestItems[chestSlot] = null;
                 else src.quantity--;
                 activatedLogo = true;
@@ -255,9 +256,8 @@ public final class ClanChestService {
         if (saveReceiver) receiver.saveNow();
         ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         if (activatedLogo) {
-            ClanPacketWriter.broadcastMyClan(c);
             ClanPacketWriter.broadcastChest(c);
-            ClanPacketWriter.broadcastNotices(c);
+            ClanSkillChestService.syncAllOnlineMembersAfterSkillChange(c);
             PacketWriter.sendToast(actor.conn, "Đã thay đổi biểu tượng bang sang " + itemName + "!");
         } else {
             if (ClanPacketWriter.isOnline(receiver)) {

@@ -8,8 +8,9 @@ import static tlr.server.GameWorld.*;
  * Cơ chế Thành viên Bang Farm Cùng Nhau kiểu Tổ đội (<= 400 dòng):
  *  - Kích hoạt khi cùng Bang (clanId > 0), cùng Map, cùng Khu, còn sống (hp > 0) — không giới hạn khoảng cách trong khu.
  *  - Bonus TNSM cho người đánh (+5% / đồng đội cùng khu, tối đa +25%) & chia 35% TNSM cho đồng đội cùng khu (kể cả khi Đệ tử đánh).
+ *  - Tổng TNSM chia cho đồng đội (kể cả đồng đội Max Lv.80) được cộng vào EXP Bang hội (contributionPoints).
  *  - Chia tiến độ NV quái/Boss (chặn Boss 1v1 & Boss Thế Giới AFK không gây sát thương).
- *  - Nhân đôi điểm Cống hiến Bang (x2) & +10% Bonus Vàng rơi khi có đồng đội cùng Bang trong khu.
+ *  - +10% Bonus Vàng rơi khi có đồng đội cùng Bang trong khu.
  */
 public final class ClanPartyFarmService {
     public static final int PARTY_EXP_BONUS_PER_ALLY_PCT = 5;
@@ -77,18 +78,27 @@ public final class ClanPartyFarmService {
                 || dealt <= 0L || leaderBaseExp <= 0L || killer.clanId <= 0) {
             return;
         }
+        if (m.worldBossId <= -100_000 || m.templateId == 95 || m.templateId == 20) {
+            return;
+        }
         List<PlayerAccount> allies = getNearbyClanAllies(z, killer);
         if (allies.isEmpty()) return;
 
+        long totalSharedClanExp = 0L;
         for (PlayerAccount ally : allies) {
-            int cap = ally.getEffectiveLevelCap();
-            if (ally.level >= 80 || ally.level >= cap) continue;
             long allyRaw = PlayerExpLevelManager.computeNroHitTiemNang(ally, m, dealt);
             if (allyRaw <= 0L) continue;
             long shared = Math.max(1L, Math.round(allyRaw * ALLY_EXP_SHARE_RATIO));
             long maxPerHit = Math.max(1L, (DataMain.expForLevel(ally.level) * ALLY_EXP_MAX_LEVEL_PCT) / 100L);
             if (shared > maxPerHit) shared = maxPerHit;
-            PlayerExpLevelManager.addPlayerExp(ally, shared);
+            int cap = ally.getEffectiveLevelCap();
+            if (ally.level < 80 && ally.level < cap) {
+                PlayerExpLevelManager.addPlayerExp(ally, shared);
+            }
+            totalSharedClanExp += shared;
+        }
+        if (totalSharedClanExp > 0L) {
+            ClanManager.addFarmContribution(killer, totalSharedClanExp);
         }
     }
 
@@ -122,7 +132,7 @@ public final class ClanPartyFarmService {
         if (!FeatureFlags.ENABLE_CLAN_SYSTEM || z == null || killer == null || m == null) return;
         if (m.worldBossId <= -100_000) return; // Tuyệt đối không chia Boss khiêu chiến 1v1
 
-        // 1. Chia sẻ tiến độ nhiệm vụ đánh quái / Boss cho đồng đội cùng Bang
+        // Chia sẻ tiến độ nhiệm vụ đánh quái / Boss cho đồng đội cùng Bang
         if (m.isWorldBoss) {
             if (killer.clanId > 0 && bossDamagers != null && !bossDamagers.isEmpty()) {
                 for (PlayerAccount ally : z.players) {
@@ -142,13 +152,6 @@ public final class ClanPartyFarmService {
                     QuestManager.onMobKilled(ally, m);
                 }
             }
-        }
-
-        // 2. Cộng điểm Cống hiến Bang (x2 khi có >= 1 đồng đội cùng Bang trong tầm <= 1000 px)
-        if (killer.clanId > 0 && m.templateId != 20 && m.templateId != 95) {
-            int basePts = m.isWorldBoss ? 10 : ((m.variantId == 1 || m.variantId == 2) ? 3 : 1);
-            boolean hasPartyAlly = countNearbyClanAllies(z, killer) > 0;
-            ClanManager.addFarmContribution(killer, hasPartyAlly ? basePts * 2 : basePts);
         }
     }
 

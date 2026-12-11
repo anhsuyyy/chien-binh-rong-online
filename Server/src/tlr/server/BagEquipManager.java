@@ -64,6 +64,10 @@ public final class BagEquipManager {
                     out.writeInt(p.playerId);
                     out.writeInt(mountId);
                 });
+                if (FeatureFlags.ENABLE_CLAN_SYSTEM && bodySlot == 4 && p.clanId > 0) {
+                    ClanDataStore.ClanRecord c = ClanManager.getPlayerClan(p);
+                    if (c != null) ClanPacketWriter.broadcastBeanRequests(c);
+                }
 
                 if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
                         && p.mainQuestStep >= 1 && p.mainQuestStep <= 3 && bodySlot == 0) {
@@ -108,6 +112,10 @@ public final class BagEquipManager {
                         out.writeInt(p.playerId);
                         out.writeByte(0);
                     });
+                }
+                if (FeatureFlags.ENABLE_CLAN_SYSTEM && idx1 == 4 && p.clanId > 0) {
+                    ClanDataStore.ClanRecord c = ClanManager.getPlayerClan(p);
+                    if (c != null) ClanPacketWriter.broadcastBeanRequests(c);
                 }
                 p.save();
                 break;

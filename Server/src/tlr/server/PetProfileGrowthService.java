@@ -214,6 +214,8 @@ final class PetProfileGrowthService {
                 } else {
                     hasUnreturnedLegacy = true;
                 }
+            } else {
+                ExtendedEquipManager.normalizeLegacyEquipStats(it);
             }
         }
         if (hasUnreturnedLegacy && p.conn != null) {

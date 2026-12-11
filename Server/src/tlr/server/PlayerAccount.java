@@ -1008,10 +1008,10 @@ public class PlayerAccount {
         eb.flatMpRegen += rawItemMpRegen;
         eb.critTenths += rawItemCritPct * 10; // integer % option -> tenths
 
-        // GDD §2A Anti-inflation cap: Cải trang giới hạn tối đa +30%!
+        // GDD §2A Anti-inflation cap: Cải trang giới hạn tối đa +35% HP/KI & +30% SĐ!
         if (isCostume) {
-            eb.pctHp += Math.min(30, costumePctHp);
-            eb.pctMp += Math.min(30, costumePctMp);
+            eb.pctHp += Math.min(35, costumePctHp);
+            eb.pctMp += Math.min(35, costumePctMp);
             eb.pctAtk += Math.min(30, costumePctAtk);
         }
     }
@@ -1768,6 +1768,7 @@ public class PlayerAccount {
                 it.activeTrainingArmor = v.getBoolean("taActive", false) && TrainingArmorManager.isTrainingArmorId(it.templateId);
                 it.locked = v.getBoolean("locked", false);
                 ForgeSystem.repairLegacyForgedOptions(it);
+                ExtendedEquipManager.normalizeLegacyEquipStats(it);
                 if (it.templateId > 0) into[i] = it;
             }
         }

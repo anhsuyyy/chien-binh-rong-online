@@ -1419,8 +1419,96 @@ def patch_clan_ui_hooks():
 
     patch_tail_helper("amw.class", "j", "()V", 99, "reorderClanTabs")
     patch_tail_helper("amw$a.class", "a", "()V", 66, "decorateChestTab")
-    patch_tail_helper("amw$b.class", "a", "()V", 9, "decorateClanInfoTab")
     patch_tail_helper("amy$a.class", "a", "()V", 9, "decorateNoClanTab")
+
+    with zipfile.ZipFile(jar_path, "r") as zf:
+        raw_b = bytearray(zf.read("amw$b.class"))
+
+    def patch_amwb():
+        raw = bytearray(raw_b)
+        pos = 8
+        cp_cnt = struct.unpack_from(">H", raw, pos)[0]
+        pos += 2
+        cp = [None]
+        i = 1
+        while i < cp_cnt:
+            t = raw[pos]; pos += 1
+            if t == 1:
+                ln = struct.unpack_from(">H", raw, pos)[0]; pos += 2
+                cp.append((t, raw[pos : pos + ln].decode("utf-8", errors="surrogatepass"))); pos += ln
+            elif t in (3, 4): cp.append((t, raw[pos : pos + 4])); pos += 4
+            elif t in (5, 6): cp.append((t, raw[pos : pos + 8])); pos += 8; cp.append(None); i += 1
+            elif t in (7, 8, 16, 19, 20): cp.append((t, struct.unpack_from(">H", raw, pos)[0])); pos += 2
+            elif t in (9, 10, 11, 12, 17, 18): v1, v2 = struct.unpack_from(">HH", raw, pos); cp.append((t, v1, v2)); pos += 4
+            elif t == 15: v1, v2 = struct.unpack_from(">BH", raw, pos); cp.append((t, v1, v2)); pos += 3
+            else: raise RuntimeError(f"Unknown CP tag {t}")
+            i += 1
+        cp_end = pos
+        ext_cp = bytearray(); ext_next = [cp_cnt]
+        def add_u8(v):
+            b = v.encode("utf-8"); ext_cp.append(1); ext_cp.extend(struct.pack(">H", len(b))); ext_cp.extend(b); r = ext_next[0]; ext_next[0] += 1; return r
+        def add_cls(u):
+            ext_cp.append(7); ext_cp.extend(struct.pack(">H", u)); r = ext_next[0]; ext_next[0] += 1; return r
+        def add_nat(nu, du):
+            ext_cp.append(12); ext_cp.extend(struct.pack(">HH", nu, du)); r = ext_next[0]; ext_next[0] += 1; return r
+        def add_mref(ci, nati):
+            ext_cp.append(10); ext_cp.extend(struct.pack(">HH", ci, nati)); r = ext_next[0]; ext_next[0] += 1; return r
+        c_info = add_cls(add_u8("ClanInfoUiHelper"))
+        sig_obj = add_u8("(Ljava/lang/Object;)V")
+        m_dec = add_mref(c_info, add_nat(add_u8("decorateClanInfoTab"), sig_obj))
+        m_tmr = add_mref(c_info, add_nat(add_u8("updateLogoValidity"), sig_obj))
+        m_ref = add_mref(c_info, add_nat(add_u8("refreshClanInfoTab"), sig_obj))
+        m_skl = add_mref(c_info, add_nat(add_u8("refreshSkillDetail"), sig_obj))
+        targets = {
+            ("a", "()V"): ("tail", m_dec),
+            ("b", "(F)V"): ("replace", m_tmr),
+            ("a", "(F)V"): ("tail", m_ref),
+            ("a", "(Lafi;)V"): ("tail", m_skl),
+        }
+        tp = cp_end + 6
+        tp += 2 + 2 * struct.unpack_from(">H", raw, tp)[0]
+        fcnt = struct.unpack_from(">H", raw, tp)[0]; tp += 2
+        for _ in range(fcnt):
+            tp += 6; ac = struct.unpack_from(">H", raw, tp)[0]; tp += 2
+            for _ in range(ac): tp += 2; tp += 4 + struct.unpack_from(">I", raw, tp)[0]
+        mcnt = struct.unpack_from(">H", raw, tp)[0]; tp += 2
+        m_start = tp; out_m = bytearray(); cnt_done = 0
+        for _ in range(mcnt):
+            m0 = tp; _, ni, di, ac = struct.unpack_from(">HHHH", raw, tp); tp += 8
+            mn, md = cp[ni][1], cp[di][1]
+            spec = targets.get((mn, md))
+            if not spec:
+                for _ in range(ac): tp += 2; tp += 4 + struct.unpack_from(">I", raw, tp)[0]
+                out_m.extend(raw[m0:tp]); continue
+            mode, mref_target = spec
+            out_m.extend(raw[m0:tp])
+            for _ in range(ac):
+                ani = struct.unpack_from(">H", raw, tp)[0]; tp += 2
+                alen = struct.unpack_from(">I", raw, tp)[0]; tp += 4
+                body = bytearray(raw[tp : tp + alen]); tp += alen
+                if cp[ani][1] != "Code":
+                    out_m.extend(struct.pack(">HI", ani, alen)); out_m.extend(body); continue
+                ms, ml, cl = struct.unpack_from(">HHI", body, 0)
+                if mode == "replace":
+                    nc = bytearray([0x2A, 0xB8]) + struct.pack(">H", mref_target) + bytearray([0xB1])
+                    nb = struct.pack(">HHI", max(1, ms), max(2, ml), len(nc)) + nc + struct.pack(">HH", 0, 0)
+                else:
+                    code = bytearray(body[8 : 8 + cl])
+                    assert code[-1] == 0xB1
+                    code[-1:] = bytearray([0x2A, 0xB8]) + struct.pack(">H", mref_target) + bytearray([0xB1])
+                    rest = bytearray(body[8 + cl :])
+                    if mn == "a" and md == "(F)V":
+                        assert rest.endswith(b"\xF8\x00\x0E"), f"Unexpected StackMapTable tail for amw$b.a(F)V: {rest[-10:].hex()}"
+                        rest[-3] = 0xFB  # chop_frame -> same_frame_extended so locals[0] (this) stays live at tail
+                    nb = struct.pack(">HHI", max(ms, 1), ml, len(code)) + code + rest
+                out_m.extend(struct.pack(">HI", ani, len(nb))); out_m.extend(nb); cnt_done += 1
+        assert cnt_done == 4, f"Expected 4 patched methods in amw$b, got {cnt_done}"
+        fb = bytearray(raw[:8]) + struct.pack(">H", ext_next[0]) + raw[10:cp_end] + ext_cp + raw[cp_end:m_start] + out_m + raw[tp:]
+        out_p = os.path.join(ROOT, "Client", "patch_classes", "amw$b.class")
+        with open(out_p, "wb") as f: f.write(fb)
+        print(f"Patched {out_p} ({len(fb)} bytes)")
+
+    patch_amwb()
 
     with zipfile.ZipFile(jar_path, "r") as zf:
         raw_f = bytearray(zf.read("amw$f.class"))

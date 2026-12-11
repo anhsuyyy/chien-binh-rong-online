@@ -108,6 +108,7 @@ public final class ClanDataStore {
         public String name = "";
         public String slogan = "";
         public int iconId = 1;
+        public volatile int iconTier = 1;
         public long iconExpireMs = -1L;
         public volatile int level = 1;
         public long contributionPoints = 0L;
@@ -138,9 +139,10 @@ public final class ClanDataStore {
         }
 
         public void refreshSkillTiersCache() {
+            this.iconTier = ClanIconSkillConfig.getIconTier(this.iconId);
             int[] tiers = new int[SKILL_COUNT];
             for (int i = 0; i < Math.min(SKILL_COUNT, skills.size()); i++) {
-                tiers[i] = Math.max(0, Math.min(4, skills.get(i).level));
+                tiers[i] = skills.get(i).level > 0 ? 1 : 0;
             }
             this.skillTiers = tiers;
         }
@@ -330,7 +332,9 @@ public final class ClanDataStore {
             if (r == null) return null;
             ClanRecord c = new ClanRecord();
             c.id = r.getInt("id", 0); c.name = r.getString("name", ""); c.slogan = r.getString("slogan", "");
-            c.iconId = Math.max(1, r.getInt("iconId", 1)); c.iconExpireMs = r.getLong("iconExpireMs", -1L);
+            c.iconId = Math.max(1, r.getInt("iconId", 1));
+            c.iconTier = ClanIconSkillConfig.getIconTier(c.iconId);
+            c.iconExpireMs = r.getLong("iconExpireMs", -1L);
             c.level = Math.max(1, Math.min(10, r.getInt("level", 1)));
             c.contributionPoints = Math.max(0L, r.getLong("contributionPoints", 0L));
             c.namekBallPoints = Math.max(0, r.getInt("namekBallPoints", 0));

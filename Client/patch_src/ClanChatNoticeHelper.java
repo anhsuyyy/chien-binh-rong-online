@@ -74,7 +74,6 @@ public final class ClanChatNoticeHelper {
         Actor firstChild = tab.getChildren().size > 0 ? tab.getChild(0) : null;
         Table outerBox = (firstChild instanceof Table) ? (Table) firstChild : tab;
 
-        Font topHintFont = aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, 1.35f);
         Font nameFont = aeh.a(aeh.e, 28, 1.38f);
         Font bodyFont = aeh.a(aeh.e, 27, 1.42f);
         Font sysFont = aeh.a(aeh.e, 26, 1.40f);
@@ -87,10 +86,7 @@ public final class ClanChatNoticeHelper {
         })).size(168.0f, 50.0f).padRight(10.0f);
         topBar.add(ClanUiHelper.makeBtn(gfx, "Làm mới", (int) UiPalette.SIZE_BTN, new Runnable() {
             @Override public void run() { ClanUiHelper.sendCmd95Sub(29); }
-        })).size(168.0f, 50.0f).padRight(14.0f);
-        TextraLabel hintLbl = new TextraLabel(UiPalette.TAG_WHITE + "Chat bang & Xin/Cho đậu miễn phí", topHintFont);
-        hintLbl.setAlignment(Align.right);
-        topBar.add(hintLbl).growX().right();
+        })).size(168.0f, 50.0f);
 
         Table feedList = new Table().top().left();
         feedList.pad(4.0f, 4.0f, 8.0f, 10.0f);
@@ -255,8 +251,8 @@ public final class ClanChatNoticeHelper {
     private static void addMessageCard(Holder holder, int senderId, String senderName, String msg, int myId) {
         boolean isSys = senderId <= 0;
         ClanChatCardWidgets.ChatCardTable card = new ClanChatCardWidgets.ChatCardTable(holder.gfx, isSys ? CARD_SYS_TINT : CARD_CHAT_TINT);
-        int charDataId = isSys ? 0 : ClanUiHelper.resolveMemberCharDataId(senderId);
-        ClanChatCardWidgets.AvatarActor avatar = new ClanChatCardWidgets.AvatarActor(holder.gfx, charDataId, isSys);
+        int avatarIconId = isSys ? 0 : ClanUiHelper.resolveMemberAvatarIconId(senderId);
+        ClanChatCardWidgets.AvatarActor avatar = new ClanChatCardWidgets.AvatarActor(holder.gfx, avatarIconId, isSys);
         card.add(avatar).size(AVATAR_BOX_SIZE, AVATAR_BOX_SIZE).top().left().padRight(14.0f);
 
         Table textCol = new Table().top().left();
@@ -280,8 +276,8 @@ public final class ClanChatNoticeHelper {
 
     private static void addBeanRequestCard(Holder holder, final ClanUiHelper.BeanReq req, int myId) {
         ClanChatCardWidgets.ChatCardTable card = new ClanChatCardWidgets.ChatCardTable(holder.gfx, CARD_BEAN_TINT);
-        int charDataId = ClanUiHelper.resolveMemberCharDataId(req.requesterId);
-        ClanChatCardWidgets.AvatarActor avatar = new ClanChatCardWidgets.AvatarActor(holder.gfx, charDataId, false);
+        int avatarIconId = ClanUiHelper.resolveMemberAvatarIconId(req.requesterId);
+        ClanChatCardWidgets.AvatarActor avatar = new ClanChatCardWidgets.AvatarActor(holder.gfx, avatarIconId, false);
         card.add(avatar).size(AVATAR_BOX_SIZE, AVATAR_BOX_SIZE).center().left().padRight(14.0f);
 
         Table textCol = new Table().top().left();
@@ -296,7 +292,7 @@ public final class ClanChatNoticeHelper {
 
         String beanText = (req.requesterId == myId)
             ? (TAG_BEAN_BLUE + "Bạn đang xin đậu thần (" + req.recCount + "/" + req.reqCount + ")")
-            : (TAG_BEAN_BLUE + "Xin đậu thần — bấm Cho đậu để tặng (+2 CH)");
+            : (TAG_BEAN_BLUE + "Xin đậu thần — bấm Cho đậu để tặng");
         TextraLabel msgLbl = new TextraLabel(beanText, holder.bodyFont);
         msgLbl.setWrap(true);
         msgLbl.setAlignment(Align.left);

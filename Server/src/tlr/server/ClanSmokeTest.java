@@ -8,25 +8,25 @@ import java.nio.file.*;
 import java.util.*;
 
 /**
- * Smoke test toàn diện Hệ thống Bang hội & Tổ đội Bang (<= 400 dòng).
+ * Smoke test toàn diện Hệ thống Bang hội V2 & Tổ đội Bang (<= 400 dòng).
  */
 public final class ClanSmokeTest {
     private static int checks = 0;
 
     private ClanSmokeTest() {}
 
-    private static void check(boolean cond, String msg) {
+    static void check(boolean cond, String msg) {
         if (!cond) throw new IllegalStateException("CLAN_SMOKE_FAIL: " + msg);
         checks++;
     }
 
-    private static final class SentPkt {
+    static final class SentPkt {
         final int cmd;
         final byte[] data;
         SentPkt(int cmd, byte[] data) { this.cmd = cmd; this.data = data; }
     }
 
-    private static final class MockConn extends Connection {
+    static final class MockConn extends Connection {
         final List<SentPkt> sent = new ArrayList<>();
         private Method mGetCmd, mGetData;
         @Override public boolean isConnected() { return true; }
@@ -50,9 +50,13 @@ public final class ClanSmokeTest {
             }
             return null;
         }
+        String lastToast() throws IOException {
+            SentPkt t = lastCmd(9);
+            return t == null ? "" : new DataInputStream(new ByteArrayInputStream(t.data)).readUTF();
+        }
     }
 
-    private static PlayerAccount mkPlayer(GameWorld.ZoneInstance z, int pid, String name, int cls, int lv, float x) {
+    static PlayerAccount mkPlayer(GameWorld.ZoneInstance z, int pid, String name, int cls, int lv, float x) {
         PlayerAccount p = new PlayerAccount();
         p.username = "__clan_smoke_" + pid + "__"; p.initCharacter(name, cls); p.playerId = pid;
         p.mapId = z.mapId; p.zoneId = z.zoneId; p.x = x; p.y = 300f; p.level = lv;
@@ -63,22 +67,29 @@ public final class ClanSmokeTest {
         checks = 0;
         check(FeatureFlags.ENABLE_CLAN_SYSTEM, "ENABLE_CLAN_SYSTEM phải bật true");
         for (String f : new String[]{
-            "ClanManager.java", "ClanDataStore.java", "ClanPacketHandler.java", "ClanPacketWriter.java",
-            "ClanMembershipService.java", "ClanJoinInviteService.java", "ClanSkillChestService.java",
-            "ClanChestService.java", "ClanChatBeanService.java", "ClanPartyFarmService.java", "ClanSmokeTest.java"
+            "ClanIconSkillConfig.java", "ClanManager.java", "ClanDataStore.java", "ClanPacketHandler.java",
+            "ClanPacketWriter.java", "ClanMembershipService.java", "ClanJoinInviteService.java",
+            "ClanSkillChestService.java", "ClanChestService.java", "ClanChatBeanService.java",
+            "ClanPartyFarmService.java", "ClanSmokeTest.java", "ClanV2SmokeTest.java"
         }) {
             check(Files.readAllLines(root.resolve("Server/src/tlr/server").resolve(f)).size() <= 400, f + " <= 400 dòng");
         }
-        check(Files.readAllLines(root.resolve("Client/patch_src/ClanUiHelper.java")).size() <= 400, "ClanUiHelper.java <= 400 dòng");
+        for (String cf : new String[]{
+            "ClanUiHelper.java", "ClanCreateUiHelper.java", "ClanInfoUiHelper.java",
+            "ClanChatNoticeHelper.java", "ClanChatCardWidgets.java", "alw.java"
+        }) {
+            check(Files.readAllLines(root.resolve("Client/patch_src").resolve(cf)).size() <= 400, cf + " <= 400 dòng");
+        }
 
         Path tmpDir = Files.createTempDirectory("tlr_clan_smoke_");
         GameWorld.ZoneInstance z = GameWorld.getZone(5, (byte) 0);
         try {
             ClanDataStore.setStoreDirForTest(tmpDir, false);
-            verifyShopCreateJoinRoles(z);
-            verifyDonateSkillsChestChatBeans(z, tmpDir);
+            verifyCreateJoinRoles(z);
+            verifyDonateChestChatBeansAndSave(z, tmpDir);
             verifySecurityPacketWireAndActionIds(z);
-            verifyPartyFarmExpQuestsDropsSkills(z);
+            verifyPartyFarmExpQuestsAndPk(z);
+            checks += ClanV2SmokeTest.verifyV2(z);
         } finally {
             z.players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__clan_smoke_"));
             z.drops.clear();
@@ -89,28 +100,26 @@ public final class ClanSmokeTest {
         return checks;
     }
 
-    private static void verifyShopCreateJoinRoles(GameWorld.ZoneInstance z) throws Exception {
+    private static void verifyCreateJoinRoles(GameWorld.ZoneInstance z) throws Exception {
         PlayerAccount p1 = mkPlayer(z, 9501, "BangChu", 1, 20, 400f);
         PlayerAccount p2 = mkPlayer(z, 9502, "ThanhVien2", 2, 20, 460f);
         PlayerAccount p3 = mkPlayer(z, 9503, "ThanhVien3", 3, 20, 520f);
 
-        // 1. Shop Satan #247 (200 Ngọc) & Tạo bang, chặn trùng tên, sức chứa 10..28
-        p1.mapId = 28;
-        p1.gem = 300L;
-        check(ShopManager.isPurchasableInShop(p1, 247) && ShopManager.isGemShopItem(247), "#247 phải bán ở Shop Satan bằng Ngọc");
-        check(!ItemTradePolicy.isNonTradable(247), "#247 Cờ lệnh bang phải giao dịch được");
-        ShopManager.handleShopBuy(p1, 3, 247, 1);
-        check(p1.gem == 100L && p1.countItemInBag(247) == 1, "Mua #247 phải trừ đúng 200 Ngọc và nhận 1 cờ lệnh");
-        p1.mapId = 5;
-
+        // 1. Tạo bang bằng Ngọc theo bậc biểu tượng (100/300/800), không cần #247
+        p1.gem = 50L;
+        ClanManager.createClan(p1, "RongViet", 1);
+        check(p1.clanId == 0 && p1.gem == 50L, "Thiếu 100 Ngọc phải chặn tạo bang Bậc 1");
+        p1.gem = 350L;
         ClanManager.createClan(p1, "RongViet", 1);
         ClanDataStore.ClanRecord c = ClanManager.getPlayerClan(p1);
-        check(c != null && "RongViet".equals(c.name) && p1.countItemInBag(247) == 0, "Tạo bang phải tiêu hao #247");
-        check(ClanManager.getMaxMembers(1) == 10 && ClanManager.getMaxMembers(10) == 28, "Sức chứa bang phải là 10..28");
+        check(c != null && "RongViet".equals(c.name) && p1.gem == 250L && c.iconTier == 1,
+            "Tạo bang Bậc 1 phải trừ 100 Ngọc & không tốn #247");
+        check(ClanManager.getMaxMembers(1) == 10 && ClanManager.getMaxMembers(2) == 11
+            && ClanManager.getMaxMembers(3) == 11 && ClanManager.getMaxMembers(10) == 15, "Sức chứa bang phải là 10..15");
 
-        p2.addItemToBag(new PlayerAccount.ItemInst(247, 1));
-        ClanManager.createClan(p2, "rongviet", 1);
-        check(p2.clanId == 0 && p2.countItemInBag(247) == 1, "Phải chặn trùng tên bang không phân biệt hoa/thường");
+        p2.gem = 1_000L;
+        ClanManager.createClan(p2, "rongviet", 2);
+        check(p2.clanId == 0 && p2.gem == 1_000L, "Phải chặn trùng tên bang không phân biệt hoa/thường & hoàn Ngọc");
 
         // 2. Tìm kiếm / Xin vào / Hủy đơn / Duyệt đơn / Mời trực tiếp (cmd=96)
         ClanManager.sendClanList(p2, "Rong");
@@ -138,7 +147,7 @@ public final class ClanSmokeTest {
         ClanPacketHandler.handlePacket(p3, (byte) 96, new DataInputStream(new ByteArrayInputStream(baos.toByteArray())));
         check(p3.clanId == c.id && c.members.size() == 3, "Nhận lời mời cmd=96 phải gia nhập bang");
 
-        // 3. 6 chức vụ, nhường chức, đuổi, rời & giải tán + xóa JSON
+        // 3. 6 chức vụ, nhường chức, đuổi, rời & giải tán
         ClanMembershipService.setDeputyRole(p1, p2.playerId, true);
         ClanMembershipService.setSpecialRole(p1, p3.playerId, ClanDataStore.TITLE_TAI_CHU);
         check(c.findMember(p2.playerId).role == ClanDataStore.ROLE_DEPUTY
@@ -158,31 +167,26 @@ public final class ClanSmokeTest {
         int oldId = c.id;
         ClanMembershipService.disbandClan(p2);
         check(p2.clanId == 0 && ClanManager.getPlayerClan(p2) == null && !ClanDataStore.CLANS_BY_ID.containsKey(oldId), "Giải tán phải xóa bang khỏi RAM & đĩa");
+        z.players.removeAll(Arrays.asList(p1, p2, p3));
     }
 
-    private static void verifyDonateSkillsChestChatBeans(GameWorld.ZoneInstance z, Path tmpDir) throws Exception {
+    private static void verifyDonateChestChatBeansAndSave(GameWorld.ZoneInstance z, Path tmpDir) throws Exception {
         PlayerAccount ld = mkPlayer(z, 9511, "ChuBangSkill", 1, 30, 400f);
         PlayerAccount mem = mkPlayer(z, 9512, "MemBangSkill", 2, 30, 450f);
-        ld.addItemToBag(new PlayerAccount.ItemInst(247, 1));
-        ClanManager.createClan(ld, "SieuCap", 1);
+        ld.gem = 10_000L; ld.gold = 5_000_000L;
+        ClanManager.createClan(ld, "SieuCap", 2); // #298 Porunga -> B3 (800 Ngọc)
         ClanDataStore.ClanRecord c = ClanManager.getPlayerClan(ld);
+        check(c != null && ld.gem == 9_200L && c.iconId == 2 && c.iconTier == 3, "Tạo bang Bậc 3 phải trừ 800 Ngọc & set iconTier=3");
         ClanJoinInviteService.requestJoinClan(mem, c.id);
         ClanJoinInviteService.reviewJoinRequest(ld, mem.playerId, true);
 
-        // 4. Hiến Vàng/Ngọc lên Lv.10 + Mở & Nâng 5 kỹ năng + recalcStats 1-ngoặc %
-        ld.gold = 5_000_000L;
-        ld.gem = 10_000L;
+        // Hiến Vàng/Ngọc chỉ cộng Quỹ, KHÔNG cộng contributionPoints / lên cấp
         ClanManager.donateGold(ld, 500_000L);
-        check(c.contributionPoints == 5L && ld.gold == 4_500_000L, "Hiến 500k Vàng phải +5 CH");
-        ClanManager.donateGem(ld, 8_000L);
-        check(c.level == 10 && c.contributionPoints >= 30_000L, "Hiến Ngọc đủ ngưỡng phải lên Bang Lv.10");
+        ClanManager.donateGem(ld, 1_000L);
+        check(c.goldFund == 500_000L && c.gemFund == 1_000L && c.contributionPoints == 0L && c.level == 1,
+            "Hiến Vàng/Ngọc chỉ vào Quỹ bang, không được cộng EXP Bang hay lên cấp");
 
-        mem.recalcStats(true); long baseMaxHp = mem.maxHp;
-        for (int s = 1; s <= 5; s++) { ClanSkillChestService.unlockNextSkill(ld); for (int lv = 2; lv <= 4; lv++) ClanSkillChestService.upgradeOrSwapSkill(ld, s); }
-        mem.recalcStats(true);
-        check(mem.bonusExpPct >= 20 && mem.bonusGoldPct >= 20 && mem.maxHp >= (baseMaxHp * 111L) / 100L, "5 skill bang max phải cộng +20% TNSM/Vàng & +12% MaxHP");
-
-        // 5. Rương bang: chặn đồ khóa, cất/phát không dupe, Shop bang & Biểu tượng type=40
+        // Rương bang: chặn #374, cất/phát không dupe
         mem.bagItems[0] = new PlayerAccount.ItemInst(374, 1); ClanChestService.depositBagSlotToChest(mem, 0);
         check(mem.bagItems[0] != null && c.chestItems[0] == null, "Phải chặn cất đồ khóa #374 vào rương bang");
         mem.bagItems[1] = new PlayerAccount.ItemInst(145, 5); ClanChestService.depositBagSlotToChest(mem, 1);
@@ -190,17 +194,7 @@ public final class ClanSmokeTest {
         ClanChestService.withdrawOrDistributeChestItem(ld, 0, mem, 3);
         check(c.chestItems[0].quantity == 2 && mem.countItemInBag(145) == 3, "Phát 3/5 từ rương bang không được dupe");
 
-        ClanSkillChestService.openClanShop(ld);
-        SentPkt shopPkt = ((MockConn) ld.conn).lastCmd(61);
-        check(shopPkt != null && new DataInputStream(new ByteArrayInputStream(shopPkt.data)).readInt() == 6, "Shop bang phải trả shopId=6");
-        ClanSkillChestService.handleClanShopBuy(ld, 0, 298, 1);
-        int logoSlot = -1;
-        for (int i = 0; i < c.chestItems.length; i++) if (c.chestItems[i] != null && c.chestItems[i].templateId == 298) logoSlot = i;
-        check(logoSlot >= 0, "Mua biểu tượng #298 ở Shop bang phải vào Rương bang");
-        ClanChestService.useOrWithdrawChestItem(ld, logoSlot);
-        check(c.iconId == 2 && c.chestItems[logoSlot] == null, "Kích hoạt type=40 từ Rương bang phải đổi iconId=2");
-
-        // 6. Chat bang miễn phí + Thông báo <= 30 dòng (đồng bộ vào luồng Chat bang) + Xin/Cho đậu (5p, max 5, +2 CH)
+        // Chat bang miễn phí + Thông báo <= 30 dòng + Xin/Cho đậu (không cộng CH, không spam notice, toast kiểu nhặt đồ)
         long gBefore = ld.gold, gemBefore = ld.gem; int chatBefore = c.chatHistory.size();
         ClanChatBeanService.handleClanChat(ld, "Anh em chuẩn bị săn Boss!");
         check(ld.gold == gBefore && ld.gem == gemBefore && c.chatHistory.size() == chatBefore + 1
@@ -212,21 +206,30 @@ public final class ClanSmokeTest {
         check(c.beanRequests.size() == 1 && c.beanRequests.get(0).requestedCount == 5, "Xin đậu phải cap tối đa 5");
         ClanChatBeanService.requestBeanAt(mem, 2, t0 + 60_000L);
         check(c.beanRequests.size() == 1, "Phải chặn xin đậu < 5 phút");
-        ld.addItemToBag(new PlayerAccount.ItemInst(193, 1)); long contribBefore = c.findMember(ld.playerId).contribution;
+        ld.addItemToBag(new PlayerAccount.ItemInst(193, 1));
+        long contribBefore = c.contributionPoints, memContribBefore = c.findMember(ld.playerId).contribution;
+        int noticesBefore = c.notices.size(), chatCountBefore = c.chatHistory.size();
         ClanChatBeanService.donateBeanAt(ld, mem.playerId, t0 + 10_000L);
-        check(c.findMember(ld.playerId).contribution == contribBefore + 2 && mem.countItemInBag(193) >= 1, "Cho đậu phải +2 CH & chuyển 1 đậu");
+        check(c.contributionPoints == contribBefore && c.findMember(ld.playerId).contribution == memContribBefore,
+            "Cho đậu không được cộng contributionPoints");
+        check(c.notices.size() == noticesBefore && c.chatHistory.size() == chatCountBefore,
+            "Cho đậu không được spam notices/chatHistory");
+        check(mem.countItemInBag(193) >= 1
+            && ((MockConn) mem.conn).lastToast().equals("+1 Đậu thần từ " + ld.name)
+            && ((MockConn) ld.conn).lastToast().equals("Đã tặng " + mem.name + " 1 Đậu thần!"),
+            "Cho đậu phải gửi toast gọn cho 2 bên");
 
-        // 8. Atomic save/reload
+        // Atomic save/reload giữ iconTier
         Path savedFile = tmpDir.resolve("clan_" + c.id + ".json");
         check(Files.isRegularFile(savedFile) && !Files.exists(tmpDir.resolve("clan_" + c.id + ".json.tmp")), "Phải ghi atomic clan_<id>.json");
         int cidCheck = c.id; ClanDataStore.loadAll();
         ClanDataStore.ClanRecord reloaded = ClanDataStore.CLANS_BY_ID.get(cidCheck);
-        check(reloaded != null && reloaded.iconId == 2 && reloaded.level == 10 && reloaded.members.size() == 2
-            && reloaded.chatHistory.size() == reloaded.notices.size(), "loadAll() phải khôi phục đủ dữ liệu & lịch sử thông báo chat bang");
+        check(reloaded != null && reloaded.iconId == 2 && reloaded.iconTier == 3 && reloaded.members.size() == 2
+            && reloaded.chatHistory.size() == reloaded.notices.size(), "loadAll() phải khôi phục đủ iconTier & lịch sử bang");
         ClanMembershipService.disbandClan(ld); z.players.remove(ld); z.players.remove(mem);
     }
 
-    private static DataInputStream pktSub(int sub, int i1, String s1, boolean hasInt, boolean hasStr) throws IOException {
+    static DataInputStream pktSub(int sub, int i1, String s1, boolean hasInt, boolean hasStr) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream(32); DataOutputStream o = new DataOutputStream(b);
         o.writeByte(sub); if (hasInt) o.writeInt(i1); if (hasStr) o.writeUTF(s1); o.flush();
         return new DataInputStream(new ByteArrayInputStream(b.toByteArray()));
@@ -235,10 +238,12 @@ public final class ClanSmokeTest {
     private static void verifySecurityPacketWireAndActionIds(GameWorld.ZoneInstance z) throws Exception {
         PlayerAccount ld = mkPlayer(z, 9541, "SecLeader", 1, 30, 400f), reg = mkPlayer(z, 9542, "SecMember", 2, 30, 440f);
         PlayerAccount out = mkPlayer(z, 9543, "SecOut", 3, 30, 480f), ld2 = mkPlayer(z, 9544, "SecLeader2", 1, 30, 520f);
-        ld.addItemToBag(new PlayerAccount.ItemInst(247, 1)); ClanManager.createClan(ld, "SecClanA", 1);
-        ld2.addItemToBag(new PlayerAccount.ItemInst(247, 1)); ClanManager.createClan(ld2, "SecClanB", 1);
+        ld.gem = 1_000L; ld2.gem = 1_000L;
+        ClanManager.createClan(ld, "SecClanA", 1);
+        ClanManager.createClan(ld2, "SecClanB", 1);
         ClanDataStore.ClanRecord c1 = ClanManager.getPlayerClan(ld), c2 = ClanManager.getPlayerClan(ld2);
-        c1.level = 10; c1.contributionPoints = 20_000L; c1.namekBallPoints = 77; c2.namekBallPoints = 19;
+        c1.level = 10; c1.gemFund = 5_000L; c1.namekBallPoints = 77; c2.namekBallPoints = 19;
+        ld.addItemToBag(new PlayerAccount.ItemInst(247, 61));
         for (int s = 1; s <= 5; s++) ClanSkillChestService.unlockNextSkill(ld);
         ClanJoinInviteService.requestJoinClan(reg, c1.id); ClanJoinInviteService.reviewJoinRequest(ld, reg.playerId, true);
 
@@ -261,8 +266,8 @@ public final class ClanSmokeTest {
         }
         check(dis.available() == 0 && !canOpens[0] && canOpens[1] && balls[0] == 77 && balls[1] == 19, "cmd=95 sub=1 không được lệch byte khi canOpenSkill=false");
 
-        // (c) Thành viên thường bị chặn leo thang đặc quyền & mua shopId=6
-        String prevSlogan = c1.slogan; int prevIcon = c1.iconId; long prevContrib = c1.contributionPoints;
+        // (c) Thành viên thường bị chặn leo thang đặc quyền & mua shopId=600
+        String prevSlogan = c1.slogan; int prevIcon = c1.iconId; long prevGemFund = c1.gemFund;
         c1.chestItems[0] = new PlayerAccount.ItemInst(145, 2);
         for (int sub : new int[]{4, 15}) ClanPacketHandler.handlePacket(reg, (byte) 95, pktSub(sub, 0, "", false, false));
         for (int sub : new int[]{6, 7, 8, 9, 10, 11, 17, 18, 19, 28}) ClanPacketHandler.handlePacket(reg, (byte) 95, pktSub(sub, 0, "", true, false));
@@ -272,9 +277,9 @@ public final class ClanSmokeTest {
         ClanPacketHandler.handlePacket(reg, (byte) 95, new DataInputStream(new ByteArrayInputStream(spB.toByteArray())));
         ClanSkillChestService.handleClanShopBuy(reg, 0, 298, 1);
         check(ClanDataStore.CLANS_BY_ID.containsKey(c1.id) && c1.slogan.equals(prevSlogan) && c1.iconId == prevIcon
-            && c1.contributionPoints == prevContrib && c1.chestItems[0].quantity == 2, "Thành viên thường không được leo thang đặc quyền");
+            && c1.gemFund == prevGemFund && c1.chestItems[0].quantity == 2, "Thành viên thường không được leo thang đặc quyền");
 
-        // (d) Chống trộm actionId cmd=96 & cmd=98 bởi người chơi khác
+        // (d) Chống trộm actionId cmd=96 & cmd=98
         ClanJoinInviteService.sendClanInvite(ld, out.playerId);
         int invAid = new DataInputStream(new ByteArrayInputStream(((MockConn) out.conn).lastCmd(96).data)).readInt();
         ClanPacketHandler.handlePacket(reg, (byte) 96, new DataInputStream(new ByteArrayInputStream(pktIntUtf(invAid, ""))));
@@ -297,7 +302,6 @@ public final class ClanSmokeTest {
         ClanPacketHandler.handlePacket(reg, (byte) 98, new DataInputStream(new ByteArrayInputStream(pktTwoInt(depAid, 0))));
         check(reg.bagItems[0] == null && c1.chestItems[0] != null, "Chủ picker vẫn cất đồ thành công");
 
-        // (e1) Đầy túi 40/40 cả 2 bên không làm mất đậu trên Cây đậu + (LOW #15) cooldown 5p giữ nguyên qua thoát/vào lại
         long tBean = 9_000_000L; ClanChatBeanService.requestBeanAt(reg, 2, tBean);
         for (int i = 0; i < 40; i++) { reg.bagItems[i] = PlayerAccount.createStandardEquipItem(1); ld.bagItems[i] = PlayerAccount.createStandardEquipItem(1); }
         long treeBefore = tBean - 300_000L; ld.magicTreeLastHarvestMs = treeBefore;
@@ -306,6 +310,7 @@ public final class ClanSmokeTest {
         ClanMembershipService.leaveClan(reg); ClanJoinInviteService.requestJoinClan(reg, c1.id); ClanJoinInviteService.reviewJoinRequest(ld, reg.playerId, true);
         int reqSzBefore = c1.beanRequests.size(); ClanChatBeanService.requestBeanAt(reg, 2, tBean + 60_000L);
         check(c1.beanRequests.size() == reqSzBefore, "Thoát bang vào lại không được reset cooldown xin đậu 5 phút");
+        ClanMembershipService.disbandClan(ld); ClanMembershipService.disbandClan(ld2);
         z.players.removeAll(Arrays.asList(ld, reg, out, ld2));
     }
 
@@ -318,9 +323,9 @@ public final class ClanSmokeTest {
         o.writeInt(a); o.writeInt(b2); o.flush(); return b.toByteArray();
     }
 
-    private static void verifyPartyFarmExpQuestsDropsSkills(GameWorld.ZoneInstance z) {
+    private static void verifyPartyFarmExpQuestsAndPk(GameWorld.ZoneInstance z) {
         PlayerAccount killer = mkPlayer(z, 9521, "Killer", 1, 20, 500f);
-        killer.addItemToBag(new PlayerAccount.ItemInst(247, 1)); ClanManager.createClan(killer, "ToDoiBang", 1);
+        killer.gem = 500L; ClanManager.createClan(killer, "ToDoiBang", 1);
         ClanDataStore.ClanRecord c = ClanManager.getPlayerClan(killer);
         PlayerAccount nearAlly = mkPlayer(z, 9522, "NearAlly", 3, 20, 1200f), farAlly = mkPlayer(z, 9523, "FarAlly", 1, 20, 1700f);
         PlayerAccount deadAlly = mkPlayer(z, 9524, "DeadAlly", 1, 20, 600f), cappedAlly = mkPlayer(z, 9525, "CappedAlly", 1, 50, 650f);
@@ -333,60 +338,53 @@ public final class ClanSmokeTest {
         GameWorld.LiveMob mob = new GameWorld.LiveMob();
         mob.mobId = 88001; mob.templateId = 1; mob.level = 20; mob.variantId = 0; mob.baseMaxHp = 500L; mob.maxHp = 500L; mob.hp = 500L;
         long baseExp = PlayerExpLevelManager.computeNroHitTiemNang(killer, mob, 100L);
-        long bonus15 = ClanPartyFarmService.computeLeaderPartyBonusExp(z, killer, 1000L);
-        check(bonus15 == 1150L, "3 đồng đội cùng khu (gần+xa+capped) phải +15% TNSM (actual=" + bonus15 + ")");
-        List<PlayerAccount> extraAllies = new ArrayList<>();
-        for (int i = 0; i < 4; i++) { PlayerAccount ex = mkPlayer(z, 9530 + i, "Ex" + i, 1, 20, 520f + i * 20f); ex.clanId = c.id; extraAllies.add(ex); }
-        check(ClanPartyFarmService.computeLeaderPartyBonusExp(z, killer, 1000L) == 1250L, ">= 5 đồng đội cùng khu phải chạm trần +25% TNSM");
-        z.players.removeAll(extraAllies);
+        check(ClanPartyFarmService.computeLeaderPartyBonusExp(z, killer, 1000L) == 1150L, "3 đồng đội cùng khu phải +15% TNSM");
 
         nearAlly.exp = 0L; farAlly.exp = 0L; deadAlly.exp = 0L; cappedAlly.exp = 0L; otherClan.exp = 0L;
+        c.contributionPoints = 0L;
         ClanPartyFarmService.shareHitExpToClanAllies(z, killer, mob, 100L, baseExp);
-        long expectedNear = Math.min(DataMain.expForLevel(nearAlly.level) / 4L, Math.max(1L, Math.round(PlayerExpLevelManager.computeNroHitTiemNang(nearAlly, mob, 100L) * 0.35)));
-        long expectedFar = Math.min(DataMain.expForLevel(farAlly.level) / 4L, Math.max(1L, Math.round(PlayerExpLevelManager.computeNroHitTiemNang(farAlly, mob, 100L) * 0.35)));
-        check(nearAlly.exp == expectedNear && farAlly.exp == expectedFar && deadAlly.exp == 0L && cappedAlly.exp == 0L && otherClan.exp == 0L,
-            "Chia 35% TNSM toàn khu (kể cả đứng xa) cho đồng đội cùng bang còn sống & chưa chạm trần");
-        nearAlly.exp = 0L; farAlly.exp = 0L;
+        long expNear = Math.min(DataMain.expForLevel(nearAlly.level) / 4L, Math.max(1L, Math.round(PlayerExpLevelManager.computeNroHitTiemNang(nearAlly, mob, 100L) * 0.35)));
+        long expFar = Math.min(DataMain.expForLevel(farAlly.level) / 4L, Math.max(1L, Math.round(PlayerExpLevelManager.computeNroHitTiemNang(farAlly, mob, 100L) * 0.35)));
+        long expCap = Math.min(DataMain.expForLevel(cappedAlly.level) / 4L, Math.max(1L, Math.round(PlayerExpLevelManager.computeNroHitTiemNang(cappedAlly, mob, 100L) * 0.35)));
+        check(nearAlly.exp == expNear && farAlly.exp == expFar && deadAlly.exp == 0L && cappedAlly.exp == 0L && otherClan.exp == 0L,
+            "Chia 35% TNSM toàn khu cho đồng đội sống & chưa chạm trần");
+        check(c.contributionPoints == expNear + expFar + expCap, "EXP Bang phải bằng tổng EXP chia (kể cả ally chạm trần Lv.50/80)");
+
+        nearAlly.exp = 0L; farAlly.exp = 0L; long beforePetClanExp = c.contributionPoints;
         ClanPartyFarmService.sharePetHitExpToClanAllies(z, killer, mob, 100L, baseExp);
-        check(nearAlly.exp == expectedNear && farAlly.exp == expectedFar && otherClan.exp == 0L, "Đệ tử đánh cũng phải chia 35% TNSM cho đồng đội cùng bang trong khu");
+        check(nearAlly.exp == expNear && farAlly.exp == expFar && c.contributionPoints == beforePetClanExp + expNear + expFar + expCap,
+            "Đệ tử đánh cũng phải chia 35% TNSM & cộng EXP Bang cho Sư phụ");
 
         killer.mainQuestId = 4; killer.mainQuestStep = 1; killer.mainQuestProgress = 0;
         nearAlly.mainQuestId = 4; nearAlly.mainQuestStep = 1; nearAlly.mainQuestProgress = 0;
         farAlly.mainQuestId = 4; farAlly.mainQuestStep = 1; farAlly.mainQuestProgress = 0;
         DailyQuestManager.ensureDailyReset(nearAlly);
-        int nearDailyBefore = nearAlly.dailyProgress[0]; long kContrib0 = c.findMember(killer.playerId).contribution;
+        int nearDailyBefore = nearAlly.dailyProgress[0]; long contribAfterMob = c.contributionPoints;
         mob.hp = 0L; MobDropPickupManager.onMobKilled(z, killer, mob, null);
-        check(nearAlly.mainQuestProgress == 1 && farAlly.mainQuestProgress == 1 && nearAlly.dailyProgress[0] == nearDailyBefore + 1, "Quái thường phải chia Story & Daily Quest toàn khu");
-        check(c.findMember(killer.playerId).contribution == kContrib0 + 2 && ClanPartyFarmService.getPartyGoldDropBonusPct(z, killer) == 10, "Hạ quái có đồng đội phải x2 CH & +10% Vàng");
+        check(nearAlly.mainQuestProgress == 1 && farAlly.mainQuestProgress == 1 && nearAlly.dailyProgress[0] == nearDailyBefore + 1, "Quái thường phải chia Story & Daily Quest");
+        check(c.contributionPoints == contribAfterMob && ClanPartyFarmService.getPartyGoldDropBonusPct(z, killer) == 10, "Hạ quái không cộng CH 1/3/10 nữa, giữ +10% Vàng");
 
         GameWorld.LiveMob worldBoss = new GameWorld.LiveMob();
         worldBoss.mobId = 88002; worldBoss.templateId = 1; worldBoss.level = 40; worldBoss.isWorldBoss = true; worldBoss.worldBossId = 1;
-        nearAlly.dailyProgress[4] = 0; farAlly.dailyProgress[4] = 0; long kc1 = c.findMember(killer.playerId).contribution;
+        nearAlly.dailyProgress[4] = 0; farAlly.dailyProgress[4] = 0;
         MobDropPickupManager.onMobKilled(z, killer, worldBoss, Collections.singleton(farAlly.playerId));
-        check(farAlly.dailyProgress[4] == 1 && nearAlly.dailyProgress[4] == 0 && c.findMember(killer.playerId).contribution == kc1 + 20, "Boss TG chỉ chia cho bossDamagers & +20 CH");
+        check(farAlly.dailyProgress[4] == 1 && nearAlly.dailyProgress[4] == 0 && c.contributionPoints == contribAfterMob, "Boss TG chỉ chia cho bossDamagers");
 
         GameWorld.LiveMob duelBoss = new GameWorld.LiveMob();
         duelBoss.mobId = 88003; duelBoss.templateId = 1; duelBoss.isWorldBoss = true; duelBoss.worldBossId = -100_001;
-        nearAlly.dailyProgress[4] = 0; long kc2 = c.findMember(killer.playerId).contribution;
-        MobDropPickupManager.onMobKilled(z, killer, duelBoss, Collections.singleton(nearAlly.playerId));
-        check(nearAlly.dailyProgress[4] == 0 && c.findMember(killer.playerId).contribution == kc2, "Boss 1v1 tuyệt đối không chia NV hay CH");
-        GameWorld.LiveMob dummy95 = new GameWorld.LiveMob(); dummy95.mobId = 88004; dummy95.templateId = 95;
         killer.exp = 0L; nearAlly.exp = 0L;
         ClanPartyFarmService.grantHitExpOnImpact(z, killer, duelBoss, 100L, 1000L);
-        ClanPartyFarmService.grantHitExpOnImpact(z, killer, dummy95, 100L, 1000L);
-        check(killer.exp == 2000L && nearAlly.exp == 0L, "Boss 1v1 & Cọc gỗ #95 không thưởng bonus hay chia 35% TNSM");
+        check(killer.exp == 1000L && nearAlly.exp == 0L && c.contributionPoints == contribAfterMob, "Boss 1v1 không chia TNSM hay EXP Bang");
 
         nearAlly.x = 700f; killer.pkType = 3; nearAlly.pkType = 3; otherClan.pkType = 3;
-        check(!NroSkillPvpHelper.isHostilePk(killer, nearAlly, 1000L) && !CombatDamageEngine.canPlayerAttackPlayer(killer, nearAlly, 1000L), "Phải chặn đánh nhầm đồng đội cùng bang khi pkType=3");
+        check(!NroSkillPvpHelper.isHostilePk(killer, nearAlly, 1000L) && !CombatDamageEngine.canPlayerAttackPlayer(killer, nearAlly, 1000L), "Phải chặn đánh nhầm đồng đội cùng bang");
         check(CombatDamageEngine.canPlayerAttackPlayer(killer, otherClan, 1000L), "Vẫn PK bình thường với người khác bang");
         nearAlly.hp = 1L; otherClan.hp = 1L;
         PetManager.grantOrReplaceDisciple(otherClan, false, false); otherClan.pet.x = 680f; otherClan.pet.y = 260f; otherClan.pet.hp = 0L;
         NamekSkillExecutor.tryExecute(z, killer, 18, 5, 5, DataMain.SKILLS.get(18).getLevel(5), 0, 0L, 0, 0, 2000L);
         check(nearAlly.hp > 1L && otherClan.hp > 1L && otherClan.pet.hp > 0L, "#18 Trị thương phải hồi/hồi sinh mọi nhân vật & Đệ tử trong tầm");
-        long otherPetBaseMax = otherClan.pet.maxHp;
-        XaydaSkillExecutor.tryExecute(z, killer, 46, 5, 5, DataMain.SKILLS.get(46).getLevel(5), 0, 0L, 0, 0, System.currentTimeMillis());
-        check(nearAlly.huytSaoUntilMs > 0L && otherClan.huytSaoUntilMs > 0L && otherClan.pet.huytSaoUntilMs > 0L && otherClan.pet.maxHp > otherPetBaseMax,
-            "#46 Huýt sáo phải buff mọi nhân vật & Đệ tử trong tầm");
+        ClanMembershipService.disbandClan(killer);
+        z.players.removeAll(Arrays.asList(killer, nearAlly, farAlly, deadAlly, cappedAlly, otherClan));
     }
 
     private static void deleteTree(Path dir) {

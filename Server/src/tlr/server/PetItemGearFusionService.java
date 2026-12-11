@@ -329,6 +329,7 @@ final class PetItemGearFusionService {
                 PacketWriter.sendToast(p.conn, "Đệ tử chỉ mặc được 6 ô: Áo, Quần, Găng, Giày, Cải trang và Linh hồn cải trang đệ tử!");
                 return;
         }
+        ExtendedEquipManager.normalizeLegacyEquipStats(item);
         PlayerAccount.ItemInst old = p.pet.bodyItems[storageSlot];
         p.pet.bodyItems[storageSlot] = item;
         p.bagItems[bagIdx] = old;

@@ -58,12 +58,12 @@ public final class ClanChatCardWidgets {
 
     public static final class AvatarActor extends Actor {
         private final acw gfx;
-        private final int charDataId;
+        private final int avatarIconId;
         private final boolean isSystem;
 
-        public AvatarActor(acw gfx, int charDataId, boolean isSystem) {
+        public AvatarActor(acw gfx, int avatarIconId, boolean isSystem) {
             this.gfx = gfx;
-            this.charDataId = charDataId;
+            this.avatarIconId = avatarIconId;
             this.isSystem = isSystem;
         }
 
@@ -88,22 +88,26 @@ public final class ClanChatCardWidgets {
                 return;
             }
 
-            acx frame = WorldChatTopHudHelper.resolveCharIdleFrame(this.charDataId, 0.0f);
-            if (frame != null && frame.d() != null) {
-                batch.flush();
-                if (this.clipBegin(x + 4.0f, y + 4.0f, w - 8.0f, h - 8.0f)) {
-                    this.gfx.b(
-                        frame,
-                        UiCrispUtil.snap(x + w * 0.5f, ps),
-                        UiCrispUtil.snap(y + h * 0.40f, ps),
-                        94.0f,
-                        94.0f,
-                        0.0f,
-                        acv.e
-                    );
-                    batch.flush();
-                    this.clipEnd();
-                }
+            acx icon = (this.avatarIconId > 0) ? acx.a(this.avatarIconId) : null;
+            if (icon == null || icon.d() == null || icon.b() <= 0 || icon.c() <= 0) {
+                icon = acx.a(100200);
+            }
+            if (icon != null && icon.d() != null && icon.b() > 0 && icon.c() > 0) {
+                float maxBox = Math.max(24.0f, Math.min(w, h) - 12.0f);
+                float iw = (float) icon.b();
+                float ih = (float) icon.c();
+                float scale = Math.min(maxBox / iw, maxBox / ih);
+                float dw = iw * scale;
+                float dh = ih * scale;
+                this.gfx.b(
+                    icon,
+                    UiCrispUtil.snap(x + w * 0.5f, ps),
+                    UiCrispUtil.snap(y + h * 0.5f, ps),
+                    dw,
+                    dh,
+                    0.0f,
+                    acv.e
+                );
             }
             this.gfx.d();
         }

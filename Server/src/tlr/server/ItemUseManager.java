@@ -236,7 +236,7 @@ public final class ItemUseManager {
             PacketWriter.sendToast(p.conn, "Đã dùng " + tpl.name + "!");
             p.save();
         } else if (FeatureFlags.ENABLE_CLAN_SYSTEM && tpl.id == ClanManager.ITEM_CLAN_FLAG) {
-            PacketWriter.sendToast(p.conn, "Mở bảng Bang hội để dùng Cờ lệnh bang thành lập bang mới!");
+            PacketWriter.sendToast(p.conn, "Cất vào Rương bang hoặc giữ trong Hành trang để khai mở Kỹ năng Bang hội!");
         } else if (FeatureFlags.ENABLE_CLAN_SYSTEM && tpl.type == 40) {
             PacketWriter.sendToast(p.conn, "Cất Biểu tượng bang vào Rương bang để Bang chủ đổi cờ bang!");
         } else {

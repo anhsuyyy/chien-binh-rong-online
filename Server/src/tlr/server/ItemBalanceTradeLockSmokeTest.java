@@ -159,11 +159,11 @@ public final class ItemBalanceTradeLockSmokeTest {
             && ForgeSystem.getOptParam(redGlove, 13) > ForgeConfig.calcCompoundUpgradedStat(1700, 10),
             "Găng Đỏ +10 phải tính lãi kép từ baseOpts Đỏ");
 
-        int[][] accExpected = { {248, 2, 3}, {249, 4, 6}, {274, 6, 9}, {309, 8, 12} };
+        int[][] accExpected = { {248, 2, 3, 6}, {249, 4, 5, 10}, {274, 6, 8, 12}, {309, 8, 10, 15} };
         for (int[] ae : accExpected) {
             PlayerAccount.ItemInst acc = PlayerAccount.createStandardEquipItem(ae[0]);
-            check(ForgeSystem.getOptParam(acc, 83) == ae[1] && ForgeSystem.getOptParam(acc, 41) == ae[2]
-                && ForgeSystem.getOptParam(acc, 42) == ae[2] && ForgeSystem.getOptParam(acc, 43) == ae[2],
+            check(ForgeSystem.getOptParam(acc, 83) == ae[1] && ForgeSystem.getOptParam(acc, 41) == ae[3]
+                && ForgeSystem.getOptParam(acc, 42) == ae[3] && ForgeSystem.getOptParam(acc, 43) == ae[2],
                 "Phụ kiện #" + ae[0] + " sai chỉ số CM/HP/KI/SĐ");
         }
 
@@ -208,8 +208,8 @@ public final class ItemBalanceTradeLockSmokeTest {
         glove.socketSouls.add(new PlayerAccount.ItemInst(184, 1)); // +3% SĐ
         ForgeSystem.repairLegacyForgedOptions(glove);
         p.bodyItems[2] = glove;
-        p.bodyItems[4] = PlayerAccount.createStandardEquipItem(485); // +30%
-        p.bodyItems[5] = PlayerAccount.createStandardEquipItem(309); // +12%
+        p.bodyItems[4] = PlayerAccount.createStandardEquipItem(485); // +35% HP/KI, +22% SĐ
+        p.bodyItems[5] = PlayerAccount.createStandardEquipItem(309); // +15% HP/KI, +10% SĐ
         PlayerAccount.ItemInst armor30 = TrainingArmorManager.createNewTrainingArmor(220, 60);
         p.bagItems[0] = armor30;
         TrainingArmorManager.onUnequipTrainingArmor(p, armor30); // +30% xả túi
@@ -219,8 +219,8 @@ public final class ItemBalanceTradeLockSmokeTest {
         p.recalcStats(true);
 
         long baseAtk = 80 * 20L + 1_700L;
-        long expectedAtk = Math.round(baseAtk * (1.0 + 130.0 / 100.0));
-        check(Math.abs(p.attack - expectedAtk) <= 1L && p.attack != Math.round(baseAtk * 1.75 * 1.30 * 1.25),
+        long expectedAtk = Math.round(baseAtk * (1.0 + 120.0 / 100.0));
+        check(Math.abs(p.attack - expectedAtk) <= 1L && p.attack != Math.round(baseAtk * 1.65 * 1.30 * 1.25),
             "Công thức 1 ngoặc sai: attack=" + p.attack + ", expected=" + expectedAtk);
 
         // Kiểm tra #421/#422 (+30% trong 1 ngoặc, không x2), #254 (+10% SĐ), #418 (+20% EXP/Vàng), #420 (+10% CM)
@@ -231,7 +231,7 @@ public final class ItemBalanceTradeLockSmokeTest {
         check(bp.maxHp == Math.round(bHp * 1.30), "#421 phải cộng +30% HP (không x2), actual=" + bp.maxHp);
         bp.bodyItems[4] = PlayerAccount.createStandardEquipItem(485);
         bp.recalcStats(true);
-        check(bp.maxHp == Math.round(bHp * 1.60), "#421 + #485 phải gộp 1 ngoặc +60%");
+        check(bp.maxHp == Math.round(bHp * 1.65), "#421 (+30%) + #485 (+35%) phải gộp 1 ngoặc +65%");
 
         bp.itemBuffUntilMs.clear();
         bp.bodyItems[4] = null;
@@ -256,7 +256,7 @@ public final class ItemBalanceTradeLockSmokeTest {
 
         // Cold chia 2 ở bước cuối sau ngoặc %
         bp.itemBuffUntilMs.clear();
-        bp.bodyItems[5] = PlayerAccount.createStandardEquipItem(309); // +12% HP/SĐ
+        bp.bodyItems[5] = PlayerAccount.createStandardEquipItem(309); // +15% HP/KI, +10% SĐ
         bp.mapId = 8;
         bp.recalcStats(true);
         long warmHp = bp.maxHp, warmAtk = bp.attack;

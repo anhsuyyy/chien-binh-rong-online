@@ -6,28 +6,19 @@ import static tlr.server.ClanDataStore.*;
 
 /**
  * Lõi điều hành Bang hội (<= 400 dòng):
- *  - Tạo bang (#247 Cờ lệnh bang), danh sách/tìm kiếm bang, sửa khẩu hiệu.
- *  - Hiến Vàng (>= 100.000 = +1 CH) & Hiến Ngọc (>= 1 = +5 CH), lên cấp bang 1..10.
+ *  - Tạo bang (Ngọc theo Bậc Biểu tượng 100/300/800), danh sách/tìm kiếm bang, sửa khẩu hiệu.
+ *  - Hiến Vàng / Ngọc vào Quỹ bang (không cộng EXP Bang), EXP Bang tăng từ Tổ đội Farm & lên cấp 1..10.
  *  - Hook tra cứu cho Tổ đội Bang (getPlayerClan, getSameClanMembersInZone, addFarmContribution).
  */
 public final class ClanManager {
     public static final int ITEM_CLAN_FLAG = 247;
-    public static final int CLAN_FLAG_GEM_PRICE = 200;
-    public static final int BASE_MEMBER_CAP = 10;
-    public static final int MAX_CLAN_LEVEL = 10;
+    public static final int MAX_CLAN_LEVEL = ClanIconSkillConfig.MAX_CLAN_LEVEL;
     public static final long MIN_GOLD_DONATE = 100_000L;
-    public static final long GOLD_PER_CONTRIBUTION = 100_000L;
-    public static final long CONTRIBUTION_PER_GEM = 5L;
-
-    public static final long[] LEVEL_CONTRIBUTION_THRESHOLDS = {
-        0L, 0L, 100L, 300L, 700L, 1_500L, 3_000L, 6_000L, 11_000L, 18_000L, 30_000L
-    };
 
     private ClanManager() {}
 
     public static int getMaxMembers(int clanLevel) {
-        int lv = Math.max(1, Math.min(MAX_CLAN_LEVEL, clanLevel));
-        return BASE_MEMBER_CAP + (lv - 1) * 2;
+        return ClanIconSkillConfig.getMaxMembers(clanLevel);
     }
 
     public static ClanRecord getPlayerClan(PlayerAccount p) {
@@ -65,7 +56,11 @@ public final class ClanManager {
     }
 
     public static void addFarmContribution(PlayerAccount p, int pts) {
-        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || p == null || pts <= 0 || p.clanId <= 0) return;
+        addFarmContribution(p, (long) pts);
+    }
+
+    public static void addFarmContribution(PlayerAccount p, long expGain) {
+        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || p == null || expGain <= 0L || p.clanId <= 0) return;
         ClanRecord c;
         boolean leveledUp;
         String levelUpJson = null;
@@ -73,8 +68,11 @@ public final class ClanManager {
             c = getPlayerClanLocked(p);
             if (c == null) return;
             ClanMember m = c.findMember(p.playerId);
-            if (m != null) m.contribution += pts;
-            c.contributionPoints += pts;
+            if (m != null) {
+                m.contribution = (Long.MAX_VALUE - m.contribution < expGain) ? Long.MAX_VALUE : (m.contribution + expGain);
+            }
+            c.contributionPoints = (Long.MAX_VALUE - c.contributionPoints < expGain)
+                ? Long.MAX_VALUE : (c.contributionPoints + expGain);
             leveledUp = checkLevelUpLocked(c);
             if (leveledUp) levelUpJson = ClanDataStore.snapshotClanJsonLocked(c);
             else ClanDataStore.markDirtyLocked(c.id);
@@ -82,12 +80,13 @@ public final class ClanManager {
         if (leveledUp) {
             ClanDataStore.writeClanJsonAsyncOrDirect(c.id, levelUpJson);
             ClanPacketWriter.broadcastMyClan(c);
+            ClanPacketWriter.broadcastNotices(c);
         }
     }
 
     static boolean checkLevelUpLocked(ClanRecord c) {
         int prev = c.level;
-        while (c.level < MAX_CLAN_LEVEL && c.contributionPoints >= LEVEL_CONTRIBUTION_THRESHOLDS[c.level + 1]) {
+        while (c.level < MAX_CLAN_LEVEL && c.contributionPoints >= ClanIconSkillConfig.LEVEL_EXP_THRESHOLDS[c.level + 1]) {
             c.level++;
             ClanChatBeanService.appendNoticeLocked(c, "Chúc mừng! Bang hội đã đạt Cấp " + c.level + " (tối đa " + getMaxMembers(c.level) + " thành viên)!");
         }
@@ -102,6 +101,7 @@ public final class ClanManager {
             return;
         }
         int iconId = normalizeLogoId(requestedIconId);
+        long gemPrice = ClanIconSkillConfig.getIconGemPrice(iconId);
         ClanRecord created;
         String clanJson;
         synchronized (CLAN_LOCK) {
@@ -114,16 +114,17 @@ public final class ClanManager {
                 return;
             }
             synchronized (p) {
-                if (p.countItemInBag(ITEM_CLAN_FLAG) < 1) {
-                    PacketWriter.sendToast(p.conn, "Cần có ít nhất 1 Cờ lệnh bang (#247) để lập bang!");
+                if (p.gem < gemPrice) {
+                    PacketWriter.sendToast(p.conn, "Cần " + gemPrice + " Ngọc để thành lập bang với biểu tượng này!");
                     return;
                 }
-                p.consumeItemFromBag(ITEM_CLAN_FLAG, 1);
+                p.gem -= gemPrice;
                 created = new ClanRecord();
                 created.id = ClanDataStore.nextClanId();
                 created.name = cleanName;
                 created.slogan = "Cùng nhau chinh phục vũ trụ!";
                 created.iconId = iconId;
+                created.iconTier = ClanIconSkillConfig.getIconTier(iconId);
                 created.iconExpireMs = -1L;
                 created.level = 1;
                 created.createdAtMs = System.currentTimeMillis();
@@ -138,8 +139,7 @@ public final class ClanManager {
         }
         p.saveNow();
         ClanDataStore.writeClanJsonAsyncOrDirect(created.id, clanJson);
-        PacketWriter.sendBagItems(p.conn, p);
-        PacketWriter.sendItemShortcuts(p.conn, p);
+        PacketWriter.sendCurrencies(p.conn, p);
         ClanPacketWriter.sendFullClanSync(p, created);
         ClanPacketWriter.broadcastBadgeInZone(p, created);
         PacketWriter.sendToast(p.conn, "Đã thành lập bang hội [" + created.name + "]!");
@@ -203,7 +203,6 @@ public final class ClanManager {
             PacketWriter.sendToast(p.conn, "Mức hiến Vàng hợp lệ tối thiểu là 100.000 Vàng!");
             return;
         }
-        long contrib = amount / GOLD_PER_CONTRIBUTION;
         ClanRecord c;
         String clanJson;
         synchronized (CLAN_LOCK) {
@@ -216,11 +215,8 @@ public final class ClanManager {
                 p.gold -= amount;
                 c.goldFund += amount;
                 m.goldDonated += amount;
-                m.contribution += contrib;
-                c.contributionPoints += contrib;
-                checkLevelUpLocked(c);
             }
-            ClanChatBeanService.appendNoticeLocked(c, p.name + " đã hiến " + String.format(Locale.US, "%,d", amount) + " Vàng (+" + contrib + " CH).");
+            ClanChatBeanService.appendNoticeLocked(c, p.name + " đã hiến " + String.format(Locale.US, "%,d", amount) + " Vàng vào Quỹ bang.");
             clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
         p.saveNow();
@@ -228,7 +224,7 @@ public final class ClanManager {
         PacketWriter.sendCurrencies(p.conn, p);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastNotices(c);
-        PacketWriter.sendToast(p.conn, "Đã hiến " + String.format(Locale.US, "%,d", amount) + " Vàng (+" + contrib + " Cống hiến)!");
+        PacketWriter.sendToast(p.conn, "Đã hiến " + String.format(Locale.US, "%,d", amount) + " Vàng vào Quỹ bang!");
     }
 
     public static void donateGem(PlayerAccount p, long amount) {
@@ -237,7 +233,6 @@ public final class ClanManager {
             PacketWriter.sendToast(p.conn, "Mức hiến Ngọc hợp lệ tối thiểu là 1 Ngọc!");
             return;
         }
-        long contrib = amount * CONTRIBUTION_PER_GEM;
         ClanRecord c;
         String clanJson;
         synchronized (CLAN_LOCK) {
@@ -250,11 +245,8 @@ public final class ClanManager {
                 p.gem -= amount;
                 c.gemFund += amount;
                 m.gemDonated += amount;
-                m.contribution += contrib;
-                c.contributionPoints += contrib;
-                checkLevelUpLocked(c);
             }
-            ClanChatBeanService.appendNoticeLocked(c, p.name + " đã hiến " + amount + " Ngọc (+" + contrib + " CH).");
+            ClanChatBeanService.appendNoticeLocked(c, p.name + " đã hiến " + amount + " Ngọc vào Quỹ bang.");
             clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
         p.saveNow();
@@ -262,7 +254,7 @@ public final class ClanManager {
         PacketWriter.sendCurrencies(p.conn, p);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastNotices(c);
-        PacketWriter.sendToast(p.conn, "Đã hiến " + amount + " Ngọc (+" + contrib + " Cống hiến)!");
+        PacketWriter.sendToast(p.conn, "Đã hiến " + amount + " Ngọc vào Quỹ bang!");
     }
 
     public static void onPlayerOnline(PlayerAccount p) {
@@ -347,7 +339,7 @@ public final class ClanManager {
 
     static int normalizeLogoId(int input) {
         if (input >= 1 && input <= 7) return input;
-        int fromItem = ClanSkillChestService.logoIdFromItemTemplate(input);
+        int fromItem = ClanIconSkillConfig.logoIdFromItemTemplate(input);
         return fromItem > 0 ? fromItem : 1;
     }
 

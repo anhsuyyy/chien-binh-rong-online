@@ -18,10 +18,7 @@ public final class ClanPacketWriter {
     public static void sendMyClan(PlayerAccount p, ClanRecord c) {
         if (!isOnline(p)) return;
         if (c == null) {
-            PacketWriter.send(p.conn, 95, out -> {
-                out.writeByte(0);
-                out.writeInt(-1);
-            });
+            PacketWriter.send(p.conn, 95, out -> { out.writeByte(0); out.writeInt(-1); });
             return;
         }
         ClanSnapshot snap;
@@ -196,35 +193,52 @@ public final class ClanPacketWriter {
     public static void sendBeanRequests(PlayerAccount p, ClanRecord c) {
         if (!isOnline(p) || c == null) return;
         List<ClanBeanRequest> copy;
-        List<int[]> avatars;
+        List<int[]> memberPairs;
         synchronized (CLAN_LOCK) {
             copy = new ArrayList<>(c.beanRequests);
-            avatars = collectMemberCharDataIdsLocked(c);
+            memberPairs = collectMemberClassPairsLocked(c);
         }
-        sendBeanRequestsPayload(p, copy, avatars);
+        sendBeanRequestsPayload(p, copy, resolveMemberAvatarIcons(memberPairs));
     }
 
     public static void broadcastBeanRequests(ClanRecord c) {
         if (c == null) return;
         List<ClanBeanRequest> copy;
-        List<int[]> avatars;
+        List<int[]> memberPairs;
         List<Integer> pids;
         synchronized (CLAN_LOCK) {
             copy = new ArrayList<>(c.beanRequests);
-            avatars = collectMemberCharDataIdsLocked(c);
+            memberPairs = collectMemberClassPairsLocked(c);
             pids = collectMemberIdsLocked(c);
         }
+        List<int[]> avatars = resolveMemberAvatarIcons(memberPairs);
         sendToOnline(pids, m -> sendBeanRequestsPayload(m, copy, avatars));
     }
 
-    private static List<int[]> collectMemberCharDataIdsLocked(ClanRecord c) {
-        List<int[]> res = new ArrayList<>(c.members.size());
-        for (ClanMember m : c.members) {
-            PlayerAccount acc = ClanManager.findAccountById(m.playerId);
-            int charDataId = (acc != null) ? acc.getCharDataId() : WorldConfig.computeCharDataId(m.classId, -1, -1, 0, false);
-            res.add(new int[]{m.playerId, charDataId > 0 ? charDataId : 2});
+    private static List<int[]> collectMemberClassPairsLocked(ClanRecord c) {
+        List<int[]> pairs = new ArrayList<>(c.members.size());
+        for (ClanMember m : c.members) pairs.add(new int[]{m.playerId, m.classId});
+        return pairs;
+    }
+
+    private static List<int[]> resolveMemberAvatarIcons(List<int[]> memberClassPairs) {
+        for (int[] pair : memberClassPairs) {
+            int clsId = pair[1], avatarIconId = 0;
+            PlayerAccount acc = ClanManager.findAccountById(pair[0]);
+            PlayerAccount.ItemInst[] body = (acc != null) ? acc.bodyItems : null;
+            if (acc != null) clsId = acc.classId;
+            PlayerAccount.ItemInst costume = (FeatureFlags.ACTIVE_EQUIP_SLOTS > 4 && body != null && body.length > 4) ? body[4] : null;
+            if (costume != null) {
+                DataMain.ItemTemplateDef ct = DataMain.ITEMS.get(costume.templateId);
+                if (ct != null && ct.iconId > 0) avatarIconId = ct.iconId;
+            }
+            if (avatarIconId <= 0) {
+                DataMain.CharClassDef cls = DataMain.CLASSES.get(clsId);
+                avatarIconId = (cls != null && cls.avatarIcon > 0) ? cls.avatarIcon : 100200;
+            }
+            pair[1] = avatarIconId;
         }
-        return res;
+        return memberClassPairs;
     }
 
     private static void sendBeanRequestsPayload(PlayerAccount p, List<ClanBeanRequest> list, List<int[]> avatars) {
@@ -269,8 +283,7 @@ public final class ClanPacketWriter {
         }
         final int fCid = cid;
         final String fName = cname;
-        final byte fRole = role;
-        final byte fTitle = title;
+        final byte fRole = role, fTitle = title;
         PacketWriter.send(toConn, 79, out -> {
             out.writeByte(9);
             out.writeInt(subject.playerId);
@@ -286,9 +299,7 @@ public final class ClanPacketWriter {
         GameWorld.ZoneInstance z = GameWorld.getZone(p.mapId, p.zoneId);
         if (z == null) return;
         for (PlayerAccount other : z.players) {
-            if (other != null && other.conn != null && other.conn.isConnected()) {
-                sendZonePlayerBadge(other.conn, p, c);
-            }
+            if (other != null && other.conn != null && other.conn.isConnected()) sendZonePlayerBadge(other.conn, p, c);
         }
     }
 
@@ -362,22 +373,14 @@ public final class ClanPacketWriter {
         out.writeByte(memCount);
         for (int i = 0; i < memCount; i++) {
             ClanMember m = s.members.get(i);
-            out.writeByte(m.role);
-            out.writeByte(m.specialRole);
-            out.writeInt(m.playerId);
-            out.writeUTF(m.name);
-            out.writeInt(m.classId);
-            out.writeInt(m.level);
-            out.writeLong(m.goldDonated);
-            out.writeLong(m.gemDonated);
-            out.writeLong(m.contribution);
-            out.writeLong(m.joinedAtMs);
+            out.writeByte(m.role); out.writeByte(m.specialRole);
+            out.writeInt(m.playerId); out.writeUTF(m.name);
+            out.writeInt(m.classId); out.writeInt(m.level);
+            out.writeLong(m.goldDonated); out.writeLong(m.gemDonated);
+            out.writeLong(m.contribution); out.writeLong(m.joinedAtMs);
         }
         out.writeByte(s.stats.size());
-        for (int[] st : s.stats) {
-            out.writeInt(st[0]);
-            out.writeInt(st[1]);
-        }
+        for (int[] st : s.stats) { out.writeInt(st[0]); out.writeInt(st[1]); }
         out.writeLong(s.goldFund);
         out.writeLong(s.gemFund);
         out.writeLong(s.contributionPoints);

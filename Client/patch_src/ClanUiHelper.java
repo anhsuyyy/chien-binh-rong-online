@@ -36,18 +36,18 @@ public final class ClanUiHelper {
     }
 
     private static final String[] SKILL_NAMES = {
-        "Tăng TNSM đánh quái", "Tăng HP tối đa", "Tăng KI tối đa", "Tăng Sức đánh", "Tăng Vàng rơi"
+        "TNSM & Vàng", "HP & KI tối đa", "Sức đánh", "Chí mạng", "Né đòn"
     };
     private static final String[] SKILL_DESCS = {
-        "Tăng +5/10/15/20% TNSM khi đánh quái và Boss",
-        "Tăng +3/6/9/12% HP tối đa cho toàn thành viên bang",
-        "Tăng +3/6/9/12% KI tối đa cho toàn thành viên bang",
-        "Tăng +3/5/8/10% Sức đánh cho toàn thành viên bang",
-        "Tăng +5/10/15/20% Vàng rơi khi hạ quái và Boss"
+        "Tăng +5% / +10% / +15% TNSM và Vàng rơi (theo Bậc Biểu tượng 1/2/3)",
+        "Tăng +10% / +15% / +25% HP và KI tối đa (theo Bậc Biểu tượng 1/2/3)",
+        "Tăng +5% / +10% / +15% Sức đánh (theo Bậc Biểu tượng 1/2/3)",
+        "Tăng +2% / +4% / +6% Tỉ lệ chí mạng (theo Bậc Biểu tượng 1/2/3)",
+        "Tăng +3% / +6% / +10% Tỉ lệ né đòn (theo Bậc Biểu tượng 1/2/3)"
     };
 
     public static final Array<BeanReq> BEAN_REQUESTS = new Array<BeanReq>();
-    private static final Map<Integer, Integer> MEMBER_CHAR_DATA_IDS = new HashMap<Integer, Integer>();
+    private static final Map<Integer, Integer> MEMBER_AVATAR_ICONS = new HashMap<Integer, Integer>();
     private static volatile int beanListVersion = 0;
     private static final Map<String, Field> FIELD_CACHE = new HashMap<String, Field>();
 
@@ -57,32 +57,42 @@ public final class ClanUiHelper {
         return beanListVersion;
     }
 
-    static int resolveMemberCharDataId(int playerId) {
-        if (playerId <= 0) return 2;
+    static int resolveMemberAvatarIconId(int playerId) {
+        if (playerId <= 0) return 0;
         abh me = abh.aa();
-        if (me != null && me.a == playerId && me.w > 0) return me.w;
+        if (me != null && me.a == playerId) {
+            if (afz.a != null && afz.a.size > 4) {
+                agh costume = afz.a.get(4);
+                if (costume != null && !costume.b() && costume.c != null && costume.c.f > 0) {
+                    return costume.c.f;
+                }
+            }
+        }
+        synchronized (BEAN_REQUESTS) {
+            Integer cached = MEMBER_AVATAR_ICONS.get(Integer.valueOf(playerId));
+            if (cached != null && cached.intValue() > 0) return cached.intValue();
+        }
+        if (me != null && me.a == playerId && me.t != null && me.t.c > 0) {
+            return me.t.c;
+        }
         ajx screen = (xk.a != null) ? xk.a.a() : null;
         if (screen != null) {
             abh live = screen.a(playerId);
-            if (live != null && live.w > 0) return live.w;
-        }
-        synchronized (BEAN_REQUESTS) {
-            Integer cached = MEMBER_CHAR_DATA_IDS.get(Integer.valueOf(playerId));
-            if (cached != null && cached.intValue() > 0) return cached.intValue();
+            if (live != null && live.t != null && live.t.c > 0) return live.t.c;
         }
         if (afz.cm != null) {
             afg m = afz.cm.a(playerId);
             if (m != null) {
                 switch (m.e) {
-                    case 2: return 32;
-                    case 3: return 62;
-                    case 4: return 67;
-                    case 5: return 97;
-                    default: return 2;
+                    case 2: return 103200;
+                    case 3: return 106200;
+                    case 4: return 106700;
+                    case 5: return 109700;
+                    default: return 100200;
                 }
             }
         }
-        return 2;
+        return 100200;
     }
 
     static int resolveMemberRole(int playerId) {
@@ -154,12 +164,12 @@ public final class ClanUiHelper {
                 }
                 if (msg.p() != null && msg.p().available() >= 1) {
                     int ac = msg.c() & 0xFF;
-                    MEMBER_CHAR_DATA_IDS.clear();
+                    MEMBER_AVATAR_ICONS.clear();
                     for (int i = 0; i < ac; i++) {
                         int pid = msg.e();
-                        int cdId = msg.e();
-                        if (pid > 0 && cdId > 0) {
-                            MEMBER_CHAR_DATA_IDS.put(Integer.valueOf(pid), Integer.valueOf(cdId));
+                        int iconId = msg.e();
+                        if (pid > 0 && iconId > 0) {
+                            MEMBER_AVATAR_ICONS.put(Integer.valueOf(pid), Integer.valueOf(iconId));
                         }
                     }
                 }
@@ -182,7 +192,7 @@ public final class ClanUiHelper {
         return role == 0 || role == 1;
     }
 
-    private static int getMyClanRole() {
+    static int getMyClanRole() {
         abh me = abh.aa();
         if (me == null) return -1;
         if (afz.cm != null) {
@@ -252,15 +262,7 @@ public final class ClanUiHelper {
     }
 
     public static void decorateClanInfoTab(Object tabObj) {
-        syncClanSkillTemplates();
-        if (!(tabObj instanceof aly)) return;
-        aly tab = (aly) tabObj;
-        acw gfx = getGraphics(tab);
-        if (gfx == null) return;
-        tab.row();
-        tab.add(makeBtn(gfx, "Cửa hàng bang", (int) UiPalette.SIZE_BTN, new Runnable() {
-            @Override public void run() { adz.a().s(); }
-        })).colspan(2).size(230.0f, 52.0f).center().padTop(4.0f).padBottom(4.0f);
+        ClanInfoUiHelper.decorateClanInfoTab(tabObj);
     }
 
     public static void decorateNoticeTab(Object tabObj) {
@@ -272,18 +274,7 @@ public final class ClanUiHelper {
     }
 
     public static void decorateNoClanTab(Object tabObj) {
-        TextraLabel titleLbl = (TextraLabel) getField(tabObj, "a");
-        TextraLabel reqLbl = (TextraLabel) getField(tabObj, "b");
-        if (titleLbl != null) {
-            titleLbl.setFont(aeh.a(aeh.g, (int) UiPalette.SIZE_TITLE_LG, 1.32f), true);
-            titleLbl.setText(UiPalette.TAG_GOLD + "Tạo bang hội");
-            titleLbl.setAlignment(Align.center);
-        }
-        if (reqLbl != null) {
-            reqLbl.setFont(aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, 1.35f), true);
-            reqLbl.setText(UiPalette.TAG_RED + "Yêu cầu: cần 1 Cờ lệnh bang (#247)");
-            reqLbl.setAlignment(Align.center);
-        }
+        ClanCreateUiHelper.decorateNoClanTab(tabObj);
     }
 
     public static void onClickClanChestSlot(all slot) {
@@ -372,7 +363,7 @@ public final class ClanUiHelper {
         return (g instanceof acw) ? (acw) g : null;
     }
 
-    private static Object getField(Object obj, String name) {
+    static Object getField(Object obj, String name) {
         if (obj == null) return null;
         Class<?> c = obj.getClass();
         while (c != null && c != Object.class) {

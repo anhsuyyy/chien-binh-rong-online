@@ -8,13 +8,12 @@ import static tlr.server.ClanDataStore.*;
 /**
  * Chat Bang hội, Nhật ký Thông báo Bang (<= 30 dòng) & Xin/Cho Đậu thần (<= 400 dòng):
  *  - Xin đậu: cooldown 5 phút/lượt theo playerId (chống thoát/vào lại reset), xin tối đa 5 đậu/lượt.
- *  - Cho đậu: lấy 1 Đậu thần từ hành trang (hoặc thu hoạch 1 hạt từ Cây đậu thần nếu có), +2 cống hiến cho người cho.
+ *  - Cho đậu: lấy 1 Đậu thần từ hành trang (hoặc thu hoạch 1 hạt từ Cây đậu thần nếu có), không cộng EXP Bang và không spam Chat bang.
  */
 public final class ClanChatBeanService {
     public static final long BEAN_REQUEST_COOLDOWN_MS = 5L * 60_000L;
     public static final long BEAN_REQUEST_TTL_MS = 30L * 60_000L;
     public static final int MAX_BEANS_PER_REQUEST = 5;
-    public static final int DONATE_BEAN_CONTRIBUTION = 2;
     private static final long MAGIC_TREE_UNIT_MS = 60_000L;
     private static final int MAGIC_TREE_MAX_PEAS = 5;
     private static final ConcurrentHashMap<Integer, Long> LAST_BEAN_REQUEST_AT_MS = new ConcurrentHashMap<>();
@@ -127,7 +126,6 @@ public final class ClanChatBeanService {
         PlayerAccount secondLock = donor.playerId < receiver.playerId ? receiver : donor;
         ClanRecord c;
         String clanJson;
-        boolean leveledUp = false;
         synchronized (CLAN_LOCK) {
             c = ClanManager.getPlayerClanLocked(donor);
             if (c == null || receiver.clanId != c.id || c.findMember(receiver.playerId) == null) {
@@ -175,11 +173,6 @@ public final class ClanChatBeanService {
                     if (targetReq.receivedCount >= targetReq.requestedCount) {
                         c.beanRequests.remove(targetReq);
                     }
-                    ClanMember dm = c.findMember(donor.playerId);
-                    if (dm != null) dm.contribution += DONATE_BEAN_CONTRIBUTION;
-                    c.contributionPoints += DONATE_BEAN_CONTRIBUTION;
-                    leveledUp = ClanManager.checkLevelUpLocked(c);
-                    appendNoticeLocked(c, donor.name + " đã cho " + receiver.name + " 1 Đậu thần (+" + DONATE_BEAN_CONTRIBUTION + " CH).");
                     clanJson = ClanDataStore.snapshotClanJsonLocked(c);
                 }
             }
@@ -191,12 +184,9 @@ public final class ClanChatBeanService {
         PacketWriter.sendItemShortcuts(donor.conn, donor);
         PacketWriter.sendBagItems(receiver.conn, receiver);
         PacketWriter.sendItemShortcuts(receiver.conn, receiver);
-        PacketWriter.sendToast(donor.conn, "Đã cho " + receiver.name + " 1 Đậu thần (+" + DONATE_BEAN_CONTRIBUTION + " điểm cống hiến)!");
-        PacketWriter.sendToast(receiver.conn, donor.name + " vừa tặng bạn 1 Đậu thần!");
-        ClanPacketWriter.broadcastNotices(c);
+        PacketWriter.sendToast(donor.conn, "Đã tặng " + receiver.name + " 1 Đậu thần!");
+        PacketWriter.sendToast(receiver.conn, "+1 Đậu thần từ " + donor.name);
         ClanPacketWriter.broadcastBeanRequests(c);
-        if (leveledUp) ClanPacketWriter.broadcastMyClan(c);
-        else ClanPacketWriter.sendMyClan(donor, c);
     }
 
     private static int peekNextBeanTemplateLocked(PlayerAccount donor, long nowMs) {
