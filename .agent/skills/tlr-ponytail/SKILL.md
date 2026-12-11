@@ -16,7 +16,7 @@ description: >-
 ## 1. YAGNI Nghiêm Ngặt (Không Code Thừa)
 - **Không viết thứ chưa được yêu cầu**: cấm thêm tính năng, tham số cấu hình, tùy chọn dự phòng, interface chỉ có 1 implementation, class wrapper trung gian hoặc code "để dành sau này".
 - **Xóa tốt hơn thêm**: loại bỏ code chết (`dead code`), nhánh lặp, biến thừa và tránh comment dài dòng kể lể lịch sử (chỉ comment ngắn gọn *tại sao* ở chỗ không hiển nhiên).
-- **Không tự ý kéo asset**: tuyệt đối không lấy ảnh/vật phẩm/tính năng chưa được yêu cầu từ `Tham_Khao/` đưa vào game.
+- **Cấm đọc `Tham_Khao/` & Không tự ý kéo asset**: **CẤM TUYỆT ĐỐI** đọc, liệt kê, tìm kiếm hoặc lấy bất kỳ file/ảnh/mã nguồn/vật phẩm nào từ `Tham_Khao/` nếu không có yêu cầu trực tiếp từ người dùng.
 - **Không che lỗi**: cấm dùng `try/catch` nuốt exception mơ hồ hoặc fallback vá triệu chứng thay vì sửa đúng nguyên nhân gốc.
 
 ## 2. Tái Sử Dụng Đồ Gốc `tlr103` & Helper Dự Án Trước Tiên

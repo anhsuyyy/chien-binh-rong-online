@@ -8,7 +8,7 @@
 
 ## 1. Bảng Định Tuyến Từng File Đơn Nhiệm (`76 → 490` dòng/file)
 - **Đọc [docs/feature-status.md](docs/feature-status.md) trước khi sửa tính năng** để biết mục nào đang **`[ĐÃ KHÓA CHUẨN TRONG MAIN]`** (cấm tự ý sửa lan man) và mục nào bật qua [FeatureFlags.java](Server/src/tlr/server/FeatureFlags.java).
-- **KHÔNG** quét `Tham_Khao/`, `Assets_Game/` hoặc đọc cả `GDD.md` từ đầu đến cuối; **chỉ mở đúng file bé tương ứng với việc đang làm**:
+- **CẤM TUYỆT ĐỐI đọc, liệt kê, tìm kiếm hoặc truy cập thư mục `Tham_Khao/` nếu KHÔNG có yêu cầu trực tiếp từ người dùng.** Đồng thời **KHÔNG** quét tràn `Assets_Game/` hoặc đọc cả `GDD.md` từ đầu đến cuối; **chỉ mở đúng file bé tương ứng với việc đang làm**:
 
 | Việc đang sửa (1 Việc = 1 File riêng) | Skill đọc trước | File Server đơn nhiệm (`Server/src/tlr/server/`) | File Client (nếu chạm UI/VFX) | Kiểm chứng bắt buộc |
 | :--- | :--- | :--- | :--- | :--- |
@@ -60,7 +60,7 @@ Khi thêm **bất kỳ chức năng mới nào** (Giao dịch, Ngọc Rồng, Ba
 ## 3. Bảy Bất Biến Cứng CẤM Vi Phạm
 1. **Chốt chặn chống lỗi chéo (`Zero-Regression`)**: Sau MỌI chỉnh sửa code/dữ liệu, bắt buộc chạy **`python scripts/verify_game.py`** đạt `VERIFY_GAME_ALL_GREEN`. Làm tính năng mới hoặc tái cấu trúc bắt buộc tạo nhánh riêng `feature/<ten>` từ `main`, không sửa trực tiếp trên `main`. **BẮT BUỘC đẩy nhánh phụ lên GitHub (`git push -u origin feature/<ten>`) và CẤM xóa nhánh phụ trên GitHub sau khi gộp vào `main`.**
 2. **Build Client bắt buộc qua `python scripts/build_client.py`** (`--release 8` trên `Client/game.jar.bak_tlr103` + `patch_ady_v2.py` + `package_client_v2.py` + **`-Xverify:all`** đạt 0 lỗi).
-3. **Quản lý Asset chuẩn**: Chỉ sửa/thêm ảnh đang dùng trong **`Assets_Game/`** rồi chạy `python scripts/sync_assets.py` (không tái tạo `Server/resources/` hay `Client/resources/`). **Tuyệt đối không tự ý đưa ảnh/vật phẩm chưa yêu cầu từ `Tham_Khao/` vào game.**
+3. **Quản lý Asset chuẩn & Cấm đọc `Tham_Khao/`**: Chỉ sửa/thêm ảnh đang dùng trong **`Assets_Game/`** rồi chạy `python scripts/sync_assets.py` (không tái tạo `Server/resources/` hay `Client/resources/`). **CẤM TUYỆT ĐỐI đọc, liệt kê, tìm kiếm (`read_file`, `batch_search`, lệnh shell/script) bất kỳ file/thư mục nào trong `Tham_Khao/` hoặc lấy ảnh/vật phẩm/mã nguồn từ `Tham_Khao/` nếu KHÔNG được người dùng yêu cầu trực tiếp.**
 4. **Bảo vệ dữ liệu & bảo mật**: Cấm xóa/ghi đè `Server/data/players/*.json`, `Client/game.jar.bak_tlr103`, keystore ký APK và các file secret/token. Không in giá trị secret ra tài liệu hoặc log.
 5. **Bất biến gameplay**: Không gửi `isSensor=true` ở boolean thứ 5 của `cmd=82` khi Boss ở mặt đất; không trộn `27` skill Nhân vật với `19` skill Boss; tắt thanh máu trên đầu (`yf.java`) và giữ `0` hào quang cố định trên Boss.
 6. **Đồng bộ tài liệu**: Khi thay đổi cơ chế, công thức, chỉ số hoặc mở thêm công tắc trong `FeatureFlags.java`, cập nhật đúng `SKILL.md` tương ứng, [docs/feature-status.md](docs/feature-status.md) và [GDD.md](GDD.md).
