@@ -516,7 +516,8 @@ public final class WorldConfig {
         linkChain(new int[]{38, 39, 68, 67, 66, 69, 70});
 
         // 7) VÙNG MA GIỚI (#72..#75 — mở 24/7, vào qua Thần Vũ Trụ Shin #42 / Capsule)
-        linkChain(new int[]{72, 73, 74, 75});
+        linkCustomPortal(72, 3620f, 330f, 73, 180f, 340f, true); // Cửa sắt Tàu Babidi (#72) <-> Tầng Hầm Ma Giới (#73)
+        linkChain(new int[]{73, 74, 75});
 
         // =========================================================
         // 2. QUY HOẠCH NPC CHUẨN V2 TRÊN 75 BẢN ĐỒ
@@ -579,7 +580,7 @@ public final class WorldConfig {
         addNpcOnGround(60,  34, 430f);           // Cheelai (Tàu Đồi hoang Vampa -> Về Làng Kakarot #13)
         addNpcOnSurface(63, 33, 430f, 741f);     // Lemo (Tàu Núi Vampa -> Về Làng Kakarot #13)
         addNpcOnSurface(63, 34, 990f, 741f);     // Cheelai (Núi Vampa)
-        addNpcOnGround(72,  42, 420f);           // Thần Vũ Trụ Shin (Cửa Tàu Babidi -> NV Ma Giới & về #18)
+        addNpcOnSurface(72, 42, 420f, 520f);     // Thần Vũ Trụ Shin (Cửa Tàu Babidi -> NV Ma Giới & về #18)
 
         // =========================================================
         // 3. 75-MAP RELAY MONSTER TABLE (WEST -> EAST + SKY FLYING)
@@ -682,10 +683,10 @@ public final class WorldConfig {
         placeRelayMapMobs(65, 119, 79, 120, 80, 0, 0,  260f, 6320f, true);   // Đồi cánh cứng: BA Lv79 -> Cua hoàng đế Lv80 MAX!
 
         // 8. Vùng Ma Giới (#72 -> #73 -> #74 -> #75): Lv.71 -> Lv.80 MAX!
-        placeRelayMapMobs(72, 96,  71, 97,  72, 72,  72, 240f, 2960f, true);  // Cửa Tàu Babidi: Tooro Lv71 -> Davol Lv72 + Dơi hút máu Lv72
-        placeRelayMapMobs(73, 129, 73, 130, 75, 146, 75, 240f, 2960f, true);  // Tầng Hầm Ma Giới: Renkon Lv73 -> Bokka Lv75 + Usher Lv75
-        placeRelayMapMobs(74, 130, 76, 131, 78, 146, 78, 240f, 2960f, true);  // Phòng Kén Ma Bư: Bokka Lv76 -> Kabocha Lv78 + Usher Lv78
-        placeRelayMapMobs(75, 131, 79, 132, 80, 146, 80, 240f, 2960f, true);  // Thánh Địa Kaio: Kabocha Lv79 -> Chibana Lv80 + Usher Lv80 MAX!
+        placeRelayMapMobs(72, 96,  71, 97,  72, 72,  72, 260f, 4860f, true);  // Cửa Tàu Babidi (5120x1600): Tooro Lv71 -> Davol Lv72 + Dơi hút máu Lv72
+        placeRelayMapMobs(73, 129, 73, 130, 75, 146, 75, 260f, 4860f, true);  // Tầng Hầm Ma Giới (5120x1280): Renkon Lv73 -> Bokka Lv75 + Usher Lv75
+        placeRelayMapMobs(74, 130, 76, 131, 78, 146, 78, 260f, 4860f, true);  // Phòng Kén Ma Bư (5120x1600): Bokka Lv76 -> Kabocha Lv78 + Usher Lv78
+        placeRelayMapMobs(75, 131, 79, 132, 80, 146, 80, 260f, 6320f, true);  // Thánh Địa Kaio (6580x1800): Kabocha Lv79 -> Chibana Lv80 + Usher Lv80 MAX!
 
         // =========================================================
         // 4. APPLY WEB STUDIO CUSTOM MAP VISUAL EDITOR OVERRIDES
@@ -779,12 +780,12 @@ public final class WorldConfig {
             .addPhase("Bojack Hủy Diệt", 274, 127400, 103, 85_000L, 420_000_000L, new int[]{489, 175, 205}));
 
         // Giai đoạn 5: Vùng Ma Giới (#73, #74, #75 — Dabura, Ma Bư, Super Bư -> Kid Bư)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 146, 0,   "Vua Ma Giới Dabura",     73, 1800f, 75,  88_000L,  520_000_000L,   15, new int[]{499, 205, 175})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 146, 0,   "Vua Ma Giới Dabura",     73, 4250f, 75,  88_000L,  520_000_000L,   15, new int[]{499, 205, 175})
             .withAppearance(278, 0, 127800, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 96,  97,  "Ma Bư Mập",              74, 1800f, 78,  95_000L,  600_000_000L,   15, new int[]{476, 205})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 96,  97,  "Ma Bư Mập",              74, 2560f, 78,  95_000L,  600_000_000L,   15, new int[]{476, 205})
             .withAppearance(258, 277, 125800, 127700)
             .addPhase("Ma Bư Gầy", 277, 127700, 97, 112_000L, 760_000_000L, new int[]{498, 205, 175}));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 130, 132, "Super Bư",               75, 1800f, 80,  115_000L, 900_000_000L,   30, new int[]{477, 205, 175})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 130, 132, "Super Bư",               75, 4380f, 80,  115_000L, 900_000_000L,   30, new int[]{477, 205, 175})
             .withAppearance(259, 260, 125900, 126000)
             .addPhase("Kid Bư", 260, 126000, 132, 145_000L, 1_200_000_000L, new int[]{478, 182, 175, 205}));
 

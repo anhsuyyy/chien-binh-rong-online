@@ -131,6 +131,19 @@ public final class StoryQuestSmokeTest {
             for (int i = 0; i + 1 < chain.length; i++) check(hasPortal(chain[i], chain[i + 1]), "Thiếu cổng " + chain[i] + " -> " + chain[i + 1]);
         }
         check(hasPortal(16, 19), "Thiếu cổng #16 -> #19 Rừng Karin");
+        int[][] mabuDims = {{72, 5120, 1600, 14}, {73, 5120, 1280, 14}, {74, 5120, 1600, 14}, {75, 6580, 1800, 18}};
+        String[] mabuDirs = {"072_Cua_Tau_Babidi", "073_Tang_Ham_Ma_Gioi", "074_Phong_Ken_Ma_Bu", "075_Thanh_Dia_Kaio"};
+        for (int i = 0; i < mabuDims.length; i++) {
+            DataMain.MapDef md = DataMain.MAPS.get(mabuDims[i][0]);
+            check(md != null && md.pixelW == mabuDims[i][1] && md.pixelH == mabuDims[i][2], "Sai kích thước map Ma Giới #" + mabuDims[i][0]);
+            Path dir = root.resolve("Assets_Game/06_Ban_Do_Map").resolve(mabuDirs[i]);
+            for (int k = 1; k <= mabuDims[i][3]; k++) {
+                Path png = dir.resolve(String.format("60%02d%02d.png", mabuDims[i][0], k));
+                check(Files.isRegularFile(png) && Files.size(png) < 2L * 1024L * 1024L, "Thiếu hoặc quá 2MB: " + png.getFileName());
+            }
+        }
+        check(Math.abs(DataMain.MAPS.get(74).findGroundY(175f) - 805f) < 1f && Math.abs(DataMain.MAPS.get(75).findGroundY(175f) - 440f) < 1f,
+            "Điểm đáp cổng #74/#75 phải khớp nền Solid bậc trên");
 
         // 3. Mô phỏng nhân vật Lv.10 đi xuyên suốt NV 1 -> NV 43 (chứng minh KHÔNG khóa Level!)
         PlayerAccount p = new PlayerAccount();
