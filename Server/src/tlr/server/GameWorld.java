@@ -179,6 +179,8 @@ public final class GameWorld {
                 if (FeatureFlags.ENABLE_PETS) PetManager.tickAllPets(now);
                 if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.tick(now);
                 if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanDataStore.flushDirtyClansIfDue(now);
+                if (FeatureFlags.ENABLE_MAILBOX) MailboxDataStore.flushIfDirty(now);
+                if (FeatureFlags.ENABLE_WELFARE) WelfareManager.tick(now);
             }, 100, 100, TimeUnit.MILLISECONDS);
             SCHEDULER.scheduleAtFixedRate(MobZoneAiLoop::tickWorld, 250, 250, TimeUnit.MILLISECONDS);
         }

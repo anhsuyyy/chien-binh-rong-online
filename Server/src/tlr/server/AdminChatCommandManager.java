@@ -240,6 +240,32 @@ public final class AdminChatCommandManager {
                     PacketWriter.sendToast(p.conn, "Đã nâng tối đa toàn bộ kỹ năng!");
                     p.save();
                     return true;
+                case "mailtest":
+                    if (!FeatureFlags.ENABLE_MAILBOX) {
+                        PacketWriter.sendToast(p.conn, "Hệ thống Hòm thư đang tạm tắt.");
+                        return true;
+                    }
+                    PlayerAccount.ItemInst bh = new PlayerAccount.ItemInst(317, 2);
+                    bh.locked = true;
+                    MailboxManager.sendSystemMail(p.playerId, "Thư Thử Nghiệm",
+                        "Chào " + p.name + "! Đây là thư kiểm thử từ Hệ thống.",
+                        List.of(new PlayerAccount.ItemInst(170, 500_000), new PlayerAccount.ItemInst(174, 25), bh));
+                    return true;
+                case "nap":
+                    if (!FeatureFlags.ENABLE_WELFARE) {
+                        PacketWriter.sendToast(p.conn, "Hệ thống Phúc lợi đang tạm tắt.");
+                        return true;
+                    }
+                    long vnd = parts.length >= 2 ? Math.max(1L, Long.parseLong(parts[1])) : 50_000L;
+                    WelfareManager.addRechargeVnd(p, vnd);
+                    PacketWriter.sendToast(p.conn, "Đã cộng +" + InGameRankingManager.formatVnNumber(vnd) + "đ vào Mốc nạp!");
+                    return true;
+                case "dtreset":
+                    if (FeatureFlags.ENABLE_DOANH_TRAI) {
+                        DoanhTraiDailyStore.resetForClanAndPlayer(p.clanId, p.playerId);
+                        PacketWriter.sendToast(p.conn, "Đã đặt lại lượt Phó bản Doanh Trại hôm nay!");
+                    }
+                    return true;
             }
         } catch (Exception ignored) {}
         return false;

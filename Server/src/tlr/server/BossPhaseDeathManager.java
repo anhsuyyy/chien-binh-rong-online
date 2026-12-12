@@ -342,7 +342,7 @@ final class BossPhaseDeathManager {
         MobDropPickupManager.broadcastSpawnedDrops(z, m, spawned, now);
     }
 
-    static void finalizeBossDeathAndDespawnLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
+    static Runnable finalizeBossDeathAndDespawnLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
         PlayerAccount killer = rt.finalKiller;
         rt.finalKiller = null;
         rt.damageContributorIds.clear();
@@ -354,7 +354,11 @@ final class BossPhaseDeathManager {
             BossRuntime.syncMetadataMirror(rt);
             BossPacketBroadcaster.broadcastBossExitMap(z, rt.actor.playerId, (byte) 0);
             BossSpawnSyncService.RUNTIMES_BY_PLAYER_ID.remove(rt.actor.playerId);
-            return;
+            if (rt.isDungeonBoss && FeatureFlags.ENABLE_DOANH_TRAI) {
+                final GameWorld.LiveMob deadBoss = rt.mob;
+                return () -> DoanhTraiDungeon.onDungeonBossKilled(z, killer, deadBoss, now);
+            }
+            return null;
         }
 
         rt.mob.respawnAtMs = now + Math.max(1, rt.spec.respawnMinutes) * 60_000L;
@@ -386,5 +390,6 @@ final class BossPhaseDeathManager {
                 }
             }
         }
+        return null;
     }
 }

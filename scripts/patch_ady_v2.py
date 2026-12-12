@@ -1173,13 +1173,16 @@ def patch_trade_ui_hooks():
             ext_next[0] += 1
             return r
 
-        def find_ref(tag, c_name, n_name, d_name):
+        def find_ref(tag, c_name, n_name, d_name=None):
             for idx, e in enumerate(cp):
                 if e and e[0] == tag:
-                    cn = cp[cp[e[1]][1]][1]
-                    nt = cp[e[2]]
-                    if cn == c_name and cp[nt[1]][1] == n_name and cp[nt[2]][1] == d_name:
+                    if tag == 1 and e[1] == c_name:
                         return idx
+                    if tag in (9, 10, 11):
+                        cn = cp[cp[e[1]][1]][1]
+                        nt = cp[e[2]]
+                        if cn == c_name and cp[nt[1]][1] == n_name and cp[nt[2]][1] == d_name:
+                            return idx
             raise RuntimeError(f"Missing ref {c_name}.{n_name}:{d_name} in {cname}")
 
         new_stack, new_locals, new_code = build_code(add_u8, add_cls, add_nat, add_mref, find_ref)
@@ -1329,13 +1332,16 @@ def patch_clan_ui_hooks():
             ext_next[0] += 1
             return r
 
-        def find_ref(tag, c_name, n_name, d_name):
+        def find_ref(tag, c_name, n_name, d_name=None):
             for idx, e in enumerate(cp):
                 if e and e[0] == tag:
-                    cn = cp[cp[e[1]][1]][1]
-                    nt = cp[e[2]]
-                    if cn == c_name and cp[nt[1]][1] == n_name and cp[nt[2]][1] == d_name:
+                    if tag == 1 and e[1] == c_name:
                         return idx
+                    if tag in (9, 10, 11):
+                        cn = cp[cp[e[1]][1]][1]
+                        nt = cp[e[2]]
+                        if cn == c_name and cp[nt[1]][1] == n_name and cp[nt[2]][1] == d_name:
+                            return idx
             raise RuntimeError(f"Missing ref {c_name}.{n_name}:{d_name} in {cname}")
 
         tp = cp_end + 6
@@ -1616,4 +1622,304 @@ def patch_clan_ui_hooks():
 
 
 patch_clan_ui_hooks()
+
+
+def patch_function_tabs_ui():
+    """Patch 3 Tab Chức năng native (BXH, Hòm thư, Phúc lợi): >= 24pt, khóa gửi đồ khóa & chống NPE."""
+    def edit_cls(cname, handler):
+        with zipfile.ZipFile(jar_path, "r") as zf:
+            raw = bytearray(zf.read(cname))
+        pos = 8
+        cp_cnt = struct.unpack_from(">H", raw, pos)[0]
+        pos += 2
+        cp = [None]
+        cp_offsets = [0]
+        i = 1
+        while i < cp_cnt:
+            cp_offsets.append(pos)
+            t = raw[pos]
+            pos += 1
+            if t == 1:
+                ln = struct.unpack_from(">H", raw, pos)[0]
+                pos += 2
+                cp.append((t, raw[pos : pos + ln].decode("utf-8", errors="surrogatepass")))
+                pos += ln
+            elif t in (3, 4):
+                cp.append((t, struct.unpack_from(">i" if t == 3 else ">f", raw, pos)[0]))
+                pos += 4
+            elif t in (5, 6):
+                cp.append((t, raw[pos : pos + 8]))
+                pos += 8
+                cp.append(None)
+                cp_offsets.append(0)
+                i += 1
+            elif t in (7, 8, 16, 19, 20):
+                cp.append((t, struct.unpack_from(">H", raw, pos)[0]))
+                pos += 2
+            elif t in (9, 10, 11, 12, 17, 18):
+                v1, v2 = struct.unpack_from(">HH", raw, pos)
+                cp.append((t, v1, v2))
+                pos += 4
+            elif t == 15:
+                v1, v2 = struct.unpack_from(">BH", raw, pos)
+                cp.append((t, v1, v2))
+                pos += 3
+            else:
+                raise RuntimeError(f"Unknown CP tag {t} in {cname}")
+            i += 1
+        cp_end = pos
+        cp_block = bytearray(raw[10:cp_end])
+        ext_cp = bytearray()
+        ext_next = [cp_cnt]
+
+        def set_float(idx, expected, new_val):
+            assert cp[idx] and cp[idx][0] == 4 and abs(cp[idx][1] - expected) < 1e-4, f"{cname} CP#{idx}={cp[idx]}"
+            rel = cp_offsets[idx] - 10 + 1
+            struct.pack_into(">f", cp_block, rel, new_val)
+
+        def add_u8(v):
+            b = v.encode("utf-8")
+            ext_cp.append(1)
+            ext_cp.extend(struct.pack(">H", len(b)))
+            ext_cp.extend(b)
+            r = ext_next[0]
+            ext_next[0] += 1
+            return r
+
+        def add_cls(name):
+            u = add_u8(name)
+            ext_cp.append(7)
+            ext_cp.extend(struct.pack(">H", u))
+            r = ext_next[0]
+            ext_next[0] += 1
+            return r
+
+        def add_nat(name, desc):
+            nu, du = add_u8(name), add_u8(desc)
+            ext_cp.append(12)
+            ext_cp.extend(struct.pack(">HH", nu, du))
+            r = ext_next[0]
+            ext_next[0] += 1
+            return r
+
+        def add_mref(cls_idx, name, desc):
+            nati = add_nat(name, desc)
+            ext_cp.append(10)
+            ext_cp.extend(struct.pack(">HH", cls_idx, nati))
+            r = ext_next[0]
+            ext_next[0] += 1
+            return r
+
+        def find_ref(tag, c_name, n_name, d_name=None):
+            for idx, e in enumerate(cp):
+                if e and e[0] == tag:
+                    if tag == 1 and e[1] == c_name:
+                        return idx
+                    if tag in (9, 10, 11):
+                        cn = cp[cp[e[1]][1]][1]
+                        nt = cp[e[2]]
+                        if cn == c_name and cp[nt[1]][1] == n_name and cp[nt[2]][1] == d_name:
+                            return idx
+            raise RuntimeError(f"Missing ref {c_name}.{n_name}:{d_name} in {cname}")
+
+        tp = cp_end + 6
+        tp += 2 + 2 * struct.unpack_from(">H", raw, tp)[0]
+        fcnt = struct.unpack_from(">H", raw, tp)[0]
+        tp += 2
+        for _ in range(fcnt):
+            tp += 6
+            ac = struct.unpack_from(">H", raw, tp)[0]
+            tp += 2
+            for _ in range(ac):
+                tp += 2
+                tp += 4 + struct.unpack_from(">I", raw, tp)[0]
+        mcnt = struct.unpack_from(">H", raw, tp)[0]
+        tp += 2
+        m_start = tp
+        out_m = bytearray()
+        helper_cls = [None]
+
+        def helper_mref(mname, mdesc):
+            if helper_cls[0] is None:
+                helper_cls[0] = add_cls("FunctionTabsUiHelper")
+            return add_mref(helper_cls[0], mname, mdesc)
+
+        for _ in range(mcnt):
+            m0 = tp
+            _, ni, di, ac = struct.unpack_from(">HHHH", raw, tp)
+            tp += 8
+            mn, md = cp[ni][1], cp[di][1]
+            m_hdr = raw[m0:tp]
+            m_attrs = bytearray()
+            for _ in range(ac):
+                ani = struct.unpack_from(">H", raw, tp)[0]
+                tp += 2
+                alen = struct.unpack_from(">I", raw, tp)[0]
+                tp += 4
+                body = bytearray(raw[tp : tp + alen])
+                tp += alen
+                if cp[ani][1] == "Code":
+                    ms, ml, cl = struct.unpack_from(">HHI", body, 0)
+                    code = bytearray(body[8 : 8 + cl])
+                    rest = bytearray(body[8 + cl :])
+                    res = handler(mn, md, ms, ml, code, rest, cp, set_float, helper_mref, find_ref, add_cls, add_u8)
+                    if res is not None:
+                        ns, nl, ncode, nrest = res
+                        body = struct.pack(">HHI", ns, nl, len(ncode)) + ncode + nrest
+                m_attrs.extend(struct.pack(">HI", ani, len(body)))
+                m_attrs.extend(body)
+            out_m.extend(m_hdr)
+            out_m.extend(m_attrs)
+
+        fb = bytearray(raw[:8]) + struct.pack(">H", ext_next[0]) + cp_block + ext_cp + raw[cp_end:m_start] + out_m + raw[tp:]
+        out_p = os.path.join(ROOT, "Client", "patch_classes", cname)
+        with open(out_p, "wb") as f:
+            f.write(fb)
+        print(f"Patched {out_p} ({len(fb)} bytes)")
+
+    def h_atq29(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "a" and md == "(Lagh;)V":
+            assert len(code) == 158
+            nc = bytearray([0x2B, 0xB8]) + struct.pack(">H", hmref("onPickBagItemForMail", "(Lagh;)V")) + bytearray([0xB1])
+            return (1, 2, nc, struct.pack(">HH", 0, 0))
+
+    def h_aox11(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "clicked" and md == "(Lcom/badlogic/gdx/scenes/scene2d/InputEvent;FF)V":
+            assert len(code) == 60
+            agu_cls = add_cls("agu")
+            smt_u8 = next((idx for idx, e in enumerate(cp) if e and e[0] == 1 and e[1] == "StackMapTable"), None)
+            if smt_u8 is None:
+                smt_u8 = add_u8("StackMapTable")
+            nc = (
+                bytearray([0x2A, 0xB4]) + struct.pack(">H", find_ref(9, "aox$1$1", "a", "Laow;"))
+                + bytearray([0xB8]) + struct.pack(">H", hmref("prepareClickMailRow", "(Laow;)Lagu;"))
+                + bytearray([0x59, 0xC6, 0x00, 0x0F, 0x2A, 0xB4]) + struct.pack(">H", find_ref(9, "aox$1$1", "b", "Laox$1;"))
+                + bytearray([0xB4]) + struct.pack(">H", find_ref(9, "aox$1", "a", "Laox;"))
+                + bytearray([0x5F, 0xB8]) + struct.pack(">H", find_ref(10, "aox", "a", "(Laox;Lagu;)V"))
+                + bytearray([0xB1, 0x57, 0xB1])
+            )
+            smt = bytearray([0x00, 0x01, 64 + 23, 0x07]) + struct.pack(">H", agu_cls)
+            nrest = struct.pack(">HH", 0, 1) + struct.pack(">HI", smt_u8, len(smt)) + smt
+            return (3, 4, nc, nrest)
+
+    def h_apx1(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "clicked" and md == "(Lcom/badlogic/gdx/scenes/scene2d/InputEvent;FF)V":
+            assert len(code) == 122
+            nc = (
+                bytearray([0x2A, 0xB4]) + struct.pack(">H", find_ref(9, "apx$1", "a", "Lapx;"))
+                + bytearray([0x59, 0xB8]) + struct.pack(">H", find_ref(10, "apx", "a", "(Lapx;)Laio;"))
+                + bytearray([0x24, 0x25, 0xB8]) + struct.pack(">H", hmref("onClickRankRow", "(Lapx;Laio;FF)V"))
+                + bytearray([0xB1])
+            )
+            return (4, 4, nc, struct.pack(">HH", 0, 0))
+
+    def h_apx(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "draw" and md == "(Lcom/badlogic/gdx/graphics/g2d/Batch;F)V":
+            assert len(code) == 401 and code[368] == 0xB8 and code[371] == 0xB4
+            code[368:374] = bytearray([0xB8]) + struct.pack(">H", hmref("safeClassName", "(I)Ljava/lang/String;")) + bytearray([0x00, 0x00, 0x00])
+            return (ms, ml, code, rest)
+
+    def h_aox(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "c" and md == "()V":
+            assert len(code) == 476
+            assert code[365:368] == bytearray([0x56, 0x10, 21]) and code[425:428] == bytearray([0x56, 0x10, 21])
+            assert code[475] == 0xB1
+            set_float(17, 348.0, 338.0)
+            code[367] = 24
+            code[427] = 24
+            code[-1:] = bytearray([0x19, 0x04, 0xB8]) + struct.pack(">H", hmref("widenMailDeleteButton", "(Lcom/badlogic/gdx/scenes/scene2d/ui/Button;)V")) + bytearray([0xB1])
+            return (max(ms, 1), ml, code, rest)
+        if mn == "q" and md == "()V":
+            assert len(code) == 228
+            assert code[107:110] == bytearray([0x56, 0x10, 21]) and code[175:178] == bytearray([0x56, 0x10, 21])
+            code[109] = 24
+            code[177] = 24
+            return (ms, ml, code, rest)
+        if mn == "d" and md == "()V":
+            assert len(code) == 169 and code[141] == 0xB8 and code[160] == 0xB6 and code[165] == 0xB7 and code[168] == 0xB1
+            m_a_agu = code[166:168]
+            code[141:144] = bytearray([0x00, 0x00, 0x00])
+            code[160:169] = (
+                bytearray([0xB8]) + struct.pack(">H", hmref("deleteSelectedMails", "(I[I)Z"))
+                + bytearray([0x99, 0x00, 0x08, 0x2A, 0x01, 0xB7]) + m_a_agu + bytearray([0xB1])
+            )
+            # Update StackMapTable: replace trailing frames 7 & 8 (adz stack) and add frame 9 (return at 171)
+            ex_cnt = struct.unpack_from(">H", rest, 0)[0]
+            assert ex_cnt == 0
+            sub_ac = struct.unpack_from(">H", rest, 2)[0]
+            sp = 4
+            nrest = bytearray(rest[:4])
+            smt_name_idx = None
+            for _ in range(sub_ac):
+                sni, salen = struct.unpack_from(">HI", rest, sp)
+                sdata = rest[sp + 6 : sp + 6 + salen]
+                if cp[sni][1] == "StackMapTable":
+                    smt_name_idx = sni
+                    tail_old = bytes.fromhex("5007002aff000000040700350000070029000207002a01")
+                    assert sdata.startswith(b"\x00\x09") and sdata.endswith(tail_old), f"Unexpected aox.d StackMapTable: {sdata.hex()}"
+                    sdata = bytearray(b"\x00\x0a") + sdata[2 : -len(tail_old)] + bytes([16, 64, 1, 11])
+                nrest.extend(struct.pack(">HI", sni, len(sdata)))
+                nrest.extend(sdata)
+                sp += 6 + salen
+            assert smt_name_idx is not None
+            return (ms, ml, code, nrest)
+        if mn == "a" and md == "(F)V":
+            assert len(code) == 502 and code[445:448] == bytearray([0xB2, 0x00, 0x58])
+            code[447] = 0x59  # afz.bz -> afz.ca when refreshing selected Sent mail
+            return (ms, ml, code, rest)
+
+    def h_aoy(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "c" and md == "()V":
+            assert len(code) == 500
+            assert code[399:402] == bytearray([0x49, 0x10, 21]) and code[454:457] == bytearray([0x49, 0x10, 21])
+            code[401] = 24
+            code[456] = 24
+            return (ms, ml, code, rest)
+
+    def h_aow(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "c" and md == "()V":
+            assert len(code) == 189 and code[138:141] == bytearray([0x23, 0x10, 22])
+            set_float(7, 400.0, 378.0)
+            code[140] = 24
+            return (ms, ml, code, rest)
+        if mn == "d" and md == "()V":
+            assert len(code) == 95 and code[47:50] == bytearray([0x23, 0x10, 20])
+            set_float(6, 120.0, 142.0)
+            code[49] = 24
+            return (ms, ml, code, rest)
+
+    def h_reward_btn(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "a" and md == "()V":
+            assert len(code) == 209 and code[147:150] == bytearray([0x29, 0x10, 23])
+            code[149] = 25
+            return (ms, ml, code, rest)
+
+    def h_atg(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "a" and md == "()V":
+            assert len(code) == 180 and code[74:77] == bytearray([0x1A, 0x10, 20]) and code[125:128] == bytearray([0x1B, 0x10, 22])
+            code[76] = 24
+            code[127] = 24
+            return (ms, ml, code, rest)
+
+    def h_ath(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "a" and md == "()V":
+            assert len(code) == 373 and code[352:355] == bytearray([0x2F, 0x10, 22])
+            code[354] = 24
+            return (ms, ml, code, rest)
+
+    edit_cls("atq$29.class", h_atq29)
+    edit_cls("aox$1$1.class", h_aox11)
+    edit_cls("apx$1.class", h_apx1)
+    edit_cls("apx.class", h_apx)
+    edit_cls("aox.class", h_aox)
+    edit_cls("aoy.class", h_aoy)
+    edit_cls("aow.class", h_aow)
+    edit_cls("ate.class", h_reward_btn)
+    edit_cls("ati.class", h_reward_btn)
+    edit_cls("atk.class", h_reward_btn)
+    edit_cls("atg.class", h_atg)
+    edit_cls("ath.class", h_ath)
+
+
+patch_function_tabs_ui()
 

@@ -32,11 +32,19 @@ public final class MapTransferManager {
             p.x = WorldConfig.homeSpawnXForClass(p.classId);
             p.y = WorldConfig.homeSpawnYForClass(p.classId);
         }
-        if (WorldRegions.isDoanhTraiMap(p.mapId) && (!FeatureFlags.ENABLE_DOANH_TRAI || DoanhTraiDungeon.findActiveForPlayer(p) == null)) {
-            p.mapId = DoanhTraiDungeon.ENTRY_NPC_MAP_ID;
-            p.x = DoanhTraiDungeon.EXIT_X;
-            DataMain.MapDef exitMd = DataMain.MAPS.get(p.mapId);
-            p.y = exitMd != null ? (exitMd.findGroundY(p.x) + 68f) : 360f;
+        if (WorldRegions.isDoanhTraiMap(p.mapId)) {
+            DoanhTraiDungeon.Instance inst = FeatureFlags.ENABLE_DOANH_TRAI ? DoanhTraiDungeon.findReconnectableInstance(p) : null;
+            if (inst == null) {
+                p.mapId = DoanhTraiDungeon.ENTRY_NPC_MAP_ID;
+                p.zoneId = pickZoneForMapChange(p.mapId);
+                p.x = DoanhTraiDungeon.EXIT_X;
+                DataMain.MapDef exitMd = DataMain.MAPS.get(p.mapId);
+                p.y = exitMd != null ? (exitMd.findGroundY(p.x) + 68f) : 360f;
+                p.doanhTraiInstanceId = -1;
+            } else {
+                p.zoneId = (byte) inst.id;
+                p.doanhTraiInstanceId = inst.id;
+            }
         }
         if (!FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS && WorldRegions.isEndgameExpansionMap(p.mapId)) {
             DataMain.MapDef kakarot = DataMain.MAPS.get(13);
@@ -80,6 +88,9 @@ public final class MapTransferManager {
         if (FeatureFlags.ENABLE_CLAN_SYSTEM) {
             ClanManager.onPlayerOnline(p);
         }
+        if (FeatureFlags.ENABLE_IN_GAME_RANKINGS) InGameRankingManager.sendCategories(p);
+        if (FeatureFlags.ENABLE_MAILBOX) MailboxManager.sendInboxAndSent(p);
+        if (FeatureFlags.ENABLE_WELFARE) WelfareManager.onPlayerOnline(p);
     }
 
     /** Authentic NRO MapService.getMapCanJoin: join the FIRST zone that is not full (instead of keeping the current zone number). */
@@ -273,7 +284,7 @@ public final class MapTransferManager {
                 });
             }
         }
-        if (FeatureFlags.ENABLE_WORLD_BOSSES || FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) {
+        if (FeatureFlags.ENABLE_WORLD_BOSSES || FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS || FeatureFlags.ENABLE_DOANH_TRAI) {
             BossAiManager.syncBossesOnJoinZone(conn, z);
         }
         if (FeatureFlags.ENABLE_PETS) {

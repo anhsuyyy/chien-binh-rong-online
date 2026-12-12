@@ -182,7 +182,11 @@ public final class BossAiManager {
     }
 
     public static void spawnDoanhTraiInstanceBosses(int instanceSlotId, long now) {
-        DoanhTraiBossSpawner.spawnDoanhTraiInstanceBosses(instanceSlotId, now);
+        DoanhTraiBossSpawner.spawnDoanhTraiInstanceBosses(instanceSlotId, 1.0f, now);
+    }
+
+    public static void spawnDoanhTraiInstanceBosses(int instanceSlotId, float powerScale, long now) {
+        DoanhTraiBossSpawner.spawnDoanhTraiInstanceBosses(instanceSlotId, powerScale, now);
     }
 
     // Preserved reflection hooks for NroEightSkillsSmokeTest

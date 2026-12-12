@@ -39,6 +39,8 @@ public final class PlayerPowerRankingManager {
         return ranked;
     }
 
+    static long computeTotalPower(PlayerAccount player) { return computePlayerTotalPower(player); }
+
     static long computePlayerTotalPower(PlayerAccount player) {
         if (player == null) return 0L;
         long total = Math.max(0L, player.exp);

@@ -25,6 +25,11 @@ public class CharacterFunctionTab extends aly {
 
     private final ye canvas;
     private FunctionCard friendsCard;
+    private FunctionCard mailCard;
+    private FunctionCard welfareCard;
+    private int lastFriendInvites = -1;
+    private int lastUnreadMail = -1;
+    private int lastWelfareReady = -1;
 
     public CharacterFunctionTab(ye canvas) {
         super(canvas.m);
@@ -42,86 +47,33 @@ public class CharacterFunctionTab extends aly {
         addCard(row1, "Thông báo", "Thế giới, Bang hội,\nChat riêng, Hệ thống", new Runnable() {
             @Override
             public void run() {
-                closeCharDialogThenRun(new Runnable() {
-                    @Override
-                    public void run() {
-                        canvas.aj();
-                        alv mp = canvas.bf();
-                        if (mp instanceof ape) {
-                            ((ape) mp).c(0);
-                        }
-                    }
-                });
+                canvas.aj();
+                alv mp = canvas.bf();
+                if (mp instanceof ape) {
+                    ((ape) mp).c(0);
+                }
             }
         });
         this.friendsCard = addCard(row1, "Bạn bè", "Danh sách bạn và lời mời", new Runnable() {
-            @Override
-            public void run() {
-                closeCharDialogThenRun(new Runnable() {
-                    @Override
-                    public void run() {
-                        canvas.v();
-                    }
-                });
-            }
+            @Override public void run() { canvas.v(); }
         });
         addCard(row1, "Nhiệm vụ", "Theo dõi nhiệm vụ hiện tại", new Runnable() {
-            @Override
-            public void run() {
-                closeCharDialogThenRun(new Runnable() {
-                    @Override
-                    public void run() {
-                        canvas.z();
-                    }
-                });
-            }
+            @Override public void run() { canvas.z(); }
         });
         addCard(row1, "Bảng xếp hạng", "Top cao thủ sức mạnh", new Runnable() {
-            @Override
-            public void run() {
-                closeCharDialogThenRun(new Runnable() {
-                    @Override
-                    public void run() {
-                        canvas.aa();
-                    }
-                });
-            }
+            @Override public void run() { canvas.aa(); }
         });
 
         Table row2 = new Table();
         row2.center();
-        addCard(row2, "Hòm thư", "Nhận thư hệ thống và quà", new Runnable() {
-            @Override
-            public void run() {
-                closeCharDialogThenRun(new Runnable() {
-                    @Override
-                    public void run() {
-                        canvas.w();
-                    }
-                });
-            }
+        this.mailCard = addCard(row2, "Hòm thư", "Nhận thư hệ thống và quà", new Runnable() {
+            @Override public void run() { canvas.w(); }
         });
-        addCard(row2, "Phúc lợi", "Quà điểm danh và ưu đãi", new Runnable() {
-            @Override
-            public void run() {
-                closeCharDialogThenRun(new Runnable() {
-                    @Override
-                    public void run() {
-                        canvas.y();
-                    }
-                });
-            }
+        this.welfareCard = addCard(row2, "Phúc lợi", "Quà điểm danh và ưu đãi", new Runnable() {
+            @Override public void run() { canvas.y(); }
         });
         addCard(row2, "Cài đặt", "Âm thanh, cấu hình và phím", new Runnable() {
-            @Override
-            public void run() {
-                closeCharDialogThenRun(new Runnable() {
-                    @Override
-                    public void run() {
-                        canvas.ac();
-                    }
-                });
-            }
+            @Override public void run() { canvas.ac(); }
         });
 
         rows.add(row1).center().row();
@@ -148,15 +100,76 @@ public class CharacterFunctionTab extends aly {
         super.a(dt);
         if (this.friendsCard != null) {
             int invites = afz.bl != null ? afz.bl.size : 0;
-            this.friendsCard.badgeCount = invites;
-            this.friendsCard.subtitle = invites > 0
-                ? ("Có " + invites + " lời mời kết bạn!")
-                : "Danh sách bạn và lời mời";
+            if (invites != this.lastFriendInvites) {
+                this.lastFriendInvites = invites;
+                this.friendsCard.badgeCount = invites;
+                this.friendsCard.subtitle = invites > 0
+                    ? ("Có " + invites + " lời mời kết bạn!")
+                    : "Danh sách bạn và lời mời";
+            }
+        }
+        if (this.mailCard != null) {
+            int unread = Math.max(0, afz.by);
+            if (unread != this.lastUnreadMail) {
+                this.lastUnreadMail = unread;
+                this.mailCard.badgeCount = unread;
+                this.mailCard.subtitle = unread > 0
+                    ? ("Có " + unread + " thư chưa đọc!")
+                    : "Nhận thư hệ thống và quà";
+            }
+        }
+        if (this.welfareCard != null) {
+            int ready = countReadyWelfare();
+            if (ready != this.lastWelfareReady) {
+                this.lastWelfareReady = ready;
+                this.welfareCard.badgeCount = ready;
+                this.welfareCard.subtitle = ready > 0
+                    ? ("Có " + ready + " quà có thể nhận!")
+                    : "Quà điểm danh và ưu đãi";
+            }
         }
     }
 
-    private FunctionCard addCard(Table row, String title, String subtitle, Runnable action) {
-        FunctionCard card = new FunctionCard(this.h, title, subtitle, action);
+    private static int countReadyWelfare() {
+        ajv w = afz.cd;
+        if (w == null) {
+            return 0;
+        }
+        int ready = 0;
+        if (w.a != null) {
+            for (int i = 0; i < w.a.size; i++) {
+                aju item = w.a.get(i);
+                if (item != null && item.d == 1) {
+                    ready++;
+                }
+            }
+        }
+        if (w.b != null) {
+            for (int i = 0; i < w.b.size; i++) {
+                ajt item = w.b.get(i);
+                if (item != null && item.d == 1) {
+                    ready++;
+                }
+            }
+        }
+        if (w.c != null) {
+            for (int i = 0; i < w.c.size; i++) {
+                ajr item = w.c.get(i);
+                if (item != null && item.d == 1) {
+                    ready++;
+                }
+            }
+        }
+        return ready;
+    }
+
+    private FunctionCard addCard(Table row, String title, String subtitle, final Runnable openNext) {
+        FunctionCard card = new FunctionCard(this.h, title, subtitle, new Runnable() {
+            @Override
+            public void run() {
+                closeCharDialogThenRun(openNext);
+            }
+        });
         row.add(card).size(CARD_W, CARD_H).pad(9.0f);
         return card;
     }

@@ -93,6 +93,8 @@ public final class PlayerSaveScheduler {
     public static void flushAllNow() {
         flushDirty();
         if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanDataStore.flushDirtyClansNow(true);
+        if (FeatureFlags.ENABLE_MAILBOX) MailboxDataStore.saveNow();
+        if (FeatureFlags.ENABLE_WELFARE) WelfareDataStore.flushDirtyStatesIfDue(System.currentTimeMillis(), true);
         for (PlayerAccount online : TlrServerMain.getOnlinePlayers()) {
             if (online != null && !online.isBoss && PlayerAccount.hasSaveDir()) {
                 try {

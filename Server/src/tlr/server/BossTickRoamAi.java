@@ -45,6 +45,7 @@ final class BossTickRoamAi {
                 if (!FeatureFlags.ENABLE_WORLD_BOSSES) continue;
             }
             action.reset();
+            Runnable postLockTask = null;
             try {
                 synchronized (BossAiManager.BOSS_LOCK) {
                     if (BossSpawnSyncService.RUNTIMES_BY_PLAYER_ID.get(rt.actor.playerId) != rt) continue;
@@ -64,29 +65,30 @@ final class BossTickRoamAi {
 
                     GameWorld.ZoneInstance z = GameWorld.getZone(rt.actor.mapId, rt.actor.zoneId);
                     if (rt.state == BossRuntime.STATE_DYING) {
-                        if (now >= rt.stateUntilMs) BossPhaseDeathManager.finalizeBossDeathAndDespawnLocked(z, rt, now);
-                        continue;
-                    }
-                    if (rt.isPrivateDuel() && PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now) == null) continue;
-
-                    if (!rt.isDungeonBoss && !rt.isCellJrMinion && !rt.isPrivateDuel()) {
-                        if (rt.spec.squadKey != null) {
-                            if (checkedIdleSquads == null) checkedIdleSquads = new HashSet<>();
-                            if (checkedIdleSquads.add(rt.spec.squadKey) && checkSquadIdleResetLocked(rt.spec.squadKey, now)) {
+                        if (now >= rt.stateUntilMs) postLockTask = BossPhaseDeathManager.finalizeBossDeathAndDespawnLocked(z, rt, now);
+                    } else {
+                        if (rt.isPrivateDuel() && PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now) == null) continue;
+                        if (!rt.isDungeonBoss && !rt.isCellJrMinion && !rt.isPrivateDuel()) {
+                            if (rt.spec.squadKey != null) {
+                                if (checkedIdleSquads == null) checkedIdleSquads = new HashSet<>();
+                                if (checkedIdleSquads.add(rt.spec.squadKey) && checkSquadIdleResetLocked(rt.spec.squadKey, now)) {
+                                    continue;
+                                }
+                            } else if (rt.lastPlayerDamageAtMs > 0L && now - rt.lastPlayerDamageAtMs >= BossRuntime.BOSS_IDLE_RESET_MS) {
+                                BossSpawnSyncService.spawnBossIntoWorldLocked(rt, now, true);
                                 continue;
                             }
-                        } else if (rt.lastPlayerDamageAtMs > 0L && now - rt.lastPlayerDamageAtMs >= BossRuntime.BOSS_IDLE_RESET_MS) {
-                            BossSpawnSyncService.spawnBossIntoWorldLocked(rt, now, true);
-                            continue;
                         }
+                        if (rt.state == BossRuntime.STATE_SQUAD_STANDBY) continue;
+                        if (tickBuffsAndChannelsLocked(z, rt, now)) continue;
+                        tickStateMachineLocked(z, rt, now, action);
                     }
-
-                    if (rt.state == BossRuntime.STATE_SQUAD_STANDBY) continue;
-                    if (tickBuffsAndChannelsLocked(z, rt, now)) continue;
-                    tickStateMachineLocked(z, rt, now, action);
                 }
 
-                // Execute external Pet/Player interactions strictly OUTSIDE BOSS_LOCK (prevents deadlock)
+                // Execute external Pet/Player/Dungeon callbacks strictly OUTSIDE BOSS_LOCK (prevents deadlock)
+                if (postLockTask != null) {
+                    postLockTask.run();
+                }
                 if (action.drain != null) {
                     BossDamagePassiveHandler.applyDrainOutsideLock(action.zone, action.rt, action.drain);
                 }
