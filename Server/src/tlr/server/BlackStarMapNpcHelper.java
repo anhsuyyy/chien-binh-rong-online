@@ -151,7 +151,7 @@ public final class BlackStarMapNpcHelper {
 
     private static String npcTitleAndPortrait(String[] outPortrait) {
         DataMain.NpcTemplateDef npc = DataMain.NPCS.get(NPC_DARK_STAR_SHENRON);
-        outPortrait[0] = (npc != null && npc.portraitFrame > 0) ? String.valueOf(npc.portraitFrame) : "303200";
+        outPortrait[0] = (npc != null && npc.portraitFrame > 0) ? String.valueOf(npc.portraitFrame) : "303203";
         return npc != null ? npc.name : "Rồng Thần Sao Đen";
     }
 

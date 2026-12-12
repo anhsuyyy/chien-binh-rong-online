@@ -1,6 +1,10 @@
 {
   "npcId": 32,
-  "tenNpc": "Dark Star Shenron",
+  "tenNpc": "Rồng Thần Sao Đen",
   "avatarHud": "303200.png",
-  "frames": []
+  "frames": [
+    "303201",
+    "303202"
+  ],
+  "portrait": "303203.png"
 }

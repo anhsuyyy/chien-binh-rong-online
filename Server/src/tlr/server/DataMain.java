@@ -669,10 +669,8 @@ public final class DataMain {
                         lastFrame = parsed;
                     } catch (Exception ignored) {}
                 }
-                // HD dialogue portrait is stored right at lastFrame + 1 for humanoid NPCs (1..19, 25..38 except #32)!
-                if (npc.id == 32) {
-                    npc.portraitFrame = 303200;
-                } else if (lastFrame > 0 && (npc.id <= 19 || (npc.id >= 25 && npc.id <= 38) || npc.id >= 41)) {
+                // HD dialogue portrait is stored right at lastFrame + 1 for humanoid NPCs (1..19, 25..38, 41+)!
+                if (lastFrame > 0 && (npc.id <= 19 || (npc.id >= 25 && npc.id <= 38) || npc.id >= 41)) {
                     npc.portraitFrame = lastFrame + 1;
                 } else {
                     npc.portraitFrame = npc.avatarFrame;

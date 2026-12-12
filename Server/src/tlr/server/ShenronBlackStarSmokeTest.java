@@ -68,7 +68,10 @@ public final class ShenronBlackStarSmokeTest {
             check(Files.readAllLines(root.resolve("Client/patch_src/BossEngine.java")).size() <= 400, "BossEngine <= 400 dòng");
         }
         check(Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303200.png"))
-            && DataMain.NPCS.get(32) != null && DataMain.NPCS.get(32).portraitFrame == 303200, "NPC #32 portraitFrame phải là 303200");
+            && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303201.png"))
+            && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303202.png"))
+            && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303203.png"))
+            && DataMain.NPCS.get(32) != null && DataMain.NPCS.get(32).portraitFrame == 303203, "NPC #32 phải đủ 303200..303203 và portraitFrame == 303203");
 
         Path tmpDir = Files.createTempDirectory("tlr_shenron_bs_");
         Path rewardFile = tmpDir.resolve("blackstar_rewards.json");
