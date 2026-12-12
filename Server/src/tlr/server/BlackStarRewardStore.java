@@ -122,5 +122,19 @@ final class BlackStarRewardStore {
         return st;
     }
 
+    static String formatPlayerBuffSummary(Map<Integer, Long> rw, long now) {
+        if (rw == null || rw.isEmpty()) return "Buff Sao Đen đang hưởng: Chưa có.";
+        StringBuilder sb = new StringBuilder("Buff Sao Đen đang hưởng: ");
+        boolean any = false;
+        for (int s = 1; s <= 7; s++) {
+            if (rw.getOrDefault(s, 0L) > now) {
+                if (any) sb.append(", ");
+                any = true;
+                sb.append(s).append(" sao (").append(describeStarBuff(s)).append(")");
+            }
+        }
+        return any ? sb.toString() : "Buff Sao Đen đang hưởng: Chưa có.";
+    }
+
     private static int parseIntSafe(String s) { try { return Integer.parseInt(s.trim()); } catch (Exception e) { return -1; } }
 }

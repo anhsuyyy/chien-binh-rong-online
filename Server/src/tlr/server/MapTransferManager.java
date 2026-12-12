@@ -53,6 +53,13 @@ public final class MapTransferManager {
             p.x = 2500f;
             p.y = (kakarot != null ? kakarot.findGroundY(2500f) : 493f) + 68f;
         }
+        if (WorldRegions.isBlackStarMap(p.mapId)) {
+            p.mapId = BlackStarMapNpcHelper.RETURN_MAP_ID;
+            p.zoneId = pickZoneForMapChange(p.mapId);
+            p.x = BlackStarMapNpcHelper.RETURN_X;
+            p.y = BlackStarMapNpcHelper.RETURN_Y;
+            p.pkType = 0;
+        }
         DataMain.MapDef md = DataMain.MAPS.get(p.mapId);
         if (p.x < 60f || p.x > md.pixelW - 60f) {
             p.x = WorldConfig.homeSpawnXForClass(p.classId);
@@ -98,7 +105,8 @@ public final class MapTransferManager {
     public static final int MAP_CHANGE_ZONE_CAPACITY = 15;
 
     public static byte pickZoneForMapChange(int mapId) {
-        for (int zi = 0; zi < ZONES_PER_MAP; zi++) {
+        int maxZ = getMaxZones(mapId);
+        for (int zi = 0; zi < maxZ; zi++) {
             if (getZone(mapId, (byte) zi).players.size() < MAP_CHANGE_ZONE_CAPACITY) {
                 return (byte) zi;
             }
@@ -175,9 +183,19 @@ public final class MapTransferManager {
         if (md == null) return;
         final boolean wasCold = WorldRegions.isColdMap(prevMapId);
         final boolean nowCold = WorldRegions.isColdMap(targetMapId);
+        final boolean wasBlackStar = WorldRegions.isBlackStarMap(prevMapId);
+        final boolean nowBlackStar = WorldRegions.isBlackStarMap(targetMapId);
         final int visId = md.visualMapId > 0 ? md.visualMapId : md.id;
         p.mapId = targetMapId;
-        p.zoneId = (byte) Math.max(0, Math.min(ZONES_PER_MAP - 1, targetZoneId));
+        p.zoneId = (byte) Math.max(0, Math.min(getMaxZones(targetMapId) - 1, targetZoneId));
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) {
+            if (nowBlackStar) {
+                if (!BlackStarEventManager.isPlayerHoldingBall(p.playerId)) p.pkType = 2;
+            } else if (wasBlackStar) {
+                p.pkType = 0;
+                BlackStarEventManager.cancelPendingDeathEject(p.playerId);
+            }
+        }
         p.x = Math.max(80f, Math.min(md.pixelW - 80f, spawnX));
         float destGroundY = md.findGroundY(p.x);
         if (spawnY < destGroundY + 52f || spawnY > md.pixelH - 50f) {
@@ -335,6 +353,9 @@ public final class MapTransferManager {
         } else {
             PacketWriter.sendHudBuffTimers(p);
         }
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && (nowBlackStar || wasBlackStar)) {
+            BlackStarEventManager.syncPkToPlayerAndZone(z, p, p.pkType);
+        }
         p.save();
 
         // Region arrival banner & Hành tinh Cold freezing debuff notice
@@ -429,8 +450,9 @@ public final class MapTransferManager {
         if (now - p.lastMapChangeMs < 1500L) return;
         if (!BossAiManager.hasAnyBossInZone(p.mapId, p.zoneId)) return;
 
-        for (int offset = 1; offset < ZONES_PER_MAP; offset++) {
-            byte candZone = (byte) ((p.zoneId + offset) % ZONES_PER_MAP);
+        int maxZ = getMaxZones(p.mapId);
+        for (int offset = 1; offset < maxZ; offset++) {
+            byte candZone = (byte) ((p.zoneId + offset) % maxZ);
             if (!BossAiManager.hasAnyBossInZone(p.mapId, candZone)
                     && getZone(p.mapId, candZone).players.size() < MAP_CHANGE_ZONE_CAPACITY) {
                 joinZoneAndSendMap(p, p.mapId, candZone, p.x, p.y, false);

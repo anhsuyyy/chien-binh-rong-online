@@ -162,6 +162,14 @@ public final class WorldRegions {
         return mapId >= 72 && mapId <= 75;
     }
 
+    public static boolean isBlackStarMap(int mapId) {
+        return mapId >= 111 && mapId <= 117;
+    }
+
+    public static int blackStarStarOfMap(int mapId) {
+        return isBlackStarMap(mapId) ? (mapId - 110) : 0;
+    }
+
     public static int doanhTraiRoomIndex(int mapId) {
         for (int i = 0; i < DOANH_TRAI_ROOMS.length; i++) {
             if (DOANH_TRAI_ROOMS[i] == mapId) return i;

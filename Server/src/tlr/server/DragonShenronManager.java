@@ -71,6 +71,10 @@ public final class DragonShenronManager {
             PacketWriter.sendToast(p.conn, "Không thể triệu hồi Rồng Thần trong Doanh Trại Độc Nhãn!");
             return false;
         }
+        if (WorldRegions.isBlackStarMap(p.mapId)) {
+            PacketWriter.sendToast(p.conn, "Không thể triệu hồi Rồng Thần trong Hành tinh Sao Đen!");
+            return false;
+        }
         if (FeatureFlags.ENABLE_PLAYER_TRADE && PlayerTradeManager.isInActiveTrade(p.playerId)) {
             PacketWriter.sendToast(p.conn, "Đang giao dịch, không thể triệu hồi Rồng Thần!");
             return false;

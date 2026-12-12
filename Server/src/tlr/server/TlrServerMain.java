@@ -898,44 +898,8 @@ public final class TlrServerMain {
                         out.writeInt(p.playerId);
                         out.writeByte(finalFly ? 1 : 0);
                     });
-                } else if (sub == 1) {
-                    if (p.gem < 1L) {
-                        PacketWriter.sendToast(conn, "Không đủ 1 Ngọc để hồi sinh tại chỗ!");
-                    } else {
-                        p.gem -= 1L;
-                        GameWorld.ensureHumanFormOnRevive(z, p);
-                        p.isFlying = false;
-                        p.hp = p.maxHp;
-                        p.mp = p.maxMp;
-                        PacketWriter.sendCurrencies(conn, p);
-                        PacketWriter.sendHpMpUpdate(conn, p);
-                        PacketWriter.send(conn, 30, out -> out.writeByte(0));
-                        z.broadcast(79, out -> {
-                            out.writeByte(0);
-                            out.writeInt(p.playerId);
-                            out.writeByte(0);
-                        });
-                        z.broadcast(17, out -> { out.writeByte(1); out.writeInt(p.playerId); });
-                        p.save();
-                    }
-                } else if (sub == 2) {
-                    // Authentic NRO "Về nhà" (Return Home Revive): teleport to planet Home map and revive standing with 1 HP / 1 KI!
-                    GameWorld.ensureHumanFormOnRevive(z, p);
-                    p.hp = 1L;
-                    p.mp = 1L;
-                    int home = WorldConfig.homeMapForClass(p.classId);
-                    float sx = WorldConfig.homeSpawnXForClass(p.classId);
-                    float sy = WorldConfig.homeSpawnYForClass(p.classId);
-                    GameWorld.joinZoneAndSendMap(p, home, (byte) 0, sx, sy, false);
-                    // Send HP/MP update, close death dialog (cmd=30 sub=0), and broadcast standing revive (cmd=17 sub=1) AFTER joinZoneAndSendMap!
-                    PacketWriter.sendHpMpUpdate(conn, p);
-                    PacketWriter.send(conn, 30, out -> out.writeByte(0));
-                    GameWorld.getZone(p.mapId, p.zoneId).broadcast(17, out -> {
-                        out.writeByte(1);
-                        out.writeInt(p.playerId);
-                    });
-                    PacketWriter.sendToast(conn, "Đã quay về nhà! Hãy ăn Đậu thần hoặc gặp Trưởng lão để hồi phục 100% HP và KI.");
-                    p.save();
+                } else if (sub == 1 || sub == 2) {
+                    handleDeathReviveAction(p, z, sub);
                 } else if (sub == 3) {
                     handlePkTypeChange(p, z, (byte) in.readInt());
                 } else if (sub == 4) {
@@ -964,9 +928,10 @@ public final class TlrServerMain {
                 break;
             }
             case 76: {
+                int maxZ = GameWorld.getMaxZones(p.mapId);
                 PacketWriter.send(conn, 76, out -> {
-                    out.writeByte(GameWorld.ZONES_PER_MAP);
-                    for (byte zi = 0; zi < GameWorld.ZONES_PER_MAP; zi++) {
+                    out.writeByte(maxZ);
+                    for (byte zi = 0; zi < maxZ; zi++) {
                         int cnt = GameWorld.getZone(p.mapId, zi).players.size();
                         out.writeByte(zi);
                         out.writeByte(cnt);
@@ -976,14 +941,7 @@ public final class TlrServerMain {
                 break;
             }
             case 31: {
-                byte targetZ = in.readByte();
-                if (WorldRegions.isDoanhTraiMap(p.mapId)) {
-                    PacketWriter.sendToast(conn, "Không thể đổi khu bên trong Phó bản Trại Độc Nhãn!");
-                    break;
-                }
-                if (targetZ >= 0 && targetZ < GameWorld.ZONES_PER_MAP && targetZ != p.zoneId) {
-                    GameWorld.joinZoneAndSendMap(p, p.mapId, targetZ, p.x, p.y, false);
-                }
+                handleZoneChange(p, in.readByte());
                 break;
             }
             case 18: {
@@ -1370,6 +1328,60 @@ public final class TlrServerMain {
                 PacketWriter.sendSettings(conn, p);
                 p.save();
                 break;
+            }
+        }
+    }
+
+    static void handleZoneChange(PlayerAccount p, byte targetZ) {
+        if (p == null || p.conn == null) return;
+        Connection conn = p.conn;
+        synchronized (p) {
+            if (p.hp <= 0L) { PacketWriter.sendToast(conn, "Không thể đổi khu khi đang kiệt sức!"); return; }
+            if (WorldRegions.isDoanhTraiMap(p.mapId)) { PacketWriter.sendToast(conn, "Không thể đổi khu bên trong Phó bản Trại Độc Nhãn!"); return; }
+            if (WorldRegions.isBlackStarMap(p.mapId) && !BlackStarEventManager.isEventActive()) {
+                PacketWriter.sendToast(conn, "Sự kiện Ngọc Rồng Sao Đen đã kết thúc!"); return;
+            }
+            if (targetZ >= 0 && targetZ < GameWorld.getMaxZones(p.mapId) && targetZ != p.zoneId) {
+                GameWorld.joinZoneAndSendMap(p, p.mapId, targetZ, p.x, p.y, false);
+            }
+        }
+    }
+
+    static void handleDeathReviveAction(PlayerAccount p, GameWorld.ZoneInstance z, byte sub) {
+        if (p == null || p.conn == null) return;
+        Connection conn = p.conn;
+        if (sub == 1) {
+            synchronized (p) {
+                if (p.hp > 0L) return;
+                GameWorld.ZoneInstance curZ = GameWorld.getZone(p.mapId, p.zoneId);
+                if (WorldRegions.isBlackStarMap(p.mapId)) { PacketWriter.sendToast(conn, "Không thể hồi sinh tại chỗ trong Hành tinh Sao Đen!"); return; }
+                if (p.gem < 1L) { PacketWriter.sendToast(conn, "Không đủ 1 Ngọc để hồi sinh tại chỗ!"); return; }
+                p.gem -= 1L;
+                GameWorld.ensureHumanFormOnRevive(curZ, p);
+                p.isFlying = false; p.hp = p.maxHp; p.mp = p.maxMp;
+                PacketWriter.sendCurrencies(conn, p); PacketWriter.sendHpMpUpdate(conn, p);
+                PacketWriter.send(conn, 30, out -> out.writeByte(0));
+                curZ.broadcast(79, out -> { out.writeByte(0); out.writeInt(p.playerId); out.writeByte(0); });
+                curZ.broadcast(17, out -> { out.writeByte(1); out.writeInt(p.playerId); });
+                p.save();
+            }
+        } else if (sub == 2) {
+            synchronized (p) {
+                if (p.hp > 0L) return;
+                boolean fromBs = WorldRegions.isBlackStarMap(p.mapId);
+                if (fromBs) { BlackStarEventManager.cancelPendingDeathEject(p.playerId); p.pkType = 0; }
+                GameWorld.ensureHumanFormOnRevive(GameWorld.getZone(p.mapId, p.zoneId), p);
+                p.hp = 1L; p.mp = 1L;
+                int dest = fromBs ? BlackStarMapNpcHelper.RETURN_MAP_ID : WorldConfig.homeMapForClass(p.classId);
+                byte destZone = MapTransferManager.pickZoneForMapChange(dest);
+                float sx = fromBs ? BlackStarMapNpcHelper.RETURN_X : WorldConfig.homeSpawnXForClass(p.classId);
+                float sy = fromBs ? BlackStarMapNpcHelper.RETURN_Y : WorldConfig.homeSpawnYForClass(p.classId);
+                GameWorld.joinZoneAndSendMap(p, dest, destZone, sx, sy, false);
+                PacketWriter.sendHpMpUpdate(conn, p);
+                PacketWriter.send(conn, 30, out -> out.writeByte(0));
+                GameWorld.getZone(p.mapId, p.zoneId).broadcast(17, out -> { out.writeByte(1); out.writeInt(p.playerId); });
+                PacketWriter.sendToast(conn, fromBs ? "Đã quay về Đảo Kame!" : "Đã quay về nhà! Hãy ăn Đậu thần hoặc gặp Trưởng lão để hồi phục 100% HP và KI.");
+                p.save();
             }
         }
     }

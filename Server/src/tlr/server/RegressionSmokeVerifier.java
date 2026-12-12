@@ -25,28 +25,27 @@ public final class RegressionSmokeVerifier {
 
     public static void main(String[] args) throws Exception {
         Path root = Paths.get("").toAbsolutePath();
-        if (root.getFileName() != null && "Server".equalsIgnoreCase(root.getFileName().toString())) {
-            root = root.getParent();
-        }
-        Path serverDir = root.resolve("Server");
-        Path assetsDir = root.resolve("Assets_Game");
-
+        if (root.getFileName() != null && "Server".equalsIgnoreCase(root.getFileName().toString())) root = root.getParent();
+        Path serverDir = root.resolve("Server"), assetsDir = root.resolve("Assets_Game");
         check(Files.isDirectory(assetsDir), "Thiếu thư mục nguồn ảnh chuẩn Assets_Game/");
-        check(!Files.exists(serverDir.resolve("resources")), "Không được phép tái tạo Server/resources/");
-        check(!Files.exists(root.resolve("Client").resolve("resources")), "Không được phép tái tạo Client/resources/");
-
-        // 1. Nạp bảng dữ liệu nhị phân & cấu hình thế giới
-        DataMain.loadAll(
-            serverDir.resolve("data").resolve("versions"),
-            serverDir.resolve("data").resolve("studio-overrides.json")
-        );
+        check(!Files.exists(serverDir.resolve("resources")) && !Files.exists(root.resolve("Client").resolve("resources")), "Không được phép tái tạo resources/");
+        DataMain.loadAll(serverDir.resolve("data").resolve("versions"), serverDir.resolve("data").resolve("studio-overrides.json"));
         WorldConfig.buildWorld();
 
-        check(DataMain.MAPS.size() == 75, "Số lượng bản đồ chuẩn phải là 75 (hiện tại: " + DataMain.MAPS.size() + ")");
+        int expectedMaps = FeatureFlags.ENABLE_BLACK_STAR_EVENT ? 82 : 75;
+        check(DataMain.MAPS.size() == expectedMaps, "Số lượng bản đồ chuẩn phải là " + expectedMaps + " (hiện tại: " + DataMain.MAPS.size() + ")");
         for (int m = 1; m <= 75; m++) {
             check(DataMain.MAPS.containsKey(m), "Thiếu bản đồ #" + m);
         }
         check(!DataMain.MAPS.containsKey(76) && !DataMain.MAPS.containsKey(84), "Còn sót bản đồ ngoài phạm vi #1..#75");
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) {
+            int[] ev = {0, 49, 50, 51, 60, 61, 63, 65};
+            for (int s = 1; s <= 7; s++) {
+                DataMain.MapDef bm = DataMain.MAPS.get(110 + s);
+                check(bm != null && bm.visualMapId == ev[s] && GameWorld.getMaxZones(110 + s) == 5, "Sai map Sao Đen #" + (110 + s));
+            }
+            check(!DataMain.MAPS.containsKey(110) && !DataMain.MAPS.containsKey(118), "Sót map Sao Đen ngoài #111..#117");
+        }
         check(DataMain.CLASSES.size() == 5, "Phải có đủ 5 nhân vật (Goku, Vegeta, Piccolo, Gohan, Trunks)");
         check(DataMain.ITEMS.size() >= 480, "Bảng vật phẩm thiếu dữ liệu: " + DataMain.ITEMS.size());
 
@@ -176,7 +175,7 @@ public final class RegressionSmokeVerifier {
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
                             "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java", "NroSkillPvpHelper.java", "NroEightSkillsSmokeTest.java",
-                            "DoanhTraiDailyStore.java", "DoanhTraiDungeon.java", "DoanhTraiBossSpawner.java", "DoanhTraiSmokeTest.java", "WorldBossSmokeTest.java", "PrivateDuelBossManager.java", "MysteryCapsuleManager.java", "PrivateDuelBossSmokeTest.java", "MysteryCapsuleSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java", "PlayerTradeManager.java", "PlayerTradeExecutor.java", "PlayerTradeSmokeTest.java", "InGameRankingManager.java", "MailboxDataStore.java", "MailboxManager.java", "WelfareDataStore.java", "WelfareManager.java", "FunctionTabsSmokeTest.java", "DragonShenronManager.java", "DragonBallFusionManager.java", "BlackStarEventManager.java", "BlackStarRewardStore.java", "ShenronBlackStarSmokeTest.java", "PlayerPvpDuelManager.java", "MartialArtsArenaManager.java", "ArenaDailyStore.java", "PartyTeamManager.java", "PartyTeamPacketWriter.java", "PvpArenaPartySmokeTest.java", "ConsignmentDataStore.java", "ConsignmentManager.java", "LuckyWheelManager.java", "Password2Manager.java", "ConsignmentWheelPass2SmokeTest.java").contains(fn)) maxAllowed = 400;
+                            "DoanhTraiDailyStore.java", "DoanhTraiDungeon.java", "DoanhTraiBossSpawner.java", "DoanhTraiSmokeTest.java", "WorldBossSmokeTest.java", "PrivateDuelBossManager.java", "MysteryCapsuleManager.java", "PrivateDuelBossSmokeTest.java", "MysteryCapsuleSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java", "PlayerTradeManager.java", "PlayerTradeExecutor.java", "PlayerTradeSmokeTest.java", "InGameRankingManager.java", "MailboxDataStore.java", "MailboxManager.java", "WelfareDataStore.java", "WelfareManager.java", "FunctionTabsSmokeTest.java", "DragonShenronManager.java", "DragonBallFusionManager.java", "BlackStarEventManager.java", "BlackStarMapNpcHelper.java", "BlackStarRewardStore.java", "ShenronBlackStarSmokeTest.java", "PlayerPvpDuelManager.java", "MartialArtsArenaManager.java", "ArenaDailyStore.java", "PartyTeamManager.java", "PartyTeamPacketWriter.java", "PvpArenaPartySmokeTest.java", "ConsignmentDataStore.java", "ConsignmentManager.java", "LuckyWheelManager.java", "Password2Manager.java", "ConsignmentWheelPass2SmokeTest.java").contains(fn)) maxAllowed = 400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
                 else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
                 else if ("WorldConfig.java".equals(fn)) maxAllowed = 1200;

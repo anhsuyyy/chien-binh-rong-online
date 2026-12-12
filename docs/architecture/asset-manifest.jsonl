@@ -16372,6 +16372,9 @@
 {"id": 303104, "asset_path": "Assets_Game/03_NPC/031_Bardock/303104.png", "virtual_path": "icon/303104.png", "type": "npc_entity", "status": "active_runtime", "consumer": "031_Bardock", "size_bytes": 8953}
 {"id": 303105, "asset_path": "Assets_Game/03_NPC/031_Bardock/303105.png", "virtual_path": "icon/303105.png", "type": "npc_entity", "status": "active_runtime", "consumer": "031_Bardock", "size_bytes": 243944}
 {"id": 303200, "asset_path": "Assets_Game/03_NPC/032_Dark_Star_Shenron/303200.png", "virtual_path": "icon/303200.png", "type": "npc_entity", "status": "active_runtime", "consumer": "032_Dark_Star_Shenron", "size_bytes": 11865}
+{"id": 303201, "asset_path": "Assets_Game/03_NPC/032_Dark_Star_Shenron/303201.png", "virtual_path": "icon/303201.png", "type": "npc_entity", "status": "active_runtime", "consumer": "032_Dark_Star_Shenron", "size_bytes": 48751}
+{"id": 303202, "asset_path": "Assets_Game/03_NPC/032_Dark_Star_Shenron/303202.png", "virtual_path": "icon/303202.png", "type": "npc_entity", "status": "active_runtime", "consumer": "032_Dark_Star_Shenron", "size_bytes": 49865}
+{"id": 303203, "asset_path": "Assets_Game/03_NPC/032_Dark_Star_Shenron/303203.png", "virtual_path": "icon/303203.png", "type": "npc_entity", "status": "active_runtime", "consumer": "032_Dark_Star_Shenron", "size_bytes": 49249}
 {"id": 303300, "asset_path": "Assets_Game/03_NPC/033_Lemo/303300.png", "virtual_path": "icon/303300.png", "type": "npc_entity", "status": "active_runtime", "consumer": "033_Lemo", "size_bytes": 20403}
 {"id": 303301, "asset_path": "Assets_Game/03_NPC/033_Lemo/303301.png", "virtual_path": "icon/303301.png", "type": "npc_entity", "status": "active_runtime", "consumer": "033_Lemo", "size_bytes": 7976}
 {"id": 303302, "asset_path": "Assets_Game/03_NPC/033_Lemo/303302.png", "virtual_path": "icon/303302.png", "type": "npc_entity", "status": "active_runtime", "consumer": "033_Lemo", "size_bytes": 7966}
