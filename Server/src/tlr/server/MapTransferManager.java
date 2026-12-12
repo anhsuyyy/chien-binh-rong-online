@@ -176,6 +176,7 @@ public final class MapTransferManager {
     }
 
     public static void joinZoneAndSendMap(PlayerAccount p, int targetMapId, byte targetZoneId, float spawnX, float spawnY, boolean capsuleLanding) {
+        p.shipMenu = null;
         final int prevMapId = p.mapId;
         removeFromCurrentZone(p, (byte) (capsuleLanding ? 1 : 0));
 
@@ -193,7 +194,6 @@ public final class MapTransferManager {
                 if (!BlackStarEventManager.isPlayerHoldingBall(p.playerId)) p.pkType = 2;
             } else if (wasBlackStar) {
                 p.pkType = 0;
-                BlackStarEventManager.cancelPendingDeathEject(p.playerId);
             }
         }
         p.x = Math.max(80f, Math.min(md.pixelW - 80f, spawnX));
@@ -353,8 +353,11 @@ public final class MapTransferManager {
         } else {
             PacketWriter.sendHudBuffTimers(p);
         }
-        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && (nowBlackStar || wasBlackStar)) {
-            BlackStarEventManager.syncPkToPlayerAndZone(z, p, p.pkType);
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) {
+            BlackStarEventManager.syncZoneHolderOnJoin(conn, p.mapId, p.zoneId);
+            if (nowBlackStar || wasBlackStar) {
+                BlackStarEventManager.syncPkToPlayerAndZone(z, p, p.pkType);
+            }
         }
         p.save();
 

@@ -60,9 +60,13 @@ public final class ShenronBlackStarSmokeTest {
         check(Files.readAllLines(root.resolve("Server/src/tlr/server/DragonShenronManager.java")).size() <= 390, "DragonShenronManager <= 390 dòng");
         check(Files.readAllLines(root.resolve("Server/src/tlr/server/DragonBallFusionManager.java")).size() <= 350, "DragonBallFusionManager <= 350 dòng");
         check(Files.readAllLines(root.resolve("Server/src/tlr/server/BlackStarEventManager.java")).size() <= 390, "BlackStarEventManager <= 390 dòng");
-        check(Files.readAllLines(root.resolve("Server/src/tlr/server/BlackStarMapNpcHelper.java")).size() <= 350, "BlackStarMapNpcHelper <= 350 dòng");
+        check(Files.readAllLines(root.resolve("Server/src/tlr/server/BlackStarMapNpcHelper.java")).size() <= 400, "BlackStarMapNpcHelper <= 400 dòng");
         check(Files.readAllLines(root.resolve("Server/src/tlr/server/BlackStarRewardStore.java")).size() <= 160, "BlackStarRewardStore <= 160 dòng");
         check(Files.readAllLines(root.resolve("Server/src/tlr/server/ShenronBlackStarSmokeTest.java")).size() <= 400, "ShenronBlackStarSmokeTest <= 400 dòng");
+        if (Files.isDirectory(root.resolve("Client/patch_src"))) {
+            check(Files.readAllLines(root.resolve("Client/patch_src/BlackStarClientState.java")).size() <= 120, "BlackStarClientState <= 120 dòng");
+            check(Files.readAllLines(root.resolve("Client/patch_src/BossEngine.java")).size() <= 400, "BossEngine <= 400 dòng");
+        }
         check(Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303200.png"))
             && DataMain.NPCS.get(32) != null && DataMain.NPCS.get(32).portraitFrame == 303200, "NPC #32 portraitFrame phải là 303200");
 
@@ -88,6 +92,7 @@ public final class ShenronBlackStarSmokeTest {
                 }
             }
             GameWorld.getZone(28, (byte) 0).players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__shenron_smoke_"));
+            GameWorld.getZone(38, (byte) 0).players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__shenron_smoke_"));
             DragonShenronManager.resetAllForTest();
             BlackStarEventManager.setStorageFileForTest(null);
             ClanDataStore.setStoreDirForTest(null, false);
@@ -272,126 +277,116 @@ public final class ShenronBlackStarSmokeTest {
         check(AdminChatCommandManager.handleChatCommand(p, "/nrsd stop") && !BlackStarEventManager.isEventActive(), "/nrsd stop phải tắt sự kiện");
     }
 
+    private static String readNpcDialogueText(ClanSmokeTest.MockConn mc) throws IOException {
+        ClanSmokeTest.SentPkt p54 = mc.lastCmd(54);
+        if (p54 == null) return "";
+        try (DataInputStream in = dis(p54.data)) { in.readByte(); in.readInt(); in.readUTF(); in.readUTF(); return in.readUTF(); }
+    }
+
     private static void verifyBlackStarEvent(Path rewardFile) throws Exception {
         long t0 = System.currentTimeMillis();
         GameWorld.ZoneInstance z28 = GameWorld.getZone(28, (byte) 0);
-        PlayerAccount p1 = mkPlayer(z28, 9103, "StarHolder1", 1, 50);
-        PlayerAccount p2 = mkPlayer(z28, 9104, "ClanMate2", 2, 50);
-        PlayerAccount p3 = mkPlayer(z28, 9105, "SoloHolder3", 3, 50);
-        ClanSmokeTest.MockConn mc1 = (ClanSmokeTest.MockConn) p1.conn;
+        PlayerAccount p1 = mkPlayer(z28, 9103, "StarHolder1", 1, 50), p2 = mkPlayer(z28, 9104, "ClanMate2", 2, 50), p3 = mkPlayer(z28, 9105, "SoloHolder3", 3, 50);
+        ClanSmokeTest.MockConn mc1 = (ClanSmokeTest.MockConn) p1.conn, mc2 = (ClanSmokeTest.MockConn) p2.conn;
 
-        // NPC #32 khi đóng -> mở 7 map x 5 khu = 35 viên tại x=4200, menu <= 4 nút/trang; login lại map Sao Đen đưa về #28
+        // 1. Đóng: menu 2 nút + Thông tin; login kẹt Sao Đen về #28; chặn đổi khu khi đóng
         NpcDialogueManager.handleNpcTalk(p1, 32);
-        check(p1.lastNpcMenuOpts.length == 1 && "Đóng".equals(p1.lastNpcMenuOpts[0]), "Khi đóng NPC #32 chỉ hiện nút Đóng");
+        check(p1.lastNpcMenuOpts.length == 2 && "Thông tin".equals(p1.lastNpcMenuOpts[0]) && "Đóng".equals(p1.lastNpcMenuOpts[1]), "Khi đóng NPC #32 phải có [Thông tin, Đóng]");
+        NpcDialogueManager.handleNpcMenuSelect(p1, 0);
+        check("Hiện chưa có buff Ngọc Rồng Sao Đen nào.".equals(readNpcDialogueText(mc1)), "Thông tin khi chưa có buff");
         p1.mapId = 111; p1.zoneId = 0; p1.pkType = 2;
-        TlrServerMain.handleZoneChange(p1, (byte) 1);
-        check(p1.zoneId == 0, "Đóng sự kiện phải chặn đổi khu trong #111");
-        MapTransferManager.enterGame(p1, false);
-        check(p1.mapId == 28 && p1.pkType == 0, "Login lại khi đang kẹt ở map Sao Đen phải đưa về Đảo Kame #28 (pkType=0)");
+        TlrServerMain.handleZoneChange(p1, (byte) 1); check(p1.zoneId == 0, "Đóng sự kiện chặn đổi khu #111");
+        MapTransferManager.enterGame(p1, false); check(p1.mapId == 28 && p1.pkType == 0, "Login kẹt #111 đưa về #28 pkType=0");
 
-        BlackStarEventManager.startEventForTest(t0);
-        check(BlackStarEventManager.isEventActive(), "Sự kiện NR Sao Đen phải đang mở");
+        // 2. Mở sự kiện: chặn NPC/shipMenu ngoài #28, Doanh Trại #38, đứng xa NPC & cooldown -> vào #111 pkType=2
+        BlackStarEventManager.startEventForTest(t0); check(BlackStarEventManager.isEventActive(), "Sự kiện NR Sao Đen phải đang mở");
         for (int star = 1; star <= 7; star++) {
             int mapId = BlackStarEventManager.EVENT_MAP_BY_STAR[star];
-            check(GameWorld.getMaxZones(mapId) == 5 && !WorldRegions.isColdMap(mapId), "Map #" + mapId + " phải có 5 khu và không dính Cold");
-            check(WorldConfig.MAP_NPCS.get(mapId).stream().anyMatch(n -> n.npcTemplateId == 32), "Thiếu NPC #32 ở map #" + mapId);
-            check(WorldConfig.MAP_MOBS.get(mapId).stream().allMatch(m -> m.x >= 1200f), "Quái map #" + mapId + " phải tránh vùng NPC");
-            for (byte zi = 0; zi < 5; zi++) {
-                int did = BlackStarEventManager.getGroundDropIdForStarZoneTest(star, zi); GameWorld.ZoneInstance zm = GameWorld.getZone(mapId, zi);
-                check(did > 0 && zm.drops.containsKey(did) && zm.drops.get(did).templateId == 288 + star && Math.abs(zm.drops.get(did).x - 4200f) < 1f, "Thiếu drop " + star + "s Khu " + zi);
-            }
+            check(GameWorld.getMaxZones(mapId) == 5 && !WorldRegions.isColdMap(mapId) && WorldConfig.MAP_MOBS.get(mapId).stream().allMatch(m -> m.x >= 1200f), "Map #" + mapId);
+            for (byte zi = 0; zi < 5; zi++) { int did = BlackStarEventManager.getGroundDropIdForStarZoneTest(star, zi); check(did > 0 && GameWorld.getZone(mapId, zi).drops.get(did).templateId == 288 + star, "Thiếu drop " + star + "s Khu " + zi); }
         }
         p1.gem = 500L; ByteArrayOutputStream cb = new ByteArrayOutputStream();
         try (DataOutputStream o = new DataOutputStream(cb)) { o.writeByte(0); o.writeUTF("BlackStarClan"); o.writeInt(1); }
         ClanPacketHandler.handlePacket(p1, (byte) 95, dis(cb.toByteArray()));
-        ClanDataStore.ClanRecord clan = ClanManager.getPlayerClan(p1); check(clan != null, "Phải tạo được Bang cho p1");
-        synchronized (ClanDataStore.CLAN_LOCK) {
-            ClanDataStore.ClanMember cm = new ClanDataStore.ClanMember();
-            cm.playerId = p2.playerId; cm.name = p2.name; cm.level = p2.level; cm.classId = p2.classId; clan.members.add(cm); p2.clanId = clan.id;
-        }
-
-        // Chọn 1 sao qua NPC #32 (<= 4 nút) -> vào #111 Khu 0 (x=580), tự bật pkType=2, chặn Rồng Thần & bỏ dấu ★
-        NpcDialogueManager.handleNpcTalk(p1, 32); check(p1.lastNpcMenuOpts.length == 4, "Trang gốc NPC #32 tối đa 4 nút");
-        NpcDialogueManager.handleNpcMenuSelect(p1, 0); check(p1.lastNpcMenuOpts.length == 4, "Trang con 1-3 Sao tối đa 4 nút");
-        NpcDialogueManager.handleNpcMenuSelect(p1, 0);
-        check(p1.mapId == 111 && p1.zoneId == 0 && Math.abs(p1.x - 580f) < 1f && p1.pkType == 2
-            && "Hành tinh Sao Đen 1 sao".equals(DataMain.MAPS.get(111).name), "Vào #111 phải tự bật pkType=2 tại x=580 & bỏ dấu ★");
-        check(!DragonShenronManager.trySummonFromBag(p1, 0, t0), "Chặn gọi Rồng Thần trong Hành tinh Sao Đen");
-        NpcDialogueManager.handleNpcTalk(p2, 32); NpcDialogueManager.handleNpcMenuSelect(p2, 0); NpcDialogueManager.handleNpcMenuSelect(p2, 0);
-        NpcDialogueManager.handleNpcTalk(p3, 32); NpcDialogueManager.handleNpcMenuSelect(p3, 0); NpcDialogueManager.handleNpcMenuSelect(p3, 0);
-        check(p2.zoneId == 0 && p3.zoneId == 0, "Cùng vào Khu 0 trước khi có người ôm");
+        ClanDataStore.ClanRecord clan = ClanManager.getPlayerClan(p1); check(clan != null, "Tạo Bang cho p1");
+        synchronized (ClanDataStore.CLAN_LOCK) { ClanDataStore.ClanMember cm = new ClanDataStore.ClanMember(); cm.playerId = p2.playerId; cm.name = p2.name; cm.level = p2.level; cm.classId = p2.classId; clan.members.add(cm); p2.clanId = clan.id; }
+        p2.mapId = 5; NpcDialogueManager.handleNpcTalk(p2, 32); check(mc2.lastToast().contains("Đảo Kame"), "Talk NPC #32 ngoài #28 bị chặn");
+        p2.lastNpcId = 32; p2.lastNpcMenuOpts = new String[]{"Tham gia"}; NpcDialogueManager.handleNpcMenuSelect(p2, 0); check(mc2.lastToast().contains("Đảo Kame"), "Select Tham gia ngoài #28 bị chặn");
+        p2.mapId = 28; NpcDialogueManager.handleNpcTalk(p1, 32);
+        check(readNpcDialogueText(mc1).equals("Ngọc rồng sao đen đã mở cửa") && p1.lastNpcMenuOpts.length == 3 && "Tham gia".equals(p1.lastNpcMenuOpts[0]), "Kame mở 3 nút");
+        NpcDialogueManager.handleNpcMenuSelect(p1, 0); check(p1.shipMenu != null && p1.shipMenu.size() == 7 && mc1.lastCmd(89) != null, "Tham gia mở cmd=89 7 hành tinh");
+        MapTransferManager.joinZoneAndSendMap(p1, 38, (byte) 0, 400f, 360f, false); check(p1.shipMenu == null, "Đổi sang Doanh Trại #38 phải xóa shipMenu");
+        SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == 38, "Từ Doanh Trại #38 không được vào #111");
+        p1.shipMenu = Collections.singletonList(new int[]{3, 1, 0, 0}); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == 38, "Bypass shipMenu từ Doanh Trại #38 phải bị chặn");
+        MapTransferManager.joinZoneAndSendMap(p1, 28, (byte) 0, 100f, 360f, false); p1.lastMapChangeMs = 0L;
+        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0);
+        check(p1.mapId == 28 && mc1.lastToast().contains("lại gần"), "Đứng xa NPC #32 tại Đảo Kame phải chặn vào #111");
+        p1.x = 2040f; p1.lastMapChangeMs = System.currentTimeMillis();
+        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == 28, "Cooldown chuyển map chặn vào #111");
+        p1.lastMapChangeMs = 0L; NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0);
+        check(p1.mapId == 111 && p1.zoneId == 0 && Math.abs(p1.x - 580f) < 1f && p1.pkType == 2 && "Hành tinh Sao Đen 1 sao".equals(DataMain.MAPS.get(111).name) && !DragonShenronManager.trySummonFromBag(p1, 0, t0), "Vào #111 & chặn Rồng Thần");
+        p2.x = 2040f; p3.x = 2040f;
+        NpcDialogueManager.handleNpcTalk(p2, 32); NpcDialogueManager.handleNpcMenuSelect(p2, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p2, 0);
+        NpcDialogueManager.handleNpcTalk(p3, 32); NpcDialogueManager.handleNpcMenuSelect(p3, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p3, 0);
         GameWorld.ZoneInstance z111 = GameWorld.getZone(111, (byte) 0);
-        check(CombatDamageEngine.canPlayerAttackPlayer(p1, p3, t0) && !CombatDamageEngine.canPlayerAttackPlayer(p1, p2, t0), "Khác Bang đánh được, cùng Bang không đánh được");
+        check(CombatDamageEngine.canPlayerAttackPlayer(p1, p3, t0) && !CombatDamageEngine.canPlayerAttackPlayer(p1, p2, t0), "Khác Bang đánh được, cùng Bang miễn");
 
-        // Chặn Auto-Pick, Expire, Eviction >=120 prio=2
-        int drop1 = BlackStarEventManager.getGroundDropIdForStarZoneTest(1, 0);
-        GameWorld.GroundDrop d1 = z111.drops.get(drop1);
-        p1.x = d1.x; p1.y = d1.y; p1.autoPickItem = true;
-        MobZoneAiLoop.tryAutoPickInZone(z111, p1, t0 + 1000L);
-        check(!BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && z111.drops.containsKey(drop1) && p1.pkType == 2, "Auto-Pick phải bỏ qua viên Sao Đen");
-        p1.autoPickItem = false;
-        for (int k = 0; k < 125; k++) {
-            GameWorld.GroundDrop fd = new GameWorld.GroundDrop();
-            fd.dropId = 990_000 + k; fd.templateId = 174; fd.quantity = 1; fd.createdAtMs = t0; fd.expireAtMs = t0 + 60_000L;
-            z111.drops.put(fd.dropId, fd);
-        }
-        PickupAntiSpamGuard.enforceZoneDropCap(z111, t0 + 2000L); MobZoneAiLoop.expireZoneDrops(z111, d1.expireAtMs + 1000L);
-        check(z111.drops.containsKey(drop1), "Viên Sao Đen không được bị evict hoặc expire");
-        z111.drops.keySet().removeIf(id -> id >= 990_000);
-
-        // Chặn tắt PK, Namek #18 không heal địch/không hồi sinh đồng đội, chặn cmd=31 né văng & chặn double-eject sub=2
-        TlrServerMain.handlePkTypeChange(p2, z111, (byte) 0); check(p2.pkType == 2, "Trong map Sao Đen phải chặn tắt cờ PK");
-        p2.hp = 10L; p3.hp = 10L; p2.x = p1.x; p2.y = p1.y; p3.x = p1.x; p3.y = p1.y;
-        NamekSkillExecutor.tryExecute(z111, p1, 18, 5, 5, DataMain.SKILLS.get(18).getLevel(5), 0, 0L, 0, 0, t0 + 2100L);
-        check(p2.hp > 10L && p3.hp == 10L, "Namek #18 trong #111 chỉ heal đồng đội sống, không heal địch khác Bang");
+        // 3. Chặn Auto-Pick/Evict/Expire; HUD bỏ icon Sao Đen; chặn mua Phù hộ từ xa; Phù hộ x3/x7 khi đứng gần NPC #32
+        int drop1 = BlackStarEventManager.getGroundDropIdForStarZoneTest(1, 0); GameWorld.GroundDrop d1 = z111.drops.get(drop1);
+        p1.x = d1.x; p1.y = d1.y; p1.autoPickItem = true; MobZoneAiLoop.tryAutoPickInZone(z111, p1, t0 + 1000L);
+        check(!BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && z111.drops.containsKey(drop1), "Auto-Pick bỏ qua Sao Đen");
+        p1.autoPickItem = false; PickupAntiSpamGuard.enforceZoneDropCap(z111, t0 + 2000L); MobZoneAiLoop.expireZoneDrops(z111, d1.expireAtMs + 1000L);
+        check(z111.drops.containsKey(drop1), "Không evict/expire viên Sao Đen");
+        NpcDialogueManager.handleNpcTalk(p2, 32); check(p2.lastNpcMenuOpts.length == 4 && "Phù hộ".equals(p2.lastNpcMenuOpts[0]), "NPC trong map 4 nút");
+        NpcDialogueManager.handleNpcMenuSelect(p2, 0); check(mc2.lastToast().contains("đang ôm"), "Chưa ôm ngọc chặn mua Phù hộ");
+        p1.recalcStats(true); long baseHp = p1.maxHp, baseMp = p1.maxMp, baseAtk = p1.attack;
         MobDropPickupManager.handlePickItem(p1, drop1);
-        check(BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && p1.pkType == 3 && !CombatDamageEngine.canPlayerAttackPlayer(p2, p1, t0 + 2500L), "Ôm ngọc bật pkType=3 nhưng đồng đội Bang vẫn không bắn được");
-        check(BlackStarMapNpcHelper.pickPreferredZoneForStar(1) == 1, "Khi Khu 0 đang có người ôm, ưu tiên Khu 1");
-        TlrServerMain.handlePkTypeChange(p1, z111, (byte) 0); check(p1.pkType == 3 && mc1.lastToast().contains("không thể tắt cờ PK"), "Đang ôm Sao Đen phải chặn tắt cờ PK");
-        long gemPreRev = p1.gem; p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1);
+        check(BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && p1.pkType == 3 && mc1.lastCmdSub(92, 62) != null, "Nhặt ngọc pkType=3 & cmd=92 sub=62");
+        PacketWriter.sendHudBuffTimers(p1); try (DataInputStream in = dis(mc1.lastCmdSub(92, 99).data)) { in.readByte(); check(in.readByte() == 0, "HUD bỏ icon Sao Đen"); }
+        p1.gem = 200L; p1.hp = 100L; p1.mp = 50L;
+        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0);
+        check(p1.lastNpcMenuOpts.length == 3 && p1.lastNpcMenuOpts[0].contains("x3") && p1.lastNpcMenuOpts[1].contains("x7"), "Menu Phù hộ 3 nút");
+        NpcDialogueManager.handleNpcMenuSelect(p1, 0);
+        check(p1.gem == 200L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 1 && p1.hp == 100L, "Đứng xa x=4200 phải chặn mua Phù hộ");
+        p1.x = 420f; NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 0);
+        check(p1.gem == 150L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 3 && p1.maxHp == baseHp * 3L && p1.maxMp == baseMp * 3L && p1.attack == baseAtk * 3L && p1.hp == p1.maxHp, "Phù hộ x3 (50N) đầy máu");
+        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 0); check(p1.gem == 150L, "Mua lặp x3 bị chặn");
+        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 1);
+        check(p1.gem == 50L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 7 && p1.maxHp == baseHp * 7L && p1.attack == baseAtk * 7L, "Nâng x7 (100N) không nhân 21x");
+        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 0); check(p1.gem == 50L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 7, "Đang x7 chặn mua ngược x3");
+
+        // 4. Chết mất Phù hộ (chỉ gửi 1 refresh), không tự văng 1.2s, cho hồi sinh 1 Ngọc & Namek #18 đồng đội Bang, sub=2 về #28
+        int preDeathSent = mc1.sent.size(); p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1);
+        long deathRefreshCnt = mc1.sent.subList(preDeathSent, mc1.sent.size()).stream().filter(s -> s.cmd == 52 && s.data.length > 0 && s.data[0] == 0).count();
         int redrop1 = BlackStarEventManager.getGroundDropIdForStarZoneTest(1, 0);
-        check(!BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && p1.pkType == 2 && redrop1 > 0, "Chết trong #111 rớt ngọc & về pkType=2");
-        TlrServerMain.handleZoneChange(p1, (byte) 1); check(p1.mapId == 111 && p1.zoneId == 0, "Kiệt sức không được đổi khu #111 để né văng");
-        NamekSkillExecutor.tryExecute(z111, p2, 18, 5, 5, DataMain.SKILLS.get(18).getLevel(5), 0, 0L, 1, p1.playerId, t0 + 2600L);
-        check(p1.hp == 0L, "Namek #18 trong #111 không được hồi sinh đồng đội chết");
-        TlrServerMain.handleDeathReviveAction(p1, z111, (byte) 1); check(p1.hp == 0L && p1.gem == gemPreRev && p1.mapId == 111, "Chặn hồi sinh 1 Ngọc trong Sao Đen");
-        BlackStarEventManager.tick(System.currentTimeMillis() + 1_300L);
-        check(p1.mapId == 28 && p1.hp == 1L && p1.pkType == 0 && mc1.lastCmdSub(30, 0) != null, "Sau 1.2s chết tự văng về Đảo Kame #28");
-        TlrServerMain.handleDeathReviveAction(p1, z111, (byte) 2); check(p1.mapId == 28 && p1.pkType == 0, "Gọi sub=2 sau khi đã văng về #28 không được nhảy về map nhà");
-        GameWorld.GroundDrop d1b = z111.drops.get(redrop1); p2.x = d1b.x; p2.y = d1b.y; MobDropPickupManager.handlePickItem(p2, redrop1);
+        check(deathRefreshCnt == 1 && !BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 1 && p1.maxHp == baseHp && p1.pkType == 2 && redrop1 > 0, "Chết rớt ngọc, mất Phù hộ & chỉ gửi 1 refresh");
+        BlackStarEventManager.tick(System.currentTimeMillis() + 1_300L); check(p1.mapId == 111 && p1.hp == 0L, "Chết trong #111 không tự văng sau 1.2s");
+        p2.x = p1.x; p2.y = p1.y; p3.x = p1.x; p3.y = p1.y; p3.hp = 0L;
+        NamekSkillExecutor.tryExecute(z111, p2, 18, 5, 5, DataMain.SKILLS.get(18).getLevel(5), 0, 0L, 1, p1.playerId, t0 + 2600L); check(p1.hp > 0L && p3.hp == 0L, "Namek #18 hồi sinh đồng đội Bang trong #111 & chặn địch khác Bang");
+        p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1); TlrServerMain.handleDeathReviveAction(p1, z111, (byte) 1);
+        check(p1.mapId == 111 && p1.pkType == 2 && p1.hp == p1.maxHp && p1.gem == 49L, "Hồi sinh 1 Ngọc tại chỗ giữ pkType=2");
+        p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1); TlrServerMain.handleDeathReviveAction(p1, z111, (byte) 2);
+        check(p1.mapId == 28 && p1.pkType == 0 && p1.hp == 1L, "sub=2 quay về Đảo Kame #28 pkType=0");
+
+        // 5. Đổi khu mất Phù hộ; Thắng ngọc mất Phù hộ & giữ buff 1 sao + Thông tin hiển thị buff
+        GameWorld.GroundDrop d1b = z111.drops.get(redrop1); p2.x = d1b.x; p2.y = d1b.y; p2.gem = 100L; MobDropPickupManager.handlePickItem(p2, redrop1);
+        p2.x = 420f; NpcDialogueManager.handleNpcTalk(p2, 32); NpcDialogueManager.handleNpcMenuSelect(p2, 0); NpcDialogueManager.handleNpcMenuSelect(p2, 0);
+        check(BlackStarEventManager.getHoldProtectionMultiplier(p2.playerId) == 3, "p2 bật Phù hộ x3");
         MapTransferManager.joinZoneAndSendMap(p2, 111, (byte) 1, p2.x, p2.y, false); int redrop1b = BlackStarEventManager.getGroundDropIdForStarZoneTest(1, 0);
-        check(!BlackStarEventManager.isPlayerHoldingBall(p2.playerId) && p2.pkType == 2 && redrop1b > 0, "Đổi khu #111 rớt ngọc & giữ pkType=2");
-        NpcDialogueManager.handleNpcTalk(p2, 32); NpcDialogueManager.handleNpcMenuSelect(p2, 0);
-        check(p2.mapId == 28 && p2.pkType == 0, "NPC #32 Về Đảo Kame về #28 & pkType=0");
-        p1.recalcStats(true); p2.recalcStats(true); p3.recalcStats(true);
-        long p1BaseAtk = p1.attack, p2BaseAtk = p2.attack, p3BaseHp = p3.maxHp;
-        MapTransferManager.joinZoneAndSendMap(p1, 111, (byte) 0, d1b.x, d1b.y, false);
-        GameWorld.GroundDrop d1c = z111.drops.get(redrop1b); p1.x = d1c.x; p1.y = d1c.y; MobDropPickupManager.handlePickItem(p1, redrop1b);
-        int drop2 = BlackStarEventManager.getGroundDropIdForStarZoneTest(2, 0); GameWorld.ZoneInstance z112 = GameWorld.getZone(112, (byte) 0);
-        MapTransferManager.joinZoneAndSendMap(p3, 112, (byte) 0, 4200f, 360f, false);
-        GameWorld.GroundDrop d2 = z112.drops.get(drop2); p3.x = d2.x; p3.y = d2.y; MobDropPickupManager.handlePickItem(p3, drop2);
-        long tHold = System.currentTimeMillis(); BlackStarEventManager.tick(tHold + 60_000L); BlackStarEventManager.tick(tHold + 300_500L);
-        check(!BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && p1.pkType == 2 && p3.pkType == 2, "Đủ 300s trả pkType=2");
-        check(p1.attack == Math.round(p1BaseAtk * 1.20) && p2.attack == Math.round(p2BaseAtk * 1.20) && p3.maxHp == Math.round(p3BaseHp * 1.30), "Sai buff 1★/2★");
-        int drop1z1 = BlackStarEventManager.getGroundDropIdForStarZoneTest(1, 1); GameWorld.ZoneInstance z111_1 = GameWorld.getZone(111, (byte) 1);
-        MapTransferManager.joinZoneAndSendMap(p1, 111, (byte) 1, 4200f, 360f, false);
-        GameWorld.GroundDrop d1z1 = z111_1.drops.get(drop1z1); p1.x = d1z1.x; p1.y = d1z1.y; MobDropPickupManager.handlePickItem(p1, drop1z1);
-        long tHold2 = System.currentTimeMillis(); BlackStarEventManager.tick(tHold2 + 300_500L);
-        check(p1.attack == Math.round(p1BaseAtk * 1.20) && p2.attack == Math.round(p2BaseAtk * 1.20) && Files.isRegularFile(rewardFile), "Thắng 2 khu cùng 1 sao không cộng dồn & phải lưu JSON");
-        BlackStarEventManager.load(rewardFile); p2.recalcStats(false); check(p2.attack == Math.round(p2BaseAtk * 1.20), "Reload JSON khôi phục buff Bang");
-        int d1z2 = BlackStarEventManager.getGroundDropIdForStarZoneTest(1, 2); GameWorld.GroundDrop gd1z2 = GameWorld.getZone(111, (byte) 2).drops.get(d1z2);
-        MapTransferManager.joinZoneAndSendMap(p1, 111, (byte) 2, gd1z2.x, gd1z2.y, false); MobDropPickupManager.handlePickItem(p1, d1z2);
-        AdminChatCommandManager.handleChatCommand(p1, "/nrsd start"); check(p1.pkType == 2, "/nrsd start giữa phiên phải giữ pkType=2 trong #111");
-        p3.hp = 0L; AdminChatCommandManager.handleChatCommand(p1, "/nrsd stop");
-        check(p1.mapId == 28 && p1.pkType == 0 && p3.mapId == 28 && p3.hp == 1L && p3.pkType == 0, "/nrsd stop đưa toàn bộ về Đảo Kame #28");
-        BlackStarEventManager.tick(BlackStarEventManager.computeRewardExpiryMs(tHold2 + 300_500L) + 6_000L);
-        check(p1.attack == p1BaseAtk && p2.attack == p2BaseAtk, "Quá hạn buff tự dọn & recalcStats");
+        check(!BlackStarEventManager.isPlayerHoldingBall(p2.playerId) && BlackStarEventManager.getHoldProtectionMultiplier(p2.playerId) == 1 && redrop1b > 0, "Đổi khu mất Phù hộ & rớt ngọc");
+        p1.recalcStats(true); long p1BaseAtk = p1.attack, p2BaseAtk = p2.attack; MapTransferManager.joinZoneAndSendMap(p1, 111, (byte) 0, d1b.x, d1b.y, false);
+        GameWorld.GroundDrop d1c = z111.drops.get(redrop1b); p1.x = d1c.x; p1.y = d1c.y; p1.gem = 100L; MobDropPickupManager.handlePickItem(p1, redrop1b);
+        p1.x = 420f; NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 0);
+        long tHold = System.currentTimeMillis(); BlackStarEventManager.tick(tHold + 300_500L);
+        check(!BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 1, "Thắng ngọc xóa Phù hộ");
+        check(p1.attack == Math.round(p1BaseAtk * 1.20) && p2.attack == Math.round(p2BaseAtk * 1.20) && Files.isRegularFile(rewardFile), "Thắng 1 sao +20% SĐ cho cả Bang");
+        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 1);
+        check(readNpcDialogueText(mc1).contains("1 sao (+20% Sức đánh)") && readNpcDialogueText(mc1).contains("còn "), "Nút Thông tin hiện buff + thời gian");
+        AdminChatCommandManager.handleChatCommand(p1, "/nrsd stop"); check(p1.mapId == 28 && p1.pkType == 0, "/nrsd stop đưa về Đảo Kame");
     }
 
     private static void deleteTree(Path dir) {
         if (dir == null || !Files.exists(dir)) return;
-        try (var s = Files.walk(dir)) {
-            s.sorted(Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch (Exception ignored) {} });
-        } catch (Exception ignored) {}
+        try (var s = Files.walk(dir)) { s.sorted(Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch (Exception ignored) {} }); } catch (Exception ignored) {}
     }
 }

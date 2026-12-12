@@ -125,7 +125,7 @@ public final class SpaceportCapsuleManager {
         sendShipMenu(p, rows, labels);
     }
 
-    private static void sendShipMenu(PlayerAccount p, List<int[]> rows, List<String> labels) {
+    static void sendShipMenu(PlayerAccount p, List<int[]> rows, List<String> labels) {
         p.shipMenu = rows;
         PacketWriter.send(p.conn, 89, out -> {
             out.writeByte(0);
@@ -158,6 +158,11 @@ public final class SpaceportCapsuleManager {
             int homeMap = WorldConfig.homeMapForClass(p.classId);
             joinZoneAndSendMap(p, homeMap, pickZoneForMapChange(homeMap),
                 WorldConfig.homeSpawnXForClass(p.classId), WorldConfig.homeSpawnYForClass(p.classId), true);
+            return;
+        }
+        if (type == 3) {
+            p.shipMenu = null;
+            BlackStarMapNpcHelper.enterStarFromShipMenu(p, targetMapId);
             return;
         }
 

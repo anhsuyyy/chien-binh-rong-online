@@ -1174,6 +1174,14 @@ public class PlayerAccount {
             this.maxHp = Math.max(100L, this.maxHp / 2L);
             this.attack = Math.max(20L, this.attack / 2L);
         }
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) {
+            int bsMult = BlackStarEventManager.getHoldProtectionMultiplier(this.playerId);
+            if (bsMult > 1) {
+                this.maxHp = BlackStarEventManager.safeMulLong(this.maxHp, bsMult);
+                this.maxMp = BlackStarEventManager.safeMulLong(this.maxMp, bsMult);
+                this.attack = BlackStarEventManager.safeMulLong(this.attack, bsMult);
+            }
+        }
         this.defense = Math.max(0L, masterFinalDef);
         this.crit = isMonkey ? 1000L : Math.min(950L, Math.max(0L, critTenths)); // 0.1% units!
         this.critDmgPct = Math.max(1000L, critDmgTenths);                        // 0.1% units!

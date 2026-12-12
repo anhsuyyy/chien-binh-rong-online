@@ -44,7 +44,6 @@ public final class NamekSkillExecutor {
                 for (PlayerAccount ally : allySet) {
                     boolean wasDead = (ally.hp <= 0L);
                     if (wasDead) {
-                        if (isBsMap) continue;
                         ensureHumanFormOnRevive(z, ally);
                         ally.hp = Math.max(1L, (ally.maxHp * healPct) / 100L);
                         ally.mp = Math.max(1L, (ally.maxMp * healPct) / 100L);
