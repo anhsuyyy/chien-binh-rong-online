@@ -61,6 +61,7 @@ public final class TlrServerMain {
         if (FeatureFlags.ENABLE_MAILBOX) MailboxDataStore.load();
         if (FeatureFlags.ENABLE_WELFARE) WelfareDataStore.loadGiftcodes();
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.load();
+        if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) MartialArtsArenaManager.load();
         if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) PlayerSaveScheduler.start();
         GameWorld.init();
 
@@ -571,6 +572,9 @@ public final class TlrServerMain {
                     if (FeatureFlags.ENABLE_SHENRON) { DragonShenronManager.onPlayerLeaveMapOrDisconnect(p); DragonBallFusionManager.clearSession(p.playerId); }
                     if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.onPlayerLeaveOrDisconnect(p);
                     if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) PrivateDuelBossManager.despawnByOwner(p.playerId);
+                    if (FeatureFlags.ENABLE_PVP_DUEL) PlayerPvpDuelManager.onPlayerLeaveOrDisconnect(p);
+                    if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) MartialArtsArenaManager.onPlayerLeaveOrDisconnect(p);
+                    if (FeatureFlags.ENABLE_PARTY_TEAM) PartyTeamManager.onPlayerDisconnect(p);
                     GameWorld.removeFromCurrentZone(p, (byte) 0);
                     p.recalcStats(false); p.conn = null; p.saveNow();
                     PickupAntiSpamGuard.onPlayerRemoved(p.playerId);
@@ -691,9 +695,9 @@ public final class TlrServerMain {
                     if (acc.hasCharacter) acc.freezeItemBuffTimersOnLogout(now);
                     if (FeatureFlags.ENABLE_SHENRON) { DragonShenronManager.onPlayerLeaveMapOrDisconnect(acc); DragonBallFusionManager.clearSession(acc.playerId); }
                     if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.onPlayerLeaveOrDisconnect(acc);
+                    if (FeatureFlags.ENABLE_PARTY_TEAM) PartyTeamManager.onPlayerDisconnect(acc);
                     int kickedPid = (oldP != null) ? oldP.playerId : acc.playerId;
-                    PickupAntiSpamGuard.onPlayerRemoved(kickedPid);
-                    TerrainAntiUndergroundGuard.onPlayerRemoved(kickedPid);
+                    PickupAntiSpamGuard.onPlayerRemoved(kickedPid); TerrainAntiUndergroundGuard.onPlayerRemoved(kickedPid);
                 }
                 acc.conn = conn; CONN_PLAYERS.put(conn.getID(), acc);
                 if (oldConn != null && oldConn != conn && oldConn.isConnected()) oldConn.close();
@@ -1121,11 +1125,16 @@ public final class TlrServerMain {
                     }
                 } else if (sub == 9 && FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) {
                     PrivateChatInspectManager.handleOpenPrivateChat(p, in);
-                } else if ((sub == 3 || sub == 4) && FeatureFlags.ENABLE_CLAN_SYSTEM) {
+                } else if (sub == 3) {
+                    if (FeatureFlags.ENABLE_PARTY_TEAM) PartyTeamManager.handleCmd5TeamChat(p, in);
+                    else if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanPacketHandler.handleCmd5ClanChat(p, in);
+                } else if (sub == 4 && FeatureFlags.ENABLE_CLAN_SYSTEM) {
                     ClanPacketHandler.handleCmd5ClanChat(p, in);
                 }
                 break;
             }
+            case 7: { if (FeatureFlags.ENABLE_PVP_DUEL) PlayerPvpDuelManager.handleCmd7(p, in); break; }
+            case 10: { if (FeatureFlags.ENABLE_PARTY_TEAM) PartyTeamManager.handleCmd10(p, in); break; }
             case 67: {
                 if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) FriendSocialManager.handleCmd67(p, in);
                 break;
@@ -1379,8 +1388,12 @@ public final class TlrServerMain {
     }
 
     static void handlePkTypeChange(PlayerAccount p, GameWorld.ZoneInstance z, byte reqPk) {
-        if (p == null || BlackStarEventManager.rejectPkChangeIfHolding(p)) return;
+        if (p == null || reqPk < 0 || reqPk > 3) return;
+        if (reqPk == 1) { PacketWriter.send(p.conn, 79, out -> { out.writeByte(3); out.writeInt(p.playerId); out.writeByte(p.pkType); }); return; }
+        if (BlackStarEventManager.rejectPkChangeIfHolding(p)
+                || PlayerPvpDuelManager.rejectPkChangeIfDueling(p) || MartialArtsArenaManager.rejectPkChangeIfInArena(p)) return;
         p.pkType = reqPk;
         if (z != null) z.broadcast(79, out -> { out.writeByte(3); out.writeInt(p.playerId); out.writeByte(p.pkType); });
+        if (z == null || !z.players.contains(p)) PacketWriter.send(p.conn, 79, out -> { out.writeByte(3); out.writeInt(p.playerId); out.writeByte(p.pkType); });
     }
 }

@@ -87,4 +87,13 @@ public final class FeatureFlags {
 
     /** Sự kiện Ngọc Rồng Sao Đen hằng ngày 20:00-21:00 trên 7 bản đồ mở (ôm 5p +24h buff Bang). */
     public static final boolean ENABLE_BLACK_STAR_EVENT = true;
+
+    /** Thách đấu PvP 1v1 giữa người chơi (cmd=7). */
+    public static final boolean ENABLE_PVP_DUEL = true;
+
+    /** Đại Hội Võ Thuật 7 Vòng tại Trọng Tài (#26, Map #35). */
+    public static final boolean ENABLE_MARTIAL_ARTS_ARENA = true;
+
+    /** Hệ thống Tổ Đội tối đa 5 người (cmd=10 & cmd=5 sub=3). */
+    public static final boolean ENABLE_PARTY_TEAM = true;
 }

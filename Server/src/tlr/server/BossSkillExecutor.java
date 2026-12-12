@@ -116,7 +116,7 @@ final class BossSkillExecutor {
         if (died) {
             synchronized (BossAiManager.BOSS_LOCK) {
                 if (rt.targetPlayerId == victim.playerId) rt.targetPlayerId = 0;
-                if (rt.isPrivateDuel() && victim.playerId == rt.duelOwnerPlayerId) {
+                if (rt.isPrivateDuel() && !rt.isArenaBoss && victim.playerId == rt.duelOwnerPlayerId) {
                     PrivateDuelBossManager.despawnPrivateDuelLocked(z, rt, null);
                 }
             }

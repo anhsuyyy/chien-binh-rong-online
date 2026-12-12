@@ -230,7 +230,9 @@ public final class PrivateDuelBossManager {
             long prev = LAST_DENY_TOAST_MS.getOrDefault(attacker.playerId, 0L);
             if (now - prev >= 1500L) {
                 LAST_DENY_TOAST_MS.put(attacker.playerId, now);
-                PacketWriter.sendToast(attacker.conn, "Đây là Boss khiêu chiến riêng của người chơi khác!");
+                PacketWriter.sendToast(attacker.conn, rt.isArenaBoss
+                    ? "Đây là đối thủ Đại Hội Võ Thuật của người chơi khác!"
+                    : "Đây là Boss khiêu chiến riêng của người chơi khác!");
             }
         }
         return false;
@@ -287,7 +289,7 @@ public final class PrivateDuelBossManager {
         synchronized (BossAiManager.BOSS_LOCK) {
             List<BossAiManager.BossRuntime> toDespawn = null;
             for (BossAiManager.BossRuntime rt : BossSpawnSyncService.RUNTIMES_BY_PLAYER_ID.values()) {
-                if (rt.isPrivateDuel() && rt.duelOwnerPlayerId == playerId) {
+                if (!rt.isArenaBoss && rt.isPrivateDuel() && rt.duelOwnerPlayerId == playerId) {
                     if (toDespawn == null) toDespawn = new ArrayList<>(2);
                     toDespawn.add(rt);
                 }
@@ -315,7 +317,7 @@ public final class PrivateDuelBossManager {
     static void tryDropDuelBonus(GameWorld.ZoneInstance z, List<GameWorld.GroundDrop> spawned,
                                  PlayerAccount killer, GameWorld.LiveMob m, float dropX, float dropY, long now) {
         if (z == null || spawned == null || killer == null || m == null || m.isWorldBoss) return;
-        if (m.worldBossId > -100_000) return;
+        if (m.worldBossId > -100_000 || m.worldBossId <= -300_000) return;
         String lootKey = killer.playerId + ":" + resolveDuelBossKey(m);
         final boolean[] allowed = new boolean[1];
         LAST_DUEL_LOOT_MS.compute(lootKey, (k, prev) -> {

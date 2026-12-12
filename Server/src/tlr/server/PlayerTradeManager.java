@@ -91,11 +91,13 @@ public final class PlayerTradeManager {
         if (targetId <= 0 || sender.playerId == targetId) { toast(sender, "Không thể tự giao dịch với chính mình!"); return; }
         if (sender.hp <= 0L) { toast(sender, "Không thể giao dịch khi đang kiệt sức!"); return; }
         if (isInPrivateDuel(sender.playerId)) { toast(sender, "Không thể giao dịch khi đang khiêu chiến Boss 1v1!"); return; }
+        if (FeatureFlags.ENABLE_PVP_DUEL && PlayerPvpDuelManager.isInActiveDuel(sender.playerId)) { toast(sender, "Không thể giao dịch khi đang PvP 1v1!"); return; }
 
         PlayerAccount target = findOnlinePlayer(targetId);
         if (!isOnline(target)) { toast(sender, "Người chơi hiện không trực tuyến!"); return; }
         if (target.hp <= 0L) { toast(sender, "Đối phương đang kiệt sức, không thể giao dịch!"); return; }
         if (isInPrivateDuel(target.playerId)) { toast(sender, "Đối phương đang khiêu chiến Boss 1v1!"); return; }
+        if (FeatureFlags.ENABLE_PVP_DUEL && PlayerPvpDuelManager.isInActiveDuel(target.playerId)) { toast(sender, "Đối phương đang thách đấu PvP 1v1!"); return; }
         if (!sameZoneInRange(sender, target)) { toast(sender, "Phải đứng cùng khu và lại gần hơn (<= 450px) để giao dịch!"); return; }
 
         synchronized (TRADE_LOCK) {
@@ -147,6 +149,9 @@ public final class PlayerTradeManager {
             }
             if (isInPrivateDuel(target.playerId) || isInPrivateDuel(inviter.playerId)) {
                 toast(target, "Không thể giao dịch khi đang khiêu chiến Boss 1v1!"); return;
+            }
+            if (FeatureFlags.ENABLE_PVP_DUEL && (PlayerPvpDuelManager.isInActiveDuel(target.playerId) || PlayerPvpDuelManager.isInActiveDuel(inviter.playerId))) {
+                toast(target, "Không thể giao dịch khi đang thách đấu PvP 1v1!"); return;
             }
             if (PLAYER_SESSION.containsKey(target.playerId) || PLAYER_SESSION.containsKey(inviter.playerId)) {
                 toast(target, "Một trong hai bên đang trong giao dịch khác!"); return;

@@ -244,6 +244,7 @@ public final class DoanhTraiSmokeTest {
             GameWorld.joinZoneAndSendMap(a1, 70, (byte) instA.id, 420f, 300f, false);
             GameWorld.joinZoneAndSendMap(a3, 70, (byte) instA.id, 460f, 300f, false);
             killZoneMobs(z70, a1, now);
+            z70.drops.clear();
             check(!instA.cleared, "Chưa hạ Buyon tại #70 thì chưa được phá đảo");
 
             int buyonPid = BossRuntime.BOSS_DUNGEON_ID_BASE + instA.id * 10 + 4;

@@ -384,6 +384,12 @@ public final class MapTransferManager {
         if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS && p != null) {
             PrivateDuelBossManager.despawnByOwner(p.playerId);
         }
+        if (FeatureFlags.ENABLE_PVP_DUEL && p != null) {
+            PlayerPvpDuelManager.onPlayerLeaveOrDisconnect(p);
+        }
+        if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA && p != null) {
+            MartialArtsArenaManager.onPlayerLeaveOrDisconnect(p);
+        }
         if (p != null && p.holdingTroiUntilMs > 0L) {
             releaseCasterTroi(p);
         }

@@ -162,22 +162,22 @@ public final class BlackStarEventManager {
         if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT || p == null || z == null || d == null) return false;
         int star = d.templateId - STAR_ITEM_BASE;
         if (star < 1 || star > 7) return false;
-        boolean sendHoldingToast = false;
+        boolean sendHoldingToast = false, sendDuelToast = false;
         synchronized (EVENT_LOCK) {
             BallState bs = eventActive ? BALLS[star] : null;
             if (bs == null || bs.won || bs.groundDropId != d.dropId || z.mapId != bs.mapId || z.zoneId != 0) return false;
             if (p.hp <= 0L) return true;
-            if (HOLDER_TO_STAR.containsKey(p.playerId)) {
+            if (FeatureFlags.ENABLE_PVP_DUEL && PlayerPvpDuelManager.isInActiveDuel(p.playerId)) sendDuelToast = true;
+            else if (HOLDER_TO_STAR.containsKey(p.playerId)) {
                 if (now - HOLD_TOAST_CD.getOrDefault(p.playerId, 0L) >= 1500L) { HOLD_TOAST_CD.put(p.playerId, now); sendHoldingToast = true; }
                 else return true;
             } else {
                 if (!z.drops.remove(d.dropId, d)) return true;
-                bs.groundDropId = -1; bs.holderPlayerId = p.playerId;
-                bs.holderName = p.name != null ? p.name : ("#" + p.playerId);
-                bs.holdStartMs = now; bs.lastAnnouncedMin = 0;
-                HOLDER_TO_STAR.put(p.playerId, star);
+                bs.groundDropId = -1; bs.holderPlayerId = p.playerId; bs.holderName = p.name != null ? p.name : ("#" + p.playerId);
+                bs.holdStartMs = now; bs.lastAnnouncedMin = 0; HOLDER_TO_STAR.put(p.playerId, star);
             }
         }
+        if (sendDuelToast) { PacketWriter.sendToast(p.conn, "Đang thách đấu PvP 1v1, không thể nhặt Ngọc Rồng Sao Đen!"); return true; }
         if (sendHoldingToast) { PacketWriter.sendToast(p.conn, "Bạn đang giữ Ngọc Rồng Sao Đen, hãy bảo vệ đủ 5 phút trước khi nhặt viên khác!"); return true; }
         z.broadcast(20, out -> { out.writeByte(2); out.writeInt(d.dropId); out.writeInt(p.playerId); });
         setPlayerPkTypeAndSync(z, p, (byte) 3); PacketWriter.sendHudBuffTimers(p);
