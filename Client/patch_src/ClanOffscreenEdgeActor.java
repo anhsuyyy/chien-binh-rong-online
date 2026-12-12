@@ -10,7 +10,7 @@ import com.badlogic.gdx.utils.Array;
 /**
  * Hiển thị thành viên Bang hội & người đang ôm Ngọc Rồng Sao Đen ở rìa trái / rìa phải màn hình khi đi vượt khung hình:
  *  - Gắn vào anf tại tầng Z12_FLOATING_HUD_MARQUEE, Touchable.disabled, 0-GC mỗi frame.
- *  - Người ôm Sao Đen ưu tiên hàng đầu: icon 439288+star (28x28) + < Tên (4:32) / Tên (4:32) > (26pt, UiPalette.GOLD hoặc RED nếu Phù hộ).
+ *  - Người ôm Sao Đen ưu tiên hàng đầu: icon 439288+star (28x28) + < Tên / Tên > (26pt, UiPalette.GOLD hoặc RED nếu Phù hộ).
  */
 public final class ClanOffscreenEdgeActor extends Actor {
     private static final float START_Y_LEFT = (float) ye.j - 255.0f;

@@ -281,6 +281,7 @@ final class BossPhaseDeathManager {
 
         final int expectedGen = rt.spawnGen;
         final boolean allowQuestAndPet = !rt.isCellJrMinion && !rt.isDungeonBoss && !rt.isArenaBoss;
+        final boolean countBossKill = !rt.isCellJrMinion && !rt.isArenaBoss && !rt.isPrivateDuel();
         final boolean allowClanFlagDrop = FeatureFlags.ENABLE_CLAN_SYSTEM
             && allowQuestAndPet
             && !rt.isPrivateDuel()
@@ -304,6 +305,7 @@ final class BossPhaseDeathManager {
                 }
             }
             if (killer != null) {
+                if (countBossKill && !killer.isBoss) { synchronized (killer) { killer.bossKills++; } killer.save(); }
                 if (allowQuestAndPet) {
                     QuestManager.onBossPhaseDefeated(killer, defeatedBossName, finalPhaseNum);
                     if (!rt.isPrivateDuel()) {

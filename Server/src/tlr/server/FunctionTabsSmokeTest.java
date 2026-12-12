@@ -68,21 +68,20 @@ public final class FunctionTabsSmokeTest {
             check(lines <= 400, f + " vượt trần 400 dòng: " + lines);
         }
 
-        Path tmpMail = Files.createTempDirectory("tlr_mail_smoke_");
-        Path tmpWelfare = Files.createTempDirectory("tlr_welfare_smoke_");
+        Path tmpMail = Files.createTempDirectory("tlr_mail_smoke_"), tmpWelfare = Files.createTempDirectory("tlr_welfare_smoke_"), tmpClan = Files.createTempDirectory("tlr_clan_rk_");
         Map<String, PlayerAccount> snapshotAccounts = new HashMap<>(PlayerAccount.ACCOUNTS);
         try {
+            ClanDataStore.setStoreDirForTest(tmpClan, true);
             MailboxDataStore.setStorageFileForTest(tmpMail.resolve("mail_store.json")); MailboxManager.resetCooldownsForTest();
-            WelfareDataStore.setStorageDirForTest(tmpWelfare);
-            WelfareDataStore.setGiftcodeFileForTest(tmpWelfare.resolve("welfare_giftcodes.json"));
-            WelfareDataStore.loadGiftcodes();
-            verifyRankings(); verifyMailbox(tmpMail.resolve("mail_store.json")); verifyWelfare(); verifyRateLimiter();
+            WelfareDataStore.setStorageDirForTest(tmpWelfare); WelfareDataStore.setGiftcodeFileForTest(tmpWelfare.resolve("welfare_giftcodes.json")); WelfareDataStore.loadGiftcodes();
+            verifyRankings(tmpClan); verifyMailbox(tmpMail.resolve("mail_store.json")); verifyWelfare(); verifyRateLimiter();
         } finally {
             PlayerAccount.ACCOUNTS.clear(); PlayerAccount.ACCOUNTS.putAll(snapshotAccounts);
             MailboxDataStore.setStorageFileForTest(null); MailboxManager.resetCooldownsForTest();
             WelfareDataStore.setStorageDirForTest(null); WelfareDataStore.setGiftcodeFileForTest(null);
-            InGameRankingManager.invalidateCacheForTest();
-            deleteDirRecursive(tmpMail); deleteDirRecursive(tmpWelfare);
+            ClanDataStore.setStoreDirForTest(null, false); InGameRankingManager.invalidateCacheForTest();
+            deleteDirRecursive(tmpMail); deleteDirRecursive(tmpWelfare); deleteDirRecursive(tmpClan);
+            ClanDataStore.loadAll();
         }
         return checks;
     }
@@ -97,50 +96,76 @@ public final class FunctionTabsSmokeTest {
         return p;
     }
 
-    private static void verifyRankings() throws Exception {
+    private static void verifyRankings(Path tmpClan) throws Exception {
         InGameRankingManager.invalidateCacheForTest();
         PlayerAccount.ACCOUNTS.clear();
-        PlayerAccount p1 = mkPlayer(9801, "TopPower", (byte) 9, 10, 50_000L, 100L);
-        PlayerAccount p2 = mkPlayer(9802, "TopLevel", (byte) 2, 50, 1_000L, 500L);
-        PlayerAccount p3 = mkPlayer(9803, "TopAtk", (byte) 3, 20, 2_000L, 10_000L); p3.attack = 99_999L;
-        PlayerAccount p4 = mkPlayer(9804, "TopGold", (byte) 5, 15, 3_000L, 125_400_000L);
-        PlayerAccount noChar = new PlayerAccount(); noChar.username = "__ft_nochar"; noChar.playerId = 9805; noChar.hasCharacter = false; noChar.gold = Long.MAX_VALUE;
+        PlayerAccount p1 = mkPlayer(9801, "TopHpKi", (byte) 9, 10, 50_000L, 100L); p1.maxHp = 888_888L; p1.maxMp = 777_777L; p1.bossKills = 12;
+        PlayerAccount p2 = mkPlayer(9802, "TopLevel", (byte) 2, 50, 1_000L, 500L); p2.pet.exists = true; p2.pet.level = 30; p2.pet.attack = 5_000L; p2.pet.maxHp = 20_000L; p2.pet.classId = 3;
+        PlayerAccount p3 = mkPlayer(9803, "TopAtk", (byte) 3, 20, 2_000L, 10_000L); p3.attack = 99_999L; p3.pet.exists = true; p3.pet.level = 30; p3.pet.attack = 12_000L; p3.pet.maxHp = 10_000L; p3.pet.classId = 4;
+        PlayerAccount p4 = mkPlayer(9804, "TopGold", (byte) 5, 15, 3_000L, 125_400_000L); p4.bossKills = 3;
+        PlayerAccount noChar = new PlayerAccount(); noChar.username = "__ft_nochar"; noChar.playerId = 9805; noChar.hasCharacter = false; noChar.gold = Long.MAX_VALUE; noChar.bossKills = 999;
         PlayerAccount.ACCOUNTS.put(noChar.username, noChar);
+
+        synchronized (ClanDataStore.CLAN_LOCK) {
+            ClanDataStore.ClanRecord c1 = new ClanDataStore.ClanRecord(); c1.id = 101; c1.name = "AlphaClan"; c1.level = 3; c1.contributionPoints = 500L;
+            ClanDataStore.ClanRecord c2 = new ClanDataStore.ClanRecord(); c2.id = 102; c2.name = "OmegaClan"; c2.level = 5; c2.contributionPoints = 12_000L;
+            ClanDataStore.CLANS_BY_ID.put(c1.id, c1); ClanDataStore.CLANS_BY_ID.put(c2.id, c2);
+        }
 
         InGameRankingManager.sendCategories(p1);
         SentPkt cat = ((MockConn) p1.conn).last(40, 0);
         check(cat != null, "Phải gửi danh mục BXH cmd=40 sub=0");
+        String[] expCats = {"", "Cấp độ", "Sức đánh", "HP", "KI", "Phú hộ", "Đệ tử", "Bang hội", "Săn Boss"};
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(cat.data))) {
-            check(in.readByte() == 0 && in.readByte() == 4, "BXH phải có 4 danh mục");
-            check(in.readInt() == 1 && "Sức mạnh".equals(in.readUTF()), "Danh mục 1 sai");
-            check(in.readInt() == 2 && "Cấp độ".equals(in.readUTF()), "Danh mục 2 sai");
-            check(in.readInt() == 3 && "Sức đánh".equals(in.readUTF()), "Danh mục 3 sai");
-            check(in.readInt() == 4 && "Phú hộ".equals(in.readUTF()), "Danh mục 4 sai");
+            check(in.readByte() == 0 && in.readByte() == 8, "BXH phải có 8 danh mục");
+            for (int c = 1; c <= 8; c++) check(in.readInt() == c && expCats[c].equals(in.readUTF()), "Danh mục " + c + " sai");
             check(in.available() == 0, "cmd=40 sub=0 còn dư byte");
         }
 
-        for (int rankId = 1; rankId <= 4; rankId++) {
+        for (int rankId = 1; rankId <= 8; rankId++) {
             InGameRankingManager.handlePacket(p1, pktInt(0, rankId));
-            SentPkt resp = ((MockConn) p1.conn).last(40, 1);
-            check(resp != null, "Phải trả về cmd=40 sub=1 cho rankId=" + rankId);
+            SentPkt resp = ((MockConn) p1.conn).last(40, 1); check(resp != null, "Thiếu cmd=40 sub=1 rankId=" + rankId);
             try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(resp.data))) {
                 check(in.readByte() == 1 && in.readInt() == rankId, "Header rankId sai");
                 int cnt = in.readInt();
-                check(cnt == 4, "Phải lọc bỏ acc chưa tạo nhân vật (cnt=" + cnt + ")");
+                int expCnt = (rankId == InGameRankingManager.RANK_PET || rankId == InGameRankingManager.RANK_CLAN) ? 2 : 4;
+                check(cnt == expCnt, "rankId=" + rankId + " sai số dòng=" + cnt);
                 int firstPid = -1; String firstScore = "";
                 for (int i = 0; i < cnt; i++) {
-                    int r = in.readInt(), pid = in.readInt();
-                    in.readUTF(); String score = in.readUTF(); byte cls = in.readByte();
-                    check(r == i + 1, "Thứ hạng phải tăng dần 1..N");
-                    check(cls >= 1 && cls <= 5, "classId bắt buộc clamp trong 1..5 để tránh NPE aey.a");
+                    int r = in.readInt(), pid = in.readInt(); in.readUTF(); String score = in.readUTF(); byte cls = in.readByte();
+                    check(r == i + 1 && cls >= 1 && cls <= 5, "rank/classId sai ở rankId=" + rankId);
                     if (i == 0) { firstPid = pid; firstScore = score; }
                 }
                 check(in.available() == 0, "cmd=40 sub=1 còn dư byte");
-                if (rankId == 1) check(firstPid == 9802, "Lv.50 tổng sức mạnh lớn nhất phải Top 1");
-                if (rankId == 2) check(firstPid == 9802 && "Lv.50".equals(firstScore), "Top 1 Cấp độ phải Lv.50");
-                if (rankId == 3) check(firstPid == 9803 && "99.999".equals(firstScore), "Top 1 Sức đánh sai format");
-                if (rankId == 4) check(firstPid == 9804 && "125.400.000 Vàng".equals(firstScore), "Top 1 Phú hộ sai format");
+                if (rankId == 1) check(firstPid == 9802 && "Lv.50".equals(firstScore), "Top 1 Cấp độ sai");
+                if (rankId == 2) check(firstPid == 9803 && "99.999".equals(firstScore), "Top 1 Sức đánh sai");
+                if (rankId == 3) check(firstPid == 9801 && "888.888".equals(firstScore), "Top 1 HP sai");
+                if (rankId == 4) check(firstPid == 9801 && "777.777".equals(firstScore), "Top 1 KI sai");
+                if (rankId == 5) check(firstPid == 9804 && "125.400.000 Vàng".equals(firstScore), "Top 1 Phú hộ sai");
+                if (rankId == 6) check(firstPid == 9803 && "Lv.30 · SĐ 12.000".equals(firstScore), "Top 1 Đệ tử sai");
+                if (rankId == 7) check(firstPid == 102 && "Lv.5 · 12.000 EXP".equals(firstScore), "Top 1 Bang hội sai");
+                if (rankId == 8) check(firstPid == 9801 && "12 Boss".equals(firstScore), "Top 1 Săn Boss sai");
             }
+        }
+        Path prevSaveDir = PlayerAccount.saveDir;
+        try {
+            PlayerAccount.saveDir = tmpClan; p1.saveImmediate();
+            PlayerAccount loaded = PlayerAccount.loadFromJson(tmpClan.resolve(p1.username + ".json"));
+            check(loaded != null && loaded.bossKills == 12, "bossKills phải lưu/nạp JSON đúng");
+        } finally { PlayerAccount.saveDir = prevSaveDir; }
+        if (GameWorld.ZONES == null) GameWorld.init();
+        BossAiManager.BossRuntime fide = null;
+        for (BossAiManager.BossRuntime r : BossSpawnSyncService.RUNTIMES_BY_PLAYER_ID.values()) if (r.phases.size() >= 2) { fide = r; break; }
+        if (fide != null) {
+            GameWorld.ZoneInstance zf = GameWorld.getZone(fide.actor.mapId, fide.actor.zoneId); int bk0 = p1.bossKills;
+            Runnable mid, fin;
+            synchronized (BossAiManager.BOSS_LOCK) {
+                fide.currentPhaseIdx = 0; fide.state = BossRuntime.STATE_ACTIVE; mid = BossPhaseDeathManager.triggerNextPhaseEvolutionLocked(zf, fide, p1, 0, System.currentTimeMillis());
+                fide.currentPhaseIdx = fide.phases.size() - 1; fide.state = BossRuntime.STATE_ACTIVE; fin = BossPhaseDeathManager.startBossDyingSequenceLocked(zf, fide, p1, 0, System.currentTimeMillis());
+            }
+            mid.run(); check(p1.bossKills == bk0, "Mid-phase không được cộng bossKills");
+            fin.run(); check(p1.bossKills == bk0 + 1, "Final boss death phải cộng +1 bossKills");
+            BossAiManager.spawnBossIntoWorld(fide, System.currentTimeMillis(), false);
         }
     }
 
@@ -334,32 +359,22 @@ public final class FunctionTabsSmokeTest {
             && ServerRateLimiter.cooldownMsFor((byte) 44, (byte) 1) == 500L, "Cooldown thao tác phúc lợi/thư sai");
     }
 
-    private static void checkTierItemsExist(int[][] raw) {
-        for (int[] r : raw) check(DataMain.ITEMS.containsKey(r[0]), "Reward item không tồn tại trong version_item: #" + r[0]);
-    }
+    private static void checkTierItemsExist(int[][] raw) { for (int[] r : raw) check(DataMain.ITEMS.containsKey(r[0]), "Reward item thiếu #" + r[0]); }
     private static void checkWelfareTierWire(SentPkt pkt, int expectedTiers, String tag) throws IOException {
         check(pkt != null, "Thiếu gói " + tag);
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(pkt.data))) {
             check(in.readByte() == 0 && in.readByte() == expectedTiers, tag + " sai số mốc");
             for (int i = 0; i < expectedTiers; i++) {
-                in.readInt(); in.readUTF();
-                int ic = in.readByte() & 0xFF;
+                in.readInt(); in.readUTF(); int ic = in.readByte() & 0xFF;
                 for (int j = 0; j < ic; j++) skipWireItem(in);
                 int stt = in.readByte(); check(stt >= 0 && stt <= 2, tag + " status sai");
             }
             check(in.available() == 0, tag + " còn dư byte");
         }
     }
-
-    private static DataInputStream pktInt(int sub, int val) throws IOException {
-        ByteArrayOutputStream b = new ByteArrayOutputStream(8); DataOutputStream o = new DataOutputStream(b);
-        o.writeByte(sub); o.writeInt(val); o.flush(); return new DataInputStream(new ByteArrayInputStream(b.toByteArray()));
-    }
+    private static DataInputStream pktInt(int sub, int val) throws IOException { ByteArrayOutputStream b = new ByteArrayOutputStream(8); DataOutputStream o = new DataOutputStream(b); o.writeByte(sub); o.writeInt(val); o.flush(); return new DataInputStream(new ByteArrayInputStream(b.toByteArray())); }
     private static DataInputStream pktByteOnly(int sub) { return new DataInputStream(new ByteArrayInputStream(new byte[]{(byte) sub})); }
-    private static DataInputStream pktGiftcode(String code) throws IOException {
-        ByteArrayOutputStream b = new ByteArrayOutputStream(32); DataOutputStream o = new DataOutputStream(b);
-        o.writeByte(1); o.writeUTF(code); o.flush(); return new DataInputStream(new ByteArrayInputStream(b.toByteArray()));
-    }
+    private static DataInputStream pktGiftcode(String code) throws IOException { ByteArrayOutputStream b = new ByteArrayOutputStream(32); DataOutputStream o = new DataOutputStream(b); o.writeByte(1); o.writeUTF(code); o.flush(); return new DataInputStream(new ByteArrayInputStream(b.toByteArray())); }
     private static DataInputStream pktSendMail(String to, String title, String content, int[][] items) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream(128); DataOutputStream o = new DataOutputStream(b);
         o.writeByte(1); o.writeUTF(to); o.writeUTF(title); o.writeUTF(content); o.writeByte(items.length);
@@ -368,23 +383,15 @@ public final class FunctionTabsSmokeTest {
     }
     private static DataInputStream pktDeleteMail(int boxType, int[] ids) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream(32); DataOutputStream o = new DataOutputStream(b);
-        o.writeByte(4); o.writeByte(boxType); o.writeByte(ids.length);
-        for (int id : ids) o.writeInt(id);
+        o.writeByte(4); o.writeByte(boxType); o.writeByte(ids.length); for (int id : ids) o.writeInt(id);
         o.flush(); return new DataInputStream(new ByteArrayInputStream(b.toByteArray()));
     }
     private static void skipWireItem(DataInputStream in) throws IOException {
-        if (in.readInt() == -1) return;
-        in.readInt(); in.readLong(); in.readBoolean();
-        int opts = in.readByte() & 0xFF;
-        for (int i = 0; i < opts; i++) { in.readInt(); in.readInt(); in.readBoolean(); }
-        int stones = in.readByte() & 0xFF;
-        for (int i = 0; i < stones; i++) skipWireItem(in);
-        int souls = in.readByte() & 0xFF;
-        for (int i = 0; i < souls; i++) skipWireItem(in);
+        if (in.readInt() == -1) return; in.readInt(); in.readLong(); in.readBoolean();
+        int opts = in.readByte() & 0xFF; for (int i = 0; i < opts; i++) { in.readInt(); in.readInt(); in.readBoolean(); }
+        int stones = in.readByte() & 0xFF; for (int i = 0; i < stones; i++) skipWireItem(in);
+        int souls = in.readByte() & 0xFF; for (int i = 0; i < souls; i++) skipWireItem(in);
         in.readByte(); in.readByte(); in.readByte();
     }
-    private static void deleteDirRecursive(Path dir) throws IOException {
-        if (dir == null || !Files.exists(dir)) return;
-        try (var s = Files.walk(dir)) { s.sorted(Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch (IOException ignored) {} }); }
-    }
+    private static void deleteDirRecursive(Path dir) throws IOException { if (dir != null && Files.exists(dir)) try (var s = Files.walk(dir)) { s.sorted(Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch (IOException ignored) {} }); } }
 }

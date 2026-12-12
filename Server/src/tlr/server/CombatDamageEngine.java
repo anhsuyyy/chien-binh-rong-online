@@ -162,6 +162,16 @@ public final class CombatDamageEngine {
             clearMonkeyAndMobMeOnDeath(z, victim);
         }
         PacketWriter.syncPlayerHpMpToZone(victim);
+        if (dealt > 1L && victim.reflectPct > 0 && attackerActorId > 0 && attackerActorId < 100_000 && attackerActorId != victim.playerId) {
+            PlayerAccount attacker = findPvpAttacker(z, attackerActorId);
+            if (attacker != null && attacker.hp > 1L && !attacker.isBoss) {
+                int reflPct = Math.min(60, victim.reflectPct);
+                long refl = Math.max(1L, (dealt * reflPct) / 100L);
+                attacker.hp = Math.max(1L, attacker.hp - refl);
+                if (attacker.conn != null && attacker.conn.isConnected()) PacketWriter.sendHpMpUpdate(attacker.conn, attacker);
+                else PacketWriter.syncPlayerHpMpToZone(attacker);
+            }
+        }
         schedule(() -> {
             if (victim.conn != null && victim.conn.isConnected()) {
                 PacketWriter.sendHpMpUpdate(victim.conn, victim);
@@ -174,6 +184,11 @@ public final class CombatDamageEngine {
             }
         }, Math.max(120, syncDelayMs));
         return dealt;
+    }
+
+    private static PlayerAccount findPvpAttacker(ZoneInstance z, int attackerActorId) {
+        if (z != null) for (PlayerAccount pl : z.players) if (pl != null && !pl.isBoss && pl.playerId == attackerActorId) return pl;
+        return GameWorld.ZONES != null ? PlayerTradeExecutor.findOnlinePlayer(attackerActorId) : null;
     }
 
     // On-screen combat range ceiling & Boss/PvP movement latency allowance (aligned with Client yk / MoveThenAttackAbh)

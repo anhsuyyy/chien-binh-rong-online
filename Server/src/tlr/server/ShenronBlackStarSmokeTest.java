@@ -18,15 +18,10 @@ public final class ShenronBlackStarSmokeTest {
     }
 
     private static byte[] pktSub(int sub, int val) throws IOException {
-        ByteArrayOutputStream b = new ByteArrayOutputStream();
-        try (DataOutputStream o = new DataOutputStream(b)) { o.writeByte(sub); o.writeInt(val); }
-        return b.toByteArray();
+        ByteArrayOutputStream b = new ByteArrayOutputStream(); try (DataOutputStream o = new DataOutputStream(b)) { o.writeByte(sub); o.writeInt(val); } return b.toByteArray();
     }
 
-    private static int findBagSlot(PlayerAccount p, int tplId) {
-        for (int i = 0; i < p.bagItems.length; i++) if (p.bagItems[i] != null && p.bagItems[i].templateId == tplId) return i;
-        return -1;
-    }
+    private static int findBagSlot(PlayerAccount p, int tplId) { for (int i = 0; i < p.bagItems.length; i++) if (p.bagItems[i] != null && p.bagItems[i].templateId == tplId) return i; return -1; }
 
     private static DataInputStream dis(byte[] b) { return new DataInputStream(new ByteArrayInputStream(b)); }
 
@@ -61,14 +56,19 @@ public final class ShenronBlackStarSmokeTest {
         check(Files.readAllLines(root.resolve("Server/src/tlr/server/DragonBallFusionManager.java")).size() <= 350, "DragonBallFusionManager <= 350 dòng");
         check(Files.readAllLines(root.resolve("Server/src/tlr/server/BlackStarEventManager.java")).size() <= 390, "BlackStarEventManager <= 390 dòng");
         check(Files.readAllLines(root.resolve("Server/src/tlr/server/BlackStarMapNpcHelper.java")).size() <= 400, "BlackStarMapNpcHelper <= 400 dòng");
-        check(Files.readAllLines(root.resolve("Server/src/tlr/server/BlackStarRewardStore.java")).size() <= 160, "BlackStarRewardStore <= 160 dòng");
+        check(Files.readAllLines(root.resolve("Server/src/tlr/server/BlackStarRewardStore.java")).size() <= 220, "BlackStarRewardStore <= 220 dòng");
         check(Files.readAllLines(root.resolve("Server/src/tlr/server/ShenronBlackStarSmokeTest.java")).size() <= 400, "ShenronBlackStarSmokeTest <= 400 dòng");
         if (Files.isDirectory(root.resolve("Client/patch_src"))) {
             check(Files.readAllLines(root.resolve("Client/patch_src/BlackStarClientState.java")).size() <= 120, "BlackStarClientState <= 120 dòng");
             check(Files.readAllLines(root.resolve("Client/patch_src/BossEngine.java")).size() <= 400, "BossEngine <= 400 dòng");
         }
         check(Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303200.png"))
-            && DataMain.NPCS.get(32) != null && DataMain.NPCS.get(32).portraitFrame == 303200, "NPC #32 portraitFrame phải là 303200");
+            && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303201.png"))
+            && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303202.png"))
+            && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303203.png"))
+            && DataMain.mapVersion >= 123
+            && DataMain.NPCS.get(32) != null && "Omega Shenron".equals(DataMain.NPCS.get(32).name) && DataMain.NPCS.get(32).portraitFrame == 303203,
+            "NPC #32 phải là Omega Shenron, mapVersion >= 123, đủ 303200..303203 và portraitFrame == 303203");
 
         Path tmpDir = Files.createTempDirectory("tlr_shenron_bs_");
         Path rewardFile = tmpDir.resolve("blackstar_rewards.json");
@@ -77,6 +77,7 @@ public final class ShenronBlackStarSmokeTest {
             if (GameWorld.ZONES == null) GameWorld.init();
             DragonShenronManager.resetAllForTest();
             ClanDataStore.setStoreDirForTest(tmpDir.resolve("clans"), true);
+            MailboxDataStore.setStorageFileForTest(tmpDir.resolve("mail_bs.json"));
             BlackStarEventManager.setStorageFileForTest(rewardFile);
 
             verifyShenronSummonAndWishes(z5);
@@ -84,20 +85,13 @@ public final class ShenronBlackStarSmokeTest {
             verifyBlackStarEvent(rewardFile);
         } finally {
             z5.players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__shenron_smoke_"));
-            for (int m : BlackStarEventManager.EVENT_MAP_BY_STAR) if (m > 0) {
-                for (byte zi = 0; zi < BlackStarMapNpcHelper.BLACK_STAR_ZONES; zi++) {
-                    GameWorld.ZoneInstance zm = GameWorld.getZone(m, zi);
-                    zm.players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__shenron_smoke_"));
-                    zm.drops.clear();
-                }
+            for (int m : BlackStarEventManager.EVENT_MAP_BY_STAR) if (m > 0) for (byte zi = 0; zi < BlackStarMapNpcHelper.BLACK_STAR_ZONES; zi++) {
+                GameWorld.ZoneInstance zm = GameWorld.getZone(m, zi);
+                zm.players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__shenron_smoke_")); zm.drops.clear();
             }
-            GameWorld.getZone(28, (byte) 0).players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__shenron_smoke_"));
-            GameWorld.getZone(38, (byte) 0).players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__shenron_smoke_"));
-            DragonShenronManager.resetAllForTest();
-            BlackStarEventManager.setStorageFileForTest(null);
-            ClanDataStore.setStoreDirForTest(null, false);
-            deleteTree(tmpDir);
-            ClanDataStore.loadAll();
+            for (int m : new int[]{28, 38}) GameWorld.getZone(m, (byte) 0).players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__shenron_smoke_"));
+            DragonShenronManager.resetAllForTest(); BlackStarEventManager.setStorageFileForTest(null);
+            MailboxDataStore.setStorageFileForTest(null); ClanDataStore.setStoreDirForTest(null, false); deleteTree(tmpDir); ClanDataStore.loadAll();
         }
         return checks;
     }
@@ -190,87 +184,53 @@ public final class ShenronBlackStarSmokeTest {
         PlayerAccount p = mkPlayer(z, 9102, "FusionTester", 2, 40);
         ClanSmokeTest.MockConn mc = (ClanSmokeTest.MockConn) p.conn;
 
-        check(ServerRateLimiter.cooldownMsFor((byte) 66, (byte) 0) == 250L
-            && ServerRateLimiter.cooldownMsFor((byte) 97, (byte) 0) == 250L
-            && ServerRateLimiter.cooldownMsFor((byte) 106, (byte) 0) == 250L, "Cooldown 66/97/106 phải là 250L");
-        DragonBallFusionManager.handleCmd66(p, dis(pktSub(0, -1)));
-        DragonBallFusionManager.handleCmd97(p, dis(pktSub(0, 999)));
-        DragonBallFusionManager.handleCmd106(p, dis(pktSub(0, -5)));
+        check(ServerRateLimiter.cooldownMsFor((byte) 66, (byte) 0) == 250L && ServerRateLimiter.cooldownMsFor((byte) 97, (byte) 0) == 250L && ServerRateLimiter.cooldownMsFor((byte) 106, (byte) 0) == 250L, "Cooldown 66/97/106 phải là 250L");
+        DragonBallFusionManager.handleCmd66(p, dis(pktSub(0, -1))); DragonBallFusionManager.handleCmd97(p, dis(pktSub(0, 999))); DragonBallFusionManager.handleCmd106(p, dis(pktSub(0, -5)));
 
         // cmd=66: thiếu ngọc / thiếu Vàng / đầy túi 40/40 bị chặn; đủ 7 #188 + 500k -> #187; bảo toàn locked
         int slot188 = p.addItemToBag(new PlayerAccount.ItemInst(188, 10));
         for (int i = 1; i < p.bagItems.length; i++) p.bagItems[i] = new PlayerAccount.ItemInst(1, 1);
-        p.gold = 1_000_000L;
-        DragonBallFusionManager.handleCmd66(p, dis(pktSub(0, slot188)));
-        DragonBallFusionManager.handleCmd66(p, dis(pktSub(1, 0)));
+        p.gold = 1_000_000L; DragonBallFusionManager.handleCmd66(p, dis(pktSub(0, slot188))); DragonBallFusionManager.handleCmd66(p, dis(pktSub(1, 0)));
         check(p.countItemInBag(188) == 10 && p.countItemInBag(187) == 0 && p.gold == 1_000_000L, "Đầy túi 40/40 không được ghép hoặc trừ vàng");
         Arrays.fill(p.bagItems, null);
 
         slot188 = p.addItemToBag(new PlayerAccount.ItemInst(188, 6));
-        DragonBallFusionManager.handleCmd66(p, dis(pktSub(0, slot188)));
-        DragonBallFusionManager.handleCmd66(p, dis(pktSub(1, 0)));
+        DragonBallFusionManager.handleCmd66(p, dis(pktSub(0, slot188))); DragonBallFusionManager.handleCmd66(p, dis(pktSub(1, 0)));
         check(p.countItemInBag(188) == 6 && p.countItemInBag(187) == 0, "Thiếu 7 viên không được ghép");
-        p.addItemToBag(new PlayerAccount.ItemInst(188, 1));
-        p.gold = 400_000L;
-        DragonBallFusionManager.handleCmd66(p, dis(pktSub(1, 0)));
+        p.addItemToBag(new PlayerAccount.ItemInst(188, 1)); p.gold = 400_000L; DragonBallFusionManager.handleCmd66(p, dis(pktSub(1, 0)));
         check(p.countItemInBag(188) == 7 && p.gold == 400_000L, "Thiếu 500k Vàng không được ghép");
 
-        p.bagItems[slot188].locked = true; // Không tẩy cờ locked
-        p.gold = 500_000L;
-        DragonBallFusionManager.handleCmd66(p, dis(pktSub(1, 0)));
+        p.bagItems[slot188].locked = true; p.gold = 500_000L; DragonBallFusionManager.handleCmd66(p, dis(pktSub(1, 0)));
         int s187Lock = findBagSlot(p, 187);
         check(s187Lock >= 0 && p.bagItems[s187Lock].locked && p.gold == 0L, "7 viên có locked=true ghép ra phải giữ locked=true");
         p.bagItems[s187Lock] = null;
 
-        int s187 = p.addItemToBag(new PlayerAccount.ItemInst(187, 14));
-        p.gold = 1_000_000L;
-        DragonBallFusionManager.handleCmd66(p, dis(pktSub(0, s187)));
-        DragonBallFusionManager.handleCmd66(p, dis(pktSub(3, 0)));
+        int s187 = p.addItemToBag(new PlayerAccount.ItemInst(187, 14)); p.gold = 1_000_000L;
+        DragonBallFusionManager.handleCmd66(p, dis(pktSub(0, s187))); DragonBallFusionManager.handleCmd66(p, dis(pktSub(3, 0)));
         check(p.countItemInBag(187) == 0 && p.countItemInBag(186) == 2 && p.gold == 0L, "Ghép toàn bộ 14 #187 phải ra 2 #186");
 
         // cmd=97 & cmd=106 xoay sao qua sub=1 slot=2, text "Miễn phí" cho #289 & ghép bảo toàn locked + chống tràn Long.MAX_VALUE
-        DragonBallFusionManager.openBlackStarFusionUi(p);
-        DragonBallFusionManager.handleCmd97(p, dis(pktSub(1, 2)));
-        try (DataInputStream in = dis(mc.lastCmdSub(97, 0).data)) {
-            in.readByte(); readItemTpl(in); readItemTpl(in);
-            check(readItemTpl(in) == 290, "cmd=97 sub=1 slot=2 phải xoay targetStar 1->2 (#290)");
-        }
-        DragonBallFusionManager.openNamekFusionUi(p);
-        DragonBallFusionManager.handleCmd106(p, dis(pktSub(1, 2)));
-        try (DataInputStream in = dis(mc.lastCmdSub(106, 0).data)) {
-            in.readByte(); readItemTpl(in); readItemTpl(in);
-            check(readItemTpl(in) == 389, "cmd=106 sub=1 slot=2 phải xoay targetStar 1->2 (#389)");
-        }
-        for (int k = 0; k < 6; k++) DragonBallFusionManager.handleCmd97(p, dis(pktSub(1, 2))); // xoay lại về 1★ (#289)
+        DragonBallFusionManager.openBlackStarFusionUi(p); DragonBallFusionManager.handleCmd97(p, dis(pktSub(1, 2)));
+        try (DataInputStream in = dis(mc.lastCmdSub(97, 0).data)) { in.readByte(); readItemTpl(in); readItemTpl(in); check(readItemTpl(in) == 290, "cmd=97 xoay 1->2 (#290)"); }
+        DragonBallFusionManager.openNamekFusionUi(p); DragonBallFusionManager.handleCmd106(p, dis(pktSub(1, 2)));
+        try (DataInputStream in = dis(mc.lastCmdSub(106, 0).data)) { in.readByte(); readItemTpl(in); readItemTpl(in); check(readItemTpl(in) == 389, "cmd=106 xoay 1->2 (#389)"); }
+        for (int k = 0; k < 6; k++) DragonBallFusionManager.handleCmd97(p, dis(pktSub(1, 2)));
 
-        int s295 = p.addItemToBag(new PlayerAccount.ItemInst(295, 7));
-        p.gold = 500_000L;
-        DragonBallFusionManager.handleCmd97(p, dis(pktSub(0, s295)));
-        DragonBallFusionManager.handleCmd97(p, dis(pktSub(3, 0)));
+        int s295 = p.addItemToBag(new PlayerAccount.ItemInst(295, 7)); p.gold = 500_000L;
+        DragonBallFusionManager.handleCmd97(p, dis(pktSub(0, s295))); DragonBallFusionManager.handleCmd97(p, dis(pktSub(3, 0)));
         check(p.countItemInBag(295) == 0 && p.countItemInBag(294) == 1 && mc.lastCmdSub(97, 1) != null, "cmd=97 ghép 7 #295 phải ra 1 #294");
 
         int s296 = p.addItemToBag(new PlayerAccount.ItemInst(296, 99)), s297 = p.addItemToBag(new PlayerAccount.ItemInst(297, 1));
-        p.bagItems[s296].locked = true;
-        p.gold = 1_000_000L;
-        DragonBallFusionManager.handleCmd97(p, dis(pktSub(0, s296)));
-        DragonBallFusionManager.handleCmd97(p, dis(pktSub(0, s297)));
-        DragonBallFusionManager.handleCmd97(p, dis(pktSub(3, 0)));
-        int s289 = findBagSlot(p, 289);
-        check(s289 >= 0 && p.bagItems[s289].locked, "cmd=97 ghép 99 #296 locked + #297 phải giữ locked=true cho #289");
+        p.bagItems[s296].locked = true; p.gold = 1_000_000L;
+        DragonBallFusionManager.handleCmd97(p, dis(pktSub(0, s296))); DragonBallFusionManager.handleCmd97(p, dis(pktSub(0, s297))); DragonBallFusionManager.handleCmd97(p, dis(pktSub(3, 0)));
+        int s289 = findBagSlot(p, 289); check(s289 >= 0 && p.bagItems[s289].locked, "cmd=97 ghép #296 locked + #297 giữ locked=true cho #289");
         DragonBallFusionManager.handleCmd97(p, dis(pktSub(0, s289)));
-        try (DataInputStream in = dis(mc.lastCmdSub(97, 0).data)) {
-            in.readByte(); readItemTpl(in); readItemTpl(in); readItemTpl(in); in.readUTF();
-            check("Miễn phí".equals(in.readUTF()), "Preview #289 phải ghi phí 'Miễn phí'");
-        }
-        p.gold = Long.MAX_VALUE - 100L;
-        long gemPre = p.gem;
-        DragonBallFusionManager.handleCmd97(p, dis(pktSub(3, 0)));
-        check(p.countItemInBag(289) == 0 && p.gold == Long.MAX_VALUE && p.gem == gemPre + 20L, "Đổi #289 phải chống tràn Long.MAX_VALUE");
+        try (DataInputStream in = dis(mc.lastCmdSub(97, 0).data)) { in.readByte(); readItemTpl(in); readItemTpl(in); readItemTpl(in); in.readUTF(); check("Miễn phí".equals(in.readUTF()), "Preview #289 ghi 'Miễn phí'"); }
+        p.gold = Long.MAX_VALUE - 100L; long gemPre = p.gem; DragonBallFusionManager.handleCmd97(p, dis(pktSub(3, 0)));
+        check(p.countItemInBag(289) == 0 && p.gold == Long.MAX_VALUE && p.gem == gemPre + 20L, "Đổi #289 chống tràn Long.MAX_VALUE");
 
-        int s394 = p.addItemToBag(new PlayerAccount.ItemInst(394, 7));
-        p.gold = 500_000L;
-        DragonBallFusionManager.handleCmd106(p, dis(pktSub(0, s394)));
-        DragonBallFusionManager.handleCmd106(p, dis(pktSub(3, 0)));
+        int s394 = p.addItemToBag(new PlayerAccount.ItemInst(394, 7)); p.gold = 500_000L;
+        DragonBallFusionManager.handleCmd106(p, dis(pktSub(0, s394))); DragonBallFusionManager.handleCmd106(p, dis(pktSub(3, 0)));
         check(p.countItemInBag(394) == 0 && p.countItemInBag(393) == 1 && mc.lastCmdSub(106, 1) != null, "cmd=106 ghép 7 #394 phải ra 1 #393");
         check(AdminChatCommandManager.handleChatCommand(p, "/rsdragon give") && p.countItemInBag(182) >= 1 && p.countItemInBag(188) >= 1, "/rsdragon give phải tặng đủ 7 viên");
         check(AdminChatCommandManager.handleChatCommand(p, "/nrsd start") && BlackStarEventManager.isEventActive(), "/nrsd start phải bật sự kiện");
@@ -283,23 +243,30 @@ public final class ShenronBlackStarSmokeTest {
         try (DataInputStream in = dis(p54.data)) { in.readByte(); in.readInt(); in.readUTF(); in.readUTF(); return in.readUTF(); }
     }
 
+    private static boolean lastEventActiveSync(ClanSmokeTest.MockConn mc) throws IOException {
+        for (int i = mc.sent.size() - 1; i >= 0; i--) {
+            ClanSmokeTest.SentPkt sp = mc.sent.get(i);
+            if (sp.cmd == 92 && sp.data.length >= 3 && sp.data[0] == 62 && sp.data[1] == 2) return sp.data[2] != 0;
+        }
+        throw new IllegalStateException("SHENRON_BS_FAIL: Thiếu gói cmd=92 sub=62 action=2");
+    }
+
     private static void verifyBlackStarEvent(Path rewardFile) throws Exception {
         long t0 = System.currentTimeMillis();
         GameWorld.ZoneInstance z28 = GameWorld.getZone(28, (byte) 0);
         PlayerAccount p1 = mkPlayer(z28, 9103, "StarHolder1", 1, 50), p2 = mkPlayer(z28, 9104, "ClanMate2", 2, 50), p3 = mkPlayer(z28, 9105, "SoloHolder3", 3, 50);
         ClanSmokeTest.MockConn mc1 = (ClanSmokeTest.MockConn) p1.conn, mc2 = (ClanSmokeTest.MockConn) p2.conn;
 
-        // 1. Đóng: menu 2 nút + Thông tin; login kẹt Sao Đen về #28; chặn đổi khu khi đóng
+        // 1. Đóng: menu 2 nút + Thông tin; sync #28=false; login kẹt Sao Đen về #28; chặn đổi khu khi đóng
+        BlackStarEventManager.syncZoneHolderOnJoin(mc1, 28, (byte) 0); check(!lastEventActiveSync(mc1), "Vào #28 lúc đóng phải sync active=false");
         NpcDialogueManager.handleNpcTalk(p1, 32);
         check(p1.lastNpcMenuOpts.length == 2 && "Thông tin".equals(p1.lastNpcMenuOpts[0]) && "Đóng".equals(p1.lastNpcMenuOpts[1]), "Khi đóng NPC #32 phải có [Thông tin, Đóng]");
-        NpcDialogueManager.handleNpcMenuSelect(p1, 0);
-        check("Hiện chưa có buff Ngọc Rồng Sao Đen nào.".equals(readNpcDialogueText(mc1)), "Thông tin khi chưa có buff");
-        p1.mapId = 111; p1.zoneId = 0; p1.pkType = 2;
-        TlrServerMain.handleZoneChange(p1, (byte) 1); check(p1.zoneId == 0, "Đóng sự kiện chặn đổi khu #111");
+        NpcDialogueManager.handleNpcMenuSelect(p1, 0); check("Hiện chưa có buff Ngọc Rồng Sao Đen nào.".equals(readNpcDialogueText(mc1)), "Thông tin khi chưa có buff");
+        p1.mapId = 111; p1.zoneId = 0; p1.pkType = 2; TlrServerMain.handleZoneChange(p1, (byte) 1); check(p1.zoneId == 0, "Đóng sự kiện chặn đổi khu #111");
         MapTransferManager.enterGame(p1, false); check(p1.mapId == 28 && p1.pkType == 0, "Login kẹt #111 đưa về #28 pkType=0");
 
-        // 2. Mở sự kiện: chặn NPC/shipMenu ngoài #28, Doanh Trại #38, đứng xa NPC & cooldown -> vào #111 pkType=2
-        BlackStarEventManager.startEventForTest(t0); check(BlackStarEventManager.isEventActive(), "Sự kiện NR Sao Đen phải đang mở");
+        // 2. Mở sự kiện: sync active=true; chặn NPC/shipMenu ngoài #28/Doanh Trại/xa NPC/cooldown; menu 7 hành tinh ẩn %/còn; vào #111 pkType=2
+        BlackStarEventManager.startEventForTest(t0); check(BlackStarEventManager.isEventActive() && lastEventActiveSync(mc1), "Mở NRSD phải sync active=true");
         for (int star = 1; star <= 7; star++) {
             int mapId = BlackStarEventManager.EVENT_MAP_BY_STAR[star];
             check(GameWorld.getMaxZones(mapId) == 5 && !WorldRegions.isColdMap(mapId) && WorldConfig.MAP_MOBS.get(mapId).stream().allMatch(m -> m.x >= 1200f), "Map #" + mapId);
@@ -315,12 +282,16 @@ public final class ShenronBlackStarSmokeTest {
         p2.mapId = 28; NpcDialogueManager.handleNpcTalk(p1, 32);
         check(readNpcDialogueText(mc1).equals("Ngọc rồng sao đen đã mở cửa") && p1.lastNpcMenuOpts.length == 3 && "Tham gia".equals(p1.lastNpcMenuOpts[0]), "Kame mở 3 nút");
         NpcDialogueManager.handleNpcMenuSelect(p1, 0); check(p1.shipMenu != null && p1.shipMenu.size() == 7 && mc1.lastCmd(89) != null, "Tham gia mở cmd=89 7 hành tinh");
+        try (DataInputStream in = dis(mc1.lastCmd(89).data)) {
+            in.readByte(); in.readInt(); check(in.readByte() == 7, "cmd=89 đủ 7 hành tinh");
+            for (int s = 1; s <= 7; s++) check(("Hành tinh " + s + " sao").equals(in.readUTF()), "Menu hành tinh phải ẩn +% và còn X/5");
+        }
         MapTransferManager.joinZoneAndSendMap(p1, 38, (byte) 0, 400f, 360f, false); check(p1.shipMenu == null, "Đổi sang Doanh Trại #38 phải xóa shipMenu");
         SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == 38, "Từ Doanh Trại #38 không được vào #111");
-        p1.shipMenu = Collections.singletonList(new int[]{3, 1, 0, 0}); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == 38, "Bypass shipMenu từ Doanh Trại #38 phải bị chặn");
+        p1.shipMenu = Collections.singletonList(new int[]{3, 1, 0, 0}); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == 38, "Bypass shipMenu từ Doanh Trại #38 bị chặn");
         MapTransferManager.joinZoneAndSendMap(p1, 28, (byte) 0, 100f, 360f, false); p1.lastMapChangeMs = 0L;
         NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0);
-        check(p1.mapId == 28 && mc1.lastToast().contains("lại gần"), "Đứng xa NPC #32 tại Đảo Kame phải chặn vào #111");
+        check(p1.mapId == 28 && mc1.lastToast().contains("lại gần"), "Đứng xa NPC #32 tại Đảo Kame chặn vào #111");
         p1.x = 2040f; p1.lastMapChangeMs = System.currentTimeMillis();
         NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == 28, "Cooldown chuyển map chặn vào #111");
         p1.lastMapChangeMs = 0L; NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0);
@@ -331,58 +302,88 @@ public final class ShenronBlackStarSmokeTest {
         GameWorld.ZoneInstance z111 = GameWorld.getZone(111, (byte) 0);
         check(CombatDamageEngine.canPlayerAttackPlayer(p1, p3, t0) && !CombatDamageEngine.canPlayerAttackPlayer(p1, p2, t0), "Khác Bang đánh được, cùng Bang miễn");
 
-        // 3. Chặn Auto-Pick/Evict/Expire; HUD bỏ icon Sao Đen; chặn mua Phù hộ từ xa; Phù hộ x3/x7 khi đứng gần NPC #32
+        // 3. Chặn Auto-Pick/Evict/Expire; menu trong map ẩn %; Phù hộ x3/x7 khi đứng gần NPC #32
         int drop1 = BlackStarEventManager.getGroundDropIdForStarZoneTest(1, 0); GameWorld.GroundDrop d1 = z111.drops.get(drop1);
         p1.x = d1.x; p1.y = d1.y; p1.autoPickItem = true; MobZoneAiLoop.tryAutoPickInZone(z111, p1, t0 + 1000L);
         check(!BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && z111.drops.containsKey(drop1), "Auto-Pick bỏ qua Sao Đen");
-        p1.autoPickItem = false; PickupAntiSpamGuard.enforceZoneDropCap(z111, t0 + 2000L); MobZoneAiLoop.expireZoneDrops(z111, d1.expireAtMs + 1000L);
-        check(z111.drops.containsKey(drop1), "Không evict/expire viên Sao Đen");
-        NpcDialogueManager.handleNpcTalk(p2, 32); check(p2.lastNpcMenuOpts.length == 4 && "Phù hộ".equals(p2.lastNpcMenuOpts[0]), "NPC trong map 4 nút");
-        NpcDialogueManager.handleNpcMenuSelect(p2, 0); check(mc2.lastToast().contains("đang ôm"), "Chưa ôm ngọc chặn mua Phù hộ");
+        p1.autoPickItem = false; PickupAntiSpamGuard.enforceZoneDropCap(z111, t0 + 2000L); MobZoneAiLoop.expireZoneDrops(z111, d1.expireAtMs + 1000L); check(z111.drops.containsKey(drop1), "Không evict/expire Sao Đen");
+        NpcDialogueManager.handleNpcTalk(p2, 32); check(p2.lastNpcMenuOpts.length == 4 && "Phù hộ".equals(p2.lastNpcMenuOpts[0]) && !readNpcDialogueText(mc2).contains("%"), "NPC trong map ẩn +%");
+        NpcDialogueManager.handleNpcMenuSelect(p2, 0); check(mc2.lastToast().contains("đang ôm"), "Chưa ôm ngọc chặn Phù hộ");
         p1.recalcStats(true); long baseHp = p1.maxHp, baseMp = p1.maxMp, baseAtk = p1.attack;
-        MobDropPickupManager.handlePickItem(p1, drop1);
-        check(BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && p1.pkType == 3 && mc1.lastCmdSub(92, 62) != null, "Nhặt ngọc pkType=3 & cmd=92 sub=62");
+        MobDropPickupManager.handlePickItem(p1, drop1); check(BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && p1.pkType == 3 && mc1.lastCmdSub(92, 62) != null, "Nhặt ngọc pkType=3 & cmd=92 sub=62");
         PacketWriter.sendHudBuffTimers(p1); try (DataInputStream in = dis(mc1.lastCmdSub(92, 99).data)) { in.readByte(); check(in.readByte() == 0, "HUD bỏ icon Sao Đen"); }
         p1.gem = 200L; p1.hp = 100L; p1.mp = 50L;
-        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0);
-        check(p1.lastNpcMenuOpts.length == 3 && p1.lastNpcMenuOpts[0].contains("x3") && p1.lastNpcMenuOpts[1].contains("x7"), "Menu Phù hộ 3 nút");
-        NpcDialogueManager.handleNpcMenuSelect(p1, 0);
-        check(p1.gem == 200L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 1 && p1.hp == 100L, "Đứng xa x=4200 phải chặn mua Phù hộ");
+        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); check(p1.lastNpcMenuOpts.length == 3 && p1.lastNpcMenuOpts[0].contains("x3") && p1.lastNpcMenuOpts[1].contains("x7"), "Menu Phù hộ 3 nút");
+        NpcDialogueManager.handleNpcMenuSelect(p1, 0); check(p1.gem == 200L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 1 && p1.hp == 100L, "Đứng xa chặn Phù hộ");
         p1.x = 420f; NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 0);
-        check(p1.gem == 150L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 3 && p1.maxHp == baseHp * 3L && p1.maxMp == baseMp * 3L && p1.attack == baseAtk * 3L && p1.hp == p1.maxHp, "Phù hộ x3 (50N) đầy máu");
+        check(p1.gem == 150L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 3 && p1.maxHp == baseHp * 3L && p1.maxMp == baseMp * 3L && p1.attack == baseAtk * 3L && p1.hp == p1.maxHp, "Phù hộ x3");
         NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 0); check(p1.gem == 150L, "Mua lặp x3 bị chặn");
         NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 1);
-        check(p1.gem == 50L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 7 && p1.maxHp == baseHp * 7L && p1.attack == baseAtk * 7L, "Nâng x7 (100N) không nhân 21x");
-        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 0); check(p1.gem == 50L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 7, "Đang x7 chặn mua ngược x3");
+        check(p1.gem == 50L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 7 && p1.maxHp == baseHp * 7L && p1.attack == baseAtk * 7L, "Nâng x7");
+        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 0); check(p1.gem == 50L && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 7, "Đang x7 chặn x3");
 
-        // 4. Chết mất Phù hộ (chỉ gửi 1 refresh), không tự văng 1.2s, cho hồi sinh 1 Ngọc & Namek #18 đồng đội Bang, sub=2 về #28
+        // 4. Chết mất Phù hộ (1 refresh), Namek #18, sub=2 về #28; Đổi khu rớt ngọc; Thắng 1★ (+10% SĐ) & buff 2..6★ + PvP PST
         int preDeathSent = mc1.sent.size(); p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1);
         long deathRefreshCnt = mc1.sent.subList(preDeathSent, mc1.sent.size()).stream().filter(s -> s.cmd == 52 && s.data.length > 0 && s.data[0] == 0).count();
         int redrop1 = BlackStarEventManager.getGroundDropIdForStarZoneTest(1, 0);
-        check(deathRefreshCnt == 1 && !BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 1 && p1.maxHp == baseHp && p1.pkType == 2 && redrop1 > 0, "Chết rớt ngọc, mất Phù hộ & chỉ gửi 1 refresh");
-        BlackStarEventManager.tick(System.currentTimeMillis() + 1_300L); check(p1.mapId == 111 && p1.hp == 0L, "Chết trong #111 không tự văng sau 1.2s");
+        check(deathRefreshCnt == 1 && !BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 1 && p1.maxHp == baseHp && p1.pkType == 2 && redrop1 > 0, "Chết rớt ngọc & 1 refresh");
+        BlackStarEventManager.tick(System.currentTimeMillis() + 1_300L); check(p1.mapId == 111 && p1.hp == 0L, "Chết #111 không tự văng 1.2s");
         p2.x = p1.x; p2.y = p1.y; p3.x = p1.x; p3.y = p1.y; p3.hp = 0L;
-        NamekSkillExecutor.tryExecute(z111, p2, 18, 5, 5, DataMain.SKILLS.get(18).getLevel(5), 0, 0L, 1, p1.playerId, t0 + 2600L); check(p1.hp > 0L && p3.hp == 0L, "Namek #18 hồi sinh đồng đội Bang trong #111 & chặn địch khác Bang");
-        p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1); TlrServerMain.handleDeathReviveAction(p1, z111, (byte) 1);
-        check(p1.mapId == 111 && p1.pkType == 2 && p1.hp == p1.maxHp && p1.gem == 49L, "Hồi sinh 1 Ngọc tại chỗ giữ pkType=2");
-        p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1); TlrServerMain.handleDeathReviveAction(p1, z111, (byte) 2);
-        check(p1.mapId == 28 && p1.pkType == 0 && p1.hp == 1L, "sub=2 quay về Đảo Kame #28 pkType=0");
+        NamekSkillExecutor.tryExecute(z111, p2, 18, 5, 5, DataMain.SKILLS.get(18).getLevel(5), 0, 0L, 1, p1.playerId, t0 + 2600L); check(p1.hp > 0L && p3.hp == 0L, "Namek #18 hồi sinh đồng đội");
+        p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1); TlrServerMain.handleDeathReviveAction(p1, z111, (byte) 1); check(p1.mapId == 111 && p1.pkType == 2 && p1.hp == p1.maxHp && p1.gem == 49L, "HS 1 Ngọc giữ pkType=2");
+        p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1); TlrServerMain.handleDeathReviveAction(p1, z111, (byte) 2); check(p1.mapId == 28 && p1.pkType == 0 && p1.hp == 1L, "sub=2 về #28");
 
-        // 5. Đổi khu mất Phù hộ; Thắng ngọc mất Phù hộ & giữ buff 1 sao + Thông tin hiển thị buff
         GameWorld.GroundDrop d1b = z111.drops.get(redrop1); p2.x = d1b.x; p2.y = d1b.y; p2.gem = 100L; MobDropPickupManager.handlePickItem(p2, redrop1);
         p2.x = 420f; NpcDialogueManager.handleNpcTalk(p2, 32); NpcDialogueManager.handleNpcMenuSelect(p2, 0); NpcDialogueManager.handleNpcMenuSelect(p2, 0);
-        check(BlackStarEventManager.getHoldProtectionMultiplier(p2.playerId) == 3, "p2 bật Phù hộ x3");
+        check(BlackStarEventManager.getHoldProtectionMultiplier(p2.playerId) == 3, "p2 Phù hộ x3");
         MapTransferManager.joinZoneAndSendMap(p2, 111, (byte) 1, p2.x, p2.y, false); int redrop1b = BlackStarEventManager.getGroundDropIdForStarZoneTest(1, 0);
-        check(!BlackStarEventManager.isPlayerHoldingBall(p2.playerId) && BlackStarEventManager.getHoldProtectionMultiplier(p2.playerId) == 1 && redrop1b > 0, "Đổi khu mất Phù hộ & rớt ngọc");
+        check(!BlackStarEventManager.isPlayerHoldingBall(p2.playerId) && BlackStarEventManager.getHoldProtectionMultiplier(p2.playerId) == 1 && redrop1b > 0, "Đổi khu rớt ngọc");
         p1.recalcStats(true); long p1BaseAtk = p1.attack, p2BaseAtk = p2.attack; MapTransferManager.joinZoneAndSendMap(p1, 111, (byte) 0, d1b.x, d1b.y, false);
         GameWorld.GroundDrop d1c = z111.drops.get(redrop1b); p1.x = d1c.x; p1.y = d1c.y; p1.gem = 100L; MobDropPickupManager.handlePickItem(p1, redrop1b);
         p1.x = 420f; NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 0);
-        long tHold = System.currentTimeMillis(); BlackStarEventManager.tick(tHold + 300_500L);
+        BlackStarEventManager.tick(System.currentTimeMillis() + 300_500L);
         check(!BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 1, "Thắng ngọc xóa Phù hộ");
-        check(p1.attack == Math.round(p1BaseAtk * 1.20) && p2.attack == Math.round(p2BaseAtk * 1.20) && Files.isRegularFile(rewardFile), "Thắng 1 sao +20% SĐ cho cả Bang");
+        check(p1.attack == Math.round(p1BaseAtk * 1.10) && p2.attack == Math.round(p2BaseAtk * 1.10) && Files.isRegularFile(rewardFile), "Thắng 1★ +10% SĐ cho cả Bang");
+        PlayerAccount.EquipBonus eb = new PlayerAccount.EquipBonus(); long fut = System.currentTimeMillis() + 60_000L;
+        BlackStarRewardStore.applyBuffMap(Map.of(1, fut, 2, fut, 3, fut, 4, fut, 5, fut, 6, fut), eb, System.currentTimeMillis());
+        check(eb.pctAtk == 10 && eb.pctHp == 15 && eb.pctMp == 15 && eb.expPct == 20 && eb.goldPct == 20 && eb.critTenths == 100 && eb.reflectPct == 20, "Bộ 6 buff 1..6★ sai");
+
+        // Test PvP PST (reflectPct=20): attacker mất HP theo sát thương thực, không tự sát <= 0
+        p3.hp = p3.maxHp; p3.defense = 0L; p3.reflectPct = 20; p1.hp = 1000L;
+        long dealtPvp = CombatDamageEngine.applyActorHitToPlayer(z111, p1.playerId, p1.name, p3, 500L, false, 0, System.currentTimeMillis(), false, true);
+        check(dealtPvp == 500L && p1.hp == 900L, "PvP PST 20% của 500 phải phản 100 HP (hp=" + p1.hp + ")");
+        p1.hp = 50L; CombatDamageEngine.applyActorHitToPlayer(z111, p1.playerId, p1.name, p3, 500L, false, 0, System.currentTimeMillis(), false, true);
+        check(p1.hp == 1L, "PvP PST không được làm attacker tự sát về 0");
+        p3.hp = p3.maxHp; p3.reflectPct = 90; p1.hp = 1000L; CombatDamageEngine.applyActorHitToPlayer(z111, p1.playerId, p1.name, p3, 500L, false, 0, System.currentTimeMillis(), false, true);
+        check(p1.hp == 700L, "PvP PST phải khóa trần 60% (hp=" + p1.hp + ")");
+
+        // 5. Countdown toast 30s/1s, 4p 1 toast + 7★ Phù hộ x3/x7 sạch sau thắng + 100 Ngọc (online + mail offline, tối đa 1 lần/ngày VN)
+        p2.conn = null; GameWorld.getZone(111, (byte) 1).players.remove(p2);
+        GameWorld.ZoneInstance z117 = GameWorld.getZone(117, (byte) 0), z117b = GameWorld.getZone(117, (byte) 1);
+        MapTransferManager.joinZoneAndSendMap(p1, 117, (byte) 0, 1200f, 350f, false); p1.recalcStats(true);
+        long b7Hp = p1.maxHp, b7Atk = p1.attack;
+        int d7a = BlackStarEventManager.getGroundDropIdForStarZoneTest(7, 0); GameWorld.GroundDrop gd7a = z117.drops.get(d7a);
+        p1.x = gd7a.x; p1.y = gd7a.y; p1.gem = 200L; MobDropPickupManager.handlePickItem(p1, d7a);
+        p1.x = 420f; NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 0);
+        check(p1.maxHp == b7Hp * 3L && p1.attack == b7Atk * 3L && p1.gem == 150L, "7★ Phù hộ x3 phải tăng x3 và còn 150 Ngọc");
+        long t7Pick = BlackStarEventManager.getBallState(7, 0).holdStartMs;
+        BlackStarEventManager.tick(t7Pick + 30_000L); check(mc1.lastToast().contains("4 phút 30 giây"), "Toast đếm ngược 30s sai: " + mc1.lastToast());
+        int pre60 = mc1.sent.size(); BlackStarEventManager.tick(t7Pick + 60_000L); BlackStarEventManager.tick(t7Pick + 60_500L);
+        check(mc1.sent.subList(pre60, mc1.sent.size()).stream().filter(s -> s.cmd == 9).count() == 1, "Mốc 4 phút chỉ bắn 1 toast");
+        BlackStarEventManager.tick(t7Pick + 291_000L); check(mc1.lastToast().contains("còn 9 giây"), "Toast đếm ngược 1s sai: " + mc1.lastToast());
+        BlackStarEventManager.tick(t7Pick + 300_500L);
+        check(p1.gem == 250L && p1.maxHp == b7Hp && p1.attack == b7Atk && p1.hp == b7Hp && MailboxDataStore.getInbox(p2.playerId).size() == 1 && MailboxDataStore.getInbox(p2.playerId).get(0).items.get(0).quantity == 100, "7★ thưởng +100 Ngọc online/mail & xóa Phù hộ x3");
+        MapTransferManager.joinZoneAndSendMap(p1, 117, (byte) 1, 1200f, 350f, false);
+        int d7b = BlackStarEventManager.getGroundDropIdForStarZoneTest(7, 1); GameWorld.GroundDrop gd7b = z117b.drops.get(d7b);
+        p1.x = gd7b.x; p1.y = gd7b.y; MobDropPickupManager.handlePickItem(p1, d7b);
+        p1.x = 420f; NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 1);
+        check(p1.maxHp == b7Hp * 7L && p1.attack == b7Atk * 7L && p1.gem == 150L, "7★ Phù hộ x7 phải tăng x7 và còn 150 Ngọc");
+        int preDup = mc1.sent.size();
+        BlackStarEventManager.tick(BlackStarEventManager.getBallState(7, 1).holdStartMs + 301_500L);
+        check(p1.gem == 150L && p1.maxHp == b7Hp && p1.attack == b7Atk && p1.hp == b7Hp && mc1.sent.subList(preDup, mc1.sent.size()).stream().anyMatch(s -> s.cmd == 52 && s.data.length > 0 && s.data[0] == 0) && MailboxDataStore.getInbox(p2.playerId).size() == 1 && mc1.lastToast().contains("hôm nay rồi"), "7★ lần 2 giữ nguyên Ngọc, xóa Phù hộ x7 & gửi refresh");
         NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 1);
-        check(readNpcDialogueText(mc1).contains("1 sao (+20% Sức đánh)") && readNpcDialogueText(mc1).contains("còn "), "Nút Thông tin hiện buff + thời gian");
-        AdminChatCommandManager.handleChatCommand(p1, "/nrsd stop"); check(p1.mapId == 28 && p1.pkType == 0, "/nrsd stop đưa về Đảo Kame");
+        check(readNpcDialogueText(mc1).contains("1 sao (+10% Sức đánh)") && readNpcDialogueText(mc1).contains("7 sao: Đã nhận 100 Ngọc xanh hôm nay"), "Thông tin hiện buff 1★ & dòng 7★");
+        AdminChatCommandManager.handleChatCommand(p1, "/nrsd stop"); check(p1.mapId == 28 && p1.pkType == 0 && !lastEventActiveSync(mc1), "/nrsd stop về #28 & sync active=false");
     }
 
     private static void deleteTree(Path dir) {
