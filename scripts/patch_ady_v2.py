@@ -1846,8 +1846,8 @@ def patch_function_tabs_ui():
 
     def h_apx(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
         if mn == "draw" and md == "(Lcom/badlogic/gdx/graphics/g2d/Batch;F)V":
-            assert len(code) == 401 and code[368] == 0xB8 and code[371] == 0xB4
-            code[368:374] = bytearray([0xB8]) + struct.pack(">H", hmref("safeClassName", "(I)Ljava/lang/String;")) + bytearray([0x00, 0x00, 0x00])
+            assert len(code) == 401 and code[361] == 0x2A and code[368] == 0xB8 and code[371] == 0xB4
+            code[365:374] = bytearray([0x2A, 0xB8]) + struct.pack(">H", hmref("formatRankClassName", "(Laio;Lapx;)Ljava/lang/String;")) + bytearray([0x00] * 5)
             return (ms, ml, code, rest)
 
     def h_aox(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):

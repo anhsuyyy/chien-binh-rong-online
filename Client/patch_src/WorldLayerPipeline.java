@@ -243,6 +243,7 @@ public final class WorldLayerPipeline {
         yj.FRONT_PASS = true;
         try {
             renderEntityListOverheads(screen, aa, null, f, true);
+            NpcAmbientChatHelper.renderNpcBubbles(screen, aa, f);
             renderEntityListOverheads(screen, x, null, f, true);
             renderEntityListOverheads(screen, w, me, f, true);
             if (me != null && me.f()) drawEntityOverhead(f, me, true);

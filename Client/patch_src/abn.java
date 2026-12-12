@@ -153,11 +153,6 @@ public class abn extends xv<abh> {
                 if (bsTex != null && bsTex.d() != null) {
                     g.b(bsTex, this.k.x + textW / 2.0f + 10.0f, this.k.y, 44.0f, 44.0f, 0.0f, acv.d);
                 }
-                String timer = BlackStarClientState.getOverheadTimer(pl.a, System.currentTimeMillis());
-                if (!timer.isEmpty()) {
-                    Color tc = (BlackStarClientState.getProtMult(pl.a) > 1) ? UiPalette.RED : UiPalette.GOLD;
-                    g.a(this.j, timer, this.k.x, this.k.y + 30.0f, acv.e, 24.0f, tc);
-                }
             }
         }
         g.a();

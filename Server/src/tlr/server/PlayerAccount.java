@@ -143,7 +143,7 @@ public class PlayerAccount {
     public String subtitleName = ""; public int clanId = 0;
     public byte classId = 1; // 1=Goku, 2=Vegeta, 3=Piccolo, 4=Gohan, 5=Trunks
     // Exact fresh Lv.1 values verified from live setup102 ("testgame"):
-    public int level = 1;
+    public int level = 1, bossKills = 0;
     // Hệ thống Mở giới hạn Level tại Quốc Vương Namek (#8 Đảo Guru):
     // Từ mốc 50 mới bị giới hạn: 50 -> 60 -> 70 -> 80 MAX!
     //  - Mở thường (0 tốn phí): 5h -> 6h -> 7h online (thoát game đóng băng thời gian)
@@ -529,7 +529,7 @@ public class PlayerAccount {
         this.name = charName;
         this.classId = (byte) Math.max(1, Math.min(5, clsId));
         this.level = DataMain.studioUnlockAllSkillsMax ? 60 : 1;
-        this.exp = 0L;
+        this.exp = 0L; this.bossKills = 0;
         this.nroStatsInitialized = true;
         this.statSystemV80 = true;
         this.allocHpPts = 0;
@@ -1384,7 +1384,7 @@ public class PlayerAccount {
             sb.append("  \"playerId\": ").append(playerId).append(",\n");
             sb.append("  \"name\": ").append(q(name)).append(",\n  \"clanId\": ").append(clanId).append(",\n");
             sb.append("  \"classId\": ").append(classId).append(",\n");
-            sb.append("  \"level\": ").append(level).append(",\n");
+            sb.append("  \"level\": ").append(level).append(",\n  \"bossKills\": ").append(bossKills).append(",\n");
             sb.append("  \"exp\": ").append(exp).append(",\n");
             sb.append("  \"skillPoints\": ").append(skillPoints).append(",\n");
             sb.append("  \"tiemNang\": ").append(tiemNang).append(",\n");
@@ -1588,7 +1588,7 @@ public class PlayerAccount {
             a.playerId = r.getInt("playerId", NEXT_ID.incrementAndGet());
             a.name = r.getString("name", ""); a.clanId = Math.max(0, r.getInt("clanId", 0));
             a.classId = (byte) r.getInt("classId", 1);
-            a.level = Math.max(1, Math.min(80, r.getInt("level", 1)));
+            a.level = Math.max(1, Math.min(80, r.getInt("level", 1))); a.bossKills = Math.max(0, r.getInt("bossKills", 0));
             int inferredMinCap = a.level > 70 ? 80 : (a.level > 60 ? 70 : (a.level > 50 ? 60 : 50));
             a.levelCap = Math.max(inferredMinCap, r.getInt("levelCap", inferredMinCap));
             a.savedLevelCapUnlockRemMs = Math.max(0L, r.getLong("levelCapUnlockRemMs", 0L));

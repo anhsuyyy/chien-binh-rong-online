@@ -20,7 +20,7 @@ public final class BlackStarEventManager {
         final int star, mapId;
         final byte zoneId;
         volatile int groundDropId = -1, holderPlayerId = 0;
-        int lastAnnouncedMin = 0;
+        int lastAnnouncedMin = 0, lastNotifiedRemainSec = -1;
         String holderName = "";
         volatile long holdStartMs = 0L;
         volatile boolean won = false;
@@ -32,22 +32,24 @@ public final class BlackStarEventManager {
     private static final ConcurrentHashMap<Integer, Integer> HOLDER_TO_KEY = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Integer, Integer> HOLDER_PROTECTION_MULT = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Integer, Map<Integer, Long>> PLAYER_REWARDS = new ConcurrentHashMap<>();
+    private static final Set<Integer> STAR7_CLAIMED_IDS = ConcurrentHashMap.newKeySet();
     private static final ConcurrentHashMap<Integer, Long> HOLD_TOAST_CD = new ConcurrentHashMap<>();
     private static final List<String> HISTORY = new ArrayList<>();
     private static volatile boolean eventActive = false, manualSession = false;
-    private static volatile String lastScheduledDate = "", suppressedDate = "";
+    private static volatile String lastScheduledDate = "", suppressedDate = "", star7ClaimedDate = "";
     private static volatile long lastTickCheckMs = 0L, lastRewardCleanupMs = 0L;
     private static long saveSeq = 0L;
 
     private BlackStarEventManager() {}
     public static void setStorageFileForTest(Path path) { BlackStarRewardStore.setOverridePath(path); resetInMemoryState(); }
+    static void resetAllForTest() { resetInMemoryState(); }
 
     public static void resetInMemoryState() {
         List<Runnable> post = new ArrayList<>();
         synchronized (EVENT_LOCK) {
             clearActiveSessionLocked(post);
-            PLAYER_REWARDS.clear(); HOLD_TOAST_CD.clear(); HISTORY.clear();
-            lastScheduledDate = ""; suppressedDate = ""; lastTickCheckMs = 0L; lastRewardCleanupMs = 0L;
+            PLAYER_REWARDS.clear(); STAR7_CLAIMED_IDS.clear(); HOLD_TOAST_CD.clear(); HISTORY.clear();
+            lastScheduledDate = ""; suppressedDate = ""; star7ClaimedDate = ""; lastTickCheckMs = 0L; lastRewardCleanupMs = 0L;
         }
         runPost(post);
     }
@@ -56,21 +58,29 @@ public final class BlackStarEventManager {
     public static void load(Path path) {
         BlackStarRewardStore.LoadedState loaded = BlackStarRewardStore.readFromDisk(path, System.currentTimeMillis());
         synchronized (EVENT_LOCK) {
-            PLAYER_REWARDS.clear(); HISTORY.clear();
-            lastScheduledDate = loaded.lastScheduledDate; PLAYER_REWARDS.putAll(loaded.rewards); HISTORY.addAll(loaded.history);
+            PLAYER_REWARDS.clear(); STAR7_CLAIMED_IDS.clear(); HISTORY.clear();
+            lastScheduledDate = loaded.lastScheduledDate; star7ClaimedDate = loaded.star7ClaimedDate;
+            STAR7_CLAIMED_IDS.addAll(loaded.star7ClaimedIds); PLAYER_REWARDS.putAll(loaded.rewards); HISTORY.addAll(loaded.history);
         }
     }
 
-    private static BlackStarRewardStore.Snapshot captureSnapshotLocked(long now) {
-        Path path = BlackStarRewardStore.resolveStorePath();
-        return path == null ? null : new BlackStarRewardStore.Snapshot(path, ++saveSeq, BlackStarRewardStore.buildSnapshotJson(lastScheduledDate, PLAYER_REWARDS, HISTORY, now));
+    private static void ensureStar7DayLocked(long now) {
+        String today = BlackStarRewardStore.vnDateString(now);
+        if (!today.equals(star7ClaimedDate)) { star7ClaimedDate = today; STAR7_CLAIMED_IDS.clear(); }
     }
-
+    private static BlackStarRewardStore.Snapshot captureSnapshotLocked(long now) {
+        ensureStar7DayLocked(now); Path path = BlackStarRewardStore.resolveStorePath();
+        return path == null ? null : new BlackStarRewardStore.Snapshot(path, ++saveSeq, BlackStarRewardStore.buildSnapshotJson(lastScheduledDate, star7ClaimedDate, STAR7_CLAIMED_IDS, PLAYER_REWARDS, HISTORY, now));
+    }
     public static boolean isEventActive() { return eventActive; }
     public static boolean isPlayerHoldingBall(int playerId) { return HOLDER_TO_KEY.containsKey(playerId); }
     static void startEventForTest(long now) { startEventInternal(now, true); }
     static BallState getBallState(int star, int zi) { return (star >= 1 && star <= 7 && zi >= 0 && zi < ZONES) ? BALLS[star][zi] : null; }
-    static String formatPlayerBuffSummary(int pid) { return BlackStarRewardStore.formatPlayerBuffSummary(PLAYER_REWARDS.get(pid), System.currentTimeMillis()); }
+    static String formatPlayerBuffSummary(int pid) {
+        long now = System.currentTimeMillis(); boolean s7;
+        synchronized (EVENT_LOCK) { ensureStar7DayLocked(now); s7 = STAR7_CLAIMED_IDS.contains(pid); }
+        return BlackStarRewardStore.formatPlayerBuffSummary(PLAYER_REWARDS.get(pid), s7, now);
+    }
 
     public static int getHoldProtectionMultiplier(int playerId) {
         if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT || !eventActive || !HOLDER_TO_KEY.containsKey(playerId)) return 1;
@@ -94,22 +104,16 @@ public final class BlackStarEventManager {
         return bs != null && !bs.won && bs.groundDropId == dropId;
     }
 
-    public static void adminStartEvent(PlayerAccount p) {
-        if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT) return;
-        startEventInternal(System.currentTimeMillis(), true);
-        if (p != null) PacketWriter.sendToast(p.conn, "Đã kích hoạt Sự kiện Ngọc Rồng Sao Đen trên 7 bản đồ (5 khu/map)!");
-    }
-
+    public static void adminStartEvent(PlayerAccount p) { if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT) return; startEventInternal(System.currentTimeMillis(), true); if (p != null) PacketWriter.sendToast(p.conn, "Đã kích hoạt Sự kiện Ngọc Rồng Sao Đen trên 7 bản đồ (5 khu/map)!"); }
     public static void adminStopEvent(PlayerAccount p) {
         if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT) return;
         long now = System.currentTimeMillis(); List<Runnable> post = new ArrayList<>(); BlackStarRewardStore.Snapshot snap;
         synchronized (EVENT_LOCK) { suppressedDate = LocalDate.now(VN_ZONE).toString(); clearActiveSessionLocked(post); snap = captureSnapshotLocked(now); }
-        runPost(post); BlackStarRewardStore.writeSnapshot(snap);
+        runPost(post); BlackStarRewardStore.writeSnapshot(snap); BlackStarMapNpcHelper.broadcastEventActiveState(eventActive);
         BlackStarMapNpcHelper.ejectAllPlayersToKame("Sự kiện Ngọc Rồng Sao Đen đã tạm đóng, bạn được đưa về Đảo Kame!");
         TlrServerMain.broadcastWorldNotice("Sự kiện Ngọc Rồng Sao Đen đã tạm đóng bởi Quản trị viên!");
         if (p != null) PacketWriter.sendToast(p.conn, "Đã kết thúc Sự kiện Ngọc Rồng Sao Đen!");
     }
-
     public static void adminSendStatus(PlayerAccount p) {
         if (p == null) return;
         StringBuilder sb = new StringBuilder(eventActive ? "NR Sao Đen: ĐANG MỞ | " : "NR Sao Đen: ĐANG ĐÓNG (20h-21h) | ");
@@ -129,8 +133,8 @@ public final class BlackStarEventManager {
             }
             snap = captureSnapshotLocked(now);
         }
-        runPost(post); BlackStarRewardStore.writeSnapshot(snap);
-        TlrServerMain.broadcastWorldNotice("Ngọc Rồng Sao Đen đã xuất hiện trên 7 hành tinh (mỗi map 5 khu)! Gặp Rồng Thần Sao Đen tại Đảo Kame để vào và giữ đủ 5 phút!");
+        runPost(post); BlackStarRewardStore.writeSnapshot(snap); BlackStarMapNpcHelper.broadcastEventActiveState(eventActive);
+        TlrServerMain.broadcastWorldNotice("Ngọc Rồng Sao Đen đã xuất hiện trên 7 hành tinh (mỗi map 5 khu)! Gặp Omega Shenron tại Đảo Kame để vào và giữ đủ 5 phút!");
     }
 
     private static void spawnGroundBallLocked(BallState bs, float customX, long now, List<Runnable> post) {
@@ -142,7 +146,7 @@ public final class BlackStarEventManager {
         d.dropId = GameWorld.NEXT_DROP_ID.getAndIncrement(); d.templateId = STAR_ITEM_BASE + bs.star;
         d.quantity = 1; d.x = x; d.y = md.findSurfaceBelow(x, md.pixelH * 0.5f) + 22f;
         d.ownerPlayerId = 0; d.createdAtMs = now; d.expireAtMs = now + GROUND_EXPIRE_MS; z.drops.put(d.dropId, d);
-        bs.groundDropId = d.dropId; bs.holderPlayerId = 0; bs.holderName = ""; bs.holdStartMs = 0L; bs.lastAnnouncedMin = 0;
+        bs.groundDropId = d.dropId; bs.holderPlayerId = 0; bs.holderName = ""; bs.holdStartMs = 0L; bs.lastAnnouncedMin = 0; bs.lastNotifiedRemainSec = -1;
         post.add(() -> z.broadcast(20, out -> { out.writeByte(0); out.writeInt(d.dropId); out.writeInt(d.templateId); out.writeFloat(d.x); out.writeFloat(d.y); out.writeInt(MobDropPickupManager.encodeDropTimeWithTier(d, now)); }));
     }
 
@@ -162,7 +166,7 @@ public final class BlackStarEventManager {
             } else {
                 if (!z.drops.remove(d.dropId, d)) return true;
                 bs.groundDropId = -1; bs.holderPlayerId = p.playerId; bs.holderName = p.name != null ? p.name : ("#" + p.playerId);
-                bs.holdStartMs = now; bs.lastAnnouncedMin = 0; HOLDER_TO_KEY.put(p.playerId, star * 10 + bs.zoneId);
+                bs.holdStartMs = now; bs.lastAnnouncedMin = 0; bs.lastNotifiedRemainSec = -1; HOLDER_TO_KEY.put(p.playerId, star * 10 + bs.zoneId);
                 HOLDER_PROTECTION_MULT.remove(p.playerId);
             }
         }
@@ -181,7 +185,7 @@ public final class BlackStarEventManager {
         long cost = (targetMult == 7) ? 100L : 50L; int starHeld = 0, mapHeld = 0; byte zoneHeld = 0; String errMsg = null;
         synchronized (p) {
             if (!eventActive || !WorldRegions.isBlackStarMap(p.mapId)) errMsg = "Bạn không ở trong Hành tinh Sao Đen!";
-            else if (Math.abs(p.x - BlackStarMapNpcHelper.IN_MAP_NPC_X) > 550f) errMsg = "Hãy lại gần Rồng Thần Sao Đen để mua Phù hộ!";
+            else if (Math.abs(p.x - BlackStarMapNpcHelper.IN_MAP_NPC_X) > 550f) errMsg = "Hãy lại gần Omega Shenron để mua Phù hộ!";
             else if (p.hp <= 0L) errMsg = "Không thể mua Phù hộ khi đang kiệt sức!";
             else synchronized (EVENT_LOCK) {
                 Integer keyObj = HOLDER_TO_KEY.get(p.playerId);
@@ -250,35 +254,40 @@ public final class BlackStarEventManager {
             for (int[] h : holders) grantStarReward(h[0], h[1], h[2], now);
             List<Runnable> post = new ArrayList<>(); BlackStarRewardStore.Snapshot snap;
             synchronized (EVENT_LOCK) { clearActiveSessionLocked(post); snap = captureSnapshotLocked(now); }
-            runPost(post); BlackStarRewardStore.writeSnapshot(snap);
+            runPost(post); BlackStarRewardStore.writeSnapshot(snap); BlackStarMapNpcHelper.broadcastEventActiveState(eventActive);
             BlackStarMapNpcHelper.ejectAllPlayersToKame("Sự kiện Ngọc Rồng Sao Đen 20:00-21:00 đã kết thúc, bạn được đưa về Đảo Kame!");
             TlrServerMain.broadcastWorldNotice("Sự kiện Ngọc Rồng Sao Đen 20:00-21:00 đã kết thúc! Phần thưởng đã trao cho người đang giữ ngọc.");
             return;
         }
-        if (now - lastTickCheckMs < 500L) return;
+        if (lastTickCheckMs != 0L && now >= lastTickCheckMs && now - lastTickCheckMs < 500L) return;
         lastTickCheckMs = now; boolean wonAny = false;
         for (int s = 1; s <= 7; s++) for (int zi = 0; zi < ZONES; zi++) {
-            int winPid = 0, announceMapId = 0; String zoneAnnounce = null;
+            int winPid = 0, announceMapId = 0, holderToastPid = 0; String zoneAnnounce = null, holderToast = null;
             synchronized (EVENT_LOCK) {
                 BallState bs = BALLS[s][zi];
                 if (bs == null || bs.won || bs.holderPlayerId <= 0) continue;
                 long heldMs = now - bs.holdStartMs;
                 if (heldMs >= HOLD_WIN_MS) winPid = bs.holderPlayerId;
-                else { int minDone = (int) (heldMs / 60_000L); if (minDone > bs.lastAnnouncedMin && minDone >= 1 && minDone <= 4) { bs.lastAnnouncedMin = minDone; announceMapId = bs.mapId; zoneAnnounce = bs.holderName + " đang ôm Ngọc Rồng Sao Đen " + s + " sao — còn " + (5 - minDone) + " phút!"; } }
+                else {
+                    int minDone = (int) (heldMs / 60_000L);
+                    if (minDone > bs.lastAnnouncedMin && minDone >= 1 && minDone <= 4) { bs.lastAnnouncedMin = minDone; announceMapId = bs.mapId; zoneAnnounce = bs.holderName + " đang ôm Ngọc Rồng Sao Đen " + s + " sao — còn " + (5 - minDone) + " phút!"; }
+                    int remSec = (int) ((HOLD_WIN_MS - heldMs + 999L) / 1000L);
+                    if (remSec != bs.lastNotifiedRemainSec) {
+                        if (remSec > 10 && remSec <= 270 && remSec % 30 == 0) { bs.lastNotifiedRemainSec = remSec; if (zoneAnnounce == null) { holderToastPid = bs.holderPlayerId; holderToast = "Đang giữ Sao Đen " + s + " sao — còn " + BlackStarRewardStore.formatHoldRemain(remSec) + "!"; } }
+                        else if (remSec >= 1 && remSec <= 10) { bs.lastNotifiedRemainSec = remSec; holderToastPid = bs.holderPlayerId; holderToast = "Sắp thắng Sao Đen " + s + " sao — còn " + remSec + " giây!"; }
+                    }
+                }
             }
-            if (zoneAnnounce != null && GameWorld.ZONES != null) {
-                GameWorld.ZoneInstance z = GameWorld.getZone(announceMapId, (byte) zi);
-                if (z != null) { final String notice = zoneAnnounce; for (PlayerAccount pl : z.players) if (pl != null && pl.conn != null && pl.conn.isConnected()) PacketWriter.sendToast(pl.conn, notice); z.broadcast(5, out -> { out.writeByte(2); out.writeInt(0); out.writeUTF("THÔNG BÁO"); out.writeUTF(notice); }); }
-            }
+            BlackStarMapNpcHelper.dispatchTickToasts(zi, announceMapId, zoneAnnounce, holderToastPid, holderToast);
             if (winPid > 0) { grantStarReward(s, zi, winPid, now); wonAny = true; }
         }
         if (wonAny) checkAllBallsDone();
     }
 
     private static void cleanupExpiredRewards(long now) {
-        if (PLAYER_REWARDS.isEmpty()) return;
         List<Integer> expiredPids = new ArrayList<>();
         synchronized (EVENT_LOCK) {
+            ensureStar7DayLocked(now);
             Iterator<Map.Entry<Integer, Map<Integer, Long>>> it = PLAYER_REWARDS.entrySet().iterator();
             while (it.hasNext()) {
                 Map.Entry<Integer, Map<Integer, Long>> e = it.next();
@@ -286,30 +295,27 @@ public final class BlackStarEventManager {
                 if (e.getValue().isEmpty()) it.remove();
             }
         }
-        for (int pid : expiredPids) {
-            PlayerAccount pl = PlayerTradeExecutor.findOnlinePlayer(pid);
-            if (pl != null) { pl.recalcStats(false); if (pl.conn != null && pl.conn.isConnected()) PacketWriter.sendFullMyPlayerRefresh(pl.conn, pl); }
-        }
+        for (int pid : expiredPids) { PlayerAccount pl = PlayerTradeExecutor.findOnlinePlayer(pid); if (pl != null) { pl.recalcStats(false); if (pl.conn != null && pl.conn.isConnected()) PacketWriter.sendFullMyPlayerRefresh(pl.conn, pl); } }
     }
 
     private static void grantStarReward(int star, int zi, int winnerPid, long now) {
         PlayerAccount winner = PlayerTradeExecutor.findOnlinePlayer(winnerPid);
-        String winnerName, clanName = ""; int clanId = 0, mapId;
+        String winnerName, clanName = ""; int clanId = 0, mapId; boolean hadProt;
         synchronized (EVENT_LOCK) {
             BallState bs = BALLS[star][zi];
             if (bs == null || bs.won || bs.holderPlayerId != winnerPid) return;
-            bs.won = true; bs.holderPlayerId = 0; mapId = bs.mapId;
-            winnerName = (winner != null && winner.name != null) ? winner.name : bs.holderName;
-            HOLDER_TO_KEY.remove(winnerPid); HOLDER_PROTECTION_MULT.remove(winnerPid);
+            bs.won = true; bs.holderPlayerId = 0; mapId = bs.mapId; winnerName = (winner != null && winner.name != null) ? winner.name : bs.holderName;
+            HOLDER_TO_KEY.remove(winnerPid); hadProt = (HOLDER_PROTECTION_MULT.remove(winnerPid) != null);
         }
         long expiresAt = computeRewardExpiryMs(now); Set<Integer> recipients = new LinkedHashSet<>(); recipients.add(winnerPid);
         if (FeatureFlags.ENABLE_CLAN_SYSTEM && winner != null && winner.clanId > 0) {
             ClanDataStore.ClanRecord clan = ClanManager.getClanById(winner.clanId);
             if (clan != null) { clanId = clan.id; clanName = clan.name != null ? clan.name : ""; synchronized (ClanDataStore.CLAN_LOCK) { for (ClanDataStore.ClanMember m : clan.members) if (m != null && m.playerId > 0) recipients.add(m.playerId); } }
         }
-        BlackStarRewardStore.Snapshot snap;
+        BlackStarRewardStore.Snapshot snap; List<Integer> s7New = new ArrayList<>(), s7Dup = new ArrayList<>();
         synchronized (EVENT_LOCK) {
-            for (int pid : recipients) PLAYER_REWARDS.computeIfAbsent(pid, k -> new ConcurrentHashMap<>()).put(star, expiresAt);
+            if (star == 7) { ensureStar7DayLocked(now); for (int pid : recipients) (STAR7_CLAIMED_IDS.add(pid) ? s7New : s7Dup).add(pid); }
+            else { for (int pid : recipients) PLAYER_REWARDS.computeIfAbsent(pid, k -> new ConcurrentHashMap<>()).put(star, expiresAt); }
             HISTORY.add(0, now + "|" + star + "|" + winnerPid + "|" + winnerName + "|" + clanId + "|" + expiresAt);
             if (HISTORY.size() > 100) HISTORY.remove(HISTORY.size() - 1);
             snap = captureSnapshotLocked(now);
@@ -318,10 +324,7 @@ public final class BlackStarEventManager {
         GameWorld.ZoneInstance wz = GameWorld.ZONES != null ? GameWorld.getZone(mapId, (byte) zi) : null;
         if (winner != null && !HOLDER_TO_KEY.containsKey(winnerPid)) syncPkToPlayerAndZone(GameWorld.ZONES != null ? GameWorld.getZone(winner.mapId, winner.zoneId) : wz, winner, WorldRegions.isBlackStarMap(winner.mapId) ? (byte) 2 : (byte) 0);
         broadcastHolderPacket(wz, winnerPid, 0, 1, 0);
-        for (int pid : recipients) {
-            PlayerAccount online = PlayerTradeExecutor.findOnlinePlayer(pid);
-            if (online != null) { online.recalcStats(false); if (online.conn != null && online.conn.isConnected()) { PacketWriter.sendFullMyPlayerRefresh(online.conn, online); PacketWriter.sendToast(online.conn, "Chiến thắng Ngọc Rồng Sao Đen " + star + " sao (" + describeStarBuff(star) + " trong 24h)!"); } }
-        }
+        BlackStarRewardStore.dispatchWinRewards(star, recipients, s7New, s7Dup, winner, hadProt);
         TlrServerMain.broadcastWorldNotice("Chúc mừng " + winnerName + (clanName.isEmpty() ? "" : (" (Bang " + clanName + ")")) + " đã giữ thành công Ngọc Rồng Sao Đen " + star + " sao Khu " + zi + " (" + describeStarBuff(star) + ")!");
     }
 
@@ -332,7 +335,7 @@ public final class BlackStarEventManager {
             outer: for (int s = 1; s <= 7; s++) for (int zi = 0; zi < ZONES; zi++) if (BALLS[s][zi] != null && !BALLS[s][zi].won) { allDone = false; break outer; }
             if (allDone) eventActive = false;
         }
-        if (allDone) { TlrServerMain.broadcastWorldNotice("Toàn bộ 35 viên Ngọc Rồng Sao Đen hôm nay đã có chủ!"); BlackStarMapNpcHelper.ejectAllPlayersToKame("Toàn bộ 35 viên Ngọc Rồng Sao Đen đã có chủ, bạn được đưa về Đảo Kame!"); }
+        if (allDone) { BlackStarMapNpcHelper.broadcastEventActiveState(false); TlrServerMain.broadcastWorldNotice("Toàn bộ 35 viên Ngọc Rồng Sao Đen hôm nay đã có chủ!"); BlackStarMapNpcHelper.ejectAllPlayersToKame("Toàn bộ 35 viên Ngọc Rồng Sao Đen đã có chủ, bạn được đưa về Đảo Kame!"); }
     }
 
     private static void clearActiveSessionLocked(List<Runnable> post) {
@@ -355,6 +358,7 @@ public final class BlackStarEventManager {
     static void syncZoneHolderOnJoin(Connection conn, int mapId, byte zoneId) {
         if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT || conn == null) return;
         PacketWriter.send(conn, 92, out -> { out.writeByte(62); out.writeByte(0); });
+        if (mapId == BlackStarMapNpcHelper.RETURN_MAP_ID) BlackStarMapNpcHelper.sendEventActiveState(conn, eventActive);
         if (!eventActive || !WorldRegions.isBlackStarMap(mapId) || zoneId < 0 || zoneId >= ZONES) return;
         int holderPid = 0, star = 0, mult = 1, remSec = 0;
         synchronized (EVENT_LOCK) {
@@ -364,12 +368,10 @@ public final class BlackStarEventManager {
         if (holderPid > 0) sendHolderPacket(conn, holderPid, star, mult, remSec);
     }
 
-    private static void sendHolderPacket(Connection conn, int pid, int star, int mult, int remSec) {
-        PacketWriter.send(conn, 92, out -> { out.writeByte(62); out.writeByte(1); out.writeInt(pid); out.writeByte(star); out.writeByte(mult); out.writeInt(remSec); });
-    }
-    private static void broadcastHolderPacket(GameWorld.ZoneInstance z, int pid, int star, int mult, int remSec) {
-        if (z != null && !z.players.isEmpty()) z.broadcast(92, out -> { out.writeByte(62); out.writeByte(1); out.writeInt(pid); out.writeByte(star); out.writeByte(mult); out.writeInt(remSec); });
-    }
+    public static void sendEventActiveState(PlayerAccount p) { if (p != null) BlackStarMapNpcHelper.sendEventActiveState(p.conn, eventActive); }
+    static void onPlayerEnterZone(PlayerAccount p) { if (p != null && p.mapId == BlackStarMapNpcHelper.RETURN_MAP_ID) sendEventActiveState(p); }
+    private static void sendHolderPacket(Connection conn, int pid, int star, int mult, int remSec) { PacketWriter.send(conn, 92, out -> { out.writeByte(62); out.writeByte(1); out.writeInt(pid); out.writeByte(star); out.writeByte(mult); out.writeInt(remSec); }); }
+    private static void broadcastHolderPacket(GameWorld.ZoneInstance z, int pid, int star, int mult, int remSec) { if (z != null && !z.players.isEmpty()) z.broadcast(92, out -> { out.writeByte(62); out.writeByte(1); out.writeInt(pid); out.writeByte(star); out.writeByte(mult); out.writeInt(remSec); }); }
     private static void runPost(List<Runnable> post) { for (Runnable r : post) r.run(); }
     public static void applyActiveBuffs(PlayerAccount p, PlayerAccount.EquipBonus eb) { applyActiveBuffs(p, eb, System.currentTimeMillis()); }
     static void applyActiveBuffs(PlayerAccount p, PlayerAccount.EquipBonus eb, long now) { if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && p != null && eb != null) BlackStarRewardStore.applyBuffMap(PLAYER_REWARDS.get(p.playerId), eb, now); }

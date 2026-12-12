@@ -44,7 +44,7 @@ public class CharacterFunctionTab extends aly {
 
         Table row1 = new Table();
         row1.center();
-        addCard(row1, "Thông báo", "Thế giới, Bang hội,\nChat riêng, Hệ thống", new Runnable() {
+        addCard(row1, "Thông báo", "Thế giới, Chat riêng,\nHệ thống", new Runnable() {
             @Override
             public void run() {
                 canvas.aj();
@@ -84,7 +84,7 @@ public class CharacterFunctionTab extends aly {
             @Override
             public void run() {
                 WorldChatTopHudHelper.resetAll();
-                BlackStarClientState.clear();
+                BlackStarClientState.clearOnLogout();
                 ake.suppressNextDisconnectToMenu = true;
                 if (xk.a != null && xk.a.a() != null && xk.a.a().h() != null) {
                     xk.a.a().h().m();

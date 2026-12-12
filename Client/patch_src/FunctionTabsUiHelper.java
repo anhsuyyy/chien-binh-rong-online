@@ -1,4 +1,6 @@
+import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.ui.Button;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.utils.Array;
 
 /**
@@ -98,11 +100,46 @@ public final class FunctionTabsUiHelper {
         return row.c;
     }
 
+    public static boolean isClanRankingRow(apx row, aio info) {
+        if (row == null || info == null || info.d == null || !info.d.endsWith(" EXP")) {
+            return false;
+        }
+        Actor cur = row.getParent();
+        for (int hops = 0; cur != null && hops < 6; hops++) {
+            if (cur instanceof apw) {
+                Table tab = (Table) cur;
+                if (tab.getChildren().size == 0) return false;
+                Actor leftBox = tab.getChildren().get(0);
+                if (!(leftBox instanceof Table) || ((Table) leftBox).getChildren().size == 0) return false;
+                Actor catTable = ((Table) leftBox).getChildren().get(0);
+                if (!(catTable instanceof Table) || afz.bn == null) return false;
+                Array<Actor> btns = ((Table) catTable).getChildren();
+                int n = Math.min(btns.size, afz.bn.size);
+                for (int i = 0; i < n; i++) {
+                    Actor b = btns.get(i);
+                    aip cat = afz.bn.get(i);
+                    if (b instanceof Button && ((Button) b).isChecked() && cat != null && cat.a == 7) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            cur = cur.getParent();
+        }
+        return false;
+    }
+
     public static void onClickRankRow(apx row, aio info, float x, float y) {
-        if (row == null || info == null || info.b <= 0) return;
+        if (row == null || info == null || info.b <= 0 || isClanRankingRow(row, info)) return;
         SocialActionPopupHelper.openPlayerPopup(
             row, Math.max(20.0f, x), Math.max(10.0f, y), info.b, info.c, false, false
         );
+    }
+
+    public static String formatRankClassName(aio info, apx row) {
+        if (info == null) return "";
+        if (isClanRankingRow(row, info)) return "-";
+        return safeClassName(info.e);
     }
 
     public static String safeClassName(int classId) {

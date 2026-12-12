@@ -1,7 +1,10 @@
 package tlr.server;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Điều phối 7 map ảo Ngọc Rồng Sao Đen (#111..#117, mỗi map 5 khu 0..4), quái canh & NPC #32 (<= 400 dòng).
@@ -26,9 +29,6 @@ public final class BlackStarMapNpcHelper {
         {131, 67, 132, 69},
         {118, 70, 119, 72},
         {119, 73, 120, 75}
-    };
-    private static final String[] SHORT_BUFF = {
-        "", "+20% SĐ", "+30% HP", "+30% KI", "+20% TNSM", "+25% Vàng", "+8% CM", "+10% Hồi"
     };
 
     private BlackStarMapNpcHelper() {}
@@ -81,7 +81,7 @@ public final class BlackStarMapNpcHelper {
         } else if (p.mapId == RETURN_MAP_ID) {
             openKameMenu(p);
         } else {
-            PacketWriter.sendToast(p.conn, "Hãy gặp Rồng Thần Sao Đen tại Đảo Kame!");
+            PacketWriter.sendToast(p.conn, "Hãy gặp Omega Shenron tại Đảo Kame!");
         }
         return true;
     }
@@ -100,7 +100,7 @@ public final class BlackStarMapNpcHelper {
         }
         if (!WorldRegions.isBlackStarMap(p.mapId)) {
             if (p.mapId != RETURN_MAP_ID) {
-                PacketWriter.sendToast(p.conn, "Hãy gặp Rồng Thần Sao Đen tại Đảo Kame!");
+                PacketWriter.sendToast(p.conn, "Hãy gặp Omega Shenron tại Đảo Kame!");
                 return true;
             }
             if ("Tham gia".equals(chosen)) {
@@ -152,7 +152,7 @@ public final class BlackStarMapNpcHelper {
     private static String npcTitleAndPortrait(String[] outPortrait) {
         DataMain.NpcTemplateDef npc = DataMain.NPCS.get(NPC_DARK_STAR_SHENRON);
         outPortrait[0] = (npc != null && npc.portraitFrame > 0) ? String.valueOf(npc.portraitFrame) : "303203";
-        return npc != null ? npc.name : "Rồng Thần Sao Đen";
+        return npc != null ? npc.name : "Omega Shenron";
     }
 
     private static void openKameMenu(PlayerAccount p) {
@@ -172,7 +172,7 @@ public final class BlackStarMapNpcHelper {
         List<String> labels = new ArrayList<>(7);
         for (int star = 1; star <= 7; star++) {
             rows.add(new int[]{3, star, 0, 0});
-            labels.add("Hành tinh " + star + " sao (" + SHORT_BUFF[star] + " · còn " + countRemainingZonesForStar(star) + "/5)");
+            labels.add("Hành tinh " + star + " sao");
         }
         SpaceportCapsuleManager.sendShipMenu(p, rows, labels);
     }
@@ -197,7 +197,7 @@ public final class BlackStarMapNpcHelper {
             zoneStatus = "Khu " + p.zoneId + ": Còn ngọc.";
         }
         NpcDialogueManager.openNpcMenu(p, NPC_DARK_STAR_SHENRON, port[0], name,
-            "Hành tinh Sao Đen " + star + " sao (" + SHORT_BUFF[star] + ")\n" + zoneStatus,
+            "Hành tinh Sao Đen " + star + " sao\n" + zoneStatus,
             new String[]{"Phù hộ", "Thông tin", "Về Đảo Kame", "Đóng"});
     }
 
@@ -234,9 +234,9 @@ public final class BlackStarMapNpcHelper {
             if (!BlackStarEventManager.isEventActive()) {
                 toastMsg = "Sự kiện Ngọc Rồng Sao Đen hiện đã đóng!";
             } else if (p.mapId != RETURN_MAP_ID || WorldRegions.isDoanhTraiMap(p.mapId)) {
-                toastMsg = "Hãy gặp Rồng Thần Sao Đen tại Đảo Kame!";
+                toastMsg = "Hãy gặp Omega Shenron tại Đảo Kame!";
             } else if (Math.abs(p.x - KAME_NPC_X) > 550f) {
-                toastMsg = "Hãy lại gần Rồng Thần Sao Đen tại Đảo Kame!";
+                toastMsg = "Hãy lại gần Omega Shenron tại Đảo Kame!";
             } else if (now - p.lastMapChangeMs < 1200L || now < p.skillLockUntilMs) {
                 return;
             } else if (p.hp <= 0L) {
@@ -304,6 +304,33 @@ public final class BlackStarMapNpcHelper {
                     PacketWriter.sendToast(pl.conn, reason);
                 }
             }
+        }
+    }
+
+    static void sendEventActiveState(com.esotericsoftware.kryonet.Connection conn, boolean active) {
+        if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT || conn == null || !conn.isConnected()) return;
+        PacketWriter.send(conn, 92, out -> { out.writeByte(62); out.writeByte(2); out.writeBoolean(active); });
+    }
+
+    static void broadcastEventActiveState(boolean active) {
+        if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT) return;
+        Set<PlayerAccount> targets = Collections.newSetFromMap(new IdentityHashMap<>());
+        targets.addAll(TlrServerMain.getOnlinePlayers());
+        if (GameWorld.ZONES != null) for (GameWorld.ZoneInstance z : GameWorld.ZONES.values()) if (z != null) targets.addAll(z.players);
+        for (PlayerAccount pl : targets) if (pl != null) sendEventActiveState(pl.conn, active);
+    }
+
+    static void dispatchTickToasts(int zi, int announceMapId, String zoneAnnounce, int holderToastPid, String holderToast) {
+        if (zoneAnnounce != null && GameWorld.ZONES != null) {
+            GameWorld.ZoneInstance z = GameWorld.getZone(announceMapId, (byte) zi);
+            if (z != null) {
+                for (PlayerAccount pl : z.players) if (pl != null && pl.conn != null && pl.conn.isConnected()) PacketWriter.sendToast(pl.conn, zoneAnnounce);
+                z.broadcast(5, out -> { out.writeByte(2); out.writeInt(0); out.writeUTF("THÔNG BÁO"); out.writeUTF(zoneAnnounce); });
+            }
+        }
+        if (holderToast != null && holderToastPid > 0) {
+            PlayerAccount hp = PlayerTradeExecutor.findOnlinePlayer(holderToastPid);
+            if (hp != null && hp.conn != null && hp.conn.isConnected()) PacketWriter.sendToast(hp.conn, holderToast);
         }
     }
 }
