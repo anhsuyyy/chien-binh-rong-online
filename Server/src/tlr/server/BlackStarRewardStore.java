@@ -123,17 +123,27 @@ final class BlackStarRewardStore {
     }
 
     static String formatPlayerBuffSummary(Map<Integer, Long> rw, long now) {
-        if (rw == null || rw.isEmpty()) return "Buff Sao Đen đang hưởng: Chưa có.";
-        StringBuilder sb = new StringBuilder("Buff Sao Đen đang hưởng: ");
-        boolean any = false;
+        if (rw == null || rw.isEmpty()) return "Hiện chưa có buff Ngọc Rồng Sao Đen nào.";
+        StringBuilder sb = new StringBuilder();
+        int count = 0;
         for (int s = 1; s <= 7; s++) {
-            if (rw.getOrDefault(s, 0L) > now) {
-                if (any) sb.append(", ");
-                any = true;
-                sb.append(s).append(" sao (").append(describeStarBuff(s)).append(")");
+            long exp = rw.getOrDefault(s, 0L);
+            if (exp > now) {
+                if (count == 0) sb.append("Buff Ngọc Rồng Sao Đen đang hưởng:");
+                sb.append("\n- ").append(s).append(" sao (").append(describeStarBuff(s))
+                  .append(") · còn ").append(formatRemain(exp - now));
+                count++;
             }
         }
-        return any ? sb.toString() : "Buff Sao Đen đang hưởng: Chưa có.";
+        return count > 0 ? sb.toString() : "Hiện chưa có buff Ngọc Rồng Sao Đen nào.";
+    }
+
+    private static String formatRemain(long remMs) {
+        long sec = Math.max(1L, remMs / 1000L);
+        if (sec < 60L) return sec + " giây";
+        long min = sec / 60L;
+        if (min < 60L) return min + " phút " + (sec % 60L) + " giây";
+        return (min / 60L) + " giờ " + (min % 60L) + " phút";
     }
 
     private static int parseIntSafe(String s) { try { return Integer.parseInt(s.trim()); } catch (Exception e) { return -1; } }

@@ -1354,7 +1354,6 @@ public final class TlrServerMain {
             synchronized (p) {
                 if (p.hp > 0L) return;
                 GameWorld.ZoneInstance curZ = GameWorld.getZone(p.mapId, p.zoneId);
-                if (WorldRegions.isBlackStarMap(p.mapId)) { PacketWriter.sendToast(conn, "Không thể hồi sinh tại chỗ trong Hành tinh Sao Đen!"); return; }
                 if (p.gem < 1L) { PacketWriter.sendToast(conn, "Không đủ 1 Ngọc để hồi sinh tại chỗ!"); return; }
                 p.gem -= 1L;
                 GameWorld.ensureHumanFormOnRevive(curZ, p);
@@ -1369,7 +1368,7 @@ public final class TlrServerMain {
             synchronized (p) {
                 if (p.hp > 0L) return;
                 boolean fromBs = WorldRegions.isBlackStarMap(p.mapId);
-                if (fromBs) { BlackStarEventManager.cancelPendingDeathEject(p.playerId); p.pkType = 0; }
+                if (fromBs) p.pkType = 0;
                 GameWorld.ensureHumanFormOnRevive(GameWorld.getZone(p.mapId, p.zoneId), p);
                 p.hp = 1L; p.mp = 1L;
                 int dest = fromBs ? BlackStarMapNpcHelper.RETURN_MAP_ID : WorldConfig.homeMapForClass(p.classId);

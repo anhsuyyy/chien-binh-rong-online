@@ -84,6 +84,7 @@ public class CharacterFunctionTab extends aly {
             @Override
             public void run() {
                 WorldChatTopHudHelper.resetAll();
+                BlackStarClientState.clear();
                 ake.suppressNextDisconnectToMenu = true;
                 if (xk.a != null && xk.a.a() != null && xk.a.a().h() != null) {
                     xk.a.a().h().m();

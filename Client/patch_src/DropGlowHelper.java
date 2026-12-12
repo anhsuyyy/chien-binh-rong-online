@@ -23,20 +23,29 @@ public final class DropGlowHelper {
         return tpl != null && tpl.b >= 1 && tpl.b <= 4;
     }
 
+    public static boolean isBlackStarDrop(aaj owner) {
+        agn tpl = (owner != null) ? owner.aa() : null;
+        return tpl != null && tpl.a >= 289 && tpl.a <= 295;
+    }
+
     public static void renderDropGlow(acw g, aaj owner, float drawX, float visBottomY, float visWPx, float visHPx, float alpha) {
         if (g == null || owner == null) return;
         acx gold = acx.a(113);
         if (gold == null || gold.d() == null || gold.b() <= 0 || gold.c() <= 0) return;
+        boolean isBs = isBlackStarDrop(owner);
+        float glowScale = isBs ? 1.85f : ITEM_SCALE;
         float ppm = (xk.f > 0.0f) ? xk.f : 100.0f;
         float cy = visBottomY + (visHPx / ppm) * 0.5f;
         float a = Math.max(0.0f, Math.min(1.0f, alpha));
-        g.a(1.0f, 1.0f, 1.0f, a);
-        g.a(gold, drawX, cy, gold.b() * ITEM_SCALE, gold.c() * ITEM_SCALE, 0.0f, acv.e);
+        if (isBs) g.a(1.0f, 0.65f, 0.25f, 0.55f + 0.45f * a);
+        else g.a(1.0f, 1.0f, 1.0f, a);
+        g.a(gold, drawX, cy, gold.b() * glowScale, gold.c() * glowScale, 0.0f, acv.e);
         g.d();
     }
 
     public static void renderDropOverlay(acw g, aaj owner, float drawX, float visBottomY, float visWPx, float visHPx, float alpha) {
-        if (g == null || !isTieredEquipment(owner)) return;
+        boolean isBs = isBlackStarDrop(owner);
+        if (g == null || (!isTieredEquipment(owner) && !isBs)) return;
         Batch batch = g.j();
         if (batch == null) return;
         acx sparkle = getSparkleAcx();
@@ -44,7 +53,7 @@ public final class DropGlowHelper {
         int prevSrc = batch.getBlendSrcFunc(), prevDst = batch.getBlendDstFunc();
         int prevSrcA = batch.getBlendSrcFuncAlpha(), prevDstA = batch.getBlendDstFuncAlpha();
         try {
-            int tier = owner.getDropQualityTier();
+            int tier = isBs ? 2 : owner.getDropQualityTier();
             double phase = computePhase(owner, tier, alpha, System.currentTimeMillis());
             float ppm = (xk.f > 0.0f) ? xk.f : 100.0f;
             float visW_m = visWPx / ppm, visH_m = visHPx / ppm;
@@ -130,20 +139,12 @@ public final class DropGlowHelper {
     private static final class ManagedSparkleTextureData implements TextureData {
         private Pixmap pixmap;
         private boolean prepared;
-
         @Override public TextureData.TextureDataType getType() { return TextureData.TextureDataType.Pixmap; }
         @Override public boolean isPrepared() { return prepared; }
-        @Override public void prepare() {
-            if (prepared) return;
-            this.pixmap = buildSparklePixmap(SPARKLE_SIZE, SPARKLE_SIZE);
-            this.prepared = true;
-        }
+        @Override public void prepare() { if (!prepared) { this.pixmap = buildSparklePixmap(SPARKLE_SIZE, SPARKLE_SIZE); this.prepared = true; } }
         @Override public Pixmap consumePixmap() {
             if (!prepared || pixmap == null) throw new GdxRuntimeException("Call prepare() before consumePixmap()");
-            Pixmap pm = pixmap;
-            pixmap = null;
-            prepared = false;
-            return pm;
+            Pixmap pm = pixmap; pixmap = null; prepared = false; return pm;
         }
         @Override public boolean disposePixmap() { return true; }
         @Override public void consumeCustomData(int target) { throw new GdxRuntimeException("Unsupported"); }

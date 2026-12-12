@@ -11,6 +11,7 @@ import java.io.InputStream;
 /** Patched ItemMapModel (aal): caches alpha padding once (TextureData + FileHandle), snaps item bottom to (bodyBottomY - 0.022f). */
 public class aal extends xz {
     private static final float ITEM_SCALE = 0.7f;
+    private static final float BLACK_STAR_ITEM_SCALE = 1.75f;
     private static final float GROUND_CONTACT_OFFSET = 0.022f;
     private static final int ALPHA_THRESHOLD = 20;
     private static final IntIntMap EMPTY_BELOW_CACHE = new IntIntMap(128);
@@ -42,14 +43,15 @@ public class aal extends xz {
         if (img == null || img.d() == null || img.b() <= 0 || img.c() <= 0) return;
         int key = measurePadding(owner, img);
         int eb = EMPTY_BELOW_CACHE.get(key, 0), ea = EMPTY_ABOVE_CACHE.get(key, 0);
+        float scale = DropGlowHelper.isBlackStarDrop(owner) ? BLACK_STAR_ITEM_SCALE : ITEM_SCALE;
         float drawX = owner.e().x + this.d.x;
         float visBottomY = computeBodyBottomY(owner) - GROUND_CONTACT_OFFSET;
-        float drawY = visBottomY - (eb * ITEM_SCALE) / xk.f;
-        float visWPx = img.b() * ITEM_SCALE;
-        float visHPx = Math.max(1, img.c() - eb - ea) * ITEM_SCALE;
+        float drawY = visBottomY - (eb * scale) / xk.f;
+        float visWPx = img.b() * scale;
+        float visHPx = Math.max(1, img.c() - eb - ea) * scale;
         DropGlowHelper.renderDropGlow(g, owner, drawX, visBottomY, visWPx, visHPx, this.t);
         img.a(owner.i);
-        g.a(img, drawX, drawY, visWPx, img.c() * ITEM_SCALE, 0.0f, acv.h);
+        g.a(img, drawX, drawY, visWPx, img.c() * scale, 0.0f, acv.h);
         img.e();
         DropGlowHelper.renderDropOverlay(g, owner, drawX, visBottomY, visWPx, visHPx, this.t);
     }
@@ -68,7 +70,8 @@ public class aal extends xz {
         if (img == null || img.d() == null || img.c() <= 0) return visBottomY + 0.35f;
         int key = measurePadding(owner, img);
         int eb = EMPTY_BELOW_CACHE.get(key, 0), ea = EMPTY_ABOVE_CACHE.get(key, 0);
-        return visBottomY + (Math.max(1, img.c() - eb - ea) * ITEM_SCALE) / xk.f;
+        float scale = DropGlowHelper.isBlackStarDrop(owner) ? BLACK_STAR_ITEM_SCALE : ITEM_SCALE;
+        return visBottomY + (Math.max(1, img.c() - eb - ea) * scale) / xk.f;
     }
 
     private static float computeBodyBottomY(aaj owner) {
