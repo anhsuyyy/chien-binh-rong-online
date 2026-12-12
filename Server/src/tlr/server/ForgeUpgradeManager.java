@@ -98,7 +98,7 @@ public final class ForgeUpgradeManager {
     }
 
     public static void handleCmd46(PlayerAccount p, DataInputStream in) throws IOException {
-        if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
+        if (p == null || PlayerTradeManager.rejectIfTrading(p) || Password2Manager.rejectIfLocked(p, "cường hóa trang bị")) return;
         ForgeSession s = session(p);
         byte sub = in.readByte();
         if (sub == 0) {

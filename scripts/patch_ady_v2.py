@@ -106,6 +106,10 @@ mref_boss = add_methodref(add_class(add_utf8("BossEngine")), add_nat(add_utf8("h
 mref_wchat = add_methodref(add_class(add_utf8("WorldChatTopHudHelper")), add_nat(add_utf8("handleCmd5Sub2"), add_utf8("(Lajx;Laee;)V")))
 mref_trade = add_methodref(add_class(add_utf8("TradeUiHelper")), add_nat(add_utf8("handleCmd91Extra"), add_utf8("(Lajx;ILaee;)V")))
 mref_clan_cz = add_methodref(add_class(add_utf8("ClanUiHelper")), add_nat(add_utf8("handleCmd95Extra"), add_utf8("(Lajx;ILaee;)V")))
+cw_cls_idx = add_class(add_utf8("ConsignmentWheelUiHelper"))
+mref_c33 = add_methodref(cw_cls_idx, add_nat(add_utf8("handleCmd33Extra"), add_utf8("(Lajx;ILaee;)V")))
+mref_c111 = add_methodref(cw_cls_idx, add_nat(add_utf8("handleCmd111Extra"), add_utf8("(Lajx;ILaee;)V")))
+mref_c19 = add_methodref(cw_cls_idx, add_nat(add_utf8("handleCmd19Extra"), add_utf8("(Lajx;ILaee;)V")))
 
 
 def parse_last_stackmap_offset(s_data):
@@ -183,6 +187,9 @@ patched_x = False
 patched_r = False
 patched_ax = False
 patched_cz = False
+patched_be = False
+patched_bf = False
+patched_bw = False
 out_methods = bytearray()
 m_start_pos = p
 
@@ -192,7 +199,7 @@ for _ in range(mcnt):
     p += 8
     mname = cp[ni][1]
     mdesc = cp[di][1]
-    if not (mdesc == "(Laee;)V" and mname in ("bd", "x", "r", "ax", "cz")):
+    if not (mdesc == "(Laee;)V" and mname in ("bd", "x", "r", "ax", "cz", "be", "bf", "bw")):
         for _ in range(ac):
             p += 2
             alen = struct.unpack_from(">I", raw, p)[0]
@@ -259,6 +266,24 @@ for _ in range(mcnt):
             expected_last = 459
             ff = bytearray([255]) + struct.pack(">HH", 0, 3) + struct.pack(">BH", 7, 46) + struct.pack(">BH", 7, 86) + bytearray([1]) + struct.pack(">H", 0)
             patched_cz = True
+        elif mname in ("be", "bf", "bw"):
+            exp_len, exp_sw, target_mref = (
+                (174, 0xAB, mref_c33) if mname == "be"
+                else ((276, 0xAB, mref_c111) if mname == "bf" else (154, 0xAA, mref_c19))
+            )
+            assert code_len == exp_len and code[exp_len - 1] == 0xB1 and code[6] == exp_sw
+            ts_pad_end = (6 + 4) & ~3
+            struct.pack_into(">i", code, ts_pad_end, exp_len - 6)
+            code.extend(bytearray([0x2A, 0xB4, (field_b_idx >> 8) & 0xFF, field_b_idx & 0xFF, 0x1C, 0x2B, 0xB8, (target_mref >> 8) & 0xFF, target_mref & 0xFF, 0xB1]))
+            new_max_stack = max(max_stack, 4)
+            expected_last = exp_len - 1
+            ff = bytearray([255]) + struct.pack(">HH", 0, 3) + struct.pack(">BH", 7, 46) + struct.pack(">BH", 7, 86) + bytearray([1]) + struct.pack(">H", 0)
+            if mname == "be":
+                patched_be = True
+            elif mname == "bf":
+                patched_bf = True
+            else:
+                patched_bw = True
         else:
             assert code_len == 540 and code[539] == 0xB1 and code[352] == 0x2B and code[470] == 0xA7 and code[473] == 0x2B
             # Đặt 110 byte nop ở 352..461 rồi mới chèn invoke + goto 539 ở 462..472
@@ -305,7 +330,7 @@ for _ in range(mcnt):
         out_methods.extend(struct.pack(">HI", ani, len(new_code_attr)))
         out_methods.extend(new_code_attr)
 
-assert patched_bd and patched_x and patched_r and patched_ax and patched_cz
+assert patched_bd and patched_x and patched_r and patched_ax and patched_cz and patched_be and patched_bf and patched_bw
 final_cls = bytearray(raw[:8]) + struct.pack(">H", next_cp) + raw[10:cp_end_pos] + new_cp_bytes + raw[cp_end_pos:m_start_pos] + out_methods + raw[p:]
 
 out_path = os.path.join(ROOT, "Client", "patch_classes", "ady.class")
@@ -1737,12 +1762,12 @@ def patch_function_tabs_ui():
         tp += 2
         m_start = tp
         out_m = bytearray()
-        helper_cls = [None]
+        helper_cls = {}
 
-        def helper_mref(mname, mdesc):
-            if helper_cls[0] is None:
-                helper_cls[0] = add_cls("FunctionTabsUiHelper")
-            return add_mref(helper_cls[0], mname, mdesc)
+        def helper_mref(mname, mdesc, cls_name="FunctionTabsUiHelper"):
+            if cls_name not in helper_cls:
+                helper_cls[cls_name] = add_cls(cls_name)
+            return add_mref(helper_cls[cls_name], mname, mdesc)
 
         for _ in range(mcnt):
             m0 = tp
@@ -1781,6 +1806,12 @@ def patch_function_tabs_ui():
         if mn == "a" and md == "(Lagh;)V":
             assert len(code) == 158
             nc = bytearray([0x2B, 0xB8]) + struct.pack(">H", hmref("onPickBagItemForMail", "(Lagh;)V")) + bytearray([0xB1])
+            return (1, 2, nc, struct.pack(">HH", 0, 0))
+
+    def h_atq27(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "a" and md == "(Lagh;)V":
+            assert len(code) == 83
+            nc = bytearray([0x2B, 0xB8]) + struct.pack(">H", hmref("onPickBagItemForSkinConsign", "(Lagh;)V", "ConsignmentWheelUiHelper")) + bytearray([0xB1])
             return (1, 2, nc, struct.pack(">HH", 0, 0))
 
     def h_aox11(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
@@ -1907,7 +1938,21 @@ def patch_function_tabs_ui():
             code[354] = 24
             return (ms, ml, code, rest)
 
+    def h_skin_gem_card(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "a" and md in ("(Laix;)V", "()V") and len(code) in (143, 396, 111, 399):
+            off = 109 if (md == "(Laix;)V" and len(code) == 143) else (77 if md == "(Laix;)V" else 263)
+            assert code[off : off + 4] == bytearray([0x11, 0x01, 0xC6, 0xB8]), f"Unexpected sipush 454 at {off}"
+            code[off + 1 : off + 3] = bytearray([0x00, 0xAE])  # sipush 454 -> sipush 174 (Ngọc)
+            return (ms, ml, code, rest)
+
+    def h_skin_gem_sell(mn, md, ms, ml, code, rest, cp, set_float, hmref, find_ref, add_cls, add_u8):
+        if mn == "a" and md == "()V" and len(code) == 570:
+            assert code[191:195] == bytearray([0x11, 0x01, 0xC6, 0xB8]), "Unexpected sipush 454 in ane$f.a"
+            code[192:194] = bytearray([0x00, 0xAE])  # sipush 454 -> sipush 174 (Ngọc)
+            return (ms, ml, code, rest)
+
     edit_cls("atq$29.class", h_atq29)
+    edit_cls("atq$27.class", h_atq27)
     edit_cls("aox$1$1.class", h_aox11)
     edit_cls("apx$1.class", h_apx1)
     edit_cls("apx.class", h_apx)
@@ -1919,6 +1964,9 @@ def patch_function_tabs_ui():
     edit_cls("atk.class", h_reward_btn)
     edit_cls("atg.class", h_atg)
     edit_cls("ath.class", h_ath)
+    edit_cls("and$a.class", h_skin_gem_card)
+    edit_cls("ane$d.class", h_skin_gem_card)
+    edit_cls("ane$f.class", h_skin_gem_sell)
 
 
 patch_function_tabs_ui()

@@ -65,7 +65,7 @@ public final class ForgeSoulManager {
     }
 
     public static void handleCmd103(PlayerAccount p, DataInputStream in) throws IOException {
-        if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
+        if (p == null || PlayerTradeManager.rejectIfTrading(p) || Password2Manager.rejectIfLocked(p, "linh hồn hóa")) return;
         ForgeSession s = session(p);
         byte sub = in.readByte();
         if (sub == 0) {
@@ -151,7 +151,7 @@ public final class ForgeSoulManager {
     }
 
     public static void handleCmd1(PlayerAccount p, DataInputStream in) throws IOException {
-        if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
+        if (p == null || PlayerTradeManager.rejectIfTrading(p) || Password2Manager.rejectIfLocked(p, "ép linh hồn")) return;
         ForgeSession s = session(p);
         byte sub = in.readByte();
         if (sub == 0) {

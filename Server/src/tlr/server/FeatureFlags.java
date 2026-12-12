@@ -96,4 +96,13 @@ public final class FeatureFlags {
 
     /** Hệ thống Tổ Đội tối đa 5 người (cmd=10 & cmd=5 sub=3). */
     public static final boolean ENABLE_PARTY_TEAM = true;
+
+    /** Chợ Ký Gửi Offline trang bị/vật phẩm (cmd=33) & cải trang/phụ kiện/thú cưỡi (cmd=111). */
+    public static final boolean ENABLE_CONSIGNMENT = true;
+
+    /** Vòng Quay May Mắn 16 ô (cmd=19). */
+    public static final boolean ENABLE_LUCKY_WHEEL = true;
+
+    /** Mật Khẩu Cấp 2 bảo vệ giao dịch, gửi thư kèm đồ, ký gửi & đập đồ (cmd=29). */
+    public static final boolean ENABLE_PASSWORD2 = true;
 }

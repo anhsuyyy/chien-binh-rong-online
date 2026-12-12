@@ -184,6 +184,7 @@ public final class GameWorld {
                 if (FeatureFlags.ENABLE_WELFARE) WelfareManager.tick(now);
                 if (FeatureFlags.ENABLE_SHENRON) DragonShenronManager.tick(now);
                 if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.tick(now);
+                if (FeatureFlags.ENABLE_CONSIGNMENT) ConsignmentManager.tick(now);
             }, 100, 100, TimeUnit.MILLISECONDS);
             SCHEDULER.scheduleAtFixedRate(MobZoneAiLoop::tickWorld, 250, 250, TimeUnit.MILLISECONDS);
         }

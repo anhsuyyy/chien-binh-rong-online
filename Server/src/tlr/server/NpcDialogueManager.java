@@ -74,9 +74,14 @@ public final class NpcDialogueManager {
         }
         if (npcTemplateId == 25) { // Mr. Satan (#25 tại #28 Đảo Kame)
             boolean isQuest25 = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
+            List<String> opts = new ArrayList<>();
+            opts.add("Cửa hàng");
+            if (FeatureFlags.ENABLE_CONSIGNMENT) { opts.add("Ký gửi đồ"); opts.add("Ký gửi cải trang"); }
+            if (FeatureFlags.ENABLE_LUCKY_WHEEL) opts.add("Vòng quay may mắn");
+            opts.add("Đóng");
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Haha! Ta là nhà vô địch Mr. Satan, hãy xem cửa hàng của ta.",
-                withOptionalQuest(isQuest25, "Cửa hàng", "Đóng"));
+                "Haha! Ta là nhà vô địch Mr. Satan, hãy xem cửa hàng hoặc thử vận may nào!",
+                withOptionalQuest(isQuest25, opts.toArray(new String[0])));
             return;
         }
         if (npcTemplateId == 16 && !FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) { // Thần mèo Karin (#16 tại #17 Tháp Karin)
@@ -359,6 +364,15 @@ public final class NpcDialogueManager {
                 } else {
                     ShopManager.openClassShop(p);
                 }
+                return;
+            case "Ký gửi đồ":
+                if (npcId == 25 && FeatureFlags.ENABLE_CONSIGNMENT) ConsignmentManager.openConsignment(p, ConsignmentManager.CMD_EQUIP);
+                return;
+            case "Ký gửi cải trang":
+                if (npcId == 25 && FeatureFlags.ENABLE_CONSIGNMENT) ConsignmentManager.openConsignment(p, ConsignmentManager.CMD_SKIN);
+                return;
+            case "Vòng quay may mắn":
+                if (npcId == 25 && FeatureFlags.ENABLE_LUCKY_WHEEL) LuckyWheelManager.openWheel(p);
                 return;
             default:
                 return;

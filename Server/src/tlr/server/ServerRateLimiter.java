@@ -346,6 +346,9 @@ public final class ServerRateLimiter {
             case 66: case 97: case 106: return 250L;
             case 7: return 300L;
             case 10: return (sub == 1 || sub == 2) ? 0L : 200L;
+            case 33: case 111: return (sub == 0) ? 0L : 300L;
+            case 19: return (sub == 0) ? 0L : 400L;
+            case 29: return 500L;
             default: return 0L;
         }
     }
