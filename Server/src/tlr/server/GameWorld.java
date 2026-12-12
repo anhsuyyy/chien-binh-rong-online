@@ -181,6 +181,8 @@ public final class GameWorld {
                 if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanDataStore.flushDirtyClansIfDue(now);
                 if (FeatureFlags.ENABLE_MAILBOX) MailboxDataStore.flushIfDirty(now);
                 if (FeatureFlags.ENABLE_WELFARE) WelfareManager.tick(now);
+                if (FeatureFlags.ENABLE_SHENRON) DragonShenronManager.tick(now);
+                if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.tick(now);
             }, 100, 100, TimeUnit.MILLISECONDS);
             SCHEDULER.scheduleAtFixedRate(MobZoneAiLoop::tickWorld, 250, 250, TimeUnit.MILLISECONDS);
         }
@@ -350,6 +352,8 @@ public final class GameWorld {
     public static void clearMonkeyAndMobMeOnDeath(ZoneInstance z, PlayerAccount p) {
         if (p == null) return;
         if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.onPlayerDied(p);
+        if (FeatureFlags.ENABLE_SHENRON) DragonShenronManager.onPlayerLeaveMapOrDisconnect(p);
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.onPlayerDeath(z, p);
         p.skillLockUntilMs = 0L;
         p.dcttNextHitCrit = false;
         if (p.energyRecovUntilMs > 0L) {

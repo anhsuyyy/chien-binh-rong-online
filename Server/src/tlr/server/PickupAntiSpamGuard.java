@@ -158,6 +158,7 @@ public final class PickupAntiSpamGuard {
         long bestCreatedAt = Long.MAX_VALUE;
         for (GameWorld.GroundDrop d : z.drops.values()) {
             if (d == null) continue;
+            if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarEventManager.isEventBallDrop(z.mapId, z.zoneId, d.dropId)) continue;
             boolean expired = nowMs >= d.expireAtMs;
             int prio = expired ? -1 : dropPriority(d);
             if (best == null

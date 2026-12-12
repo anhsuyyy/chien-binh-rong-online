@@ -22,6 +22,11 @@ public final class ItemUseManager {
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(it.templateId);
         if (tpl == null) return;
 
+        if (FeatureFlags.ENABLE_SHENRON && tpl.id >= DragonShenronManager.BALL_MIN_ID && tpl.id <= DragonShenronManager.BALL_MAX_ID) {
+            DragonShenronManager.trySummonFromBag(p, bagIdx);
+            return;
+        }
+
         if (FeatureFlags.ENABLE_PETS && PetManager.tryHandlePetConsumable(p, bagIdx, tpl)) {
             return;
         }

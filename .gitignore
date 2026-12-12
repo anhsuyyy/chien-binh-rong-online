@@ -14,6 +14,7 @@ Server/data/doanh-trai-daily.json
 Server/data/mailbox/
 Server/data/welfare/
 Server/data/welfare_giftcodes.json
+Server/data/blackstar_rewards.json
 
 # Heavy reference vaults & generated build outputs
 Tham_Khao/

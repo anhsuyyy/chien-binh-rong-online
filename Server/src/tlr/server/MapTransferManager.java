@@ -375,6 +375,12 @@ public final class MapTransferManager {
         if (FeatureFlags.ENABLE_PLAYER_TRADE && p != null) {
             PlayerTradeManager.onPlayerChangeZoneOrMap(p);
         }
+        if (FeatureFlags.ENABLE_SHENRON && p != null) {
+            DragonShenronManager.onPlayerLeaveMapOrDisconnect(p);
+        }
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && p != null) {
+            BlackStarEventManager.onPlayerLeaveOrDisconnect(p);
+        }
         if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS && p != null) {
             PrivateDuelBossManager.despawnByOwner(p.playerId);
         }

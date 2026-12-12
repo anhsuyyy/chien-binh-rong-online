@@ -266,6 +266,22 @@ public final class AdminChatCommandManager {
                         PacketWriter.sendToast(p.conn, "Đã đặt lại lượt Phó bản Doanh Trại hôm nay!");
                     }
                     return true;
+                case "rsdragon":
+                    if (!FeatureFlags.ENABLE_SHENRON) { PacketWriter.sendToast(p.conn, "Hệ thống Rồng Thần đang tạm tắt!"); return true; }
+                    DragonShenronManager.resetCooldown(p.playerId);
+                    if (parts.length >= 2 && "give".equalsIgnoreCase(parts[1])) {
+                        for (int id = DragonShenronManager.BALL_MIN_ID; id <= DragonShenronManager.BALL_MAX_ID; id++) p.addItemToBag(new PlayerAccount.ItemInst(id, 1));
+                        PacketWriter.sendBagItems(p.conn, p); PacketWriter.sendItemShortcuts(p.conn, p); p.save();
+                        PacketWriter.sendToast(p.conn, "Đã xóa cooldown Rồng Thần & tặng đủ 7 viên Ngọc Rồng (1→7 sao)!");
+                    } else PacketWriter.sendToast(p.conn, "Đã xóa hồi chiêu gọi Rồng Thần!");
+                    return true;
+                case "nrsd":
+                    if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT) { PacketWriter.sendToast(p.conn, "Sự kiện Ngọc Rồng Sao Đen đang tạm tắt!"); return true; }
+                    String subNrsd = parts.length >= 2 ? parts[1].toLowerCase(Locale.ROOT) : "status";
+                    if ("start".equals(subNrsd)) BlackStarEventManager.adminStartEvent(p);
+                    else if ("stop".equals(subNrsd)) BlackStarEventManager.adminStopEvent(p);
+                    else BlackStarEventManager.adminSendStatus(p);
+                    return true;
             }
         } catch (Exception ignored) {}
         return false;
