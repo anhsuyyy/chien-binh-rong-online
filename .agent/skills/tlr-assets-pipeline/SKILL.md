@@ -36,3 +36,11 @@ Each entity folder includes a descriptive `mo_ta_*.json` / `danh_sach_vat_pham.j
   python scripts/sync_assets.py
   ```
   to normalize PNG headers, verify `< 2 MB` map limits, and update [asset-manifest.jsonl](../../../docs/architecture/asset-manifest.jsonl). Live `ResourceSyncService` automatically detects modified files in `Assets_Game/` within `2.5s` and hot-reloads them to connected Clients!
+
+## 4. Quy Chuẩn Thiết Kế Map Mới (`5120×1600` / `6580×1800` Chuẩn TLR)
+1. **Chiều cao & độ hùng vĩ**: Map farm chuẩn rộng `5120×1600` (5 mảnh `1024px`) hoặc `6580×1800` (6 mảnh `1024` + `436px`); địa hình `LG[1]` vươn cao `65%–80%` chiều cao map, bậc đứng cao nhất đạt `55%–66%` (`y = 820–1060px`), chừa `~35%` trời thoáng phía trên cho bay & quái bay.
+2. **Tuyệt đối bất đối xứng & vách bậc thang liền khối (KHÔNG bệ bay lơ lửng)**: Bố cục cao độ mặt tiền `Solid` & các bậc vách phía sau `oneWay` thay đổi tự nhiên (không đối xứng Trái=Phải, công trình điểm nhấn đặt lệch tự nhiên), mọi tầng trên đều có vách đá/trụ chống cắm liền xuống đất.
+3. **Đủ 3 lớp & đúng công thức `aap`/`aaq` (`layerX = baseX - camPx * px`)**:
+   - `LG[0]` (4 lớp parallax `1714px`): nền trời/mây/núi xa dùng `px < 0` (`-0.90 → -0.70`), lặp 3 bản `bx = -1714, 0, +1714`, luôn giữ **`auto_scroll = false`**; ảnh điểm nhấn cố định theo sân (như Kén Ma Bư `#74`) bắt buộc `px = 1.0`; ảnh đơn bầu trời (`repeatX = false` như 2 mặt trời `#75`) phải tính `baseX = centerX - w/2 - |px| * centerX` để luôn nằm trong khung hình.
+   - `LG[1]` (mảnh `1024px`, `px = 1.0`, nền trời trong suốt) + `LG[2]` (tiền cảnh đáy `1024×300`, `px = 1.0`, tầng `Z8`).
+   - Toàn bộ vùng đáp cổng biên (`leftPortalY` / `rightPortalY`) và bãi Boss phải nằm trên `Solid` (`!oneWay`) để `DataMain.findGroundY` luôn trả đúng cao độ mặt đất.
