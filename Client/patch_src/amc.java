@@ -147,7 +147,7 @@ public class amc extends aly {
                                 break;
                             }
                             case g: {
-                                if (iType != 6) {
+                                if (iType != 6 && iType != 5 && iType != 17) {
                                     atq.a().a((Actor) slot, slot.a(), ATQ_MODE_C, atq.m);
                                 } else {
                                     atq.a().a(atq.ad, (Actor) slot, slot.a(), ATQ_MODE_C, atq.ad);

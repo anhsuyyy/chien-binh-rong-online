@@ -88,6 +88,7 @@ public final class PlayerTradeManager {
     }
 
     private static void handleInvite(PlayerAccount sender, int targetId, long nowMs) {
+        if (Password2Manager.rejectIfLocked(sender, "mời giao dịch")) return;
         if (targetId <= 0 || sender.playerId == targetId) { toast(sender, "Không thể tự giao dịch với chính mình!"); return; }
         if (sender.hp <= 0L) { toast(sender, "Không thể giao dịch khi đang kiệt sức!"); return; }
         if (isInPrivateDuel(sender.playerId)) { toast(sender, "Không thể giao dịch khi đang khiêu chiến Boss 1v1!"); return; }
@@ -129,6 +130,7 @@ public final class PlayerTradeManager {
     }
 
     private static void handleAccept(PlayerAccount target, int inviterId, long nowMs) {
+        if (Password2Manager.rejectIfLocked(target, "chấp nhận giao dịch")) return;
         PlayerAccount inviter;
         synchronized (TRADE_LOCK) {
             cleanupExpiredLocked(nowMs);
@@ -202,6 +204,7 @@ public final class PlayerTradeManager {
     }
 
     private static void handleLock(PlayerAccount p, DataInputStream in, long nowMs) throws IOException {
+        if (Password2Manager.rejectIfLocked(p, "giao dịch")) { sendUnlockLock(p); return; }
         long gold = in.readLong();
         int count = in.readByte();
         if (count < 0 || count > MAX_TRADE_SLOTS) {
@@ -251,6 +254,7 @@ public final class PlayerTradeManager {
     }
 
     private static void handleConfirm(PlayerAccount p, int peerId, long nowMs) {
+        if (Password2Manager.rejectIfLocked(p, "giao dịch")) { sendUnlockConfirm(p); return; }
         PlayerAccount p1 = null, p2 = null;
         TradeSide s1Snap = null, s2Snap = null;
         Set<Integer> changedTpls = null;
@@ -288,6 +292,10 @@ public final class PlayerTradeManager {
             p2 = findOnlinePlayer(s.side2.playerId);
             String err2 = participantError(p1, p2);
             if (err2 != null) { closeSessionLocked(s, err2); return; }
+            if (Password2Manager.isLocked(p1.playerId) || Password2Manager.isLocked(p2.playerId)) {
+                closeSessionLocked(s, "Giao dịch bị huỷ do có người chơi đang khóa Mật khẩu cấp 2!");
+                return;
+            }
 
             PlayerAccount first = (p1.playerId <= p2.playerId) ? p1 : p2;
             PlayerAccount second = (first == p1) ? p2 : p1;

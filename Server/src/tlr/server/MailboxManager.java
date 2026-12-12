@@ -116,6 +116,7 @@ public final class MailboxManager {
             if (i < MAX_ATTACH_ITEMS) refs.add(new AttachRef(slot, tplId, qty));
         }
         if (itemCount > MAX_ATTACH_ITEMS) { toast(p, "Chỉ được đính kèm tối đa " + MAX_ATTACH_ITEMS + " vật phẩm!"); return; }
+        if (!refs.isEmpty() && Password2Manager.rejectIfLocked(p, "gửi thư đính kèm vật phẩm")) return;
         if (FeatureFlags.ENABLE_PLAYER_TRADE && PlayerTradeManager.rejectIfTrading(p)) return;
 
         long prevSent = LAST_SEND_AT.getOrDefault(p.playerId, 0L);
@@ -262,7 +263,7 @@ public final class MailboxManager {
         String cleanTitle = sanitizeMailText(title, MAX_TITLE_LEN, false);
         MailboxDataStore.MailRecord m;
         synchronized (MailboxDataStore.MAIL_LOCK) {
-            if (!MailboxDataStore.prepareInboxSlotLocked(targetPlayerId)) return false;
+            MailboxDataStore.prepareInboxSlotLocked(targetPlayerId);
             m = buildRecord(MailboxDataStore.nextMailIdLocked(), 0, "Hệ thống", targetPlayerId, receiverName,
                 cleanTitle.isEmpty() ? "Thư Hệ Thống" : cleanTitle, sanitizeMailText(content, MAX_CONTENT_LEN, true),
                 System.currentTimeMillis(), true, cleanItems);

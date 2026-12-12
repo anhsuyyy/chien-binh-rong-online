@@ -176,7 +176,7 @@ public final class RegressionSmokeVerifier {
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
                             "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java", "NroSkillPvpHelper.java", "NroEightSkillsSmokeTest.java",
-                            "DoanhTraiDailyStore.java", "DoanhTraiDungeon.java", "DoanhTraiBossSpawner.java", "DoanhTraiSmokeTest.java", "WorldBossSmokeTest.java", "PrivateDuelBossManager.java", "MysteryCapsuleManager.java", "PrivateDuelBossSmokeTest.java", "MysteryCapsuleSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java", "PlayerTradeManager.java", "PlayerTradeExecutor.java", "PlayerTradeSmokeTest.java", "InGameRankingManager.java", "MailboxDataStore.java", "MailboxManager.java", "WelfareDataStore.java", "WelfareManager.java", "FunctionTabsSmokeTest.java", "DragonShenronManager.java", "DragonBallFusionManager.java", "BlackStarEventManager.java", "BlackStarRewardStore.java", "ShenronBlackStarSmokeTest.java", "PlayerPvpDuelManager.java", "MartialArtsArenaManager.java", "ArenaDailyStore.java", "PartyTeamManager.java", "PartyTeamPacketWriter.java", "PvpArenaPartySmokeTest.java").contains(fn)) maxAllowed = 400;
+                            "DoanhTraiDailyStore.java", "DoanhTraiDungeon.java", "DoanhTraiBossSpawner.java", "DoanhTraiSmokeTest.java", "WorldBossSmokeTest.java", "PrivateDuelBossManager.java", "MysteryCapsuleManager.java", "PrivateDuelBossSmokeTest.java", "MysteryCapsuleSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java", "PlayerTradeManager.java", "PlayerTradeExecutor.java", "PlayerTradeSmokeTest.java", "InGameRankingManager.java", "MailboxDataStore.java", "MailboxManager.java", "WelfareDataStore.java", "WelfareManager.java", "FunctionTabsSmokeTest.java", "DragonShenronManager.java", "DragonBallFusionManager.java", "BlackStarEventManager.java", "BlackStarRewardStore.java", "ShenronBlackStarSmokeTest.java", "PlayerPvpDuelManager.java", "MartialArtsArenaManager.java", "ArenaDailyStore.java", "PartyTeamManager.java", "PartyTeamPacketWriter.java", "PvpArenaPartySmokeTest.java", "ConsignmentDataStore.java", "ConsignmentManager.java", "LuckyWheelManager.java", "Password2Manager.java", "ConsignmentWheelPass2SmokeTest.java").contains(fn)) maxAllowed = 400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
                 else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
                 else if ("WorldConfig.java".equals(fn)) maxAllowed = 1200;
@@ -191,7 +191,7 @@ public final class RegressionSmokeVerifier {
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
         verifyMonkeyDeathAndClientPatches(root);
-        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + PrivateDuelBossSmokeTest.verifyAll(root) + MysteryCapsuleSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root) + PetFusionSmokeTest.verifyAll(root) + WebStudioSmokeTest.runAll() + PlayerTradeSmokeTest.verifyAll(root) + ClanSmokeTest.verifyAll(root) + DoanhTraiSmokeTest.verifyAll(root) + FunctionTabsSmokeTest.verifyAll(root) + ShenronBlackStarSmokeTest.verifyAll(root) + PvpArenaPartySmokeTest.verifyAll(root);
+        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + PrivateDuelBossSmokeTest.verifyAll(root) + MysteryCapsuleSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root) + PetFusionSmokeTest.verifyAll(root) + WebStudioSmokeTest.runAll() + PlayerTradeSmokeTest.verifyAll(root) + ClanSmokeTest.verifyAll(root) + DoanhTraiSmokeTest.verifyAll(root) + FunctionTabsSmokeTest.verifyAll(root) + ShenronBlackStarSmokeTest.verifyAll(root) + PvpArenaPartySmokeTest.verifyAll(root) + ConsignmentWheelPass2SmokeTest.verifyAll(root);
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 
@@ -389,16 +389,15 @@ public final class RegressionSmokeVerifier {
         String[] expBaba = FeatureFlags.ENABLE_SHENRON
             ? new String[]{"Cường hóa", "Khảm tháo đá", "Ghép đá", "Ghép cực quang", "Ghép Ngọc Rồng", "Cửa hàng", "Đóng"}
             : new String[]{"Cường hóa", "Khảm tháo đá", "Ghép đá", "Ghép cực quang", "Cửa hàng", "Đóng"};
-        check(java.util.Arrays.equals(np.lastNpcMenuOpts, expBaba),
-            "Sai nhãn nút Bà Hạt Mít (#10)");
+        check(java.util.Arrays.equals(np.lastNpcMenuOpts, expBaba), "Sai nhãn nút Bà Hạt Mít (#10)");
         NpcDialogueManager.handleNpcTalk(np, 8);
-        check(java.util.Arrays.equals(np.lastNpcMenuOpts,
-            new String[]{"Mở giới hạn", "Linh hồn hóa", "Linh hồn rồng", "Đóng"}),
-            "Sai nhãn nút Quốc Vương Namek (#8)");
+        check(java.util.Arrays.equals(np.lastNpcMenuOpts, new String[]{"Mở giới hạn", "Linh hồn hóa", "Linh hồn rồng", "Đóng"}), "Sai nhãn nút Quốc Vương Namek (#8)");
         NpcDialogueManager.handleNpcTalk(np, 25);
-        check(java.util.Arrays.equals(np.lastNpcMenuOpts,
-            new String[]{"Cửa hàng", "Đóng"}),
-            "Sai nhãn nút Mr. Satan (#25)");
+        java.util.List<String> expSatan = new java.util.ArrayList<>(java.util.List.of("Cửa hàng"));
+        if (FeatureFlags.ENABLE_CONSIGNMENT) java.util.Collections.addAll(expSatan, "Ký gửi đồ", "Ký gửi cải trang");
+        if (FeatureFlags.ENABLE_LUCKY_WHEEL) expSatan.add("Vòng quay may mắn");
+        expSatan.add("Đóng");
+        check(java.util.Arrays.equals(np.lastNpcMenuOpts, expSatan.toArray(new String[0])), "Sai nhãn nút Mr. Satan (#25)");
 
         QuestManager.QuestView qv = QuestManager.buildMainQuestView(np);
         check(qv.qId == 1 && "Một Khởi Đầu Mới".equals(qv.title) && qv.steps != null && qv.steps.length == 5,
@@ -475,15 +474,12 @@ public final class RegressionSmokeVerifier {
         Path patchSrc = rootDir.resolve("Client").resolve("patch_src");
         Path worldPipeFile = patchSrc.resolve("WorldLayerPipeline.java");
         Path stagePipeFile = patchSrc.resolve("UiStageLayerPipeline.java");
-        check(Files.isRegularFile(worldPipeFile) && Files.isRegularFile(stagePipeFile),
-            "Thiếu WorldLayerPipeline.java hoặc UiStageLayerPipeline.java trong Client/patch_src");
-
+        check(Files.isRegularFile(worldPipeFile) && Files.isRegularFile(stagePipeFile), "Thiếu WorldLayerPipeline.java hoặc UiStageLayerPipeline.java trong Client/patch_src");
         String worldPipe = Files.readString(worldPipeFile, java.nio.charset.StandardCharsets.UTF_8);
         String stagePipe = Files.readString(stagePipeFile, java.nio.charset.StandardCharsets.UTF_8);
         long worldLines = Files.readAllLines(worldPipeFile, java.nio.charset.StandardCharsets.UTF_8).size();
         long stageLines = Files.readAllLines(stagePipeFile, java.nio.charset.StandardCharsets.UTF_8).size();
-        check(worldLines <= 300 && stageLines <= 300,
-            "File điều phối lớp hiển thị vượt trần 300 dòng (World=" + worldLines + ", Stage=" + stageLines + ")");
+        check(worldLines <= 300 && stageLines <= 300, "File điều phối lớp hiển thị vượt trần 300 dòng (World=" + worldLines + ", Stage=" + stageLines + ")");
 
         check(worldPipe.contains("Z0_PARALLAX_FAR = 0") && worldPipe.contains("Z10_WORLD_OVERLAYS = 10")
             && worldPipe.contains("LAYER_NAMES") && worldPipe.contains("IN_Z4_PASS") && worldPipe.contains("IN_Z6_PASS")

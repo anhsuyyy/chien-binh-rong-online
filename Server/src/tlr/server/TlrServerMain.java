@@ -62,6 +62,8 @@ public final class TlrServerMain {
         if (FeatureFlags.ENABLE_WELFARE) WelfareDataStore.loadGiftcodes();
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.load();
         if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) MartialArtsArenaManager.load();
+        if (FeatureFlags.ENABLE_CONSIGNMENT) ConsignmentDataStore.load();
+        if (FeatureFlags.ENABLE_PASSWORD2) Password2Manager.load();
         if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) PlayerSaveScheduler.start();
         GameWorld.init();
 
@@ -575,6 +577,7 @@ public final class TlrServerMain {
                     if (FeatureFlags.ENABLE_PVP_DUEL) PlayerPvpDuelManager.onPlayerLeaveOrDisconnect(p);
                     if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) MartialArtsArenaManager.onPlayerLeaveOrDisconnect(p);
                     if (FeatureFlags.ENABLE_PARTY_TEAM) PartyTeamManager.onPlayerDisconnect(p);
+                    if (FeatureFlags.ENABLE_PASSWORD2) Password2Manager.onPlayerDisconnect(p);
                     GameWorld.removeFromCurrentZone(p, (byte) 0);
                     p.recalcStats(false); p.conn = null; p.saveNow();
                     PickupAntiSpamGuard.onPlayerRemoved(p.playerId);
@@ -696,6 +699,7 @@ public final class TlrServerMain {
                     if (FeatureFlags.ENABLE_SHENRON) { DragonShenronManager.onPlayerLeaveMapOrDisconnect(acc); DragonBallFusionManager.clearSession(acc.playerId); }
                     if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.onPlayerLeaveOrDisconnect(acc);
                     if (FeatureFlags.ENABLE_PARTY_TEAM) PartyTeamManager.onPlayerDisconnect(acc);
+                    if (FeatureFlags.ENABLE_PASSWORD2) Password2Manager.onPlayerDisconnect(acc);
                     int kickedPid = (oldP != null) ? oldP.playerId : acc.playerId;
                     PickupAntiSpamGuard.onPlayerRemoved(kickedPid); TerrainAntiUndergroundGuard.onPlayerRemoved(kickedPid);
                 }
@@ -1256,16 +1260,7 @@ public final class TlrServerMain {
                 }
                 break;
             }
-            case 33: {
-                byte sub = in.readByte();
-                if (sub == 0) {
-                    PacketWriter.send(conn, 33, out -> {
-                        out.writeByte(0);
-                        out.writeInt(0);
-                    });
-                }
-                break;
-            }
+            case 33: case 111: { if (FeatureFlags.ENABLE_CONSIGNMENT) ConsignmentManager.handlePacket(p, cmd, in); break; }
             case 46: {
                 if (FeatureFlags.ENABLE_FORGE) ForgeSystem.handleCmd46(p, in);
                 break;
@@ -1317,16 +1312,8 @@ public final class TlrServerMain {
             case 66: { if (FeatureFlags.ENABLE_SHENRON) DragonBallFusionManager.handleCmd66(p, in); break; }
             case 97: { if (FeatureFlags.ENABLE_SHENRON) DragonBallFusionManager.handleCmd97(p, in); break; }
             case 106: { if (FeatureFlags.ENABLE_SHENRON) DragonBallFusionManager.handleCmd106(p, in); break; }
-            case 111: {
-                byte sub = in.readByte();
-                if (sub == 0) {
-                    PacketWriter.send(conn, 111, out -> {
-                        out.writeByte(0);
-                        out.writeInt(0);
-                    });
-                }
-                break;
-            }
+            case 19: { if (FeatureFlags.ENABLE_LUCKY_WHEEL) LuckyWheelManager.handleCmd19(p, in); break; }
+            case 29: { if (FeatureFlags.ENABLE_PASSWORD2) Password2Manager.handleCmd29(p, in); break; }
             case 3: {
                 byte sub = in.readByte();
                 if (sub == 1) {

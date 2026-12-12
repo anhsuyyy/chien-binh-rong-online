@@ -91,6 +91,7 @@ public final class MapTransferManager {
         if (FeatureFlags.ENABLE_IN_GAME_RANKINGS) InGameRankingManager.sendCategories(p);
         if (FeatureFlags.ENABLE_MAILBOX) MailboxManager.sendInboxAndSent(p);
         if (FeatureFlags.ENABLE_WELFARE) WelfareManager.onPlayerOnline(p);
+        if (FeatureFlags.ENABLE_PASSWORD2) Password2Manager.onPlayerOnline(p);
     }
 
     /** Authentic NRO MapService.getMapCanJoin: join the FIRST zone that is not full (instead of keeping the current zone number). */
