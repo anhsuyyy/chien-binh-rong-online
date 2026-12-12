@@ -325,7 +325,7 @@ public final class ServerRateLimiter {
             case 20: return 200L;
             case 41: return 120L;
             case 5: return (sub == 9) ? 300L : 800L;
-            case 61: return 180L;
+            case 61: return (sub == 4) ? 0L : 180L;
             case 46: case 103: case 1: case 11: case 43: case 68: return 250L;
             case 28: return (sub == 2 || sub == 3 || sub == 4) ? 80L : ((sub == 0 || sub == 1) ? 60L : 0L);
             case 54: case 63: return 200L;
@@ -337,6 +337,9 @@ public final class ServerRateLimiter {
             case 72: return 1500L; case 85: return 2000L; case 18: return 60L; case 47: return 50L;
             case 79: return (sub == 0) ? 50L : 0L;
             case 100: return (sub == 3) ? 80L : 200L;
+            case 91: return (sub == 2) ? 0L : 100L;
+            case 95: return (sub == 1 || sub == 26 || sub == 29) ? 0L : 150L;
+            case 96: case 98: return 150L;
             default: return 0L;
         }
     }

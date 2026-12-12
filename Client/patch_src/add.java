@@ -59,8 +59,33 @@ public class add<G> extends Animation<G> {
     }
 
     public void a(float dt) {
-        if (this.d) {
-            this.c += dt;
+        if (!this.d) {
+            return;
+        }
+        this.c += dt;
+        dispatchFrameCallbacks();
+    }
+
+    private void dispatchFrameCallbacks() {
+        int len = this.j();
+        if (len <= 0) {
+            return;
+        }
+        int idx = this.k();
+        if (idx < 0 || idx >= len) {
+            return;
+        }
+        if (shouldFireCallback(idx)) {
+            this.a[idx].a();
+        }
+        if (this.e != null) {
+            this.e.a(idx, this.c);
+            if (idx == 0) {
+                this.e.a(this.c);
+            }
+            if (idx == len - 1) {
+                this.e.b(this.c);
+            }
         }
     }
 
@@ -85,36 +110,10 @@ public class add<G> extends Animation<G> {
     }
 
     public G a(boolean looping) {
-        int idx = this.k();
-        if (shouldFireCallback(idx)) {
-            this.a[idx].a();
-        }
-        if (this.e != null) {
-            this.e.a(idx, this.c);
-            if (idx == 0) {
-                this.e.a(this.c);
-            }
-            if (idx == this.j() - 1) {
-                this.e.b(this.c);
-            }
-        }
         return (G) this.getKeyFrame(this.c, looping);
     }
 
     public G e() {
-        int idx = this.k();
-        if (shouldFireCallback(idx)) {
-            this.a[idx].a();
-        }
-        if (this.e != null) {
-            this.e.a(idx, this.c);
-            if (idx == 0) {
-                this.e.a(this.c);
-            }
-            if (idx == this.j() - 1) {
-                this.e.b(this.c);
-            }
-        }
         return (G) this.getKeyFrame(this.c);
     }
 

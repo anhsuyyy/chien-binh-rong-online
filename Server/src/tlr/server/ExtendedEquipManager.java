@@ -17,13 +17,15 @@ public final class ExtendedEquipManager {
 
     public static final class CostumeSpec {
         public final int tier;
-        public final int pctBonus;
+        public final int atkPct;
+        public final int hpKiPct;
         public final int gemPrice;
         public final boolean coldResist;
 
-        CostumeSpec(int tier, int pctBonus, int gemPrice, boolean coldResist) {
+        CostumeSpec(int tier, int atkPct, int hpKiPct, int gemPrice, boolean coldResist) {
             this.tier = tier;
-            this.pctBonus = pctBonus;
+            this.atkPct = atkPct;
+            this.hpKiPct = hpKiPct;
             this.gemPrice = gemPrice;
             this.coldResist = coldResist;
         }
@@ -32,12 +34,14 @@ public final class ExtendedEquipManager {
     public static final class AccSpec {
         public final int gemPrice;
         public final int critPct;
-        public final int statPct;
+        public final int atkPct;
+        public final int hpKiPct;
 
-        AccSpec(int gemPrice, int critPct, int statPct) {
+        AccSpec(int gemPrice, int critPct, int atkPct, int hpKiPct) {
             this.gemPrice = gemPrice;
             this.critPct = critPct;
-            this.statPct = statPct;
+            this.atkPct = atkPct;
+            this.hpKiPct = hpKiPct;
         }
     }
 
@@ -70,8 +74,8 @@ public final class ExtendedEquipManager {
         }
     }
 
-    private static final CostumeSpec DEFAULT_COSTUME = new CostumeSpec(1, 15, 80, false);
-    private static final AccSpec DEFAULT_ACC = new AccSpec(60, 2, 3);
+    private static final CostumeSpec DEFAULT_COSTUME = new CostumeSpec(1, 10, 15, 80, false);
+    private static final AccSpec DEFAULT_ACC = new AccSpec(60, 2, 3, 6);
     private static final MountSpec DEFAULT_MOUNT = new MountSpec(80, 60L, 60L, 5, 5, 5, 0, 0, 0, 0, 0);
 
     private static final Map<Integer, CostumeSpec> COSTUME_SPECS = new HashMap<>();
@@ -79,30 +83,30 @@ public final class ExtendedEquipManager {
     private static final Map<Integer, MountSpec> MOUNT_SPECS = new HashMap<>();
 
     static {
-        // Bậc 1: Phổ thông (80 Ngọc, +15% HP/KI/SĐ, không chống lạnh — 17 cải trang)
-        regCostumes(1, 15, 80, false,
+        // Bậc 1: Phổ thông (80 Ngọc, +15% HP/KI, +10% SĐ, không chống lạnh — 17 cải trang)
+        regCostumes(1, 10, 15, 80, false,
             157, 158, 159, 160, 161, 261, 262, 269, 270, 277, 375, 377, 396, 397, 413, 490, 491);
 
-        // Bậc 2: Chiến binh / Boss Trung (200 Ngọc, +22% HP/KI/SĐ, chống lạnh — 30 cải trang)
-        regCostumes(2, 22, 200, true,
+        // Bậc 2: Chiến binh / Boss Trung (200 Ngọc, +25% HP/KI, +15% SĐ, chống lạnh — 30 cải trang)
+        regCostumes(2, 15, 25, 200, true,
             152, 153, 154, 208, 209, 210, 211, 212, 253, 263, 280,
             381, 386, 387, 426, 431,
             465, 467, 468, 469, 470, 471, 472, 473, 475, 487, 488, 494, 496, 497);
 
-        // Bậc 3A: Huyền thoại (400 Ngọc, +28% HP/KI/SĐ, chống lạnh — 17 cải trang)
-        regCostumes(3, 28, 400, true,
+        // Bậc 3A: Huyền thoại (400 Ngọc, +30% HP/KI, +20% SĐ, chống lạnh — 17 cải trang)
+        regCostumes(3, 20, 30, 400, true,
             264, 281, 310, 311, 404, 405, 406, 407, 408, 474, 476, 477, 492, 495, 498, 499, 501);
 
-        // Bậc 3B: Thần / Tối thượng (450-500 Ngọc, +30% HP/KI/SĐ, chống lạnh — 21 cải trang)
-        regCostumes(3, 30, 450, true, 312, 329, 380, 409, 411, 483, 489);
-        regCostumes(3, 30, 480, true, 484);
-        regCostumes(3, 30, 500, true, 466, 478, 479, 480, 481, 482, 485, 486, 493, 500, 502, 503, 504);
+        // Bậc 3B: Thần / Tối thượng (450-500 Ngọc, +35% HP/KI, +22% SĐ, chống lạnh — 21 cải trang)
+        regCostumes(3, 22, 35, 450, true, 312, 329, 380, 409, 411, 483, 489);
+        regCostumes(3, 22, 35, 480, true, 484);
+        regCostumes(3, 22, 35, 500, true, 466, 478, 479, 480, 481, 482, 485, 486, 493, 500, 502, 503, 504);
 
-        // Phụ kiện 4 bậc (type == 5, Ô 5): opt 83 (+% Chí mạng), opt 41/42/43 (+% HP/KI/SĐ)
-        ACC_SPECS.put(248, new AccSpec(60, 2, 3));
-        ACC_SPECS.put(249, new AccSpec(120, 4, 6));
-        ACC_SPECS.put(274, new AccSpec(220, 6, 9));
-        ACC_SPECS.put(309, new AccSpec(350, 8, 12));
+        // Phụ kiện 4 bậc (type == 5, Ô 5): opt 83 (+% CM), opt 41/42 (+% HP/KI), opt 43 (+% SĐ)
+        ACC_SPECS.put(248, new AccSpec(60, 2, 3, 6));
+        ACC_SPECS.put(249, new AccSpec(120, 4, 5, 10));
+        ACC_SPECS.put(274, new AccSpec(220, 6, 8, 12));
+        ACC_SPECS.put(309, new AccSpec(350, 8, 10, 15));
 
         // Thú cưỡi / Ván bay (type == 17, Ô 6): nền tốc độ 55, tăng +5..+15; KHÔNG cộng HP/KI/SĐ phẳng
         MOUNT_SPECS.put(213, new MountSpec(80,  60L, 60L,  5,  5,  5,  0, 0, 0,    0,    0));
@@ -116,8 +120,8 @@ public final class ExtendedEquipManager {
         MOUNT_SPECS.put(453, new MountSpec(500, 70L, 70L, 15, 15, 15, 10, 0, 0, 1200, 1200));
     }
 
-    private static void regCostumes(int tier, int pctBonus, int gemPrice, boolean coldResist, int... ids) {
-        CostumeSpec spec = new CostumeSpec(tier, pctBonus, gemPrice, coldResist);
+    private static void regCostumes(int tier, int atkPct, int hpKiPct, int gemPrice, boolean coldResist, int... ids) {
+        CostumeSpec spec = new CostumeSpec(tier, atkPct, hpKiPct, gemPrice, coldResist);
         for (int id : ids) COSTUME_SPECS.put(id, spec);
     }
 
@@ -150,7 +154,11 @@ public final class ExtendedEquipManager {
     }
 
     public static int getCostumePct(int templateId) {
-        return getCostumeSpec(templateId).pctBonus;
+        return getCostumeSpec(templateId).atkPct;
+    }
+
+    public static int getCostumeHpKiPct(int templateId) {
+        return getCostumeSpec(templateId).hpKiPct;
     }
 
     public static boolean isBrolyCostumeId(int templateId) {
@@ -197,16 +205,16 @@ public final class ExtendedEquipManager {
             case 5: {
                 AccSpec a = getAccSpec(tpl.id);
                 it.options.add(new PlayerAccount.ItemOpt(83, a.critPct));
-                it.options.add(new PlayerAccount.ItemOpt(41, a.statPct));
-                it.options.add(new PlayerAccount.ItemOpt(42, a.statPct));
-                it.options.add(new PlayerAccount.ItemOpt(43, a.statPct));
+                it.options.add(new PlayerAccount.ItemOpt(41, a.hpKiPct));
+                it.options.add(new PlayerAccount.ItemOpt(42, a.hpKiPct));
+                it.options.add(new PlayerAccount.ItemOpt(43, a.atkPct));
                 break;
             }
             case 6: {
-                int pct = getCostumeSpec(tpl.id).pctBonus;
-                it.options.add(new PlayerAccount.ItemOpt(41, pct));
-                it.options.add(new PlayerAccount.ItemOpt(42, pct));
-                it.options.add(new PlayerAccount.ItemOpt(43, pct));
+                CostumeSpec cs = getCostumeSpec(tpl.id);
+                it.options.add(new PlayerAccount.ItemOpt(41, cs.hpKiPct));
+                it.options.add(new PlayerAccount.ItemOpt(42, cs.hpKiPct));
+                it.options.add(new PlayerAccount.ItemOpt(43, cs.atkPct));
                 break;
             }
             case 17: {
@@ -229,6 +237,19 @@ public final class ExtendedEquipManager {
                 break;
             }
         }
+    }
+
+    /** Đồng bộ trang bị mở rộng (Phụ kiện type=5, Cải trang type=6) từ save cũ sang quy chuẩn HP/KI > SĐ mới. */
+    public static void normalizeLegacyEquipStats(PlayerAccount.ItemInst it) {
+        if (it == null || it.templateId <= 0) return;
+        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(it.templateId);
+        if (tpl == null || (tpl.type != 5 && tpl.type != 6)) return;
+        List<int[]> customOpts = DataMain.studioItemOptionConfigs.get(it.templateId);
+        if (customOpts != null && !customOpts.isEmpty()) return;
+        it.options.removeIf(op -> op == null || op.id == 11 || op.id == 12 || op.id == 13
+            || op.id == 15 || op.id == 16 || op.id == 17
+            || op.id == 41 || op.id == 42 || op.id == 43 || op.id == 83);
+        populateEquipOptions(it, tpl);
     }
 
     /** Đường 1: Cải trang bậc 2/3 ở Ô 4; Đường 2: Áo khoác mùa đông #432..#436 ở Ô 7. */

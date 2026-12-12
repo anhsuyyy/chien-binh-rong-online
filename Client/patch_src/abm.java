@@ -476,11 +476,13 @@ public class abm extends xz {
                 case 40: {
                     for (ajb hit : pl.v.ak) {
                         hit.a((xy) this.b);
-                        zr spark = zr.t.obtain();
-                        spark.a(pl.aa ? zr.s : zr.r, pl.aa ? 0.0f : 0.3f, pl.aa ? 0.0f : 0.2f);
-                        spark.b(hit.a);
-                        spark.c(((xy) this.b).i);
-                        hit.a.a(new xv[]{spark});
+                        if (hit.a != null && hit.a.f_()) {
+                            zr spark = zr.t.obtain();
+                            spark.a(pl.aa ? zr.s : zr.r, pl.aa ? 0.0f : 0.3f, pl.aa ? 0.0f : 0.2f);
+                            spark.b(hit.a);
+                            spark.c(((xy) this.b).i);
+                            hit.a.a(new xv[]{spark});
+                        }
                     }
                     pl.v.b();
                     break;
@@ -526,11 +528,13 @@ public class abm extends xz {
                 || state == xp.x || state == xp.y)) {
             for (ajb hit : pl.v.ak) {
                 hit.a((xy) this.b);
-                zr spark = zr.t.obtain();
-                spark.a(pl.aa ? zr.s : zr.r, pl.aa ? 0.0f : 0.3f, pl.aa ? 0.0f : 0.2f);
-                spark.b(hit.a);
-                spark.c(((xy) this.b).i);
-                hit.a.a(new xv[]{spark});
+                if (hit.a != null && hit.a.f_()) {
+                    zr spark = zr.t.obtain();
+                    spark.a(pl.aa ? zr.s : zr.r, pl.aa ? 0.0f : 0.3f, pl.aa ? 0.0f : 0.2f);
+                    spark.b(hit.a);
+                    spark.c(((xy) this.b).i);
+                    hit.a.a(new xv[]{spark});
+                }
             }
             pl.v.b();
         }

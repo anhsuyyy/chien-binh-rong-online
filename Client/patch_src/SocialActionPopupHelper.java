@@ -47,6 +47,27 @@ public final class SocialActionPopupHelper {
         return false;
     }
 
+    public static boolean isPlayerInCurrentZone(int targetId) {
+        if (targetId <= 0 || targetId >= 100_000 || xk.a == null || xk.a.a() == null) {
+            return false;
+        }
+        abh me = abh.aa();
+        if (me != null && me.a == targetId) {
+            return false;
+        }
+        Array<abh> all = xk.a.a().n();
+        if (all == null) {
+            return false;
+        }
+        for (int i = 0; i < all.size; i++) {
+            abh pl = all.get(i);
+            if (pl != null && pl.a == targetId && pl.t != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean hasSentRequest(int playerId) {
         if (playerId <= 0 || afz.bm == null) {
             return false;
@@ -211,6 +232,22 @@ public final class SocialActionPopupHelper {
                     @Override
                     public void a(Object arg) {
                         openPrivateChatWith(targetId, cleanName);
+                    }
+                }));
+            }
+            if (isPlayerInCurrentZone(targetId)) {
+                menu.add(new atu.a(ui.m, "Giao dịch", new atu.b() {
+                    @Override
+                    public void a(Object arg) {
+                        adz.a().ab(targetId);
+                    }
+                }));
+            }
+            if (ClanUiHelper.canInviteToMyClan(targetId)) {
+                menu.add(new atu.a(ui.m, "Mời vào bang", new atu.b() {
+                    @Override
+                    public void a(Object arg) {
+                        adz.a().cj(targetId);
                     }
                 }));
             }

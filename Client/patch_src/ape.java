@@ -1,6 +1,6 @@
 /**
  * MessagePanel (ape in tlr103):
- *  - Giữ khung cửa sổ Tin nhắn gốc với 3 kênh: Thế giới (0) | Chat riêng (1) | Hệ thống (2).
+ *  - Giữ khung cửa sổ Tin nhắn với 4 kênh: Thế giới (0) | Bang hội (1) | Chat riêng (2) | Hệ thống (3).
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class ape extends alv {
@@ -21,7 +21,7 @@ public class ape extends alv {
         if (this.f == null || this.f.j() == null) {
             return;
         }
-        this.f.b(1);
+        this.f.b(2);
         ahm match = null;
         if (afz.q != null && playerName != null) {
             for (int i = 0; i < afz.q.size; i++) {
@@ -48,7 +48,7 @@ public class ape extends alv {
         if (this.f == null || this.f.j() == null) {
             return;
         }
-        this.f.b(1);
+        this.f.b(2);
         this.f.j().selectConversation(peerId, peerName);
     }
 

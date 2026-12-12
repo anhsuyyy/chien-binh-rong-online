@@ -90,7 +90,7 @@ public final class WebStudioSmokeTest {
         check(items != null && items.size == DataMain.ITEMS.size() && items.size >= 480,
             "itemDefaults phải đủ tất cả item (" + (items != null ? items.size : -1) + "/" + DataMain.ITEMS.size() + ")");
         assertItemOpt(items, "1", true, false, 15, 30); assertItemOpt(items, "3", true, false, 13, 45);
-        assertItemOpt(items, "465", true, true, 41, 22); assertItemOpt(items, "310", true, true, 41, 28);
+        assertItemOpt(items, "465", true, true, 41, 25); assertItemOpt(items, "310", true, true, 41, 30);
         assertItemOpt(items, "248", true, true, 83, 2);     // Phụ kiện Kính mắt quy lão
         assertItemOpt(items, "213", true, true, 19, 5);     // Ván bay Cân đẩu vân +5
         assertItemOpt(items, "213", true, true, 27, 5);

@@ -16,7 +16,7 @@ public final class ItemUseManager {
     private ItemUseManager() {}
 
     static void useConsumable(PlayerAccount p, int bagIdx, int qty) {
-        if (p == null || bagIdx < 0 || bagIdx >= p.bagItems.length || p.bagItems[bagIdx] == null) return;
+        if (p == null || PlayerTradeManager.rejectIfTrading(p) || bagIdx < 0 || bagIdx >= p.bagItems.length || p.bagItems[bagIdx] == null) return;
         PlayerAccount.ItemInst it = p.bagItems[bagIdx];
         if (it.quantity <= 0) { p.bagItems[bagIdx] = null; return; }
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(it.templateId);
@@ -235,6 +235,10 @@ public final class ItemUseManager {
             PacketWriter.sendBagItems(p.conn, p);
             PacketWriter.sendToast(p.conn, "Đã dùng " + tpl.name + "!");
             p.save();
+        } else if (FeatureFlags.ENABLE_CLAN_SYSTEM && tpl.id == ClanManager.ITEM_CLAN_FLAG) {
+            PacketWriter.sendToast(p.conn, "Cất vào Rương bang hoặc giữ trong Hành trang để khai mở Kỹ năng Bang hội!");
+        } else if (FeatureFlags.ENABLE_CLAN_SYSTEM && tpl.type == 40) {
+            PacketWriter.sendToast(p.conn, "Cất Biểu tượng bang vào Rương bang để Bang chủ đổi cờ bang!");
         } else {
             PacketWriter.sendToast(p.conn, "Đã sử dụng " + tpl.name);
         }

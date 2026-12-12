@@ -17,6 +17,8 @@ public final class BagEquipManager {
 
     // === INVENTORY & EQUIPMENT ACTIONS (cmd=41) ===
     public static void handleInventoryAction(PlayerAccount p, byte sub, int idx1, int idx2) {
+        if (p == null) return;
+        if (sub != 9 && PlayerTradeManager.rejectIfTrading(p)) return;
         ZoneInstance z = getZone(p.mapId, p.zoneId);
         switch (sub) {
             case 0: { // Equip from Bag[idx1]
@@ -62,6 +64,10 @@ public final class BagEquipManager {
                     out.writeInt(p.playerId);
                     out.writeInt(mountId);
                 });
+                if (FeatureFlags.ENABLE_CLAN_SYSTEM && bodySlot == 4 && p.clanId > 0) {
+                    ClanDataStore.ClanRecord c = ClanManager.getPlayerClan(p);
+                    if (c != null) ClanPacketWriter.broadcastBeanRequests(c);
+                }
 
                 if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
                         && p.mainQuestStep >= 1 && p.mainQuestStep <= 3 && bodySlot == 0) {
@@ -106,6 +112,10 @@ public final class BagEquipManager {
                         out.writeInt(p.playerId);
                         out.writeByte(0);
                     });
+                }
+                if (FeatureFlags.ENABLE_CLAN_SYSTEM && idx1 == 4 && p.clanId > 0) {
+                    ClanDataStore.ClanRecord c = ClanManager.getPlayerClan(p);
+                    if (c != null) ClanPacketWriter.broadcastBeanRequests(c);
                 }
                 p.save();
                 break;

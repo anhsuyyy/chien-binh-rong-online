@@ -19,6 +19,7 @@ final class BossPhaseDeathManager {
             snap.level = src.level;
             snap.isWorldBoss = src.isWorldBoss;
             snap.worldBossId = src.worldBossId;
+            snap.bossMapId = src.bossMapId;
             snap.noRespawn = src.noRespawn;
             snap.variantId = src.variantId;
             snap.bossSpecialDrops = src.bossSpecialDrops != null ? src.bossSpecialDrops.clone() : null;
@@ -100,12 +101,16 @@ final class BossPhaseDeathManager {
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
         float dropY = (md != null ? md.findGroundY(rt.actor.x) : (rt.actor.y - 68f)) + 22f;
         final GameWorld.LiveMob mobSnapshot = copyMobSnapshot(rt.mob, finishedName, rt.actor.x, dropY);
+        final Set<Integer> damagers = new HashSet<>(rt.damageContributorIds);
 
         // Sole caller of QuestManager.onBossPhaseDefeated for mid-phase defeats (prevents double-advance)
         return () -> {
             if (attacker != null) {
                 QuestManager.onBossPhaseDefeated(attacker, finishedName, finishedPhaseNum);
-                GameWorld.onMobKilled(z, attacker, mobSnapshot);
+                if (!rt.isCellJrMinion && !rt.isDungeonBoss && !rt.isPrivateDuel()) {
+                    ClanPartyFarmService.onWorldBossPhaseDefeatedByClanMember(z, attacker, finishedName, finishedPhaseNum, damagers);
+                }
+                GameWorld.onMobKilled(z, attacker, mobSnapshot, damagers);
             }
         };
     }
@@ -276,10 +281,17 @@ final class BossPhaseDeathManager {
 
         final int expectedGen = rt.spawnGen;
         final boolean allowQuestAndPet = !rt.isCellJrMinion && !rt.isDungeonBoss;
+        final boolean allowClanFlagDrop = FeatureFlags.ENABLE_CLAN_SYSTEM
+            && allowQuestAndPet
+            && !rt.isPrivateDuel()
+            && rt.mob != null
+            && rt.mob.isWorldBoss
+            && rt.mob.worldBossId > -100_000;
         final String deathChat = rt.talkAfter.length > 0 ? rt.talkAfter[rt.talkAfter.length - 1] : null;
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
         float dropY = (md != null ? md.findGroundY(rt.actor.x) : (rt.actor.y - 68f)) + 22f;
         final GameWorld.LiveMob mobSnapshot = copyMobSnapshot(rt.mob, defeatedBossName, rt.actor.x, dropY);
+        final Set<Integer> damagers = new HashSet<>(rt.damageContributorIds);
 
         return () -> {
             synchronized (BossAiManager.BOSS_LOCK) {
@@ -294,18 +306,46 @@ final class BossPhaseDeathManager {
             if (killer != null) {
                 if (allowQuestAndPet) {
                     QuestManager.onBossPhaseDefeated(killer, defeatedBossName, finalPhaseNum);
+                    if (!rt.isPrivateDuel()) {
+                        ClanPartyFarmService.onWorldBossPhaseDefeatedByClanMember(z, killer, defeatedBossName, finalPhaseNum, damagers);
+                    }
                     if (FeatureFlags.ENABLE_PETS) {
                         PetManager.tryGrantDiscipleFromSuperBroly(killer, defeatedBossName, defeatedMobTplId);
                     }
                 }
-                GameWorld.onMobKilled(z, killer, mobSnapshot);
+                GameWorld.onMobKilled(z, killer, mobSnapshot, damagers);
+                if (allowClanFlagDrop) {
+                    tryDropClanFlagOnFinalBossDeath(z, killer, mobSnapshot);
+                }
             }
         };
+    }
+
+    static int getClanFlagDropChancePct(GameWorld.ZoneInstance z, GameWorld.LiveMob m) {
+        if (m == null || !m.isWorldBoss || m.worldBossId <= -100_000) return 0;
+        boolean isMaGioi = (z != null && WorldRegions.isMaGioiMap(z.mapId)) || WorldRegions.isMaGioiMap(m.bossMapId);
+        String nm = m.bossDisplayName != null ? m.bossDisplayName.toLowerCase(Locale.ROOT) : "";
+        boolean isBrolyVampa = nm.contains("broly") && nm.contains("vampa");
+        if (m.level >= 70 || isMaGioi || isBrolyVampa) return 55;
+        if (m.level >= 45) return 40;
+        return 25;
+    }
+
+    static void tryDropClanFlagOnFinalBossDeath(GameWorld.ZoneInstance z, PlayerAccount killer, GameWorld.LiveMob m) {
+        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || z == null || killer == null || m == null) return;
+        if (!DataMain.ITEMS.containsKey(ClanManager.ITEM_CLAN_FLAG)) return;
+        int chancePct = getClanFlagDropChancePct(z, m);
+        if (chancePct <= 0 || java.util.concurrent.ThreadLocalRandom.current().nextInt(100) >= chancePct) return;
+        long now = System.currentTimeMillis();
+        List<GameWorld.GroundDrop> spawned = new ArrayList<>(1);
+        MobDropPickupManager.spawnDrop(z, spawned, ClanManager.ITEM_CLAN_FLAG, 1, 0L, m.x + 24f, m.y, killer.playerId, now);
+        MobDropPickupManager.broadcastSpawnedDrops(z, m, spawned, now);
     }
 
     static void finalizeBossDeathAndDespawnLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
         PlayerAccount killer = rt.finalKiller;
         rt.finalKiller = null;
+        rt.damageContributorIds.clear();
         rt.state = BossRuntime.STATE_REST;
 
         if (rt.isDungeonBoss || rt.isCellJrMinion || rt.isPrivateDuel()) {

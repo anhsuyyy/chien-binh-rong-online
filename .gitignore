@@ -8,6 +8,7 @@ tools/apk_tools/
 
 # Live player runtime saves (NEVER COMMIT)
 Server/data/players/
+Server/data/clans/
 Server/data/friends-social.json
 
 # Heavy reference vaults & generated build outputs

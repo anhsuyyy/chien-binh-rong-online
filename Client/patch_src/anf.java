@@ -245,6 +245,7 @@ public class anf extends Table {
         this.c.setPosition(4.0f, (float) (ye.j - 4) - this.c.getHeight());
         this.addActor(this.c);
         this.addActor(new BossEngine.HudBuffActor(this.d.m, this.c));
+        this.addActor(new ClanOffscreenEdgeActor(this.d));
     }
 
     private void af() {

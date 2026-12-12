@@ -118,8 +118,12 @@ public final class ForgeSystem {
         if (tpl != null && (tpl.type == 5 || tpl.type == 6 || tpl.type == 17 || ExtendedEquipManager.isWinterCoatId(eq.templateId))) {
             List<int[]> customOpts = DataMain.studioItemOptionConfigs.get(eq.templateId);
             if (customOpts == null || customOpts.isEmpty()) {
-                eq.options.clear();
-                ExtendedEquipManager.populateEquipOptions(eq, tpl);
+                if (tpl.type == 5 || tpl.type == 6) {
+                    ExtendedEquipManager.normalizeLegacyEquipStats(eq);
+                } else {
+                    eq.options.clear();
+                    ExtendedEquipManager.populateEquipOptions(eq, tpl);
+                }
             }
             return;
         }

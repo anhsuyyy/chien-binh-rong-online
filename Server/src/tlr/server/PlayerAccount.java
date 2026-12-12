@@ -98,6 +98,7 @@ public class PlayerAccount {
         public transient long mobMeUntilMs = 0L;
         public transient long ttnlUntilMs = 0L;
         public transient long blindUntilMs = 0L;
+        public transient long huytSaoUntilMs = 0L; public transient int huytSaoHpBonusPct = 0;
         public transient boolean clientStunLocked = false;
         public transient long lastTtnlTickMs = 0L;
         public transient long reviveAtMs = 0L;
@@ -139,7 +140,7 @@ public class PlayerAccount {
 
     public int playerId;
     public String name = "";
-    public String subtitleName = "";
+    public String subtitleName = ""; public int clanId = 0;
     public byte classId = 1; // 1=Goku, 2=Vegeta, 3=Piccolo, 4=Gohan, 5=Trunks
     // Exact fresh Lv.1 values verified from live setup102 ("testgame"):
     public int level = 1;
@@ -1007,10 +1008,10 @@ public class PlayerAccount {
         eb.flatMpRegen += rawItemMpRegen;
         eb.critTenths += rawItemCritPct * 10; // integer % option -> tenths
 
-        // GDD §2A Anti-inflation cap: Cải trang giới hạn tối đa +30%!
+        // GDD §2A Anti-inflation cap: Cải trang giới hạn tối đa +35% HP/KI & +30% SĐ!
         if (isCostume) {
-            eb.pctHp += Math.min(30, costumePctHp);
-            eb.pctMp += Math.min(30, costumePctMp);
+            eb.pctHp += Math.min(35, costumePctHp);
+            eb.pctMp += Math.min(35, costumePctMp);
             eb.pctAtk += Math.min(30, costumePctAtk);
         }
     }
@@ -1050,6 +1051,7 @@ public class PlayerAccount {
                 || TrainingArmorManager.isTrainingArmorId(bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR].templateId))) {
             TrainingArmorManager.applyToPlayerStats(this, eb);
         }
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanSkillChestService.accumulateClanSkillBonuses(this, eb);
 
         long baseHp = this.nroHpg + eb.flatHp;
         long baseMp = this.nroMpg + eb.flatMp;
@@ -1238,12 +1240,14 @@ public class PlayerAccount {
             accumulateEquippedItem(eq, eb);
         }
 
-        int petPctHp = eb.pctHp + (pet.isMonkey ? 60 : 0);
+        boolean petActiveMonkey = pet.isMonkey && pet.status != 4;
+        int petHuytSaoPct = (pet.status != 4 && System.currentTimeMillis() < pet.huytSaoUntilMs && pet.huytSaoHpBonusPct > 0) ? pet.huytSaoHpBonusPct : 0;
+        int petPctHp = eb.pctHp + (petActiveMonkey ? 60 : 0) + petHuytSaoPct;
         pet.maxHp = Math.max(400L, Math.round((pet.nroHpg + eb.flatHp) * Math.max(0.10, 1.0 + petPctHp / 100.0)));
         pet.maxMp = Math.max(400L, Math.round((pet.nroMpg + eb.flatMp) * Math.max(0.10, 1.0 + eb.pctMp / 100.0)));
         pet.attack = Math.max(20L, Math.round((pet.nroDameg + eb.flatAtk) * Math.max(0.10, 1.0 + eb.pctAtk / 100.0)));
         pet.defense = Math.max(0L, Math.round((pet.nroDefg + eb.flatDef) * Math.max(0.10, 1.0 + eb.pctDef / 100.0)));
-        pet.crit = pet.isMonkey ? 1000L : Math.min(950L, Math.max(0L, totalCritPts + eb.critTenths));
+        pet.crit = petActiveMonkey ? 1000L : Math.min(950L, Math.max(0L, totalCritPts + eb.critTenths));
         pet.critDmgPct = Math.max(1000L, 1000L + eb.critDmgTenths);
         pet.bonusExpPct = Math.max(0, eb.expPct);          pet.bonusGoldPct = Math.max(0, eb.goldPct);
         pet.leechHpPct = Math.min(50, Math.max(0, eb.leechHpPct));
@@ -1264,35 +1268,29 @@ public class PlayerAccount {
         boolean stackable = tpl != null && !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19 || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
         if (stackable) {
             for (int i = 0; i < bagItems.length; i++) {
-                if (bagItems[i] != null && bagItems[i].templateId == templateId) {
-                    return true;
-                }
+                if (bagItems[i] != null && bagItems[i].templateId == templateId && !bagItems[i].locked && bagItems[i].quantity < Integer.MAX_VALUE) return true;
             }
         }
-        for (int i = 0; i < bagItems.length; i++) {
-            if (bagItems[i] == null) return true;
-        }
+        for (int i = 0; i < bagItems.length; i++) if (bagItems[i] == null) return true;
         return false;
     }
 
     public int addItemToBag(ItemInst item) {
+        if (item == null || item.templateId <= 0 || item.quantity <= 0) return -1;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(item.templateId);
         boolean isEquip = tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27 || tpl.type == 34);
         boolean stackable = tpl != null && !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19 || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
         if (stackable) {
             for (int i = 0; i < bagItems.length; i++) {
-                if (bagItems[i] != null && bagItems[i].templateId == item.templateId) {
-                    bagItems[i].quantity += item.quantity;
+                ItemInst cur = bagItems[i];
+                if (cur != null && cur.templateId == item.templateId && cur.locked == item.locked
+                        && (long) cur.quantity + item.quantity <= Integer.MAX_VALUE) {
+                    cur.quantity += item.quantity;
                     return i;
                 }
             }
         }
-        for (int i = 0; i < bagItems.length; i++) {
-            if (bagItems[i] == null) {
-                bagItems[i] = item;
-                return i;
-            }
-        }
+        for (int i = 0; i < bagItems.length; i++) if (bagItems[i] == null) { bagItems[i] = item; return i; }
         return -1;
     }
 
@@ -1374,7 +1372,7 @@ public class PlayerAccount {
             sb.append("  \"password2\": ").append(q(password2)).append(",\n");
             sb.append("  \"hasCharacter\": ").append(hasCharacter).append(",\n");
             sb.append("  \"playerId\": ").append(playerId).append(",\n");
-            sb.append("  \"name\": ").append(q(name)).append(",\n");
+            sb.append("  \"name\": ").append(q(name)).append(",\n  \"clanId\": ").append(clanId).append(",\n");
             sb.append("  \"classId\": ").append(classId).append(",\n");
             sb.append("  \"level\": ").append(level).append(",\n");
             sb.append("  \"exp\": ").append(exp).append(",\n");
@@ -1578,7 +1576,7 @@ public class PlayerAccount {
             a.password2 = r.getString("password2", "");
             a.hasCharacter = r.getBoolean("hasCharacter", false);
             a.playerId = r.getInt("playerId", NEXT_ID.incrementAndGet());
-            a.name = r.getString("name", "");
+            a.name = r.getString("name", ""); a.clanId = Math.max(0, r.getInt("clanId", 0));
             a.classId = (byte) r.getInt("classId", 1);
             a.level = Math.max(1, Math.min(80, r.getInt("level", 1)));
             int inferredMinCap = a.level > 70 ? 80 : (a.level > 60 ? 70 : (a.level > 50 ? 60 : 50));
@@ -1760,40 +1758,31 @@ public class PlayerAccount {
             else {
                 ItemInst it = new ItemInst(v.getInt("id", -1), v.getInt("q", 1));
                 JsonValue opts = v.get("opts");
-                if (opts != null) {
-                    for (JsonValue o = opts.child; o != null; o = o.next) {
-                        if (o.size >= 2) it.options.add(new ItemOpt(o.get(0).asInt(), o.get(1).asInt()));
-                    }
-                }
+                if (opts != null) for (JsonValue o = opts.child; o != null; o = o.next) if (o.size >= 2) it.options.add(new ItemOpt(o.get(0).asInt(), o.get(1).asInt()));
                 JsonValue base = v.get("base");
-                if (base != null) {
-                    for (JsonValue b = base.child; b != null; b = b.next) {
-                        if (b.size >= 2) it.baseOpts.add(new ItemOpt(b.get(0).asInt(), b.get(1).asInt()));
-                    }
-                }
+                if (base != null) for (JsonValue b = base.child; b != null; b = b.next) if (b.size >= 2) it.baseOpts.add(new ItemOpt(b.get(0).asInt(), b.get(1).asInt()));
                 JsonValue stones = v.get("stones");
-                if (stones != null) {
-                    for (JsonValue st = stones.child; st != null; st = st.next) {
-                        int stId = st.asInt();
-                        if (stId > 0) it.socketStones.add(new ItemInst(stId, 1));
-                    }
-                }
+                if (stones != null) for (JsonValue st = stones.child; st != null; st = st.next) if (st.asInt() > 0) it.socketStones.add(new ItemInst(st.asInt(), 1));
                 JsonValue souls = v.get("souls");
-                if (souls != null) {
-                    for (JsonValue sl = souls.child; sl != null; sl = sl.next) {
-                        int slId = sl.asInt();
-                        if (slId > 0) it.socketSouls.add(new ItemInst(slId, 1));
-                    }
-                }
+                if (souls != null) for (JsonValue sl = souls.child; sl != null; sl = sl.next) if (sl.asInt() > 0) it.socketSouls.add(new ItemInst(sl.asInt(), 1));
                 it.activeTrainingArmor = v.getBoolean("taActive", false) && TrainingArmorManager.isTrainingArmorId(it.templateId);
                 it.locked = v.getBoolean("locked", false);
                 ForgeSystem.repairLegacyForgedOptions(it);
+                ExtendedEquipManager.normalizeLegacyEquipStats(it);
                 if (it.templateId > 0) into[i] = it;
             }
         }
     }
 
-    private static String q(String s) {
-        return s == null ? "\"\"" : "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    static String q(String s) {
+        if (s == null) return "\"\"";
+        StringBuilder b = new StringBuilder(s.length() + 4).append('"');
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\' || c == '"') b.append('\\').append(c);
+            else if (c == '\n') b.append("\\n"); else if (c == '\r') b.append("\\r"); else if (c == '\t') b.append("\\t");
+            else b.append(c < 0x20 ? ' ' : c);
+        }
+        return b.append('"').toString();
     }
 }

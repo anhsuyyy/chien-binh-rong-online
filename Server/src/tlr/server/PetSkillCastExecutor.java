@@ -91,10 +91,15 @@ final class PetSkillCastExecutor {
             if (!PrivateDuelBossManager.canPlayerDamageBoss(targetBoss, master, false)) return;
             dealt = BossAiManager.applyPlayerHitToBoss(z, master, petId, targetBoss, rawDmg, false, 120, now, skillId, false);
             long petBossExp = Math.max(30L, Math.min(dealt / 2L, 25_000L));
+            final long bossDealt = dealt;
             if (isBeamCast) {
-                GameWorld.schedule(() -> { synchronized (master) { PetProfileGrowthService.addPetExp(z, master, petBossExp); } }, 520L);
+                GameWorld.schedule(() -> {
+                    synchronized (master) { PetProfileGrowthService.addPetExp(z, master, petBossExp); }
+                    ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetBoss.mob, bossDealt, petBossExp);
+                }, 520L);
             } else {
                 PetProfileGrowthService.addPetExp(z, master, petBossExp);
+                ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetBoss.mob, bossDealt, petBossExp);
             }
         } else if (hitPlayer) {
             dealt = GameWorld.applyActorHitToPlayer(z, petId, pet.name, targetPlayer, rawDmg, isCrit, isBeamCast ? 420 : 160, now, false);
@@ -108,10 +113,15 @@ final class PetSkillCastExecutor {
                 pet.lastTargetMobId = 0;
             }
             long tn = GameWorld.computeNroHitTiemNangPublic(master, targetMob, dealt);
+            final long mobDealt = dealt;
             if (isBeamCast) {
-                GameWorld.schedule(() -> { synchronized (master) { PetProfileGrowthService.addPetExp(z, master, tn); } }, 520L);
+                GameWorld.schedule(() -> {
+                    synchronized (master) { PetProfileGrowthService.addPetExp(z, master, tn); }
+                    ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetMob, mobDealt, tn);
+                }, 520L);
             } else {
                 PetProfileGrowthService.addPetExp(z, master, tn);
+                ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetMob, mobDealt, tn);
             }
         }
 
@@ -191,21 +201,18 @@ final class PetSkillCastExecutor {
             return true;
         }
         if (skillId == 46) {
-            int durMs = 30_000;
-            int hpBonus = (clampedLv + 3) * 10;
-            long oldMax = master.maxHp;
-            master.huytSaoUntilMs = now + durMs;
-            master.huytSaoHpBonusPct = Math.max(master.huytSaoHpBonusPct, hpBonus);
-            master.recalcStats(false);
-            master.hp = Math.min(master.maxHp, master.hp + Math.max(0L, master.maxHp - oldMax));
-            PacketWriter.sendFullMyPlayerRefresh(master.conn, master);
+            int durMs = DataMain.getSkillExtraDurationMs(46, clampedLv, 30_000);
+            int hpBonus = DataMain.getSkillExtraEffectPct(46, clampedLv, (clampedLv + 3) * 10);
+            float radPx = DataMain.getSkillExtraRadiusPx(46, clampedLv, 450f);
+            List<Integer> buffedIds = XaydaSkillExecutor.applyHuytSaoAoE(z, pet.x, pet.y, radPx, hpBonus, durMs, now);
+            final int count = Math.min(127, buffedIds.size());
             z.broadcast(18, out -> {
                 out.writeInt(petId);
                 out.writeByte(46);
                 out.writeByte((byte) clampedLv);
                 out.writeInt(3000);
-                out.writeByte(1);
-                out.writeInt(master.playerId);
+                out.writeByte(count);
+                for (int i = 0; i < count; i++) out.writeInt(buffedIds.get(i));
             });
             return true;
         }

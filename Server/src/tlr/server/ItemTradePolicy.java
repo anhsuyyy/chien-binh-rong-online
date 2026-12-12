@@ -17,9 +17,10 @@ public final class ItemTradePolicy {
         // Ngoại lệ giao dịch tự do nằm trong các nhóm bị khóa theo type
         if (templateId == ForgeConfig.ITEM_REMOVE_CHARM
                 || templateId == 175
+                || templateId == ClanManager.ITEM_CLAN_FLAG
                 || templateId == MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR
                 || templateId == MysteryCapsuleManager.ITEM_MYSTERY_CAPSULE) {
-            return false; // #448 Bùa gỡ đá khảm, #175 Thỏi vàng, #316 Máy dò Capsule, #505 Capsule Kỳ Bí
+            return false; // #448 Bùa gỡ đá khảm, #175 Thỏi vàng, #247 Cờ lệnh bang, #316 Máy dò Capsule, #505 Capsule Kỳ Bí
         }
         if (isExplicitNonTradableId(templateId)) {
             return true;

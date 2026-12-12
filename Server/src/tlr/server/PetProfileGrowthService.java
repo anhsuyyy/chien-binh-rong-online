@@ -214,6 +214,8 @@ final class PetProfileGrowthService {
                 } else {
                     hasUnreturnedLegacy = true;
                 }
+            } else {
+                ExtendedEquipManager.normalizeLegacyEquipStats(it);
             }
         }
         if (hasUnreturnedLegacy && p.conn != null) {
@@ -302,7 +304,8 @@ final class PetProfileGrowthService {
                 }
             }
         }
-        GameWorld.addPlayerExp(master, Math.max(1L, gain * 30L / 100L));
+        long masterShare = ClanPartyFarmService.computeLeaderPartyBonusExp(z, master, Math.max(1L, gain * 30L / 100L));
+        GameWorld.addPlayerExp(master, masterShare);
         if (leveled || unlockedMilestone) {
             PetZoneSyncService.sendPetFullInfo(master.conn, master);
         } else if (System.currentTimeMillis() - pet.lastInfoSyncMs >= 1000L) {

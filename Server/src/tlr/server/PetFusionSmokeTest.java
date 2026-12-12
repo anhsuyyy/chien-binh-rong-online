@@ -188,11 +188,12 @@ public final class PetFusionSmokeTest {
 
         // Test 1-ngoặc % không nhân chéo khi Hợp thể: mặc #404 (+28%) cho Sư phụ, Đệ Ưu Tú +120%
         p.bodyItems[4] = PlayerAccount.createStandardEquipItem(404); p.recalcStats(true);
-        long masterSoloHp = p.maxHp, petMaxHp = p.pet.maxHp, now = System.currentTimeMillis();
+        long masterSoloHp = p.maxHp, petMaxHp = p.pet.maxHp, baseMasterCrit = p.crit, now = System.currentTimeMillis();
+        p.pet.isMonkey = true; p.pet.monkeyUntilMs = now + 60_000L; p.pet.huytSaoUntilMs = now + 30_000L; p.pet.huytSaoHpBonusPct = 100; p.pet.shieldUntilMs = now + 30_000L; p.pet.ssjLevel = 3; PlayerAccount.recalcInlinePetStats(p.pet);
         p.bagItems[2] = new PlayerAccount.ItemInst(374, 1);
         PetManager.changePetStatus(p, (byte) 4, false);
-        check(p.pet.status == 4 && p.pet.fusionType == 1 && p.pet.fusionUntilMs > now, "Hợp thể Lưỡng Long phải bật fusionType=1 (10p)");
-        check(p.maxHp == masterSoloHp + Math.round(petMaxHp * 1.20), "Hợp thể phải cộng độc lập 120% HP Đệ Ưu Tú");
+        check(p.pet.status == 4 && p.pet.fusionType == 1 && p.pet.fusionUntilMs > now && !p.pet.isMonkey && p.pet.huytSaoUntilMs == 0L && p.pet.shieldUntilMs == 0L && p.pet.ssjLevel == 0, "Trước Hợp thể phải xóa hết buff Đệ tử");
+        check(p.maxHp == masterSoloHp + Math.round(petMaxHp * 1.20) && p.crit == baseMasterCrit + p.pet.crit, "Hợp thể phải cộng đúng chỉ số chuẩn 120% của Đệ Ưu Tú");
 
         PetManager.tryHandlePetConsumable(p, 2, DataMain.ITEMS.get(374));
         check(p.pet.fusionType == 1, "Đang Lưỡng Long phải chặn dùng Potara #374");

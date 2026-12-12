@@ -343,6 +343,7 @@ public class BossRuntime {
     public boolean berserkActive = false;
     public PlayerAccount transformTriggerAttacker = null;
     public PlayerAccount finalKiller = null;
+    public final Set<Integer> damageContributorIds = new HashSet<>();
 
     public final List<BossSkillSlot> skillsAttack = new ArrayList<>();
     public final String[] talkBefore;

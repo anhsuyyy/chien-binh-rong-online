@@ -175,7 +175,10 @@ public final class GameWorld {
                 }
             }, 100, 100, TimeUnit.MILLISECONDS);
             SCHEDULER.scheduleAtFixedRate(() -> {
-                if (FeatureFlags.ENABLE_PETS) PetManager.tickAllPets(System.currentTimeMillis());
+                long now = System.currentTimeMillis();
+                if (FeatureFlags.ENABLE_PETS) PetManager.tickAllPets(now);
+                if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.tick(now);
+                if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanDataStore.flushDirtyClansIfDue(now);
             }, 100, 100, TimeUnit.MILLISECONDS);
             SCHEDULER.scheduleAtFixedRate(MobZoneAiLoop::tickWorld, 250, 250, TimeUnit.MILLISECONDS);
         }
@@ -344,6 +347,7 @@ public final class GameWorld {
 
     public static void clearMonkeyAndMobMeOnDeath(ZoneInstance z, PlayerAccount p) {
         if (p == null) return;
+        if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.onPlayerDied(p);
         p.skillLockUntilMs = 0L;
         p.dcttNextHitCrit = false;
         if (p.energyRecovUntilMs > 0L) {
@@ -597,7 +601,11 @@ public final class GameWorld {
     }
 
     static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) {
-        MobDropPickupManager.onMobKilled(z, killer, m);
+        MobDropPickupManager.onMobKilled(z, killer, m, null);
+    }
+
+    static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m, Set<Integer> bossDamagers) {
+        MobDropPickupManager.onMobKilled(z, killer, m, bossDamagers);
     }
 
     static void spawnDrop(ZoneInstance z, List<GroundDrop> list, int tplId, int qty, long goldAmt, float x, float y, int ownerId, long now) {

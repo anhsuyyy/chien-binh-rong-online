@@ -19,22 +19,21 @@ public final class NamekSkillExecutor {
                                DataMain.SkillLevelDef lvDef, int dmgPct, long mpCost, int targetType, int targetId, long now) {
         switch (skillId) {
             case 18: {
-                // NRO Trị thương: hồi AoE 50..80% HP & KI cho mục tiêu + đồng đội trong 300..900px (hồi sinh nếu gục) và tự hồi bản thân!
+                // NRO Trị thương: hồi AoE 50..80% HP & KI cho MỌI nhân vật và Đệ tử trong phạm vi (hồi sinh nếu gục) và tự hồi bản thân!
                 final float healRadius = 200f + clampedLv * 100f;
                 final long healPct = DataMain.getSkillExtraEffectPct(18, clampedLv, 45 + clampedLv * 5);
                 Set<PlayerAccount> allySet = new LinkedHashSet<>();
                 if (targetType == 1 && targetId > 0 && targetId != p.playerId) {
                     PlayerAccount tp = CombatDamageEngine.findPlayerInZone(z, targetId);
-                    if (tp != null && !NroSkillPvpHelper.isHostilePk(p, tp, now)
+                    if (tp != null && !tp.isBoss
                             && (tp.hp <= 0L || tp.hp < tp.maxHp || tp.mp < tp.maxMp)
                             && Math.hypot(tp.x - p.x, tp.y - p.y) <= Math.max(healRadius, 360f)) {
                         allySet.add(tp);
                     }
                 }
                 for (PlayerAccount other : z.players) {
-                    if (other != null && other.playerId != p.playerId && !other.isBoss
-                            && !NroSkillPvpHelper.isHostilePk(p, other, now)
-                            && (other.hp <= 0L || other.hp < other.maxHp || other.mp < other.maxMp)
+                    if (other == null || other.playerId == p.playerId || other.isBoss) continue;
+                    if ((other.hp <= 0L || other.hp < other.maxHp || other.mp < other.maxMp)
                             && Math.hypot(other.x - p.x, other.y - p.y) <= healRadius) {
                         allySet.add(other);
                     }
@@ -55,7 +54,36 @@ public final class NamekSkillExecutor {
                     z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(18); out.writeInt(ally.playerId); });
                     PacketWriter.sendHpMpUpdate(ally.conn, ally);
                 }
-                if (allySet.isEmpty()) {
+                int healedPets = 0;
+                if (FeatureFlags.ENABLE_PETS) {
+                    for (PlayerAccount owner : z.players) {
+                        if (owner == null || owner.isBoss || owner.pet == null || !owner.pet.exists) continue;
+                        if (!PetZoneSyncService.isPetVisibleInWorld(owner)) continue;
+                        PlayerAccount.PetData pet = owner.pet;
+                        final int petActorId = -Math.abs(owner.playerId);
+                        float maxDist = (targetType == 1 && targetId == petActorId) ? Math.max(healRadius, 360f) : healRadius;
+                        if ((pet.hp <= 0L || pet.hp < pet.maxHp || pet.mp < pet.maxMp)
+                                && Math.hypot(pet.x - p.x, pet.y - p.y) <= maxDist) {
+                            boolean wasDead = (pet.hp <= 0L);
+                            if (wasDead) {
+                                pet.reviveAtMs = 0L;
+                                pet.hp = Math.max(1L, (pet.maxHp * healPct) / 100L);
+                                pet.mp = Math.max(1L, (pet.maxMp * healPct) / 100L);
+                                PetZoneSyncService.despawnPetFromZone(z, owner, (byte) 0);
+                                PetZoneSyncService.spawnPetInZone(z, owner);
+                                PetZoneSyncService.sendPetFullInfo(owner.conn, owner);
+                            } else {
+                                pet.hp = Math.min(pet.maxHp, pet.hp + (pet.maxHp * healPct) / 100L);
+                                pet.mp = Math.min(pet.maxMp, pet.mp + (pet.maxMp * healPct) / 100L);
+                                PetZoneSyncService.syncPetHpMpToZone(z, owner);
+                                PetZoneSyncService.sendPetStatsOnly(owner.conn, owner);
+                            }
+                            z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(18); out.writeInt(petActorId); });
+                            healedPets++;
+                        }
+                    }
+                }
+                if (allySet.isEmpty() && healedPets == 0) {
                     p.hp = Math.min(p.maxHp, p.hp + (p.maxHp * healPct) / 100L);
                     p.mp = Math.min(p.maxMp, p.mp + (p.maxMp * healPct) / 100L);
                 } else {

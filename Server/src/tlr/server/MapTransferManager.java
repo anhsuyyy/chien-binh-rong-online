@@ -77,6 +77,9 @@ public final class MapTransferManager {
         if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) {
             FriendSocialManager.onPlayerOnline(p);
         }
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM) {
+            ClanManager.onPlayerOnline(p);
+        }
     }
 
     /** Authentic NRO MapService.getMapCanJoin: join the FIRST zone that is not full (instead of keeping the current zone number). */
@@ -278,6 +281,9 @@ public final class MapTransferManager {
         }
         z.players.add(p);
         z.broadcastExcept(p.playerId, 25, out -> PacketWriter.writePlayerDataDivery(out, p, false, (byte) (capsuleLanding ? 1 : 0)));
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM) {
+            ClanManager.syncZoneClanBadgesOnJoin(p, z);
+        }
         PacketWriter.syncPlayerHpMpToZone(p);
         if (FeatureFlags.ENABLE_PETS) {
             PetManager.spawnPetInZone(z, p);
@@ -355,6 +361,9 @@ public final class MapTransferManager {
     }
 
     public static void removeFromCurrentZone(PlayerAccount p, byte exitType) {
+        if (FeatureFlags.ENABLE_PLAYER_TRADE && p != null) {
+            PlayerTradeManager.onPlayerChangeZoneOrMap(p);
+        }
         if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS && p != null) {
             PrivateDuelBossManager.despawnByOwner(p.playerId);
         }

@@ -73,12 +73,17 @@ public final class MobDropPickupManager {
     }
 
     static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) {
+        onMobKilled(z, killer, m, null);
+    }
+
+    static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m, Set<Integer> bossDamagers) {
         if (m.isWorldBoss) {
             DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
             PacketWriter.sendToast(killer.conn, "Chiến công hiển hách! Bạn đã hạ gục Boss "
                 + (m.bossDisplayName != null ? m.bossDisplayName : "") + " tại " + (md != null ? md.name : "") + "!");
         }
         if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.onMobKilled(killer, m);
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanPartyFarmService.onMobKilledByClanMember(z, killer, m, bossDamagers);
         if (m.templateId == 20 || m.templateId == 95) return;
 
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
@@ -95,7 +100,8 @@ public final class MobDropPickupManager {
             double dropScale = dMult * (weakZone ? (1.0 / 3.0) : 1.0);
             long goldMult = m.isWorldBoss ? 25L : (m.variantId == 2 ? 8L : (m.variantId == 1 ? 4L : 1L));
             long baseGold = (120L + (long) m.level * 150L + rng.nextInt(100)) * goldMult;
-            double goldBonusMult = 1.0 + Math.max(0, killer.bonusGoldPct) / 100.0;
+            int partyGoldPct = FeatureFlags.ENABLE_CLAN_SYSTEM ? ClanPartyFarmService.getPartyGoldDropBonusPct(z, killer) : 0;
+            double goldBonusMult = 1.0 + (Math.max(0, killer.bonusGoldPct) + partyGoldPct) / 100.0;
             if (weakZone) baseGold = Math.max(10L, baseGold / 2L);
             long finalGold = Math.max(1L, Math.round(baseGold * dMult * goldBonusMult));
             if (FeatureFlags.ENABLE_STORY_QUESTS) { // Vật phẩm NV giữ 100% ở mọi bãi
@@ -114,7 +120,7 @@ public final class MobDropPickupManager {
         broadcastSpawnedDrops(z, m, spawned, now);
     }
 
-    private static void broadcastSpawnedDrops(ZoneInstance z, LiveMob m, List<GroundDrop> spawned, long now) {
+    static void broadcastSpawnedDrops(ZoneInstance z, LiveMob m, List<GroundDrop> spawned, long now) {
         if (spawned == null) return;
         spawned.removeIf(d -> d == null || !z.drops.containsKey(d.dropId));
         if (spawned.isEmpty()) return;
@@ -334,14 +340,16 @@ public final class MobDropPickupManager {
         if (p == null) return;
         long now = System.currentTimeMillis();
         boolean guardManual = checkRange && FeatureFlags.ENABLE_SERVER_ANTI_SPAM;
+        if (FeatureFlags.ENABLE_PLAYER_TRADE && PlayerTradeManager.isInActiveTrade(p.playerId)) {
+            if (checkRange && (!guardManual || PickupAntiSpamGuard.shouldSendErrorToast(p.playerId, now)))
+                PacketWriter.sendToast(p.conn, "Đang giao dịch, không thể thực hiện thao tác này!");
+            return;
+        }
         if (guardManual && !PickupAntiSpamGuard.allowManualPickup(p.playerId, itemMapId, now)) return;
 
         ZoneInstance z = getZone(p.mapId, p.zoneId);
         GroundDrop d = z.drops.get(itemMapId);
-        if (d == null || (guardManual && !isWithinPickupRange(p, d))) {
-            if (guardManual) PickupAntiSpamGuard.recordPickupFailure(p.playerId, now);
-            return;
-        }
+        if (d == null || (guardManual && !isWithinPickupRange(p, d))) { if (guardManual) PickupAntiSpamGuard.recordPickupFailure(p.playerId, now); return; }
 
         // 30s đầu chỉ người kết liễu (ownerPlayerId) được nhặt; từ 30s..60s ai cũng nhặt được; sau 60s tự biến mất!
         if (d.ownerPlayerId > 0 && d.ownerPlayerId != p.playerId && (now - d.createdAtMs) < 30_000L) {
@@ -353,9 +361,7 @@ public final class MobDropPickupManager {
             return;
         }
         if (d.goldAmount <= 0 && d.templateId != 174 && !p.canFitInBag(d.templateId)) {
-            if (!guardManual || PickupAntiSpamGuard.shouldSendErrorToast(p.playerId, now)) {
-                PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
-            }
+            if (!guardManual || PickupAntiSpamGuard.shouldSendErrorToast(p.playerId, now)) PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
             if (guardManual) PickupAntiSpamGuard.recordPickupFailure(p.playerId, now);
             return;
         }

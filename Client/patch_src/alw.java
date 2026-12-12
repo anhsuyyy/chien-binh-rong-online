@@ -193,23 +193,30 @@ public class alw extends aly {
         public void draw(Batch batch, float parentAlpha) {
             this.b();
             boolean checked = this.isChecked();
+            float ps = UiCrispUtil.physScale(this);
+            float x = this.getX();
+            float y = this.getY();
+            float w = this.getWidth();
+            float h = this.getHeight();
             if (checked) {
-                this.a.a(this.b.a(), this.getX(), this.getY(), this.getWidth(), this.getHeight(), acv.g);
+                this.a.a(this.b.a(), UiCrispUtil.snap(x, ps), UiCrispUtil.snap(y, ps), w, h, acv.g);
             }
             String label = (this.d != null) ? this.d : "";
             BitmapFont font = checked ? this.c : aeh.g;
             Color col = checked ? UiPalette.CREAM_BROWN : Color.WHITE;
-            float availW = Math.max(40.0f, this.getWidth() - (this.f != null ? 46.0f : 24.0f));
+            float availW = Math.max(40.0f, w - (this.f != null ? 52.0f : 20.0f));
             float fontSize = UiPalette.SIZE_STAT;
             aeh.a(font, fontSize, col);
             this.gl.setText(font, label);
             if (this.gl.width > availW && this.gl.width > 1.0f) {
                 fontSize = Math.max(UiPalette.SIZE_DESC, fontSize * (availW / this.gl.width));
             }
-            this.a.a(font, label, this.getX() + 16.0f, this.getY() + this.getHeight() * 0.5f, acv.d, fontSize, col);
+            float cx = UiCrispUtil.snap(x + w * 0.5f, ps);
+            float cy = UiCrispUtil.snap(y + h * 0.5f, ps);
+            this.a.a(font, label, cx, cy, acv.e, fontSize, col);
             this.a.d();
             if (this.f != null) {
-                this.f.a(this.a, this.getX() + this.getWidth() - 30.0f, this.getY() + this.getHeight() * 0.5f);
+                this.f.a(this.a, UiCrispUtil.snap(x + w - 26.0f, ps), cy);
             }
             super.draw(batch, parentAlpha);
         }
