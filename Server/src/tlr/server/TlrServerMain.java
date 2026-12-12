@@ -57,6 +57,9 @@ public final class TlrServerMain {
         WorldConfig.buildWorld();
         PlayerAccount.initStorage(baseDir.resolve("data/players"));
         if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanDataStore.loadAll();
+        if (FeatureFlags.ENABLE_DOANH_TRAI) DoanhTraiDailyStore.load();
+        if (FeatureFlags.ENABLE_MAILBOX) MailboxDataStore.load();
+        if (FeatureFlags.ENABLE_WELFARE) WelfareDataStore.loadGiftcodes();
         if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) PlayerSaveScheduler.start();
         GameWorld.init();
 
@@ -571,6 +574,7 @@ public final class TlrServerMain {
                     TerrainAntiUndergroundGuard.onPlayerRemoved(p.playerId);
                     if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) FriendSocialManager.onPlayerOffline(p);
                     if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanManager.onPlayerOffline(p);
+                    if (FeatureFlags.ENABLE_WELFARE) WelfareManager.onPlayerOffline(p);
                     System.out.println("[KryoNet] Player disconnected: " + p.name + " (" + p.username + ")");
                 }
             }
@@ -966,7 +970,7 @@ public final class TlrServerMain {
             case 31: {
                 byte targetZ = in.readByte();
                 if (WorldRegions.isDoanhTraiMap(p.mapId)) {
-                    PacketWriter.sendToast(conn, "Không thể đổi khu khi đang trong Phó bản Trại Độc Nhãn!");
+                    PacketWriter.sendToast(conn, "Không thể đổi khu bên trong Phó bản Trại Độc Nhãn!");
                     break;
                 }
                 if (targetZ >= 0 && targetZ < GameWorld.ZONES_PER_MAP && targetZ != p.zoneId) {
@@ -1275,6 +1279,30 @@ public final class TlrServerMain {
             }
             case 68: {
                 if (FeatureFlags.ENABLE_FORGE) ForgeSystem.handleCmd68(p, in);
+                break;
+            }
+            case 40: {
+                if (FeatureFlags.ENABLE_IN_GAME_RANKINGS) InGameRankingManager.handlePacket(p, in);
+                break;
+            }
+            case 60: {
+                if (FeatureFlags.ENABLE_MAILBOX) MailboxManager.handlePacket(p, in);
+                break;
+            }
+            case 75: {
+                if (FeatureFlags.ENABLE_WELFARE) WelfareManager.handleOnlinePacket(p, in);
+                break;
+            }
+            case 39: {
+                if (FeatureFlags.ENABLE_WELFARE) WelfareManager.handleRechargePacket(p, in);
+                break;
+            }
+            case 59: {
+                if (FeatureFlags.ENABLE_WELFARE) WelfareManager.handleAttendancePacket(p, in);
+                break;
+            }
+            case 44: {
+                if (FeatureFlags.ENABLE_WELFARE) WelfareManager.handleGiftcodePacket(p, in);
                 break;
             }
             case 111: {

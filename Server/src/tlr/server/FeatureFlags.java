@@ -47,7 +47,7 @@ public final class FeatureFlags {
     public static final boolean ENABLE_BROLY_BOSSES = true;
 
     /** Phó bản Doanh Trại Độc Nhãn 7 phòng (DoanhTraiDungeon). */
-    public static final boolean ENABLE_DOANH_TRAI = false;
+    public static final boolean ENABLE_DOANH_TRAI = true;
 
     /** Chuỗi Nhiệm vụ chính tuyến khóa cổng & Nhiệm vụ hàng ngày (QuestManager). */
     public static final boolean ENABLE_STORY_QUESTS = true;
@@ -72,4 +72,13 @@ public final class FeatureFlags {
 
     /** Hệ thống Bang hội đầy đủ (tạo bang #247, 6 chức vụ, hiến vàng/ngọc, 5 kỹ năng bang, rương/shop/chat/xin đậu bang). */
     public static final boolean ENABLE_CLAN_SYSTEM = true;
+
+    /** Bảng Xếp Hạng trong game (cmd=40: Sức mạnh, Cấp độ, Sức đánh, Phú hộ). */
+    public static final boolean ENABLE_IN_GAME_RANKINGS = true;
+
+    /** Hệ thống Hòm Thư & Gửi Thư kèm vật phẩm (cmd=60). */
+    public static final boolean ENABLE_MAILBOX = true;
+
+    /** Hệ thống Phúc Lợi 4 Tab (cmd=75 Online, cmd=39 Mốc nạp, cmd=59 Điểm danh, cmd=44 Giftcode). */
+    public static final boolean ENABLE_WELFARE = true;
 }

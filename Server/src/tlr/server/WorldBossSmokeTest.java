@@ -52,7 +52,7 @@ public final class WorldBossSmokeTest {
     private static int verifyFlagsAndRoster() {
         check(FeatureFlags.ENABLE_WORLD_BOSSES && FeatureFlags.ENABLE_BROLY_BOSSES && FeatureFlags.ENABLE_PETS
             && !FeatureFlags.ENABLE_BLACK_STAR_BOSSES && !FeatureFlags.ENABLE_EVENT_BOSSES
-            && !FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS && !FeatureFlags.ENABLE_DOANH_TRAI,
+            && !FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS && FeatureFlags.ENABLE_DOANH_TRAI,
             "FeatureFlags Boss Thế Giới không khớp cấu hình chuẩn");
         BossAiManager.initBosses();
         check(WorldConfig.WORLD_BOSSES.size() == 38, "WorldConfig phải giữ đủ 38 spec Boss (hiện tại=" + WorldConfig.WORLD_BOSSES.size() + ")");

@@ -141,13 +141,21 @@ public final class ItemUseManager {
                     PacketWriter.sendToast(p.conn, gateMsg);
                     return;
                 }
-                it.quantity -= 1;
-                if (it.quantity <= 0) p.bagItems[bagIdx] = null;
-                PacketWriter.sendBagItems(p.conn, p);
-                PacketWriter.sendItemShortcuts(p.conn, p);
                 if (tpl.id == 178) {
-                    DoanhTraiDungeon.openOrEnter(p);
+                    if (WorldRegions.isDoanhTraiMap(p.mapId)) {
+                        PacketWriter.sendToast(p.conn, "Bạn đang ở trong Phó bản Trại Độc Nhãn rồi!");
+                        return;
+                    }
+                    if (!DoanhTraiDungeon.openOrEnter(p)) return;
+                    it.quantity -= 1;
+                    if (it.quantity <= 0) p.bagItems[bagIdx] = null;
+                    PacketWriter.sendBagItems(p.conn, p);
+                    PacketWriter.sendItemShortcuts(p.conn, p);
                 } else {
+                    it.quantity -= 1;
+                    if (it.quantity <= 0) p.bagItems[bagIdx] = null;
+                    PacketWriter.sendBagItems(p.conn, p);
+                    PacketWriter.sendItemShortcuts(p.conn, p);
                     DataMain.MapDef md = DataMain.MAPS.get(targetMap);
                     if (md != null) {
                         float sx = Math.min(950f, md.pixelW * 0.35f);

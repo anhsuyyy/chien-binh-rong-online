@@ -138,8 +138,8 @@ public final class RegressionSmokeVerifier {
         check(!FeatureFlags.STRICT_4_EQUIP_SLOTS && FeatureFlags.ACTIVE_EQUIP_SLOTS == 8, "Phải mở 8 ô (0..7) và STRICT_4_EQUIP_SLOTS = false");
         check(FeatureFlags.ENABLE_FORGE, "Nhánh feature/forge-system phải bật ENABLE_FORGE = true");
         check(FeatureFlags.ENABLE_WORLD_BOSSES && FeatureFlags.ENABLE_PETS && FeatureFlags.ENABLE_BROLY_BOSSES
-            && !FeatureFlags.ENABLE_DOANH_TRAI && !FeatureFlags.ENABLE_BLACK_STAR_BOSSES && FeatureFlags.ENABLE_STORY_QUESTS,
-            "Phải bật ENABLE_WORLD_BOSSES + ENABLE_STORY_QUESTS + ENABLE_PETS + ENABLE_BROLY_BOSSES và giữ tắt Doanh Trại / Boss Sao Đen");
+            && FeatureFlags.ENABLE_DOANH_TRAI && !FeatureFlags.ENABLE_BLACK_STAR_BOSSES && FeatureFlags.ENABLE_STORY_QUESTS,
+            "Phải bật ENABLE_WORLD_BOSSES + ENABLE_STORY_QUESTS + ENABLE_PETS + ENABLE_BROLY_BOSSES + ENABLE_DOANH_TRAI và giữ tắt Boss Sao Đen");
 
         long defBeforeArmor = p.defense;
         p.bodyItems[0] = PlayerAccount.createStandardEquipItem(1); // Áo tân thủ Goku (#1, type=1)
@@ -176,7 +176,7 @@ public final class RegressionSmokeVerifier {
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
                             "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java", "NroSkillPvpHelper.java", "NroEightSkillsSmokeTest.java",
-                            "DoanhTraiBossSpawner.java", "WorldBossSmokeTest.java", "PrivateDuelBossManager.java", "MysteryCapsuleManager.java", "PrivateDuelBossSmokeTest.java", "MysteryCapsuleSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java", "PlayerTradeManager.java", "PlayerTradeExecutor.java", "PlayerTradeSmokeTest.java").contains(fn)) maxAllowed = 400;
+                            "DoanhTraiDailyStore.java", "DoanhTraiDungeon.java", "DoanhTraiBossSpawner.java", "DoanhTraiSmokeTest.java", "WorldBossSmokeTest.java", "PrivateDuelBossManager.java", "MysteryCapsuleManager.java", "PrivateDuelBossSmokeTest.java", "MysteryCapsuleSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java", "PlayerTradeManager.java", "PlayerTradeExecutor.java", "PlayerTradeSmokeTest.java", "InGameRankingManager.java", "MailboxDataStore.java", "MailboxManager.java", "WelfareDataStore.java", "WelfareManager.java", "FunctionTabsSmokeTest.java").contains(fn)) maxAllowed = 400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
                 else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
                 else if ("WorldConfig.java".equals(fn)) maxAllowed = 1200;
@@ -191,7 +191,7 @@ public final class RegressionSmokeVerifier {
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
         verifyMonkeyDeathAndClientPatches(root);
-        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + PrivateDuelBossSmokeTest.verifyAll(root) + MysteryCapsuleSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root) + PetFusionSmokeTest.verifyAll(root) + WebStudioSmokeTest.runAll() + PlayerTradeSmokeTest.verifyAll(root) + ClanSmokeTest.verifyAll(root);
+        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + PrivateDuelBossSmokeTest.verifyAll(root) + MysteryCapsuleSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root) + PetFusionSmokeTest.verifyAll(root) + WebStudioSmokeTest.runAll() + PlayerTradeSmokeTest.verifyAll(root) + ClanSmokeTest.verifyAll(root) + DoanhTraiSmokeTest.verifyAll(root) + FunctionTabsSmokeTest.verifyAll(root);
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 

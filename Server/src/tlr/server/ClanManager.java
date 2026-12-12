@@ -21,6 +21,10 @@ public final class ClanManager {
         return ClanIconSkillConfig.getMaxMembers(clanLevel);
     }
 
+    public static ClanRecord getClanById(int clanId) {
+        return clanId > 0 ? CLANS_BY_ID.get(clanId) : null;
+    }
+
     public static ClanRecord getPlayerClan(PlayerAccount p) {
         if (p == null || p.clanId <= 0) return null;
         ClanRecord c = CLANS_BY_ID.get(p.clanId);
@@ -60,20 +64,28 @@ public final class ClanManager {
     }
 
     public static void addFarmContribution(PlayerAccount p, long expGain) {
-        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || p == null || expGain <= 0L || p.clanId <= 0) return;
-        ClanRecord c;
-        boolean leveledUp;
-        String levelUpJson = null;
+        if (p != null && p.clanId > 0) addClanExpCore(p.clanId, p, expGain, false);
+    }
+
+    public static long addClanBonusExp(int clanId, long bonusExp) {
+        return addClanExpCore(clanId, null, bonusExp, true);
+    }
+
+    private static long addClanExpCore(int clanId, PlayerAccount contribPlayer, long expGain, boolean sendToast) {
+        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || clanId <= 0 || expGain <= 0L) return 0L;
+        ClanRecord c; boolean leveledUp; String levelUpJson = null; long added; int newLv;
         synchronized (CLAN_LOCK) {
-            c = getPlayerClanLocked(p);
-            if (c == null) return;
-            ClanMember m = c.findMember(p.playerId);
-            if (m != null) {
-                m.contribution = (Long.MAX_VALUE - m.contribution < expGain) ? Long.MAX_VALUE : (m.contribution + expGain);
+            c = contribPlayer != null ? getPlayerClanLocked(contribPlayer) : CLANS_BY_ID.get(clanId);
+            if (c == null) return 0L;
+            if (contribPlayer != null) {
+                ClanMember m = c.findMember(contribPlayer.playerId);
+                if (m != null) m.contribution = (Long.MAX_VALUE - m.contribution < expGain) ? Long.MAX_VALUE : (m.contribution + expGain);
             }
-            c.contributionPoints = (Long.MAX_VALUE - c.contributionPoints < expGain)
-                ? Long.MAX_VALUE : (c.contributionPoints + expGain);
+            long prev = c.contributionPoints;
+            c.contributionPoints = (Long.MAX_VALUE - prev < expGain) ? Long.MAX_VALUE : (prev + expGain);
+            added = c.contributionPoints - prev;
             leveledUp = checkLevelUpLocked(c);
+            newLv = c.level;
             if (leveledUp) levelUpJson = ClanDataStore.snapshotClanJsonLocked(c);
             else ClanDataStore.markDirtyLocked(c.id);
         }
@@ -81,6 +93,25 @@ public final class ClanManager {
             ClanDataStore.writeClanJsonAsyncOrDirect(c.id, levelUpJson);
             ClanPacketWriter.broadcastMyClan(c);
             ClanPacketWriter.broadcastNotices(c);
+        } else if (sendToast) {
+            ClanPacketWriter.broadcastMyClan(c);
+        }
+        if (sendToast && added > 0L) {
+            broadcastClanToast(clanId, "Bang hội nhận +" + String.format(Locale.US, "%,d", added) + " EXP Bang!"
+                + (leveledUp ? " (Chúc mừng Bang đạt Cấp " + newLv + "!)" : ""));
+        }
+        return added;
+    }
+
+    public static void broadcastClanToast(int clanId, String msg) {
+        if (!FeatureFlags.ENABLE_CLAN_SYSTEM || clanId <= 0 || msg == null || msg.isEmpty()) return;
+        ClanRecord c = CLANS_BY_ID.get(clanId);
+        if (c == null) return;
+        List<Integer> pids;
+        synchronized (CLAN_LOCK) { pids = ClanPacketWriter.collectMemberIdsLocked(c); }
+        for (int pid : pids) {
+            PlayerAccount m = PlayerTradeExecutor.findOnlinePlayer(pid);
+            if (ClanPacketWriter.isOnline(m)) PacketWriter.sendToast(m.conn, msg);
         }
     }
 

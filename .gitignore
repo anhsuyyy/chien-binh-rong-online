@@ -10,6 +10,10 @@ tools/apk_tools/
 Server/data/players/
 Server/data/clans/
 Server/data/friends-social.json
+Server/data/doanh-trai-daily.json
+Server/data/mailbox/
+Server/data/welfare/
+Server/data/welfare_giftcodes.json
 
 # Heavy reference vaults & generated build outputs
 Tham_Khao/

@@ -80,7 +80,7 @@ public final class StoryQuestSmokeTest {
     public static void verifyAll(Path root) throws Exception {
         check(FeatureFlags.ENABLE_STORY_QUESTS && FeatureFlags.ENABLE_WORLD_BOSSES
             && FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS && FeatureFlags.ENABLE_MYSTERY_CAPSULE
-            && FeatureFlags.ENABLE_PETS && !FeatureFlags.ENABLE_DOANH_TRAI,
+            && FeatureFlags.ENABLE_PETS && FeatureFlags.ENABLE_DOANH_TRAI,
             "FeatureFlags cốt truyện 6 Chương chưa đồng bộ");
 
         Path srv = root.resolve("Server/src/tlr/server");

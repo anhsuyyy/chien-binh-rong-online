@@ -46,24 +46,29 @@ final class DoanhTraiBossSpawner {
     }
 
     static void spawnDoanhTraiInstanceBosses(int instanceSlotId, long now) {
+        spawnDoanhTraiInstanceBosses(instanceSlotId, 1.0f, now);
+    }
+
+    static void spawnDoanhTraiInstanceBosses(int instanceSlotId, float powerScale, long now) {
+        float scale = Math.max(1.0f, Math.min(3.0f, Float.isFinite(powerScale) ? powerScale : 1.0f));
         synchronized (BossAiManager.BOSS_LOCK) {
             clearDoanhTraiInstanceBossesLocked(instanceSlotId);
             byte zId = (byte) instanceSlotId;
 
             Object[][] floors = new Object[][]{
-                {0, 68, 3050f, 87,  "Đại tá Silver",  54, 15_000L,  4_500_000L, 194, 119400, new int[]{377, 102, 245}, new int[]{1, 17, 8, 15, 23},
+                {0, 68, 3050f, 87,  "Đại tá Silver",  54, 15_000L,  4_500_000L, 194, 119400, new int[]{377, 102, 245}, new int[]{36, 17, 8, 15, 23},
                     new String[]{"Kẻ nào dám xông vào Tháp Cơ Bắp?!", "Đỡ cú đấm tốc độ của Đại tá Silver đây!"},
                     new String[]{"Cấp trên... có kẻ đột nhập lên tầng 2 rồi..."}},
-                {1, 67, 3050f, 79,  "Đại tướng Blue", 56, 18_000L,  6_500_000L, 148, 114800, new int[]{269, 102, 204}, new int[]{1, 17, 14, 25, 23},
+                {1, 67, 3050f, 79,  "Đại tướng Blue", 56, 18_000L,  6_500_000L, 148, 114800, new int[]{269, 102, 204}, new int[]{36, 17, 14, 25, 23},
                     new String[]{"Quân đoàn Độc Nhãn sẽ chôn vùi ngươi tại đây!", "Nếm thử tuyệt kỹ của Đại tướng Blue!"},
                     new String[]{"Không thể nào... sao ngươi phá được chiêu thức của ta?!"}},
-                {2, 66, 3050f, 80,  "Ninja Murasaki", 57, 22_000L,  9_000_000L, 191, 119100, new int[]{375, 102, 204}, new int[]{1, 26, 5, 15, 23},
+                {2, 66, 3050f, 80,  "Ninja Murasaki", 57, 22_000L,  9_000_000L, 191, 119100, new int[]{375, 102, 204}, new int[]{36, 26, 5, 15, 23},
                     new String[]{"Nhẫn thuật tối thượng của Ninja Murasaki!", "Đừng hòng bước qua Tầng 3!"},
                     new String[]{"Ái da... nhẫn thuật thất bại mất rồi..."}},
-                {3, 69, 3050f, 74,  "Đại tá Violet",  59, 26_000L, 12_000_000L, 149, 114900, new int[]{270, 102, 205}, new int[]{1, 17, 2, 10, 19},
+                {3, 69, 3050f, 74,  "Đại tá Violet",  59, 26_000L, 12_000_000L, 149, 114900, new int[]{270, 102, 205}, new int[]{36, 17, 2, 10, 19},
                     new String[]{"Ngươi đi được tới Tầng 4 cũng khá đấy!", "Nhưng đây là điểm dừng cuối cùng của ngươi!"},
                     new String[]{"Cẩn thận... dưới Hầm quái vật là con quái vật Buyon..."}},
-                {4, 70, 1420f, 133, "Buyon",          60, 32_000L, 18_000_000L, 193, 119300, new int[]{185, 186, 102}, new int[]{1, 17, 14, 25, 19, 20},
+                {4, 70, 1420f, 133, "Buyon",          60, 32_000L, 18_000_000L, 193, 119300, new int[]{185, 186, 102}, new int[]{36, 17, 14, 25, 19, 20},
                     new String[]{"Bư... Buyon!! Đói quá, thịt ngon tự tìm tới cửa!!", "Gừaaaa!! Ta sẽ nuốt chửng ngươi!!"},
                     new String[]{"Bư... ự... thân thể đàn hồi của ta bị phá vỡ rồi..."}}
             };
@@ -75,8 +80,8 @@ final class DoanhTraiBossSpawner {
                 int mobTplId = (Integer) f[3];
                 String name = (String) f[4];
                 int lv = (Integer) f[5];
-                long dame = (Long) f[6];
-                long maxHp = (Long) f[7];
+                long dame = Math.max(100L, Math.round(((Long) f[6]) * (double) scale));
+                long maxHp = Math.max(1000L, Math.round(((Long) f[7]) * (double) scale));
                 int charDataId = (Integer) f[8];
                 int iconId = (Integer) f[9];
                 int[] drops = (int[]) f[10];
