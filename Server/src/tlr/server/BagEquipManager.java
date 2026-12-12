@@ -145,63 +145,76 @@ public final class BagEquipManager {
             }
             case 4:
             case 5: { // "Sắp xếp" button in Bag (sub=4) / Box (sub=5)!
-                PlayerAccount.ItemInst[] target = (sub == 5) ? p.boxItems : p.bagItems;
-                List<PlayerAccount.ItemInst> compact = new ArrayList<>();
-                for (PlayerAccount.ItemInst it : target) if (it != null) compact.add(it);
-                Arrays.fill(target, null);
-                for (int i = 0; i < compact.size(); i++) target[i] = compact.get(i);
+                synchronized (p) {
+                    PlayerAccount.ItemInst[] target = (sub == 5) ? p.boxItems : p.bagItems;
+                    List<PlayerAccount.ItemInst> compact = new ArrayList<>();
+                    for (PlayerAccount.ItemInst it : target) if (it != null) compact.add(it);
+                    Arrays.fill(target, null);
+                    for (int i = 0; i < compact.size(); i++) target[i] = compact.get(i);
+                    p.save();
+                }
                 PacketWriter.sendBagItems(p.conn, p);
                 PacketWriter.sendBoxItems(p.conn, p);
                 PacketWriter.sendItemShortcuts(p.conn, p);
-                p.save();
                 break;
             }
             case 6: { // Bag -> Box
-                if (idx1 < 0 || idx1 >= p.bagItems.length || p.bagItems[idx1] == null) return;
-                for (int i = 0; i < p.boxItems.length; i++) {
-                    if (p.boxItems[i] == null) {
-                        int movedTplId = p.bagItems[idx1].templateId;
-                        boolean wasArmor = TrainingArmorManager.isTrainingArmorId(movedTplId);
-                        TrainingArmorManager.onRemoveFromActiveBag(p.bagItems[idx1]);
-                        p.boxItems[i] = p.bagItems[idx1];
-                        p.bagItems[idx1] = null;
-                        if (wasArmor) {
-                            p.recalcStats(false);
-                            PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                boolean moved = false, wasArmor = false;
+                synchronized (p) {
+                    if (idx1 < 0 || idx1 >= p.bagItems.length || p.bagItems[idx1] == null) return;
+                    for (int i = 0; i < p.boxItems.length; i++) {
+                        if (p.boxItems[i] == null) {
+                            int movedTplId = p.bagItems[idx1].templateId;
+                            wasArmor = TrainingArmorManager.isTrainingArmorId(movedTplId);
+                            TrainingArmorManager.onRemoveFromActiveBag(p.bagItems[idx1]);
+                            p.boxItems[i] = p.bagItems[idx1];
+                            p.bagItems[idx1] = null;
+                            if (wasArmor) p.recalcStats(false);
+                            if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
+                            p.save();
+                            moved = true;
+                            break;
                         }
-                        PacketWriter.sendBagItems(p.conn, p);
-                        PacketWriter.sendBoxItems(p.conn, p);
-                        if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
-                        p.save();
-                        return;
                     }
+                }
+                if (moved) {
+                    if (wasArmor) PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                    PacketWriter.sendBagItems(p.conn, p);
+                    PacketWriter.sendBoxItems(p.conn, p);
+                    return;
                 }
                 PacketWriter.sendToast(p.conn, "Rương đồ đã đầy!");
                 break;
             }
             case 7: { // Box -> Bag
-                if (idx1 < 0 || idx1 >= p.boxItems.length || p.boxItems[idx1] == null) return;
-                int movedTplId = p.boxItems[idx1].templateId;
-                boolean wasArmor = TrainingArmorManager.isTrainingArmorId(movedTplId);
-                TrainingArmorManager.onRemoveFromActiveBag(p.boxItems[idx1]);
-                if (p.addItemToBag(p.boxItems[idx1]) >= 0) {
-                    p.boxItems[idx1] = null;
-                    if (wasArmor) {
-                        p.recalcStats(false);
-                        PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                boolean moved = false, wasArmor = false, tutAdvance = false, tutShirt = false;
+                synchronized (p) {
+                    if (idx1 < 0 || idx1 >= p.boxItems.length || p.boxItems[idx1] == null) return;
+                    int movedTplId = p.boxItems[idx1].templateId;
+                    wasArmor = TrainingArmorManager.isTrainingArmorId(movedTplId);
+                    if (p.addItemToBag(p.boxItems[idx1]) >= 0) {
+                        TrainingArmorManager.onRemoveFromActiveBag(p.boxItems[idx1]);
+                        p.boxItems[idx1] = null;
+                        if (wasArmor) p.recalcStats(false);
+                        if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
+                                && (p.mainQuestStep == 1 || p.mainQuestStep == 2)) {
+                            DataMain.ItemTemplateDef movedTpl = DataMain.ITEMS.get(movedTplId);
+                            boolean tookEquip = movedTpl != null && movedTpl.type >= 1 && movedTpl.type <= 4;
+                            if (tookEquip || !hasBoxEquipType(p.boxItems, 1)) {
+                                tutAdvance = true;
+                                tutShirt = p.bodyItems[0] != null;
+                            }
+                        }
+                        if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
+                        p.save();
+                        moved = true;
                     }
+                }
+                if (moved) {
+                    if (wasArmor) PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
                     PacketWriter.sendBagItems(p.conn, p);
                     PacketWriter.sendBoxItems(p.conn, p);
-                    if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
-                            && (p.mainQuestStep == 1 || p.mainQuestStep == 2)) {
-                        DataMain.ItemTemplateDef movedTpl = DataMain.ITEMS.get(movedTplId);
-                        boolean tookEquip = movedTpl != null && movedTpl.type >= 1 && movedTpl.type <= 4;
-                        if (tookEquip || !hasBoxEquipType(p.boxItems, 1)) {
-                            advanceTutorialEquipQuest(p, p.bodyItems[0] != null);
-                        }
-                    }
-                    if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
-                    p.save();
+                    if (tutAdvance) advanceTutorialEquipQuest(p, tutShirt);
                 } else {
                     PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
                 }

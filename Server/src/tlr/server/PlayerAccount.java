@@ -1052,6 +1052,8 @@ public class PlayerAccount {
             TrainingArmorManager.applyToPlayerStats(this, eb);
         }
         if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanSkillChestService.accumulateClanSkillBonuses(this, eb);
+        if (FeatureFlags.ENABLE_SHENRON) DragonShenronManager.applyActiveBuffs(this, eb);
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.applyActiveBuffs(this, eb);
 
         long baseHp = this.nroHpg + eb.flatHp;
         long baseMp = this.nroMpg + eb.flatMp;

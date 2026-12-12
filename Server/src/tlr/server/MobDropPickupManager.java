@@ -360,6 +360,10 @@ public final class MobDropPickupManager {
             if (guardManual) PickupAntiSpamGuard.recordPickupFailure(p.playerId, now);
             return;
         }
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && d.templateId >= 289 && d.templateId <= 295
+                && BlackStarEventManager.tryPickupEventBall(p, z, d, now)) {
+            return;
+        }
         if (d.goldAmount <= 0 && d.templateId != 174 && !p.canFitInBag(d.templateId)) {
             if (!guardManual || PickupAntiSpamGuard.shouldSendErrorToast(p.playerId, now)) PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
             if (guardManual) PickupAntiSpamGuard.recordPickupFailure(p.playerId, now);

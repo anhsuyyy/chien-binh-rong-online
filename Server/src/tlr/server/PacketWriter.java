@@ -439,6 +439,7 @@ public final class PacketWriter {
         }
         h = (h ^ (p.levelCapUnlockUntilMs > now ? (p.levelCapUnlockUntilMs / 1000L) : 0L)) * 1099511628211L;
         h = (h ^ (ExtendedEquipManager.isColdDebuffActive(p) ? 5456L : 0L)) * 1099511628211L;
+        h = (h ^ DragonShenronManager.getHudSig(p, now) ^ BlackStarEventManager.getHudSig(p, now)) * 1099511628211L;
         return h;
     }
 
@@ -532,6 +533,8 @@ public final class PacketWriter {
         if (ExtendedEquipManager.isColdDebuffActive(p)) {
             entries.add(new int[]{ExtendedEquipManager.getColdDebuffIconId(), ExtendedEquipManager.COLD_DEBUFF_HUD_SENTINEL_MS});
         }
+        DragonShenronManager.appendHudBuffs(p, now, entries);
+        BlackStarEventManager.appendHudBuffs(p, now, entries);
 
         p.lastHudBuffSig = computeHudBuffSignature(p, now);
         send(p.conn, 92, out -> {

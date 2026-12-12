@@ -43,16 +43,12 @@ public final class NpcDialogueManager {
                     new String[]{"Đóng"});
                 return;
             }
+            String[] babaOpts = FeatureFlags.ENABLE_SHENRON
+                ? new String[]{"Cường hóa", "Khảm tháo đá", "Ghép đá", "Ghép cực quang", "Ghép Ngọc Rồng", "Cửa hàng", "Đóng"}
+                : new String[]{"Cường hóa", "Khảm tháo đá", "Ghép đá", "Ghép cực quang", "Cửa hàng", "Đóng"};
             openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít",
                 "Chào " + p.name + ", ta giúp cường hóa và khảm đá nâng cấp trang bị.",
-                new String[]{
-                    "Cường hóa",
-                    "Khảm tháo đá",
-                    "Ghép đá",
-                    "Ghép cực quang",
-                    "Cửa hàng",
-                    "Đóng"
-                });
+                babaOpts);
             return;
         }
         if (npcTemplateId == 8) { // Quốc Vương Namek (#8 tại #4 Đảo Guru): Mở giới hạn Level (+ Linh Hồn khi mở Forge)
@@ -228,6 +224,10 @@ public final class NpcDialogueManager {
         }
 
         int npcId = p.lastNpcId;
+        if (FeatureFlags.ENABLE_SHENRON && npcId == DragonShenronManager.SHENRON_NPC_ID && DragonShenronManager.hasActiveSession(p.playerId)) {
+            DragonShenronManager.handleWishMenuSelect(p, chosen);
+            return;
+        }
         DataMain.NpcTemplateDef npc = DataMain.NPCS.get(npcId);
         String npcName = npc != null ? npc.name : "NPC";
         String portraitStr = npc != null && npc.portraitFrame > 0 ? String.valueOf(npc.portraitFrame) : "10456";
@@ -238,6 +238,7 @@ public final class NpcDialogueManager {
             else if (chosen.startsWith("Khảm tháo đá") || chosen.startsWith("Khảm Đá") || chosen.startsWith("Tháo Đá")) ForgeSystem.openSocketStoneUi(p);
             else if (chosen.startsWith("Ghép cực quang") || chosen.startsWith("Ghép Đá Cực Quang")) ForgeSystem.openMergeAuroraUi(p);
             else if (chosen.startsWith("Ghép đá") || chosen.startsWith("Ghép Đá")) ForgeSystem.openMergeStoneUi(p);
+            else if (FeatureFlags.ENABLE_SHENRON && chosen.startsWith("Ghép Ngọc Rồng")) DragonBallFusionManager.openRegularFusionUi(p);
             else if (chosen.startsWith("Cửa hàng")) ShopManager.openBabaForgeShop(p);
             return;
         }

@@ -81,4 +81,10 @@ public final class FeatureFlags {
 
     /** Hệ thống Phúc Lợi 4 Tab (cmd=75 Online, cmd=39 Mốc nạp, cmd=59 Điểm danh, cmd=44 Giftcode). */
     public static final boolean ENABLE_WELFARE = true;
+
+    /** Gọi Rồng Thần ước 7 viên Ngọc Rồng (cmd=24) & Ghép Ngọc Rồng (cmd=66/97/106). */
+    public static final boolean ENABLE_SHENRON = true;
+
+    /** Sự kiện Ngọc Rồng Sao Đen hằng ngày 20:00-21:00 trên 7 bản đồ mở (ôm 5p +24h buff Bang). */
+    public static final boolean ENABLE_BLACK_STAR_EVENT = true;
 }

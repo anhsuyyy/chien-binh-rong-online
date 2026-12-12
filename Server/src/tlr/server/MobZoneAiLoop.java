@@ -258,35 +258,14 @@ public final class MobZoneAiLoop {
             }
 
             // 2. Expire old ground drops
-            for (Map.Entry<Integer, GroundDrop> e : z.drops.entrySet()) {
-                if (now >= e.getValue().expireAtMs) {
-                    int did = e.getKey();
-                    z.drops.remove(did);
-                    z.broadcast(20, out -> {
-                        out.writeByte(1);
-                        out.writeInt(did);
-                    });
-                }
-            }
+            expireZoneDrops(z, now);
 
             // 3. Player buff expirations, Auto-Pick, Auto-Bean/Apple & regen
             for (PlayerAccount p : z.players) {
                 if (p.conn == null || !p.conn.isConnected()) continue;
 
                 // Auto-Pick Items (Tự nhặt vật phẩm: picks up eligible drops within 640px after 350ms landing grace!)
-                if (p.autoPickItem && p.hp > 0L && !z.drops.isEmpty()
-                        && (!FeatureFlags.ENABLE_SERVER_ANTI_SPAM || PickupAntiSpamGuard.allowAutoPickTick(p.playerId, now))) {
-                    for (GroundDrop gd : z.drops.values()) {
-                        if (gd == null || now - gd.createdAtMs < 350L) continue;
-                        if (gd.ownerPlayerId > 0 && gd.ownerPlayerId != p.playerId && (now - gd.createdAtMs) < 30_000L) continue;
-                        if (Math.hypot(gd.x - p.x, gd.y - p.y) <= 640.0) {
-                            if (gd.goldAmount > 0L || gd.templateId == 174 || p.canFitInBag(gd.templateId)) {
-                                MobDropPickupManager.handleAutoPickItem(p, gd.dropId);
-                                break; // 1 item per 250ms tick for smooth magnet animation!
-                            }
-                        }
-                    }
-                }
+                tryAutoPickInZone(z, p, now);
 
                 // Server-assisted Auto-Bean (Master & Disciple) + Auto-Apple (Stamina)
                 if (p.hp > 0L) {
@@ -504,6 +483,35 @@ public final class MobZoneAiLoop {
                 }
                 if (PacketWriter.computeHudBuffSignature(p, now) != p.lastHudBuffSig) {
                     PacketWriter.sendHudBuffTimers(p);
+                }
+            }
+        }
+    }
+
+    static void expireZoneDrops(ZoneInstance z, long now) {
+        for (Map.Entry<Integer, GroundDrop> e : z.drops.entrySet()) {
+            GroundDrop gd = e.getValue();
+            if (gd == null) continue;
+            if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarEventManager.isEventBallDrop(z.mapId, z.zoneId, gd.dropId)) continue;
+            if (now >= gd.expireAtMs) {
+                int did = e.getKey();
+                z.drops.remove(did);
+                z.broadcast(20, out -> { out.writeByte(1); out.writeInt(did); });
+            }
+        }
+    }
+
+    static void tryAutoPickInZone(ZoneInstance z, PlayerAccount p, long now) {
+        if (!p.autoPickItem || p.hp <= 0L || z.drops.isEmpty()) return;
+        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !PickupAntiSpamGuard.allowAutoPickTick(p.playerId, now)) return;
+        for (GroundDrop gd : z.drops.values()) {
+            if (gd == null || now - gd.createdAtMs < 350L) continue;
+            if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarEventManager.isEventBallDrop(z.mapId, z.zoneId, gd.dropId)) continue;
+            if (gd.ownerPlayerId > 0 && gd.ownerPlayerId != p.playerId && (now - gd.createdAtMs) < 30_000L) continue;
+            if (Math.hypot(gd.x - p.x, gd.y - p.y) <= 640.0) {
+                if (gd.goldAmount > 0L || gd.templateId == 174 || p.canFitInBag(gd.templateId)) {
+                    MobDropPickupManager.handleAutoPickItem(p, gd.dropId);
+                    break;
                 }
             }
         }

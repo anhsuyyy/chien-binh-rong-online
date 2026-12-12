@@ -60,6 +60,7 @@ public final class TlrServerMain {
         if (FeatureFlags.ENABLE_DOANH_TRAI) DoanhTraiDailyStore.load();
         if (FeatureFlags.ENABLE_MAILBOX) MailboxDataStore.load();
         if (FeatureFlags.ENABLE_WELFARE) WelfareDataStore.loadGiftcodes();
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.load();
         if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) PlayerSaveScheduler.start();
         GameWorld.init();
 
@@ -567,6 +568,8 @@ public final class TlrServerMain {
                     long logoutNow = System.currentTimeMillis();
                     p.freezeItemBuffTimersOnLogout(logoutNow); p.clearAllSkillBuffFieldsOnly();
                     if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.onPlayerDisconnect(p);
+                    if (FeatureFlags.ENABLE_SHENRON) { DragonShenronManager.onPlayerLeaveMapOrDisconnect(p); DragonBallFusionManager.clearSession(p.playerId); }
+                    if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.onPlayerLeaveOrDisconnect(p);
                     if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) PrivateDuelBossManager.despawnByOwner(p.playerId);
                     GameWorld.removeFromCurrentZone(p, (byte) 0);
                     p.recalcStats(false); p.conn = null; p.saveNow();
@@ -686,6 +689,8 @@ public final class TlrServerMain {
                 if (oldConn != null && oldConn != conn) {
                     PlayerAccount oldP = CONN_PLAYERS.remove(oldConn.getID());
                     if (acc.hasCharacter) acc.freezeItemBuffTimersOnLogout(now);
+                    if (FeatureFlags.ENABLE_SHENRON) { DragonShenronManager.onPlayerLeaveMapOrDisconnect(acc); DragonBallFusionManager.clearSession(acc.playerId); }
+                    if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.onPlayerLeaveOrDisconnect(acc);
                     int kickedPid = (oldP != null) ? oldP.playerId : acc.playerId;
                     PickupAntiSpamGuard.onPlayerRemoved(kickedPid);
                     TerrainAntiUndergroundGuard.onPlayerRemoved(kickedPid);
@@ -924,12 +929,7 @@ public final class TlrServerMain {
                     PacketWriter.sendToast(conn, "Đã quay về nhà! Hãy ăn Đậu thần hoặc gặp Trưởng lão để hồi phục 100% HP và KI.");
                     p.save();
                 } else if (sub == 3) {
-                    p.pkType = (byte) in.readInt();
-                    z.broadcast(79, out -> {
-                        out.writeByte(3);
-                        out.writeInt(p.playerId);
-                        out.writeByte(p.pkType);
-                    });
+                    handlePkTypeChange(p, z, (byte) in.readInt());
                 } else if (sub == 4) {
                     in.readBoolean();
                 } else if (sub == 5) {
@@ -1305,6 +1305,9 @@ public final class TlrServerMain {
                 if (FeatureFlags.ENABLE_WELFARE) WelfareManager.handleGiftcodePacket(p, in);
                 break;
             }
+            case 66: { if (FeatureFlags.ENABLE_SHENRON) DragonBallFusionManager.handleCmd66(p, in); break; }
+            case 97: { if (FeatureFlags.ENABLE_SHENRON) DragonBallFusionManager.handleCmd97(p, in); break; }
+            case 106: { if (FeatureFlags.ENABLE_SHENRON) DragonBallFusionManager.handleCmd106(p, in); break; }
             case 111: {
                 byte sub = in.readByte();
                 if (sub == 0) {
@@ -1373,5 +1376,11 @@ public final class TlrServerMain {
                 break;
             }
         }
+    }
+
+    static void handlePkTypeChange(PlayerAccount p, GameWorld.ZoneInstance z, byte reqPk) {
+        if (p == null || BlackStarEventManager.rejectPkChangeIfHolding(p)) return;
+        p.pkType = reqPk;
+        if (z != null) z.broadcast(79, out -> { out.writeByte(3); out.writeInt(p.playerId); out.writeByte(p.pkType); });
     }
 }
