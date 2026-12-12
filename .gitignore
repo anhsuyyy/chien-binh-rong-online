@@ -15,6 +15,7 @@ Server/data/mailbox/
 Server/data/welfare/
 Server/data/welfare_giftcodes.json
 Server/data/blackstar_rewards.json
+Server/data/arena_daily.json
 
 # Heavy reference vaults & generated build outputs
 Tham_Khao/

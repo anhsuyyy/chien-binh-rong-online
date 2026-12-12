@@ -317,6 +317,8 @@ public class BossRuntime {
     public int dungeonInstanceId = -1;
     public int duelOwnerPlayerId = 0;
     public long duelExpireAtMs = 0L;
+    public boolean isArenaBoss = false;
+    public int arenaRound = 0;
     public boolean isPrivateDuel() { return duelOwnerPlayerId > 0; }
 
     public final boolean isBaseBroly;

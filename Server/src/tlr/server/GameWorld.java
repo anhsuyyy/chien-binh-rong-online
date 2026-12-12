@@ -170,7 +170,7 @@ public final class GameWorld {
             schedulerStarted = true;
             // Dedicated 100ms (10 Hz) NRO BossManager & PetManager loops + 250ms World Mob loop
             SCHEDULER.scheduleAtFixedRate(() -> {
-                if (FeatureFlags.ENABLE_WORLD_BOSSES || FeatureFlags.ENABLE_DOANH_TRAI || FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) {
+                if (FeatureFlags.ENABLE_WORLD_BOSSES || FeatureFlags.ENABLE_DOANH_TRAI || FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS || FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) {
                     BossAiManager.tickAllBosses(System.currentTimeMillis());
                 }
             }, 100, 100, TimeUnit.MILLISECONDS);
@@ -178,6 +178,7 @@ public final class GameWorld {
                 long now = System.currentTimeMillis();
                 if (FeatureFlags.ENABLE_PETS) PetManager.tickAllPets(now);
                 if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.tick(now);
+                if (FeatureFlags.ENABLE_PVP_DUEL) PlayerPvpDuelManager.tick(now);
                 if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanDataStore.flushDirtyClansIfDue(now);
                 if (FeatureFlags.ENABLE_MAILBOX) MailboxDataStore.flushIfDirty(now);
                 if (FeatureFlags.ENABLE_WELFARE) WelfareManager.tick(now);
@@ -352,6 +353,8 @@ public final class GameWorld {
     public static void clearMonkeyAndMobMeOnDeath(ZoneInstance z, PlayerAccount p) {
         if (p == null) return;
         if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.onPlayerDied(p);
+        if (FeatureFlags.ENABLE_PVP_DUEL) PlayerPvpDuelManager.onPlayerDied(p);
+        if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) MartialArtsArenaManager.onPlayerDied(p);
         if (FeatureFlags.ENABLE_SHENRON) DragonShenronManager.onPlayerLeaveMapOrDisconnect(p);
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.onPlayerDeath(z, p);
         p.skillLockUntilMs = 0L;

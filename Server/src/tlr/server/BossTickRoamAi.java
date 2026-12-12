@@ -39,6 +39,8 @@ final class BossTickRoamAi {
         for (BossAiManager.BossRuntime rt : snapshot) {
             if (rt.isDungeonBoss) {
                 if (!FeatureFlags.ENABLE_DOANH_TRAI) continue;
+            } else if (rt.isArenaBoss) {
+                if (!FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) continue;
             } else if (rt.isPrivateDuel()) {
                 if (!FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) continue;
             } else {
@@ -67,7 +69,9 @@ final class BossTickRoamAi {
                     if (rt.state == BossRuntime.STATE_DYING) {
                         if (now >= rt.stateUntilMs) postLockTask = BossPhaseDeathManager.finalizeBossDeathAndDespawnLocked(z, rt, now);
                     } else {
-                        if (rt.isPrivateDuel() && PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now) == null) continue;
+                        if (rt.isArenaBoss) {
+                            if (MartialArtsArenaManager.pickArenaTargetLocked(z, rt, now) == null) continue;
+                        } else if (rt.isPrivateDuel() && PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now) == null) continue;
                         if (!rt.isDungeonBoss && !rt.isCellJrMinion && !rt.isPrivateDuel()) {
                             if (rt.spec.squadKey != null) {
                                 if (checkedIdleSquads == null) checkedIdleSquads = new HashSet<>();
@@ -225,9 +229,11 @@ final class BossTickRoamAi {
     }
 
     private static void tickTalkBeforeLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
-        PlayerAccount challenger = rt.isPrivateDuel()
-            ? PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now)
-            : BossMovementAi.pickNearestLivingPlayer(z, rt.actor.x, rt.actor.y, (float) BossRuntime.BOSS_DETECT_RANGE);
+        PlayerAccount challenger = rt.isArenaBoss
+            ? MartialArtsArenaManager.pickArenaTargetLocked(z, rt, now)
+            : (rt.isPrivateDuel()
+                ? PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now)
+                : BossMovementAi.pickNearestLivingPlayer(z, rt.actor.x, rt.actor.y, (float) BossRuntime.BOSS_DETECT_RANGE));
         if (challenger == null) {
             if (rt.talkStep > 0) {
                 rt.talkStep = 0;

@@ -313,6 +313,9 @@ public final class NpcDialogueManager {
         if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS && PrivateDuelBossManager.tryHandleDuelNpcSelect(p, npcId, chosen)) {
             return;
         }
+        if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA && MartialArtsArenaManager.tryHandleArenaNpcSelect(p, npcId, chosen, portraitStr, npcName)) {
+            return;
+        }
         if (SpaceportCapsuleManager.tryHandleRegionNpcSelect(p, npcId, chosen)) {
             return;
         }

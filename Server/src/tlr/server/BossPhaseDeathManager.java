@@ -280,7 +280,7 @@ final class BossPhaseDeathManager {
         BossPacketBroadcaster.setBossPkType(z, rt, (byte) 0);
 
         final int expectedGen = rt.spawnGen;
-        final boolean allowQuestAndPet = !rt.isCellJrMinion && !rt.isDungeonBoss;
+        final boolean allowQuestAndPet = !rt.isCellJrMinion && !rt.isDungeonBoss && !rt.isArenaBoss;
         final boolean allowClanFlagDrop = FeatureFlags.ENABLE_CLAN_SYSTEM
             && allowQuestAndPet
             && !rt.isPrivateDuel()
@@ -313,7 +313,7 @@ final class BossPhaseDeathManager {
                         PetManager.tryGrantDiscipleFromSuperBroly(killer, defeatedBossName, defeatedMobTplId);
                     }
                 }
-                GameWorld.onMobKilled(z, killer, mobSnapshot, damagers);
+                if (!rt.isArenaBoss) GameWorld.onMobKilled(z, killer, mobSnapshot, damagers);
                 if (allowClanFlagDrop) {
                     tryDropClanFlagOnFinalBossDeath(z, killer, mobSnapshot);
                 }
@@ -354,6 +354,7 @@ final class BossPhaseDeathManager {
             BossRuntime.syncMetadataMirror(rt);
             BossPacketBroadcaster.broadcastBossExitMap(z, rt.actor.playerId, (byte) 0);
             BossSpawnSyncService.RUNTIMES_BY_PLAYER_ID.remove(rt.actor.playerId);
+            if (rt.isArenaBoss && FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) return MartialArtsArenaManager.onBossFinalizedLocked(z, rt, killer);
             if (rt.isDungeonBoss && FeatureFlags.ENABLE_DOANH_TRAI) {
                 final GameWorld.LiveMob deadBoss = rt.mob;
                 return () -> DoanhTraiDungeon.onDungeonBossKilled(z, killer, deadBoss, now);

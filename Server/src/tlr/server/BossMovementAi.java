@@ -171,6 +171,7 @@ final class BossMovementAi {
     }
 
     static PlayerAccount getPlayerAttackLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
+        if (rt.isArenaBoss) return MartialArtsArenaManager.pickArenaTargetLocked(z, rt, now);
         if (rt.isPrivateDuel()) return PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now);
         if (rt.targetPlayerId != 0 && rt.countChangePlayerAttack < rt.targetCountChangePlayerAttack) {
             PlayerAccount cur = findCombatantInZone(z, rt.targetPlayerId);

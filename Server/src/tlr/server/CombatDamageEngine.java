@@ -27,11 +27,22 @@ public final class CombatDamageEngine {
         return resolveTargetBossInRange(z, p, skillId, learnedLv, targetType, targetId) != null;
     }
 
+    /** Authoritative PK check matching Client abj.a(abh) + PvP 1v1 Duel + Party protection! */
+    public static boolean canPvp(PlayerAccount attacker, PlayerAccount victim, long now) {
+        return canPlayerAttackPlayer(attacker, victim, now);
+    }
+
     /** Authoritative PK check matching Client abj.a(abh) + retaliation window for Master & Disciple! */
     public static boolean canPlayerAttackPlayer(PlayerAccount attacker, PlayerAccount victim, long now) {
         if (attacker == null || victim == null || attacker.playerId == victim.playerId) return false;
         if (victim.isBoss || victim.playerId <= 0 || victim.playerId >= 100_000 || victim.hp <= 0L) return false;
+        if (FeatureFlags.ENABLE_PVP_DUEL) {
+            if (PlayerPvpDuelManager.areDuelOpponents(attacker.playerId, victim.playerId)) return true;
+            if (PlayerPvpDuelManager.isInActiveDuel(attacker.playerId) || PlayerPvpDuelManager.isInActiveDuel(victim.playerId)) return false;
+        }
         if (FeatureFlags.ENABLE_CLAN_SYSTEM && ClanPartyFarmService.isSameClanAlly(attacker, victim)) return false;
+        if (FeatureFlags.ENABLE_PARTY_TEAM && PartyTeamManager.areSameParty(attacker.playerId, victim.playerId)
+                && attacker.pkType != 3 && victim.pkType != 3) return false;
         if (attacker.pkType == 3 || victim.pkType == 3) return true; // PK Đồ sát
         if ((attacker.pkType == 2 || attacker.pkType == 4) && (victim.pkType == 2 || victim.pkType == 4)) return true; // Cờ PK
         if (attacker.pkType == 1 && victim.pkType == 1) return true; // Thách đấu

@@ -282,6 +282,11 @@ public final class AdminChatCommandManager {
                     else if ("stop".equals(subNrsd)) BlackStarEventManager.adminStopEvent(p);
                     else BlackStarEventManager.adminSendStatus(p);
                     return true;
+                case "arenareset":
+                    if (!FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) { PacketWriter.sendToast(p.conn, "Đại Hội Võ Thuật đang tạm tắt!"); return true; }
+                    MartialArtsArenaManager.resetDailyForPlayer(p.playerId);
+                    PacketWriter.sendToast(p.conn, "Đã đặt lại tiến độ Đại Hội Võ Thuật hôm nay!");
+                    return true;
             }
         } catch (Exception ignored) {}
         return false;

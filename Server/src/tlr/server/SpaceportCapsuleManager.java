@@ -249,15 +249,18 @@ public final class SpaceportCapsuleManager {
             return true;
         }
         if (npcTemplateId == 26 && p.mapId == 35) {
-            if (QuestManager.checkMapGateReason(p, 34) == null) {
-                NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                    "Võ đài Xên Bọ Hung đang mở! Chiến binh muốn bước thẳng lên sàn đấu chứ?",
-                    NpcDialogueManager.withOptionalQuest(isQuestTarget, "Vào Võ đài Xên Bọ Hung", "Đóng"));
-            } else {
-                NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                    "Hãy hoàn thành nhiệm vụ dẫn tới Võ đài Xên Bọ Hung trước khi bước vào sàn đấu!",
-                    NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đóng"));
-            }
+            boolean hasGate = (QuestManager.checkMapGateReason(p, 34) == null);
+            String msg = hasGate
+                ? "Võ đài Xên Bọ Hung đang mở! Chiến binh muốn bước thẳng lên sàn đấu chứ?"
+                : "Hãy hoàn thành nhiệm vụ dẫn tới Võ đài Xên Bọ Hung trước khi bước vào sàn đấu!";
+            String[] opts = FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA
+                ? (hasGate
+                    ? NpcDialogueManager.withOptionalQuest(isQuestTarget, "Vào Võ đài Xên Bọ Hung", "Đại hội võ thuật", "Đóng")
+                    : NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đại hội võ thuật", "Đóng"))
+                : (hasGate
+                    ? NpcDialogueManager.withOptionalQuest(isQuestTarget, "Vào Võ đài Xên Bọ Hung", "Đóng")
+                    : NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đóng"));
+            NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName, msg, opts);
             return true;
         }
         if ((npcTemplateId == 31 || npcTemplateId == 9) && p.mapId == 13) {
