@@ -36,6 +36,9 @@ public final class NpcDialogueManager {
         String npcName = npc != null ? npc.name : "NPC";
         String portraitStr = npc != null && npc.portraitFrame > 0 ? String.valueOf(npc.portraitFrame) : "10456";
 
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarMapNpcHelper.tryHandleNpcTalk(p, npcTemplateId)) {
+            return;
+        }
         if (npcTemplateId == ForgeSystem.NPC_BABA) { // Bà Hạt Mít (#10 tại #28 Đảo Kame)
             if (!FeatureFlags.ENABLE_FORGE) {
                 openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít",
@@ -237,6 +240,9 @@ public final class NpcDialogueManager {
         String npcName = npc != null ? npc.name : "NPC";
         String portraitStr = npc != null && npc.portraitFrame > 0 ? String.valueOf(npc.portraitFrame) : "10456";
 
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarMapNpcHelper.tryHandleNpcMenuSelect(p, npcId, chosen)) {
+            return;
+        }
         if (npcId == ForgeSystem.NPC_BABA) {
             if (!FeatureFlags.ENABLE_FORGE) return;
             if (chosen.startsWith("Cường hóa")) ForgeSystem.openUpgradeUi(p);

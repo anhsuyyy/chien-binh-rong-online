@@ -184,12 +184,12 @@ public final class PvpArenaPartySmokeTest {
         check(PlayerPvpDuelManager.areDuelOpponents(a.playerId, b.playerId), "Phải vào lại được trận PvP mới");
         BlackStarEventManager.setStorageFileForTest(blackStarFile);
         BlackStarEventManager.startEventForTest(t0 + 41_500L);
-        GameWorld.ZoneInstance z54 = GameWorld.getZone(54, (byte) 0);
+        GameWorld.ZoneInstance z111 = GameWorld.getZone(111, (byte) 0);
         int bsDrop1 = BlackStarEventManager.getGroundDropIdForStarTest(1);
-        GameWorld.GroundDrop bsD1 = z54.drops.get(bsDrop1);
+        GameWorld.GroundDrop bsD1 = z111.drops.get(bsDrop1);
         ((MockConn) a.conn).clear();
-        check(BlackStarEventManager.tryPickupEventBall(a, z54, bsD1, t0 + 41_600L)
-            && z54.drops.containsKey(bsDrop1) && !BlackStarEventManager.isPlayerHoldingBall(a.playerId)
+        check(BlackStarEventManager.tryPickupEventBall(a, z111, bsD1, t0 + 41_600L)
+            && z111.drops.containsKey(bsDrop1) && !BlackStarEventManager.isPlayerHoldingBall(a.playerId)
             && ((MockConn) a.conn).lastToast().contains("PvP 1v1"),
             "Đang PvP 1v1 phải bị chặn nhặt Ngọc Rồng Sao Đen & giữ drop trên đất");
         BlackStarEventManager.setStorageFileForTest(null);

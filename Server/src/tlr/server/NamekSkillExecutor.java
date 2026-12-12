@@ -22,10 +22,11 @@ public final class NamekSkillExecutor {
                 // NRO Trị thương: hồi AoE 50..80% HP & KI cho MỌI nhân vật và Đệ tử trong phạm vi (hồi sinh nếu gục) và tự hồi bản thân!
                 final float healRadius = 200f + clampedLv * 100f;
                 final long healPct = DataMain.getSkillExtraEffectPct(18, clampedLv, 45 + clampedLv * 5);
+                final boolean isBsMap = WorldRegions.isBlackStarMap(z.mapId);
                 Set<PlayerAccount> allySet = new LinkedHashSet<>();
                 if (targetType == 1 && targetId > 0 && targetId != p.playerId) {
                     PlayerAccount tp = CombatDamageEngine.findPlayerInZone(z, targetId);
-                    if (tp != null && !tp.isBoss
+                    if (tp != null && !tp.isBoss && (!isBsMap || !NroSkillPvpHelper.isHostilePk(p, tp, now))
                             && (tp.hp <= 0L || tp.hp < tp.maxHp || tp.mp < tp.maxMp)
                             && Math.hypot(tp.x - p.x, tp.y - p.y) <= Math.max(healRadius, 360f)) {
                         allySet.add(tp);
@@ -33,14 +34,17 @@ public final class NamekSkillExecutor {
                 }
                 for (PlayerAccount other : z.players) {
                     if (other == null || other.playerId == p.playerId || other.isBoss) continue;
+                    if (isBsMap && NroSkillPvpHelper.isHostilePk(p, other, now)) continue;
                     if ((other.hp <= 0L || other.hp < other.maxHp || other.mp < other.maxMp)
                             && Math.hypot(other.x - p.x, other.y - p.y) <= healRadius) {
                         allySet.add(other);
                     }
                 }
+                int healedAllies = 0;
                 for (PlayerAccount ally : allySet) {
                     boolean wasDead = (ally.hp <= 0L);
                     if (wasDead) {
+                        if (isBsMap) continue;
                         ensureHumanFormOnRevive(z, ally);
                         ally.hp = Math.max(1L, (ally.maxHp * healPct) / 100L);
                         ally.mp = Math.max(1L, (ally.maxMp * healPct) / 100L);
@@ -53,11 +57,13 @@ public final class NamekSkillExecutor {
                     }
                     z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(18); out.writeInt(ally.playerId); });
                     PacketWriter.sendHpMpUpdate(ally.conn, ally);
+                    healedAllies++;
                 }
                 int healedPets = 0;
                 if (FeatureFlags.ENABLE_PETS) {
                     for (PlayerAccount owner : z.players) {
                         if (owner == null || owner.isBoss || owner.pet == null || !owner.pet.exists) continue;
+                        if (isBsMap && NroSkillPvpHelper.isHostilePk(p, owner, now)) continue;
                         if (!PetZoneSyncService.isPetVisibleInWorld(owner)) continue;
                         PlayerAccount.PetData pet = owner.pet;
                         final int petActorId = -Math.abs(owner.playerId);
@@ -83,7 +89,7 @@ public final class NamekSkillExecutor {
                         }
                     }
                 }
-                if (allySet.isEmpty() && healedPets == 0) {
+                if (healedAllies == 0 && healedPets == 0) {
                     p.hp = Math.min(p.maxHp, p.hp + (p.maxHp * healPct) / 100L);
                     p.mp = Math.min(p.maxMp, p.mp + (p.maxMp * healPct) / 100L);
                 } else {

@@ -262,6 +262,7 @@ public final class PlayerPvpDuelManager {
         if (!PlayerTradeExecutor.isOnline(p)) return "Người chơi hiện không trực tuyến!";
         if (p.hp <= 0L) return isSelf ? "Không thể thách đấu khi đang kiệt sức!" : "Đối phương đang kiệt sức!";
         if (WorldRegions.isDoanhTraiMap(p.mapId)) return "Không thể thách đấu PvP 1v1 trong Phó bản Doanh Trại!";
+        if (WorldRegions.isBlackStarMap(p.mapId)) return "Không thể thách đấu PvP 1v1 trong Hành tinh Sao Đen!";
         if (FeatureFlags.ENABLE_PLAYER_TRADE && PlayerTradeManager.isInActiveTrade(p.playerId)) {
             return isSelf ? "Đang giao dịch, không thể thách đấu!" : "Đối phương đang giao dịch!";
         }

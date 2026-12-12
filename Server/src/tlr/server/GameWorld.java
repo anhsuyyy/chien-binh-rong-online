@@ -159,7 +159,8 @@ public final class GameWorld {
             DoanhTraiDungeon.resetAll();
         }
         for (Integer mapId : DataMain.MAPS.keySet()) {
-            for (byte z = 0; z < ZONES_PER_MAP; z++) {
+            int maxZ = getMaxZones(mapId);
+            for (byte z = 0; z < maxZ; z++) {
                 ZONES.put(zoneKey(mapId, z), new ZoneInstance(mapId, z));
             }
         }
@@ -271,8 +272,13 @@ public final class GameWorld {
         return (((long) mapId) << 8) | (zoneId & 0xFF);
     }
 
+    public static int getMaxZones(int mapId) {
+        return WorldRegions.isBlackStarMap(mapId) ? BlackStarMapNpcHelper.BLACK_STAR_ZONES : ZONES_PER_MAP;
+    }
+
     public static ZoneInstance getZone(int mapId, int zoneId) {
-        int safeZone = Math.max(0, Math.min(ZONES_PER_MAP - 1, zoneId));
+        int maxZ = getMaxZones(mapId);
+        int safeZone = Math.max(0, Math.min(maxZ - 1, zoneId));
         return ZONES.computeIfAbsent(zoneKey(mapId, safeZone), k -> new ZoneInstance(mapId, (byte) safeZone));
     }
 

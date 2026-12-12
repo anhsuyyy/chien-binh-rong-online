@@ -487,6 +487,13 @@ public class abj extends xv {
         if (me.am != -1 && me.am == other.am) {
             return false;
         }
+        if (me.t == null || me.t.d == null || other.t == null || other.t.d == null) {
+            return false;
+        }
+        boolean isSoloOpponent = (me.t.d.f == 1 && other.t.d.f == 1 && afz.bc != null && afz.bc.c == other.a);
+        if (!isSoloOpponent && other.a > 0 && other.a < 100_000 && abn.isSameClanPlayer(other)) {
+            return false;
+        }
         if (other.an || other.ao) {
             return true;
         }
@@ -509,7 +516,7 @@ public class abj extends xv {
                     if (afz.k != null && afz.k.a(other.a) != null) {
                         return false;
                     }
-                    return afz.cm == null || afz.cm.a != other.aq.i;
+                    return afz.cm == null || afz.cm.a <= 0 || other.aq == null || other.aq.i <= 0 || afz.cm.a != other.aq.i;
                 }
                 return false;
             }

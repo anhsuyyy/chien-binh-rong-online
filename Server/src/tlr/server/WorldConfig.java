@@ -696,6 +696,7 @@ public final class WorldConfig {
         for (Map.Entry<Integer, List<NpcSpawnSpec>> e : DataMain.studioMapNpcs.entrySet()) {
             MAP_NPCS.put(e.getKey(), new ArrayList<>(e.getValue()));
         }
+        BlackStarMapNpcHelper.registerVirtualMapsAndSpawns();
 
         // =========================================================
         // 5. AUTHENTIC NRO × TLR GDD MULTI-PHASE BOSSES, SQUADS & RANDOM MULTI-MAP SPAWNS
@@ -863,7 +864,7 @@ public final class WorldConfig {
     }
 
     // Places West ground mobs, East ground mobs, and Sky flying mobs strictly on safe flat bounds + oneWay ledges!
-    private static void placeRelayMapMobs(int mapId, int westMobId, int westLv, int eastMobId, int eastLv, int skyMobId, int skyLv, float minX, float maxX, boolean allowOneWayLedges) {
+    static void placeRelayMapMobs(int mapId, int westMobId, int westLv, int eastMobId, int eastLv, int skyMobId, int skyLv, float minX, float maxX, boolean allowOneWayLedges) {
         DataMain.MapDef md = DataMain.MAPS.get(mapId);
         if (md == null) return;
         float lo = Math.max(220f, minX);
@@ -1148,13 +1149,13 @@ public final class WorldConfig {
         wb.add(w2);
     }
 
-    private static void addNpcOnGround(int mapId, int npcId, float x) {
+    static void addNpcOnGround(int mapId, int npcId, float x) {
         DataMain.MapDef md = DataMain.MAPS.get(mapId);
         if (md == null) return;
         addNpcOnSurface(mapId, npcId, x, md.findGroundY(Math.max(80f, Math.min(md.pixelW - 80f, x))));
     }
 
-    private static void addNpcOnSurface(int mapId, int npcId, float x, float surfaceY) {
+    static void addNpcOnSurface(int mapId, int npcId, float x, float surfaceY) {
         DataMain.MapDef md = DataMain.MAPS.get(mapId);
         if (md == null || !DataMain.NPCS.containsKey(npcId)) return;
         List<NpcSpawnSpec> list = MAP_NPCS.computeIfAbsent(mapId, k -> new ArrayList<>());
