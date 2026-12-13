@@ -62,28 +62,32 @@ public final class BlackStarMapNpcHelper {
             }
         }
         for (int star = 1; star <= 7; star++) {
-            int baseVisId = VISUAL_MAP_BY_STAR[star];
-            DataMain.MapDef baseMd = DataMain.MAPS.get(baseVisId);
-            if (baseMd == null) continue;
             int mapId = MAP_BASE + star;
-            DataMain.MapDef clone = new DataMain.MapDef();
-            clone.id = mapId;
-            clone.visualMapId = baseVisId;
-            clone.name = "Hành tinh Sao Đen " + star + " sao";
-            clone.tileW = baseMd.tileW;
-            clone.tileH = baseMd.tileH;
-            clone.cols = baseMd.cols;
-            clone.rows = baseMd.rows;
-            clone.pixelW = baseMd.pixelW;
-            clone.pixelH = baseMd.pixelH;
-            clone.bounds.addAll(baseMd.bounds);
-            DataMain.MAPS.put(mapId, clone);
+            DataMain.MapDef md = DataMain.MAPS.get(mapId);
+            if (md == null) {
+                int baseVisId = VISUAL_MAP_BY_STAR[star];
+                DataMain.MapDef baseMd = DataMain.MAPS.get(baseVisId);
+                if (baseMd == null) continue;
+                md = new DataMain.MapDef();
+                md.id = mapId;
+                md.visualMapId = baseVisId;
+                md.name = "Hành tinh Sao Đen " + star + " sao";
+                md.tileW = baseMd.tileW;
+                md.tileH = baseMd.tileH;
+                md.cols = baseMd.cols;
+                md.rows = baseMd.rows;
+                md.pixelW = baseMd.pixelW;
+                md.pixelH = baseMd.pixelH;
+                md.bounds.addAll(baseMd.bounds);
+                DataMain.MAPS.put(mapId, md);
+            }
 
             WorldConfig.MAP_NPCS.remove(mapId);
             WorldConfig.MAP_MOBS.remove(mapId);
             WorldConfig.addNpcOnGround(mapId, NPC_DARK_STAR_SHENRON, IN_MAP_NPC_X);
             int[] ms = MOB_SPEC_BY_STAR[star];
-            WorldConfig.placeRelayMapMobs(mapId, ms[0], ms[1], ms[2], ms[3], 0, 0, 1200f, 5800f, true);
+            float mobMaxX = Math.max(5800f, md.pixelW - 260f);
+            WorldConfig.placeRelayMapMobs(mapId, ms[0], ms[1], ms[2], ms[3], 0, 0, 1200f, mobMaxX, true);
         }
     }
 
@@ -212,8 +216,11 @@ public final class BlackStarMapNpcHelper {
         } else {
             zoneStatus = "Khu " + p.zoneId + ": Còn ngọc.";
         }
+        DataMain.MapDef curMd = DataMain.MAPS.get(p.mapId);
+        String mapTitle = (curMd != null && curMd.name != null && !curMd.name.isEmpty())
+            ? curMd.name : ("Hành tinh Sao Đen " + star + " sao");
         NpcDialogueManager.openNpcMenu(p, NPC_DARK_STAR_SHENRON, port[0], name,
-            "Hành tinh Sao Đen " + star + " sao\n" + zoneStatus,
+            mapTitle + "\n" + zoneStatus,
             new String[]{"Phù hộ", "Thông tin", FeatureFlags.ENABLE_HUB_MAPS ? "Về Trạm tàu" : "Về Đảo Kame", "Đóng"});
     }
 
@@ -273,7 +280,8 @@ public final class BlackStarMapNpcHelper {
                 byte chosenZone = (byte) pickPreferredZoneForStar(star);
                 float sy = md.findGroundY(IN_MAP_SPAWN_X) + 68f;
                 MapTransferManager.joinZoneAndSendMap(p, targetMap, chosenZone, IN_MAP_SPAWN_X, sy, false);
-                toastMsg = "Đã tiến vào Hành tinh Sao Đen " + star + " sao Khu " + chosenZone + " (tự động bật Cờ PK)!";
+                String mapLabel = (md.name != null && !md.name.isEmpty()) ? md.name : ("Hành tinh Sao Đen " + star + " sao");
+                toastMsg = "Đã tiến vào " + mapLabel + " Khu " + chosenZone + " (tự động bật Cờ PK)!";
             }
         }
         if (toastMsg != null) PacketWriter.sendToast(p.conn, toastMsg);

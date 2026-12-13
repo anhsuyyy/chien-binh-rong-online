@@ -33,17 +33,16 @@ public final class RegressionSmokeVerifier {
         WorldConfig.buildWorld();
 
         int baseMaps = FeatureFlags.ENABLE_HUB_MAPS ? 88 : 75;
-        int expectedMaps = FeatureFlags.ENABLE_BLACK_STAR_EVENT ? (baseMaps + 7) : baseMaps;
+        int expectedMaps = baseMaps + 7; // #1..#88 + 7 Hành tinh Sao Đen #111..#117 có asset riêng trong version_map
         check(DataMain.MAPS.size() == expectedMaps, "Số lượng bản đồ chuẩn phải là " + expectedMaps + " (hiện tại: " + DataMain.MAPS.size() + ")");
         for (int m = 1; m <= baseMaps; m++) {
             check(DataMain.MAPS.containsKey(m), "Thiếu bản đồ #" + m);
         }
         check(!DataMain.MAPS.containsKey(baseMaps + 1) && !DataMain.MAPS.containsKey(95), "Còn sót bản đồ ngoài phạm vi #1..#" + baseMaps);
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) {
-            int[] ev = {0, 49, 50, 51, 60, 61, 63, 65};
             for (int s = 1; s <= 7; s++) {
                 DataMain.MapDef bm = DataMain.MAPS.get(110 + s);
-                check(bm != null && bm.visualMapId == ev[s] && GameWorld.getMaxZones(110 + s) == 5, "Sai map Sao Đen #" + (110 + s));
+                check(bm != null && bm.visualMapId == 110 + s && bm.pixelW >= 5120 && GameWorld.getMaxZones(110 + s) == 5, "Sai map Sao Đen #" + (110 + s));
             }
             check(!DataMain.MAPS.containsKey(110) && !DataMain.MAPS.containsKey(118), "Sót map Sao Đen ngoài #111..#117");
         }
