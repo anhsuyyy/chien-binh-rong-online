@@ -219,60 +219,60 @@ public final class StoryQuestSmokeTest {
         QuestManager.onBossPhaseDefeated(p, "Mập Đầu Đinh", 1); check(p.mainQuestStep == 3, "NV13 B2->3 ĐĐĐ");
         QuestManager.onBossPhaseDefeated(p, "Rambo", 1); check(p.mainQuestStep == 4, "NV13 B3->4 Rambo");
         turnIn(p, 12, 14, "NV13->14");
-        killMany(p, 25, 48, 0, 130); killMany(p, 26, 82, 0, 160); turnIn(p, 12, 15, "NV14->15");
+        killMany(p, 25, 48, 0, 130); killMany(p, 26, 164, 0, 160); turnIn(p, 12, 15, "NV14->15");
         p.mapId = 26;
         for (String mem : new String[]{"Số 4 (Guldo)", "Số 3 (Recoome)", "Số 2 (Burter)", "Số 1 (Jeice)", "Đội Trưởng Ginyu"}) {
             QuestManager.onBossPhaseDefeated(p, mem, 1);
         }
         check(p.mainQuestStep == 6, "NV15 hạ 5 Ginyu lên B6"); turnIn(p, 12, 16, "NV15->16");
-        killMany(p, 27, 83, 0, 180); turnIn(p, 12, 17, "NV16->17");
+        killMany(p, 27, 165, 0, 180); turnIn(p, 12, 17, "NV16->17");
         killMany(p, 71, 111, 0, 200); killMany(p, 71, 113, 0, 200); turnIn(p, 12, 18, "NV17->18");
         killBossPhases(p, 71, "Fide Cấp 1", "Fide Cấp 2", "Fide Cấp 3"); turnIn(p, 4, 19, "NV18->19");
         check(QuestManager.checkMapGateReason(p, 20) == null && QuestManager.checkMapGateReason(p, 30) == null
             && QuestManager.checkMapGateReason(p, 44) != null, "NV19 mở City/Manta, khóa #44");
 
         // Chương 3 (NV 19..25)
-        killMany(p, 20, 27, 0, 250); turnIn(p, 41, 20, "NV19->20");
+        killMany(p, 20, 129, 0, 250); turnIn(p, 41, 20, "NV19->20");
         p.mapId = 20; QuestManager.onBossPhaseDefeated(p, "APK 19", 1); QuestManager.onBossPhaseDefeated(p, "APK 20", 1);
         turnIn(p, 41, 21, "NV20->21");
-        killMany(p, 22, 29, 0, 300); turnIn(p, 41, 22, "NV21->22");
-        killMany(p, 21, 30, 0, 350); turnIn(p, 41, 23, "NV22->23");
+        killMany(p, 22, 131, 0, 300); turnIn(p, 41, 22, "NV21->22");
+        killMany(p, 21, 132, 0, 350); turnIn(p, 41, 23, "NV22->23");
         p.mapId = 21; QuestManager.onBossPhaseDefeated(p, "Pic", 1); QuestManager.onBossPhaseDefeated(p, "Poc", 1); QuestManager.onBossPhaseDefeated(p, "King Kong", 1);
         turnIn(p, 41, 24, "NV23->24");
-        killMany(p, 33, 65, 0, 400); killMany(p, 29, 62, 0, 400); turnIn(p, 41, 25, "NV24->25");
-        killMany(p, 30, 63, 0, 450); killMany(p, 32, 64, 0, 450); turnIn(p, 41, 26, "NV25->26");
+        killMany(p, 33, 65, 0, 400); killMany(p, 29, 170, 0, 400); turnIn(p, 41, 25, "NV24->25");
+        killMany(p, 30, 171, 0, 450); killMany(p, 32, 29, 0, 450); turnIn(p, 41, 26, "NV25->26");
         check(p.countItemInBag(316) >= 3 && QuestManager.checkMapGateReason(p, 44) == null && QuestManager.checkMapGateReason(p, 34) != null,
             "NV26 thưởng 3 #316 & mở #44..#48, khóa #34");
 
         // Chương 4 (NV 26..32, gồm NV 27/30 CSKB & NV 32 #34 Võ đài Xên)
-        killMany(p, 44, 67, 0, 450); killMany(p, 45, 68, 0, 450); turnIn(p, 41, 27, "NV26->27");
+        killMany(p, 44, 82, 0, 450); killMany(p, 45, 83, 0, 450); turnIn(p, 41, 27, "NV26->27");
         for (int i = 0; i < 30; i++) { p.addItemToBag(new PlayerAccount.ItemInst(505, 1)); QuestManager.onQuestItemPicked(p, 505); }
         turnIn(p, 41, 28, "NV27->28"); check(p.countItemInBag(505) == 30, "NV27 không được xóa #505");
-        killMany(p, 46, 69, 0, 550); killMany(p, 47, 70, 0, 550); turnIn(p, 41, 29, "NV28->29");
+        killMany(p, 46, 84, 0, 550); killMany(p, 47, 118, 0, 550); turnIn(p, 41, 29, "NV28->29");
         killBossPhases(p, 47, "Xên Bọ Hung Cấp 1", "Xên Bọ Hung Cấp 2", "Xên Hoàn Thiện"); turnIn(p, 41, 30, "NV29->30");
         for (int i = 0; i < 50; i++) { p.addItemToBag(new PlayerAccount.ItemInst(505, 1)); QuestManager.onQuestItemPicked(p, 505); }
         turnIn(p, 41, 31, "NV30->31"); check(p.countItemInBag(505) == 80, "NV30 không được xóa #505");
-        killMany(p, 48, 69, 0, 750); turnIn(p, 41, 32, "NV31->32");
+        killMany(p, 48, 175, 0, 750); turnIn(p, 41, 32, "NV31->32");
         check(QuestManager.checkMapGateReason(p, 34) == null && QuestManager.checkMapGateReason(p, 54) != null, "NV32 mở #34, khóa #54");
         p.mapId = 47; QuestManager.onBossPhaseDefeated(p, "Xên Hoàn Thiện", 1);
         check(p.mainQuestStep == 1, "Hạ Xên tại #47 không được tính cho NV32 tại #34");
         p.mapId = 34; QuestManager.onBossPhaseDefeated(p, "Xên Hoàn Thiện", 1);
         turnIn(p, 11, 33, "NV32->33"); check(QuestManager.checkMapGateReason(p, 54) == null, "NV33 mở Cold");
 
-        // Chương 5 (NV 33..36) & Chương 6 (NV 37..42 Ma Giới)
-        killMany(p, 54, 126, 0, 600); killMany(p, 52, 122, 0, 700); turnIn(p, 36, 34, "NV33->34");
-        killMany(p, 53, 123, 0, 850); killMany(p, 55, 121, 0, 900); turnIn(p, 36, 35, "NV34->35");
-        killMany(p, 56, 127, 0, 1_000); turnIn(p, 36, 36, "NV35->36");
+        // Chương 5 (NV 33..36 Hành tinh Cold) & Chương 6 (NV 37..42 Ma Giới)
+        killMany(p, 54, 156, 0, 600); killMany(p, 52, 163, 0, 700); turnIn(p, 36, 34, "NV33->34");
+        killMany(p, 53, 158, 0, 850); killMany(p, 55, 159, 0, 900); turnIn(p, 36, 35, "NV34->35");
+        killMany(p, 56, 160, 0, 1_000); turnIn(p, 36, 36, "NV35->36");
         killBossPhases(p, 56, "Cooler", "Cooler Hoàn Thiện"); turnIn(p, 36, 37, "NV36->37");
         check(p.countItemInBag(338) >= 1 && QuestManager.checkMapGateReason(p, 72) == null, "NV37 thưởng #338 & mở Ma Giới #72");
 
-        killMany(p, 72, 96, 0, 900); turnIn(p, 42, 38, "NV37->38");
-        killMany(p, 73, 129, 0, 1_000); turnIn(p, 42, 39, "NV38->39");
+        killMany(p, 72, 148, 0, 900); turnIn(p, 42, 38, "NV37->38");
+        killMany(p, 73, 150, 0, 1_000); turnIn(p, 42, 39, "NV38->39");
         p.mapId = 73; QuestManager.onBossPhaseDefeated(p, "Vua Ma Giới Dabura", 1); turnIn(p, 42, 40, "NV39->40");
-        killMany(p, 74, 130, 0, 1_200); check(p.mainQuestStep == 2 && p.mainQuestProgress == 0, "NV40 B1->2 reset prog=0");
+        killMany(p, 74, 151, 0, 1_200); check(p.mainQuestStep == 2 && p.mainQuestProgress == 0, "NV40 B1->2 reset prog=0");
         killBossPhases(p, 74, "Ma Bư Mập", "Ma Bư Gầy"); check(p.mainQuestStep == 4, "NV40 hạ Ma Bư Mập+Gầy -> B4");
         turnIn(p, 42, 41, "NV40->41");
-        killMany(p, 75, 131, 0, 1_400); turnIn(p, 42, 42, "NV41->42");
+        killMany(p, 75, 153, 0, 1_400); turnIn(p, 42, 42, "NV41->42");
         killBossPhases(p, 75, "Super Bư", "Kid Bư");
         long gBefore42 = p.gold;
         int barsBefore = p.countItemInBag(175), purpBefore = p.countItemInBag(205);

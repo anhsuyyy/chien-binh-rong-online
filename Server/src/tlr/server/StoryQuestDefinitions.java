@@ -99,7 +99,7 @@ public final class StoryQuestDefinitions {
 
         switch (v.qId) {
             case 4: {
-                String m = WorldConfig.isXaydaClass(p.classId) ? "Khỉ Saiyan" : WorldConfig.isNamekClass(p.classId) ? "Cymbal" : "Giran";
+                String m = WorldConfig.isXaydaClass(p.classId) ? "Khỉ Saiyan" : WorldConfig.isNamekClass(p.classId) ? "Frogu" : "Giran";
                 setupKillOrCollect(v, p, "Bước Ra Thung Lũng", "Tiến sang " + t1Name + " tiêu diệt 15 " + m + ".",
                     "Tiêu diệt 15 " + m, "Qua cổng phải " + homeName + " sang " + t1Name + " đánh 15 " + m, 15, elderNpc, homeMap, elderName, 250_000, 9_000, 193, 10);
                 return;
@@ -224,9 +224,9 @@ public final class StoryQuestDefinitions {
                 return;
             case 14:
                 setupDualMobFarmQuest(v, p, "Xuyên Thủng Phòng Tuyến Namek",
-                    "Quét sạch 130 Raspberry tại Dốc ba tầng và 160 Nabana hoặc Beeta tại Núi Maima rồi báo cáo Neiru.",
+                    "Quét sạch 130 Raspberry tại Dốc ba tầng và 160 Nabana hoặc Lính đầu trọc tại Núi Maima rồi báo cáo Neiru.",
                     "Tiêu diệt 130 Raspberry", "Đánh 130 Raspberry tại Dốc ba tầng", 130,
-                    "Tiêu diệt 160 Nabana hoặc Beeta", "Đánh 160 Nabana hoặc Beeta tại Núi Maima", 160,
+                    "Tiêu diệt 160 Nabana hoặc Lính đầu trọc", "Đánh 160 Nabana, Lính đầu trọc hoặc Quỷ đầu to tại Núi Maima", 160,
                     12, neiruMap, neiru, 7_500_000, 1_100_000, 102, 5);
                 return;
             case 15:
@@ -250,8 +250,8 @@ public final class StoryQuestDefinitions {
                 return;
             case 16:
                 setupKillOrCollect(v, p, "Tiến Vào Thung Lũng Namek",
-                    "Tiến vào Thung lũng Namek tiêu diệt 180 Yuno hoặc Muno rồi báo cáo Neiru.",
-                    "Tiêu diệt 180 Yuno hoặc Muno", "Đánh 180 Yuno hoặc Muno tại Thung lũng Namek", 180,
+                    "Tiến vào Thung lũng Namek tiêu diệt 180 Lính đầu trọc, Lính tai dài hoặc Lính vũ trụ rồi báo cáo Neiru.",
+                    "Tiêu diệt 180 lính Fide Thung lũng Namek", "Đánh 180 Lính đầu trọc, Lính tai dài, Lính vũ trụ hoặc Dơi da xanh tại Thung lũng Namek", 180,
                     12, neiruMap, neiru, 11_500_000, 1_850_000, 102, 5);
                 return;
             case 17:
@@ -280,8 +280,8 @@ public final class StoryQuestDefinitions {
                 return;
             case 19:
                 setupKillOrCollect(v, p, "Bước Qua Cánh Cổng Tương Lai",
-                    "Gặp Trunks Tương Lai tại Làng Aru sang Thành phố phía tây, diệt 250 Lưu manh hoặc Kẻ cướp rồi báo Trunks Tương Lai.",
-                    "Tiêu diệt 250 quái Thành phố phía tây", "Qua Trunks sang Thành phố phía tây đánh 250 Lưu manh hoặc Kẻ cướp", 250,
+                    "Gặp Trunks Tương Lai tại Làng Aru sang Thành phố phía tây, diệt 250 Renkon hoặc Bokka rồi báo Trunks Tương Lai.",
+                    "Tiêu diệt 250 quái Thành phố phía tây", "Qua Trunks sang Thành phố phía tây đánh 250 Renkon hoặc Bokka", 250,
                     41, futureHubMap, trunks, 18_500_000, 3_300_000, 102, 6);
                 return;
             case 20:
@@ -302,14 +302,14 @@ public final class StoryQuestDefinitions {
                 return;
             case 21:
                 setupKillOrCollect(v, p, "Giải Phóng Thành Phố Satan",
-                    "Tiến sang Thành phố Satan tiêu diệt 300 Kẻ cướp hoặc Du côn rồi báo cáo Trunks Tương Lai.",
-                    "Tiêu diệt 300 quái Thành phố Satan", "Đánh 300 Kẻ cướp hoặc Du côn tại Thành phố Satan", 300,
+                    "Tiến sang Thành phố Satan tiêu diệt 300 Bokka hoặc Kabocha rồi báo cáo Trunks Tương Lai.",
+                    "Tiêu diệt 300 quái Thành phố Satan", "Đánh 300 Bokka hoặc Kabocha tại Thành phố Satan", 300,
                     41, futureHubMap, trunks, 24_000_000, 4_700_000, 102, 7);
                 return;
             case 22:
                 setupKillOrCollect(v, p, "Tiến Quân Thành Phố Phía Đông",
-                    "Tiến sang Thành phố phía đông tiêu diệt 350 Du côn hoặc Đầu gấu rồi báo cáo Trunks Tương Lai.",
-                    "Tiêu diệt 350 quái Thành phố phía đông", "Đánh 350 Du côn hoặc Đầu gấu tại Thành phố phía đông", 350,
+                    "Tiến sang Thành phố phía đông tiêu diệt 350 Kabocha hoặc Chibana rồi báo cáo Trunks Tương Lai.",
+                    "Tiêu diệt 350 quái Thành phố phía đông", "Đánh 350 Kabocha hoặc Chibana tại Thành phố phía đông", 350,
                     41, futureHubMap, trunks, 26_500_000, 5_200_000, 102, 7);
                 return;
             case 23:

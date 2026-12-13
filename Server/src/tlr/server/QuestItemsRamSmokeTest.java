@@ -209,7 +209,7 @@ public final class QuestItemsRamSmokeTest {
             QuestManager.handleQuestStepOrTurnIn(pn, el); pn.mainQuestStep = 5; QuestManager.handleQuestStepOrTurnIn(pn, el);
             kill(pn, hm, 20, 0, 5); QuestManager.handleQuestStepOrTurnIn(pn, el);
             pn.mainQuestStep = 6; QuestManager.handleQuestStepOrTurnIn(pn, el);
-            kill(pn, t1, xd ? 14 : nm ? 2 : 1, 0, 15); QuestManager.handleQuestStepOrTurnIn(pn, el);
+            kill(pn, t1, xd ? 14 : nm ? 5 : 1, 0, 15); QuestManager.handleQuestStepOrTurnIn(pn, el);
             kill(pn, t1, xd ? 25 : nm ? 19 : 17, 0, 20); QuestManager.handleQuestStepOrTurnIn(pn, el);
             QuestManager.handleQuestStepOrTurnIn(pn, sh); QuestManager.handleQuestStepOrTurnIn(pn, sp);
             pn.addItemToBag(new PlayerAccount.ItemInst(180, 10)); QuestManager.onQuestItemPicked(pn, 180);
