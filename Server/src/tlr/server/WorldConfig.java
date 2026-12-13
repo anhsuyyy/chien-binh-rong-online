@@ -626,13 +626,13 @@ public final class WorldConfig {
         placeRelayMapMobs(16, 12, 15, 13, 16,  0, 0,   1850f, 3980f, true);  // Thánh địa Karin: Piano Lv15 -> Drum Lv16
         placeRelayMapMobs(19, 13, 16, 2, 16,   6, 16,  1000f, 4900f, true);  // Rừng Karin: Drum Lv16 -> Cymbal Lv16 + Tambourine Lv16 (cách Lính canh tháp >=540px)
 
-        // 4. Nhánh Sa mạc Manta (#8 -> #33 -> #29 -> #30 -> #31 -> #32): Lv.36 -> Lv.51 tăng dần mượt!
-        placeRelayMapMobs(33, 65, 36, 66, 38,  22, 38, 260f, 6320f, true);   // Thung lũng cát: Bọ cạp sa mạc Lv36 -> Lạc đà cát Lv38 + Rồng cát Lv38
-        placeRelayMapMobs(29, 62, 39, 63, 41,  22, 41, 260f, 6320f, true);   // Sa mạc quỷ: Gà lôi Lv39 -> Cáo sa mạc Lv41 + Rồng cát Lv41
-        placeRelayMapMobs(30, 63, 42, 27, 44,  0, 0,   260f, 6320f, true);   // Thị trấn Manta: Cáo sa mạc Lv42 -> Lưu manh Lv44
-        placeRelayMapMobs(31, 28, 45, 64, 48,  22, 48, 260f, 6320f, true);   // Ốc đảo: Kẻ cướp Lv45 -> Tê tê Lv48 + Rồng cát Lv48
-        placeRelayMapMobs(32, 64, 49, 29, 51,  0, 0,   260f, 6320f, true);   // Làng cát: Tê tê Lv49 -> Du côn Lv51
-        appendExtraGroundMobs(32, 30, 51, new float[]{5300f, 5820f});        // + Đầu gấu Lv51
+        // 4. Nhánh Sa mạc Manta (#8 -> #33 -> #29 -> #30 -> #31 -> #32): Lv.36 -> Lv.51 (bỏ #66/#62/#63/#64, thêm #170 Quỷ đất & #171 Quỷ đất mẹ)!
+        placeRelayMapMobs(33, 65,  36, 170, 38, 22, 38, 260f, 6320f, true);   // Thung lũng cát: Bọ cạp sa mạc Lv36 -> Quỷ đất Lv38 + Rồng cát Lv38
+        placeRelayMapMobs(29, 170, 39, 171, 41, 22, 41, 260f, 6320f, true);   // Sa mạc quỷ: Quỷ đất Lv39 -> Quỷ đất mẹ Lv41 + Rồng cát Lv41
+        placeRelayMapMobs(30, 171, 42, 27,  44, 0,  0,  260f, 6320f, true);   // Thị trấn Manta: Quỷ đất mẹ Lv42 -> Lưu manh Lv44
+        placeRelayMapMobs(31, 27,  45, 28,  48, 22, 48, 260f, 6320f, true);   // Ốc đảo: Lưu manh Lv45 -> Kẻ cướp Lv48 + Rồng cát Lv48
+        placeRelayMapMobs(32, 28,  49, 29,  51, 0,  0,  260f, 6320f, true);   // Làng cát: Kẻ cướp Lv49 -> Du côn Lv51
+        appendExtraGroundMobs(32, 30, 51, new float[]{5300f, 5820f});         // + Đầu gấu Lv51
 
         // 4b. Nhánh Vực U Linh (#43 -> #44 -> #45 -> #46 -> #47 -> #48): Lv.48 -> Lv.60
         placeRelayMapMobs(44, 67, 48, 68, 50,  71, 51, 260f, 6320f, true);   // Vách núi đen: Heo đao phủ Lv48 -> Heo xạ thủ Lv50 + Thằn lằn tím Lv51
@@ -641,14 +641,14 @@ public final class WorldConfig {
         placeRelayMapMobs(47, 70, 56, 67, 58,  72, 58, 260f, 6320f, true);   // Vực u linh: Sói xám Lv56 -> Heo đao phủ Lv58 + Dơi hút máu Lv58
         placeRelayMapMobs(48, 69, 58, 70, 60,  146, 60, 260f, 6320f, true);  // Dòng sông chết: Hổ đại úy Lv58 -> Sói xám Lv60 + Usher Lv60
 
-        // 5. Phó bản Doanh Trại Độc Nhãn (#38 -> #39 -> #68 -> #67 -> #66 -> #69 -> #70): Lv.50 -> Lv.60!
-        placeRelayMapMobs(38, 75, 50, 76, 51,  77, 52, 1750f, 7050f, true);  // Trại độc nhãn: cách Lính canh #35 (7600) >=550px
-        placeRelayMapMobs(39, 88, 52, 89, 53,  85, 54, 280f, 7900f, true);   // Tháp canh: Sói đỏ Lv52 -> Lính cảnh vệ Lv53 + Máy giám sát Lv54
-        placeRelayMapMobs(68, 128, 54, 76, 55, 73, 55, 260f, 2650f, false);  // Tầng 1: Lính canh tháp + Lính độc nhãn + Robot thép (+ Boss Đại tá Silver!)
-        placeRelayMapMobs(67, 81, 56, 73, 57, 73, 57, 260f, 2650f, false);   // Tầng 2: Robot titan + Robot thép (+ Boss Đại tướng Blue!)
-        placeRelayMapMobs(66, 128, 57, 89, 58, 0, 0,   260f, 2650f, false);  // Tầng 3: Lính canh tháp + Lính cảnh vệ (+ Boss Ninja Murasaki!)
-        placeRelayMapMobs(69, 81, 58, 128, 59, 0, 0,  260f, 2650f, false);   // Tầng 4: Robot titan + Lính canh tháp (+ Boss Đại tá Violet!)
-        placeRelayMapMobs(70, 88, 59, 81, 60, 0, 0,   800f, 1550f, false);   // Hầm quái vật: cách Lính canh #35 (260) >=540px
+        // 5. Phó bản Doanh Trại Độc Nhãn (#38 -> #39 -> #68 -> #67 -> #66 -> #69 -> #70): Lv.50 -> Lv.60 (bỏ #88 Sói đỏ & vá trùng #73 bằng #169 Robot bảo vệ)!
+        placeRelayMapMobs(38, 75,  50, 76,  51, 77, 52, 1750f, 7050f, true);  // Trại độc nhãn: cách Lính canh #35 (7600) >=550px
+        placeRelayMapMobs(39, 76,  52, 89,  53, 85, 54, 280f,  7900f, true);  // Tháp canh: Lính độc nhãn Lv52 -> Lính cảnh vệ Lv53 + Máy giám sát Lv54
+        placeRelayMapMobs(68, 128, 54, 76,  55, 73, 55, 260f,  2650f, false); // Tầng 1: Lính canh tháp + Lính độc nhãn + Robot thép [BAY] (+ Boss Đại tá Silver!)
+        placeRelayMapMobs(67, 81,  56, 169, 57, 73, 57, 260f,  2650f, false); // Tầng 2: Robot titan + Robot bảo vệ + Robot thép [BAY] (+ Boss Đại tướng Blue!)
+        placeRelayMapMobs(66, 128, 57, 89,  58, 0,  0,  260f,  2650f, false); // Tầng 3: Lính canh tháp + Lính cảnh vệ (+ Boss Ninja Murasaki!)
+        placeRelayMapMobs(69, 81,  58, 128, 59, 0,  0,  260f,  2650f, false); // Tầng 4: Robot titan + Lính canh tháp (+ Boss Đại tá Violet!)
+        placeRelayMapMobs(70, 169, 59, 81,  60, 0,  0,  800f,  1550f, false); // Hầm quái vật: Robot bảo vệ + Robot titan (cách Lính canh #35 (260) >=540px)
 
         // 5b. Hành tinh Cold (#54 -> #52 -> #53 -> #55 -> #56): Lv.61 -> Lv.70 (100% Đội Quân Hoàng Gia Cold đủ 8 quái #156..#163 — bỏ sạch động vật & người tuyết)!
         placeRelayMapMobs(54, 156, 61, 163, 62, 0,   0,  1150f, 6320f, false); // Làng Jingle: Lính trinh sát Cold Lv61 -> Lính bắn tỉa Cold Lv62 (cách Tàu/Suno >=570px)

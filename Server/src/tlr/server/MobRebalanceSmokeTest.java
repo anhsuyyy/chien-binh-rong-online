@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Kiểm thử hồi quy 7 vùng quái đã quy chuẩn (Trái Đất, Namếc, Xayda, Thành phố Tương Lai, Ma Giới, Hành tinh Cold, Chiến trường Fide)
- * cùng 8 quái Ma Giới (#148..#155), 8 quái Cold (#156..#163), 5 quái Fide (#164..#168) & biến thể Tinh anh / Thủ lĩnh.
+ * Kiểm thử hồi quy 9 vùng quái đã quy chuẩn (Trái Đất, Namếc, Xayda, TP Tương Lai, Ma Giới, Cold, Fide, Doanh Trại, Sa mạc Manta)
+ * cùng 24 bộ quái mới (#148..#171, animId 164..187) & biến thể Tinh anh / Thủ lĩnh.
  */
 public final class MobRebalanceSmokeTest {
     private MobRebalanceSmokeTest() {}
@@ -31,7 +31,7 @@ public final class MobRebalanceSmokeTest {
         checks = 0;
         Path mobsDir = root.resolve("Assets_Game/02_Quai_Mob");
 
-        // 1. Kiểm tra đủ 8 quái Ma Giới (#148..#155) + 8 quái Cold (#156..#163) + 5 quái Fide (#164..#168), 3 biến thể (0/1/2) và ảnh PNG sạch
+        // 1. Kiểm tra đủ 24 quái mới (#148..#171: 8 Ma Giới, 8 Cold, 5 Fide, 1 Doanh Trại, 2 Manta), 3 biến thể (0/1/2) và ảnh PNG sạch
         Object[][] newMobs = {
             {148, 164, 1, 10, "164_Vo_si_An_M"},
             {149, 165, 1, 10, "165_Cho_soi_Dia_nguc"},
@@ -53,7 +53,10 @@ public final class MobRebalanceSmokeTest {
             {165, 181, 1, 10, "181_Linh_tai_dai"},
             {166, 182, 1, 10, "182_Linh_vu_tru"},
             {167, 183, 2, 8,  "183_Quy_dau_to"},
-            {168, 184, 2, 8,  "184_Doi_da_xanh"}
+            {168, 184, 2, 8,  "184_Doi_da_xanh"},
+            {169, 185, 1, 10, "185_Robot_bao_ve"},
+            {170, 186, 1, 10, "186_Quy_dat"},
+            {171, 187, 1, 10, "187_Quy_dat_me"}
         };
         for (Object[] row : newMobs) {
             int mid = (Integer) row[0], aid = (Integer) row[1], mv = (Integer) row[2], fc = (Integer) row[3];
@@ -152,6 +155,18 @@ public final class MobRebalanceSmokeTest {
         QuestManager.QuestView q16 = QuestManager.buildMainQuestView(nam);
         check(q16.steps[0][1].contains("Lính tai dài") && q16.steps[0][1].contains("Lính vũ trụ") && !q16.steps[0][1].contains("Yuno"),
             "NV 16 Fide phải đồng bộ 4 quái mới tại Thung lũng Namek");
+
+        // 6. Kiểm tra Doanh Trại Độc Nhãn (#39/#67/#70) & Sa mạc Manta (#33/#29..#32)
+        check(mobIdsOnMap(39).equals(Set.of(76, 89, 85))
+            && mobIdsOnMap(67).equals(Set.of(81, 169, 73))
+            && mobIdsOnMap(70).equals(Set.of(169, 81)),
+            "Doanh Trại (#39/#67/#70) phải bỏ sạch #88 Sói đỏ & dùng #169 Robot bảo vệ vá lỗi trùng #73");
+        check(mobIdsOnMap(33).equals(Set.of(65, 170, 22))
+            && mobIdsOnMap(29).equals(Set.of(170, 171, 22))
+            && mobIdsOnMap(30).equals(Set.of(171, 27))
+            && mobIdsOnMap(31).equals(Set.of(27, 28, 22))
+            && mobIdsOnMap(32).equals(Set.of(28, 29, 30)),
+            "Sa mạc Manta (#33/#29..#32) phải loại bỏ #62/#63/#64/#66 và dùng chuỗi gối #170 Quỷ đất -> #171 Quỷ đất mẹ -> băng cướp #27..#30");
         return checks;
     }
 }

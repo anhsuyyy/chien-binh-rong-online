@@ -239,8 +239,8 @@ public final class StoryQuestSmokeTest {
         killMany(p, 21, 132, 0, 350); turnIn(p, 41, 23, "NV22->23");
         p.mapId = 21; QuestManager.onBossPhaseDefeated(p, "Pic", 1); QuestManager.onBossPhaseDefeated(p, "Poc", 1); QuestManager.onBossPhaseDefeated(p, "King Kong", 1);
         turnIn(p, 41, 24, "NV23->24");
-        killMany(p, 33, 65, 0, 400); killMany(p, 29, 62, 0, 400); turnIn(p, 41, 25, "NV24->25");
-        killMany(p, 30, 63, 0, 450); killMany(p, 32, 64, 0, 450); turnIn(p, 41, 26, "NV25->26");
+        killMany(p, 33, 65, 0, 400); killMany(p, 29, 170, 0, 400); turnIn(p, 41, 25, "NV24->25");
+        killMany(p, 30, 171, 0, 450); killMany(p, 32, 29, 0, 450); turnIn(p, 41, 26, "NV25->26");
         check(p.countItemInBag(316) >= 3 && QuestManager.checkMapGateReason(p, 44) == null && QuestManager.checkMapGateReason(p, 34) != null,
             "NV26 thưởng 3 #316 & mở #44..#48, khóa #34");
 
