@@ -32,12 +32,13 @@ public final class RegressionSmokeVerifier {
         DataMain.loadAll(serverDir.resolve("data").resolve("versions"), serverDir.resolve("data").resolve("studio-overrides.json"));
         WorldConfig.buildWorld();
 
-        int expectedMaps = FeatureFlags.ENABLE_BLACK_STAR_EVENT ? 82 : 75;
+        int baseMaps = FeatureFlags.ENABLE_HUB_MAPS ? 81 : 75;
+        int expectedMaps = FeatureFlags.ENABLE_BLACK_STAR_EVENT ? (baseMaps + 7) : baseMaps;
         check(DataMain.MAPS.size() == expectedMaps, "Số lượng bản đồ chuẩn phải là " + expectedMaps + " (hiện tại: " + DataMain.MAPS.size() + ")");
-        for (int m = 1; m <= 75; m++) {
+        for (int m = 1; m <= baseMaps; m++) {
             check(DataMain.MAPS.containsKey(m), "Thiếu bản đồ #" + m);
         }
-        check(!DataMain.MAPS.containsKey(76) && !DataMain.MAPS.containsKey(84), "Còn sót bản đồ ngoài phạm vi #1..#75");
+        check(!DataMain.MAPS.containsKey(baseMaps + 1) && !DataMain.MAPS.containsKey(84), "Còn sót bản đồ ngoài phạm vi #1..#" + baseMaps);
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) {
             int[] ev = {0, 49, 50, 51, 60, 61, 63, 65};
             for (int s = 1; s <= 7; s++) {
@@ -175,7 +176,7 @@ public final class RegressionSmokeVerifier {
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
                             "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java", "NroSkillPvpHelper.java", "NroEightSkillsSmokeTest.java",
-                            "DoanhTraiDailyStore.java", "DoanhTraiDungeon.java", "DoanhTraiBossSpawner.java", "DoanhTraiSmokeTest.java", "WorldBossSmokeTest.java", "PrivateDuelBossManager.java", "MysteryCapsuleManager.java", "PrivateDuelBossSmokeTest.java", "MysteryCapsuleSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java", "PlayerTradeManager.java", "PlayerTradeExecutor.java", "PlayerTradeSmokeTest.java", "InGameRankingManager.java", "MailboxDataStore.java", "MailboxManager.java", "WelfareDataStore.java", "WelfareManager.java", "FunctionTabsSmokeTest.java", "DragonShenronManager.java", "DragonBallFusionManager.java", "BlackStarEventManager.java", "BlackStarMapNpcHelper.java", "BlackStarRewardStore.java", "ShenronBlackStarSmokeTest.java", "PlayerPvpDuelManager.java", "MartialArtsArenaManager.java", "ArenaDailyStore.java", "PartyTeamManager.java", "PartyTeamPacketWriter.java", "PvpArenaPartySmokeTest.java", "ConsignmentDataStore.java", "ConsignmentManager.java", "LuckyWheelManager.java", "Password2Manager.java", "ConsignmentWheelPass2SmokeTest.java").contains(fn)) maxAllowed = 400;
+                            "DoanhTraiDailyStore.java", "DoanhTraiDungeon.java", "DoanhTraiBossSpawner.java", "DoanhTraiSmokeTest.java", "WorldBossSmokeTest.java", "PrivateDuelBossManager.java", "MysteryCapsuleManager.java", "PrivateDuelBossSmokeTest.java", "MysteryCapsuleSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java", "PlayerTradeManager.java", "PlayerTradeExecutor.java", "PlayerTradeSmokeTest.java", "InGameRankingManager.java", "MailboxDataStore.java", "MailboxManager.java", "WelfareDataStore.java", "WelfareManager.java", "FunctionTabsSmokeTest.java", "DragonShenronManager.java", "DragonBallFusionManager.java", "BlackStarEventManager.java", "BlackStarMapNpcHelper.java", "BlackStarRewardStore.java", "ShenronBlackStarSmokeTest.java", "PlayerPvpDuelManager.java", "MartialArtsArenaManager.java", "ArenaDailyStore.java", "PartyTeamManager.java", "PartyTeamPacketWriter.java", "PvpArenaPartySmokeTest.java", "ConsignmentDataStore.java", "ConsignmentManager.java", "LuckyWheelManager.java", "Password2Manager.java", "ConsignmentWheelPass2SmokeTest.java", "HubWorldManager.java", "HubMapsSmokeTest.java").contains(fn)) maxAllowed = 400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
                 else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
                 else if ("WorldConfig.java".equals(fn)) maxAllowed = 1200;
@@ -190,7 +191,7 @@ public final class RegressionSmokeVerifier {
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
         verifyMonkeyDeathAndClientPatches(root);
-        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + PrivateDuelBossSmokeTest.verifyAll(root) + MysteryCapsuleSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root) + PetFusionSmokeTest.verifyAll(root) + WebStudioSmokeTest.runAll() + PlayerTradeSmokeTest.verifyAll(root) + ClanSmokeTest.verifyAll(root) + DoanhTraiSmokeTest.verifyAll(root) + FunctionTabsSmokeTest.verifyAll(root) + ShenronBlackStarSmokeTest.verifyAll(root) + PvpArenaPartySmokeTest.verifyAll(root) + ConsignmentWheelPass2SmokeTest.verifyAll(root);
+        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + PrivateDuelBossSmokeTest.verifyAll(root) + MysteryCapsuleSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root) + PetFusionSmokeTest.verifyAll(root) + WebStudioSmokeTest.runAll() + PlayerTradeSmokeTest.verifyAll(root) + ClanSmokeTest.verifyAll(root) + DoanhTraiSmokeTest.verifyAll(root) + FunctionTabsSmokeTest.verifyAll(root) + ShenronBlackStarSmokeTest.verifyAll(root) + PvpArenaPartySmokeTest.verifyAll(root) + ConsignmentWheelPass2SmokeTest.verifyAll(root) + HubMapsSmokeTest.verifyAll(root);
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 
@@ -393,8 +394,10 @@ public final class RegressionSmokeVerifier {
         check(java.util.Arrays.equals(np.lastNpcMenuOpts, new String[]{"Mở giới hạn", "Linh hồn hóa", "Linh hồn rồng", "Đóng"}), "Sai nhãn nút Quốc Vương Namek (#8)");
         NpcDialogueManager.handleNpcTalk(np, 25);
         java.util.List<String> expSatan = new java.util.ArrayList<>(java.util.List.of("Cửa hàng"));
-        if (FeatureFlags.ENABLE_CONSIGNMENT) java.util.Collections.addAll(expSatan, "Ký gửi đồ", "Ký gửi cải trang");
-        if (FeatureFlags.ENABLE_LUCKY_WHEEL) expSatan.add("Vòng quay may mắn");
+        if (!FeatureFlags.ENABLE_HUB_MAPS) {
+            if (FeatureFlags.ENABLE_CONSIGNMENT) java.util.Collections.addAll(expSatan, "Ký gửi đồ", "Ký gửi cải trang");
+            if (FeatureFlags.ENABLE_LUCKY_WHEEL) expSatan.add("Vòng quay may mắn");
+        }
         expSatan.add("Đóng");
         check(java.util.Arrays.equals(np.lastNpcMenuOpts, expSatan.toArray(new String[0])), "Sai nhãn nút Mr. Satan (#25)");
 
@@ -403,7 +406,8 @@ public final class RegressionSmokeVerifier {
             "Khung Nhiệm vụ khi bật cốt truyện phải trả về NV 1 Một Khởi Đầu Mới");
 
         np.mainQuestId = 33;
-        int[][] coldReturnExpect = new int[][]{{0, 8}, {1, 3}, {2, 13}};
+        int[][] coldReturnExpect = FeatureFlags.ENABLE_HUB_MAPS
+            ? new int[][]{{0, 76}, {1, 77}, {2, 78}} : new int[][]{{0, 8}, {1, 3}, {2, 13}};
         String[] coldLabels = new String[]{"Về Trái Đất", "Về Namếc", "Về Xayda"};
         for (int ci = 0; ci < coldReturnExpect.length; ci++) {
             np.mapId = 54; np.lastMapChangeMs = 0L;

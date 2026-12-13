@@ -39,6 +39,10 @@ public final class NpcDialogueManager {
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarMapNpcHelper.tryHandleNpcTalk(p, npcTemplateId)) {
             return;
         }
+        if (FeatureFlags.ENABLE_HUB_MAPS && HubWorldManager.tryHandleHubNpcTalk(p, npcTemplateId, portraitStr, npcName,
+                FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId))) {
+            return;
+        }
         if (npcTemplateId == ForgeSystem.NPC_BABA) { // Bà Hạt Mít (#10 tại #28 Đảo Kame)
             if (!FeatureFlags.ENABLE_FORGE) {
                 openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít",
@@ -75,15 +79,19 @@ public final class NpcDialogueManager {
             }
             return;
         }
-        if (npcTemplateId == 25) { // Mr. Satan (#25 tại #28 Đảo Kame)
+        if (npcTemplateId == 25) { // Mr. Satan (#25 tại #28 Đảo Kame & #79 Siêu Thị)
             boolean isQuest25 = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
             List<String> opts = new ArrayList<>();
             opts.add("Cửa hàng");
-            if (FeatureFlags.ENABLE_CONSIGNMENT) { opts.add("Ký gửi đồ"); opts.add("Ký gửi cải trang"); }
-            if (FeatureFlags.ENABLE_LUCKY_WHEEL) opts.add("Vòng quay may mắn");
+            if (!FeatureFlags.ENABLE_HUB_MAPS) {
+                if (FeatureFlags.ENABLE_CONSIGNMENT) { opts.add("Ký gửi đồ"); opts.add("Ký gửi cải trang"); }
+                if (FeatureFlags.ENABLE_LUCKY_WHEEL) opts.add("Vòng quay may mắn");
+            }
             opts.add("Đóng");
-            openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Haha! Ta là nhà vô địch Mr. Satan, hãy xem cửa hàng hoặc thử vận may nào!",
+            String msg = FeatureFlags.ENABLE_HUB_MAPS
+                ? "Haha! Ta là nhà vô địch Mr. Satan — xem Shop Cải trang, Phụ kiện & Giáp Luyện Tập nhé! (Chợ Ký Gửi & Vòng Quay có quầy riêng tại Siêu Thị!)"
+                : "Haha! Ta là nhà vô địch Mr. Satan, hãy xem cửa hàng hoặc thử vận may nào!";
+            openNpcMenu(p, npcTemplateId, portraitStr, npcName, msg,
                 withOptionalQuest(isQuest25, opts.toArray(new String[0])));
             return;
         }
@@ -327,6 +335,9 @@ public final class NpcDialogueManager {
         if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA && MartialArtsArenaManager.tryHandleArenaNpcSelect(p, npcId, chosen, portraitStr, npcName)) {
             return;
         }
+        if (FeatureFlags.ENABLE_HUB_MAPS && HubWorldManager.tryHandleHubNpcSelect(p, npcId, chosen)) {
+            return;
+        }
         if (SpaceportCapsuleManager.tryHandleRegionNpcSelect(p, npcId, chosen)) {
             return;
         }
@@ -349,18 +360,21 @@ public final class NpcDialogueManager {
                 DoanhTraiDungeon.leaveDungeon(p, "Bạn đã rời Phó bản Trại Độc Nhãn về Rừng Karin.");
                 return;
             case "Đến Hành tinh Cold":
-                travelViaNpc(p, 54, 1400f);
+                travelViaNpc(p, 54, 460f);
                 return;
             case "Về Trái Đất":
-                travelViaNpc(p, 8, 2790f);
+                travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_SPACEPORT_EARTH : 8,
+                    FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.SPACEPORT_SPAWN_X : 2790f);
                 return;
             case "Về Namếc":
-                travelViaNpc(p, 3, 3100f);
+                travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_SPACEPORT_NAMEK : 3,
+                    FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.SPACEPORT_SPAWN_X : 3100f);
                 return;
             case "Về Xayda":
             case "Về Kakarot":
             case "Về Làng Kakarot (Xayda)":
-                travelViaNpc(p, 13, 2500f);
+                travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_SPACEPORT_XAYDA : 13,
+                    FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.SPACEPORT_SPAWN_X : 2500f);
                 return;
             case "Cửa hàng":
                 if (npcId == 25 && FeatureFlags.ENABLE_FORGE) {

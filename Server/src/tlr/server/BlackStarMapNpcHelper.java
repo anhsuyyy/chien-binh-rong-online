@@ -13,10 +13,23 @@ public final class BlackStarMapNpcHelper {
     public static final int NPC_DARK_STAR_SHENRON = 32;
     public static final int BLACK_STAR_ZONES = 5;
     public static final int MAP_BASE = 110;
-    public static final int RETURN_MAP_ID = 28;
-    public static final float RETURN_X = 1880f;
-    public static final float RETURN_Y = 360f;
-    static final float KAME_NPC_X = 2040f;
+    public static final int RETURN_MAP_ID = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_SPACEPORT_EARTH : 28;
+    public static final float RETURN_X = FeatureFlags.ENABLE_HUB_MAPS ? 1460f : 1880f;
+    public static final float RETURN_Y = FeatureFlags.ENABLE_HUB_MAPS ? (HubWorldManager.SPACEPORT_FLOOR_Y + 68f) : 360f;
+    static final float KAME_NPC_X = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.SPACEPORT_OMEGA_X : 2040f;
+    static final int[] ENTRY_HUB_MAPS = FeatureFlags.ENABLE_HUB_MAPS
+        ? new int[]{HubWorldManager.MAP_SPACEPORT_EARTH, HubWorldManager.MAP_SPACEPORT_NAMEK, HubWorldManager.MAP_SPACEPORT_XAYDA}
+        : new int[]{28};
+
+    public static boolean isEntryHubMap(int mapId) {
+        for (int m : ENTRY_HUB_MAPS) if (m == mapId) return true;
+        return false;
+    }
+
+    public static int returnMapFor(PlayerAccount p) {
+        if (!FeatureFlags.ENABLE_HUB_MAPS || p == null) return RETURN_MAP_ID;
+        return HubWorldManager.spaceportMapForClass(p.classId);
+    }
     static final float IN_MAP_NPC_X = 420f;
     private static final float IN_MAP_SPAWN_X = 580f;
     private static final int[] VISUAL_MAP_BY_STAR = {0, 49, 50, 51, 60, 61, 63, 65};
@@ -35,18 +48,18 @@ public final class BlackStarMapNpcHelper {
 
     public static void registerVirtualMapsAndSpawns() {
         if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT) return;
-        List<WorldConfig.NpcSpawnSpec> kameNpcs = WorldConfig.MAP_NPCS.get(RETURN_MAP_ID);
-        boolean hasKameNpc = false;
-        if (kameNpcs != null) {
-            for (WorldConfig.NpcSpawnSpec s : kameNpcs) {
-                if (s != null && s.npcTemplateId == NPC_DARK_STAR_SHENRON) {
-                    hasKameNpc = true;
-                    break;
+        float npcY = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.SPACEPORT_FLOOR_Y : 360f;
+        for (int hubMap : ENTRY_HUB_MAPS) {
+            List<WorldConfig.NpcSpawnSpec> hubNpcs = WorldConfig.MAP_NPCS.get(hubMap);
+            boolean hasNpc = false;
+            if (hubNpcs != null) {
+                for (WorldConfig.NpcSpawnSpec s : hubNpcs) {
+                    if (s != null && s.npcTemplateId == NPC_DARK_STAR_SHENRON) { hasNpc = true; break; }
                 }
             }
-        }
-        if (!hasKameNpc) {
-            WorldConfig.addNpcOnSurface(RETURN_MAP_ID, NPC_DARK_STAR_SHENRON, KAME_NPC_X, 360f);
+            if (!hasNpc) {
+                WorldConfig.addNpcOnSurface(hubMap, NPC_DARK_STAR_SHENRON, KAME_NPC_X, npcY);
+            }
         }
         for (int star = 1; star <= 7; star++) {
             int baseVisId = VISUAL_MAP_BY_STAR[star];
@@ -78,10 +91,11 @@ public final class BlackStarMapNpcHelper {
         if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT || p == null || npcTemplateId != NPC_DARK_STAR_SHENRON) return false;
         if (WorldRegions.isBlackStarMap(p.mapId)) {
             openInMapMenu(p);
-        } else if (p.mapId == RETURN_MAP_ID) {
+        } else if (isEntryHubMap(p.mapId)) {
             openKameMenu(p);
         } else {
-            PacketWriter.sendToast(p.conn, "Hãy gặp Omega Shenron tại Đảo Kame!");
+            PacketWriter.sendToast(p.conn, FeatureFlags.ENABLE_HUB_MAPS
+                ? "Hãy gặp Omega Shenron tại Trạm tàu vũ trụ!" : "Hãy gặp Omega Shenron tại Đảo Kame!");
         }
         return true;
     }
@@ -99,8 +113,9 @@ public final class BlackStarMapNpcHelper {
             return true;
         }
         if (!WorldRegions.isBlackStarMap(p.mapId)) {
-            if (p.mapId != RETURN_MAP_ID) {
-                PacketWriter.sendToast(p.conn, "Hãy gặp Omega Shenron tại Đảo Kame!");
+            if (!isEntryHubMap(p.mapId)) {
+                PacketWriter.sendToast(p.conn, FeatureFlags.ENABLE_HUB_MAPS
+                    ? "Hãy gặp Omega Shenron tại Trạm tàu vũ trụ!" : "Hãy gặp Omega Shenron tại Đảo Kame!");
                 return true;
             }
             if ("Tham gia".equals(chosen)) {
@@ -113,7 +128,7 @@ public final class BlackStarMapNpcHelper {
             }
             return true;
         }
-        if ("Về Đảo Kame".equals(chosen)) {
+        if ("Về Trạm tàu".equals(chosen) || "Về Đảo Kame".equals(chosen)) {
             if (p.hp <= 0L) {
                 TlrServerMain.handleDeathReviveAction(p, GameWorld.ZONES != null ? GameWorld.getZone(p.mapId, p.zoneId) : null, (byte) 2);
                 return true;
@@ -121,8 +136,9 @@ public final class BlackStarMapNpcHelper {
             synchronized (p) {
                 if (!WorldRegions.isBlackStarMap(p.mapId)) return true;
                 if (p.energyRecovUntilMs > 0L) GameWorld.cancelEnergyRecovery(p);
+                int destMap = returnMapFor(p);
                 MapTransferManager.joinZoneAndSendMap(
-                    p, RETURN_MAP_ID, MapTransferManager.pickZoneForMapChange(RETURN_MAP_ID), RETURN_X, RETURN_Y, false);
+                    p, destMap, MapTransferManager.pickZoneForMapChange(destMap), RETURN_X, RETURN_Y, false);
             }
             return true;
         }
@@ -198,7 +214,7 @@ public final class BlackStarMapNpcHelper {
         }
         NpcDialogueManager.openNpcMenu(p, NPC_DARK_STAR_SHENRON, port[0], name,
             "Hành tinh Sao Đen " + star + " sao\n" + zoneStatus,
-            new String[]{"Phù hộ", "Thông tin", "Về Đảo Kame", "Đóng"});
+            new String[]{"Phù hộ", "Thông tin", FeatureFlags.ENABLE_HUB_MAPS ? "Về Trạm tàu" : "Về Đảo Kame", "Đóng"});
     }
 
     static int countRemainingZonesForStar(int star) {
@@ -233,10 +249,10 @@ public final class BlackStarMapNpcHelper {
             long now = System.currentTimeMillis();
             if (!BlackStarEventManager.isEventActive()) {
                 toastMsg = "Sự kiện Ngọc Rồng Sao Đen hiện đã đóng!";
-            } else if (p.mapId != RETURN_MAP_ID || WorldRegions.isDoanhTraiMap(p.mapId)) {
-                toastMsg = "Hãy gặp Omega Shenron tại Đảo Kame!";
+            } else if (!isEntryHubMap(p.mapId) || WorldRegions.isDoanhTraiMap(p.mapId)) {
+                toastMsg = FeatureFlags.ENABLE_HUB_MAPS ? "Hãy gặp Omega Shenron tại Trạm tàu vũ trụ!" : "Hãy gặp Omega Shenron tại Đảo Kame!";
             } else if (Math.abs(p.x - KAME_NPC_X) > 550f) {
-                toastMsg = "Hãy lại gần Omega Shenron tại Đảo Kame!";
+                toastMsg = FeatureFlags.ENABLE_HUB_MAPS ? "Hãy lại gần Omega Shenron tại Trạm tàu vũ trụ!" : "Hãy lại gần Omega Shenron tại Đảo Kame!";
             } else if (now - p.lastMapChangeMs < 1200L || now < p.skillLockUntilMs) {
                 return;
             } else if (p.hp <= 0L) {
@@ -287,8 +303,9 @@ public final class BlackStarMapNpcHelper {
                 }
                 pl.isFlying = false;
                 pl.pkType = 0;
-                byte destZone = MapTransferManager.pickZoneForMapChange(RETURN_MAP_ID);
-                MapTransferManager.joinZoneAndSendMap(pl, RETURN_MAP_ID, destZone, RETURN_X, RETURN_Y, false);
+                int destMap = returnMapFor(pl);
+                byte destZone = MapTransferManager.pickZoneForMapChange(destMap);
+                MapTransferManager.joinZoneAndSendMap(pl, destMap, destZone, RETURN_X, RETURN_Y, false);
                 if (wasDead) {
                     if (pl.conn != null && pl.conn.isConnected()) {
                         PacketWriter.sendHpMpUpdate(pl.conn, pl);

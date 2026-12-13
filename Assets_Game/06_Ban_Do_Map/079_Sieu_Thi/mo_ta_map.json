@@ -1,0 +1,20 @@
+{
+  "map_id": 79,
+  "ten_map": "Siêu Thị",
+  "kich_thuoc_pixel": "3000x1520",
+  "loai_map": "Hub An Toan (0 quai)",
+  "floor_y": 250,
+  "lg0_parallax": [
+    "607901.png"
+  ],
+  "lg1_terrain": [
+    "607902.png",
+    "607903.png",
+    "607904.png"
+  ],
+  "lg2_foreground": [
+    "607905.png",
+    "607906.png",
+    "607907.png"
+  ]
+}

@@ -1371,7 +1371,7 @@ public final class TlrServerMain {
                 if (fromBs) p.pkType = 0;
                 GameWorld.ensureHumanFormOnRevive(GameWorld.getZone(p.mapId, p.zoneId), p);
                 p.hp = 1L; p.mp = 1L;
-                int dest = fromBs ? BlackStarMapNpcHelper.RETURN_MAP_ID : WorldConfig.homeMapForClass(p.classId);
+                int dest = fromBs ? BlackStarMapNpcHelper.returnMapFor(p) : WorldConfig.homeMapForClass(p.classId);
                 byte destZone = MapTransferManager.pickZoneForMapChange(dest);
                 float sx = fromBs ? BlackStarMapNpcHelper.RETURN_X : WorldConfig.homeSpawnXForClass(p.classId);
                 float sy = fromBs ? BlackStarMapNpcHelper.RETURN_Y : WorldConfig.homeSpawnYForClass(p.classId);
@@ -1379,7 +1379,9 @@ public final class TlrServerMain {
                 PacketWriter.sendHpMpUpdate(conn, p);
                 PacketWriter.send(conn, 30, out -> out.writeByte(0));
                 GameWorld.getZone(p.mapId, p.zoneId).broadcast(17, out -> { out.writeByte(1); out.writeInt(p.playerId); });
-                PacketWriter.sendToast(conn, fromBs ? "Đã quay về Đảo Kame!" : "Đã quay về nhà! Hãy ăn Đậu thần hoặc gặp Trưởng lão để hồi phục 100% HP và KI.");
+                PacketWriter.sendToast(conn, fromBs
+                    ? (FeatureFlags.ENABLE_HUB_MAPS ? "Đã quay về Trạm tàu vũ trụ!" : "Đã quay về Đảo Kame!")
+                    : "Đã quay về nhà! Hãy ăn Đậu thần hoặc gặp Trưởng lão để hồi phục 100% HP và KI.");
                 p.save();
             }
         }

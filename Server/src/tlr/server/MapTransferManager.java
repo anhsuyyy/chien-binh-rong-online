@@ -54,7 +54,7 @@ public final class MapTransferManager {
             p.y = (kakarot != null ? kakarot.findGroundY(2500f) : 493f) + 68f;
         }
         if (WorldRegions.isBlackStarMap(p.mapId)) {
-            p.mapId = BlackStarMapNpcHelper.RETURN_MAP_ID;
+            p.mapId = BlackStarMapNpcHelper.returnMapFor(p);
             p.zoneId = pickZoneForMapChange(p.mapId);
             p.x = BlackStarMapNpcHelper.RETURN_X;
             p.y = BlackStarMapNpcHelper.RETURN_Y;

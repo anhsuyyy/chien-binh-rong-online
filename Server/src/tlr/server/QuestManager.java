@@ -90,8 +90,12 @@ public final class QuestManager {
         if ((toMapId == 7 || toMapId == 2 || toMapId == 12) && p.mainQuestId < 4) {
             return "Hãy hoàn thành nhiệm vụ tân thủ của " + elderNameFor(p.classId) + " trước khi rời sân nhà!";
         }
-        if ((toMapId == 8 || toMapId == 3 || toMapId == 13) && p.mainQuestId < 6) {
-            return "Hãy hoàn thành nhiệm vụ tại " + tier1MapNameFor(p.classId) + " trước khi tiến vào Làng chính!";
+        if ((toMapId == 8 || toMapId == 3 || toMapId == 13
+                || toMapId == HubWorldManager.MAP_SPACEPORT_EARTH
+                || toMapId == HubWorldManager.MAP_SPACEPORT_NAMEK
+                || toMapId == HubWorldManager.MAP_SPACEPORT_XAYDA
+                || toMapId == HubWorldManager.MAP_SUPERMARKET) && p.mainQuestId < 6) {
+            return "Hãy hoàn thành nhiệm vụ tại " + tier1MapNameFor(p.classId) + " trước khi tiến vào Làng chính và Trạm tàu!";
         }
         if ((toMapId == 9 || toMapId == 4 || toMapId == 14 || toMapId == 10 || toMapId == 5 || toMapId == 15 || toMapId == 28)
                 && p.mainQuestId < 8) {
@@ -112,7 +116,7 @@ public final class QuestManager {
         if (((toMapId >= 23 && toMapId <= 27) || toMapId == 71) && p.mainQuestId < 12) {
             return "Hãy hoàn thành Chương 1 tại Rừng Karin trước khi tiến vào Chiến trường Fide!";
         }
-        if (((toMapId >= 20 && toMapId <= 22) || (toMapId >= 29 && toMapId <= 33)) && p.mainQuestId < 19) {
+        if ((toMapId == HubWorldManager.MAP_FUTURE_HUB || (toMapId >= 20 && toMapId <= 22) || (toMapId >= 29 && toMapId <= 33)) && p.mainQuestId < 19) {
             return "Hãy đánh bại Fide Đại Đế (Chương 2) để mở khóa Thành phố Tương Lai và Sa mạc Manta!";
         }
         if ((toMapId >= 44 && toMapId <= 48) && p.mainQuestId < 26) {

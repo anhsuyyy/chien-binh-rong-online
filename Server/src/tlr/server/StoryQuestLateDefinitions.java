@@ -12,6 +12,9 @@ public final class StoryQuestLateDefinitions {
         String trunks = "Trunks Tương Lai";
         String suno = "Suno tại Làng Jingle";
         String shin = "Thần Vũ Trụ Shin";
+        int futureHubMap = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_FUTURE_HUB : 20;
+        int earthSpaceport = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_SPACEPORT_EARTH : 8;
+        int magioiHubMap = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_MAGIOI_HUB : 72;
 
         switch (v.qId) {
             case 26:
@@ -19,19 +22,19 @@ public final class StoryQuestLateDefinitions {
                     "Tiến sang Vùng Tương Lai Đổ Nát diệt 450 quái Vách núi đen và 450 quái Thung lũng sương mù rồi báo cáo Trunks Tương Lai.",
                     "Tiêu diệt 450 quái Vách núi đen", "Đánh 450 quái tại Vách núi đen", 450,
                     "Tiêu diệt 450 quái Thung lũng sương mù", "Đánh 450 quái tại Thung lũng sương mù", 450,
-                    41, 20, trunks, 38_000_000, 7_600_000, 102, 8);
+                    41, futureHubMap, trunks, 38_000_000, 7_600_000, 102, 8);
                 return;
             case 27:
                 if (FeatureFlags.ENABLE_MYSTERY_CAPSULE) {
                     setupKillOrCollect(v, p, "Săn Capsule Kỳ Bí Tương Lai",
                         "Bật Máy dò Capsule và săn quái Vùng Tương Lai Đổ Nát để nhặt đủ 30 Capsule Kỳ Bí rồi báo Trunks Tương Lai.",
                         "Nhặt 30 Capsule Kỳ Bí", "Dùng Máy dò Capsule rồi đánh quái Tương Lai Đổ Nát nhặt đủ 30 Capsule Kỳ Bí", 30,
-                        41, 20, trunks, 40_000_000, 8_000_000, MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR, 3);
+                        41, futureHubMap, trunks, 40_000_000, 8_000_000, MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR, 3);
                 } else {
                     setupKillOrCollect(v, p, "Thám Hiểm Tương Lai Đổ Nát",
                         "Tiêu diệt 300 quái tại Vùng Tương Lai Đổ Nát rồi báo cáo Trunks Tương Lai.",
                         "Tiêu diệt 300 quái Tương Lai Đổ Nát", "Đánh 300 quái từ Vách núi đen đến Dòng sông chết", 300,
-                        41, 20, trunks, 40_000_000, 8_000_000, 102, 8);
+                        41, futureHubMap, trunks, 40_000_000, 8_000_000, 102, 8);
                 }
                 return;
             case 28:
@@ -39,7 +42,7 @@ public final class StoryQuestLateDefinitions {
                     "Diệt 550 quái tại Bờ vực sương mù và 550 quái tại Vực u linh rồi báo cáo Trunks Tương Lai.",
                     "Tiêu diệt 550 quái Bờ vực sương mù", "Đánh 550 quái tại Bờ vực sương mù", 550,
                     "Tiêu diệt 550 quái Vực u linh", "Đánh 550 quái tại Vực u linh", 550,
-                    41, 20, trunks, 42_000_000, 8_500_000, 102, 8);
+                    41, futureHubMap, trunks, 42_000_000, 8_500_000, 102, 8);
                 return;
             case 29:
                 if (FeatureFlags.ENABLE_WORLD_BOSSES) {
@@ -50,12 +53,12 @@ public final class StoryQuestLateDefinitions {
                             {"Tiêu diệt Xên Bọ Hung Cấp 2", "Tiếp tục hạ gục Xên Bọ Hung Cấp 2 tại Vực u linh"},
                             {"Tiêu diệt Xên Hoàn Thiện", "Hạ gục Xên Hoàn Thiện tại Vực u linh"},
                             {"Báo cáo " + trunks, "Gặp Trunks Tương Lai để báo cáo"}
-                        }, 41, 20, 45_000_000, 9_200_000, 205, 2);
+                        }, 41, futureHubMap, 45_000_000, 9_200_000, 205, 2);
                 } else {
                     setupKillOrCollect(v, p, "Chinh Phục Vực U Linh",
                         "Tiêu diệt 500 quái tại Vực u linh rồi báo cáo Trunks Tương Lai.",
                         "Tiêu diệt 500 quái Vực u linh", "Đánh 500 quái tại Vực u linh", 500,
-                        41, 20, trunks, 45_000_000, 9_200_000, 205, 2);
+                        41, futureHubMap, trunks, 45_000_000, 9_200_000, 205, 2);
                 }
                 return;
             case 30:
@@ -63,31 +66,31 @@ public final class StoryQuestLateDefinitions {
                     setupKillOrCollect(v, p, "Cuộc Dạo Chơi Của Xên",
                         "Tiếp tục bật Máy dò Capsule tại Vùng Tương Lai Đổ Nát để thu nhặt đủ 50 Capsule Kỳ Bí rồi báo Trunks Tương Lai.",
                         "Nhặt 50 Capsule Kỳ Bí", "Dùng Máy dò Capsule rồi đánh quái Tương Lai Đổ Nát nhặt đủ 50 Capsule Kỳ Bí", 50,
-                        41, 20, trunks, 47_500_000, 10_000_000, 205, 1);
+                        41, futureHubMap, trunks, 47_500_000, 10_000_000, 205, 1);
                 } else {
                     setupKillOrCollect(v, p, "Quét Sạch Tương Lai Đổ Nát",
                         "Tiêu diệt 500 quái tại Vùng Tương Lai Đổ Nát rồi báo cáo Trunks Tương Lai.",
                         "Tiêu diệt 500 quái Tương Lai Đổ Nát", "Đánh 500 quái từ Vách núi đen đến Dòng sông chết", 500,
-                        41, 20, trunks, 47_500_000, 10_000_000, 205, 1);
+                        41, futureHubMap, trunks, 47_500_000, 10_000_000, 205, 1);
                 }
                 return;
             case 31:
                 setupKillOrCollect(v, p, "Bờ Vực Dòng Sông Chết",
                     "Tiến tới Dòng sông chết tiêu diệt 750 quái vật rồi báo cáo Trunks Tương Lai mở lối lên Võ đài Xên Bọ Hung.",
                     "Tiêu diệt 750 quái Dòng sông chết", "Đánh 750 quái vật tại Dòng sông chết", 750,
-                    41, 20, trunks, 50_000_000, 10_800_000, 102, 8);
+                    41, futureHubMap, trunks, 50_000_000, 10_800_000, 102, 8);
                 return;
             case 32:
                 if (FeatureFlags.ENABLE_WORLD_BOSSES) {
                     setupKillOrCollect(v, p, "Đại Hội Xên: Siêu Xên và 7 Xên Con",
                         "Bước lên Võ đài Xên Bọ Hung đánh bại Xên Hoàn Thiện rồi về Làng Aru báo Tiến sĩ Brief mở đường tới Hành tinh Cold.",
                         "Hạ Xên Hoàn Thiện tại Võ đài Xên", "Lên Võ đài Xên Bọ Hung hạ gục Xên Hoàn Thiện và 7 Xên Con", 1,
-                        11, 8, "Tiến sĩ Brief tại Làng Aru", 55_000_000, 12_500_000, 207, 2);
+                        11, earthSpaceport, "Tiến sĩ Brief tại Trạm tàu Trái Đất", 55_000_000, 12_500_000, 207, 2);
                 } else {
                     setupKillOrCollect(v, p, "Dọn Sạch Dòng Sông Chết",
                         "Tiêu diệt 750 quái tại Dòng sông chết rồi về Làng Aru báo Tiến sĩ Brief.",
                         "Tiêu diệt 750 quái Dòng sông chết", "Đánh 750 quái tại Dòng sông chết", 750,
-                        11, 8, "Tiến sĩ Brief tại Làng Aru", 55_000_000, 12_500_000, 207, 2);
+                        11, earthSpaceport, "Tiến sĩ Brief tại Trạm tàu Trái Đất", 55_000_000, 12_500_000, 207, 2);
                 }
                 return;
             case 33:
@@ -133,25 +136,25 @@ public final class StoryQuestLateDefinitions {
                 setupKillOrCollect(v, p, "Lời Triệu Tập Của Kaioshin",
                     "Gặp Thần Vũ Trụ Shin tiến vào Cửa Tàu Babidi, diệt 900 quái vật rồi báo cáo Thần Vũ Trụ Shin.",
                     "Tiêu diệt 900 quái Cửa Tàu Babidi", "Đánh 900 quái vật tại Cửa Tàu Babidi", 900,
-                    42, 72, shin, 140_000_000, 40_000_000, 102, 10);
+                    42, magioiHubMap, shin, 140_000_000, 40_000_000, 102, 10);
                 return;
             case 38:
                 setupKillOrCollect(v, p, "Đột Nhập Tầng Hầm Ma Giới",
                     "Tiến xuống Tầng Hầm Ma Giới tiêu diệt 1,000 quái vật rồi báo cáo Thần Vũ Trụ Shin.",
                     "Tiêu diệt 1,000 quái Tầng Hầm Ma Giới", "Đánh 1,000 quái vật tại Tầng Hầm Ma Giới", 1_000,
-                    42, 72, shin, 155_000_000, 45_000_000, 205, 2);
+                    42, magioiHubMap, shin, 155_000_000, 45_000_000, 205, 2);
                 return;
             case 39:
                 if (FeatureFlags.ENABLE_WORLD_BOSSES) {
                     setupKillOrCollect(v, p, "Vua Ma Giới Dabura",
                         "Đánh bại Vua Ma Giới Dabura tại Tầng Hầm Ma Giới rồi báo cáo Thần Vũ Trụ Shin.",
                         "Hạ Boss Vua Ma Giới Dabura", "Tìm và hạ gục Vua Ma Giới Dabura tại Tầng Hầm Ma Giới", 1,
-                        42, 72, shin, 165_000_000, 48_000_000, 207, 3);
+                        42, magioiHubMap, shin, 165_000_000, 48_000_000, 207, 3);
                 } else {
                     setupKillOrCollect(v, p, "Quét Sạch Tầng Hầm Ma Giới",
                         "Tiêu diệt 1,000 quái tại Tầng Hầm Ma Giới rồi báo cáo Thần Vũ Trụ Shin.",
                         "Tiêu diệt 1,000 quái Tầng Hầm Ma Giới", "Đánh 1,000 quái tại Tầng Hầm Ma Giới", 1_000,
-                        42, 72, shin, 165_000_000, 48_000_000, 207, 3);
+                        42, magioiHubMap, shin, 165_000_000, 48_000_000, 207, 3);
                 }
                 return;
             case 40:
@@ -163,7 +166,7 @@ public final class StoryQuestLateDefinitions {
                             {"Hạ Boss Ma Bư Mập", "Đánh bại Ma Bư Mập tại Phòng Kén Ma Bư"},
                             {"Hạ Boss Ma Bư Gầy", "Tiếp tục đánh bại Ma Bư Gầy tại Phòng Kén Ma Bư"},
                             {"Báo cáo " + shin, "Quay gặp Thần Vũ Trụ Shin để báo cáo"}
-                        }, 42, 72, 180_000_000, 52_000_000, 205, 2);
+                        }, 42, magioiHubMap, 180_000_000, 52_000_000, 205, 2);
                     if (v.curStepIdx == 0) {
                         v.targetCount = 1_200;
                         v.progress = Math.min(1_200, p.mainQuestProgress);
@@ -172,14 +175,14 @@ public final class StoryQuestLateDefinitions {
                     setupKillOrCollect(v, p, "Phá Vỡ Phòng Kén Ma Bư",
                         "Vào Phòng Kén Ma Bư tiêu diệt 1,200 quái vật rồi báo cáo Thần Vũ Trụ Shin.",
                         "Tiêu diệt 1,200 quái Phòng Kén Ma Bư", "Đánh 1,200 quái vật tại Phòng Kén Ma Bư", 1_200,
-                        42, 72, shin, 180_000_000, 52_000_000, 205, 2);
+                        42, magioiHubMap, shin, 180_000_000, 52_000_000, 205, 2);
                 }
                 return;
             case 41:
                 setupKillOrCollect(v, p, "Thử Thách Thánh Địa Kaio",
                     "Tiến lên Thánh Địa Kaio tiêu diệt 1,400 quái vật rồi báo cáo Thần Vũ Trụ Shin.",
                     "Tiêu diệt 1,400 quái Thánh Địa Kaio", "Đánh 1,400 quái vật tại Thánh Địa Kaio", 1_400,
-                    42, 72, shin, 190_000_000, 56_000_000, 102, 12);
+                    42, magioiHubMap, shin, 190_000_000, 56_000_000, 102, 12);
                 return;
             case 42:
                 if (FeatureFlags.ENABLE_WORLD_BOSSES) {
@@ -189,12 +192,12 @@ public final class StoryQuestLateDefinitions {
                             {"Hạ Boss Super Bư", "Đến Thánh Địa Kaio hạ gục Super Bư"},
                             {"Hạ Boss Kid Bư", "Tiếp tục hạ gục Kid Bư tại Thánh Địa Kaio"},
                             {"Báo cáo " + shin, "Gặp Thần Vũ Trụ Shin nhận thưởng tối thượng"}
-                        }, 42, 72, 200_000_000, 60_000_000, 175, 3);
+                        }, 42, magioiHubMap, 200_000_000, 60_000_000, 175, 3);
                 } else {
                     setupKillOrCollect(v, p, "Bảo Vệ Thánh Địa Kaio",
                         "Tiêu diệt 1,500 quái vật tại Thánh Địa Kaio rồi báo cáo Thần Vũ Trụ Shin.",
                         "Tiêu diệt 1,500 quái Thánh Địa Kaio", "Đánh 1,500 quái vật tại Thánh Địa Kaio", 1_500,
-                        42, 72, shin, 200_000_000, 60_000_000, 175, 3);
+                        42, magioiHubMap, shin, 200_000_000, 60_000_000, 175, 3);
                 }
                 return;
             default:

@@ -358,7 +358,7 @@ public final class BlackStarEventManager {
     static void syncZoneHolderOnJoin(Connection conn, int mapId, byte zoneId) {
         if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT || conn == null) return;
         PacketWriter.send(conn, 92, out -> { out.writeByte(62); out.writeByte(0); });
-        if (mapId == BlackStarMapNpcHelper.RETURN_MAP_ID) BlackStarMapNpcHelper.sendEventActiveState(conn, eventActive);
+        if (BlackStarMapNpcHelper.isEntryHubMap(mapId)) BlackStarMapNpcHelper.sendEventActiveState(conn, eventActive);
         if (!eventActive || !WorldRegions.isBlackStarMap(mapId) || zoneId < 0 || zoneId >= ZONES) return;
         int holderPid = 0, star = 0, mult = 1, remSec = 0;
         synchronized (EVENT_LOCK) {
@@ -369,7 +369,7 @@ public final class BlackStarEventManager {
     }
 
     public static void sendEventActiveState(PlayerAccount p) { if (p != null) BlackStarMapNpcHelper.sendEventActiveState(p.conn, eventActive); }
-    static void onPlayerEnterZone(PlayerAccount p) { if (p != null && p.mapId == BlackStarMapNpcHelper.RETURN_MAP_ID) sendEventActiveState(p); }
+    static void onPlayerEnterZone(PlayerAccount p) { if (p != null && BlackStarMapNpcHelper.isEntryHubMap(p.mapId)) sendEventActiveState(p); }
     private static void sendHolderPacket(Connection conn, int pid, int star, int mult, int remSec) { PacketWriter.send(conn, 92, out -> { out.writeByte(62); out.writeByte(1); out.writeInt(pid); out.writeByte(star); out.writeByte(mult); out.writeInt(remSec); }); }
     private static void broadcastHolderPacket(GameWorld.ZoneInstance z, int pid, int star, int mult, int remSec) { if (z != null && !z.players.isEmpty()) z.broadcast(92, out -> { out.writeByte(62); out.writeByte(1); out.writeInt(pid); out.writeByte(star); out.writeByte(mult); out.writeInt(remSec); }); }
     private static void runPost(List<Runnable> post) { for (Runnable r : post) r.run(); }

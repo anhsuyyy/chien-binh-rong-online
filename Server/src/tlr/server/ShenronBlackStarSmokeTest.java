@@ -89,7 +89,7 @@ public final class ShenronBlackStarSmokeTest {
                 GameWorld.ZoneInstance zm = GameWorld.getZone(m, zi);
                 zm.players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__shenron_smoke_")); zm.drops.clear();
             }
-            for (int m : new int[]{28, 38}) GameWorld.getZone(m, (byte) 0).players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__shenron_smoke_"));
+            for (int m : new int[]{28, 38, 76, 77, 78}) GameWorld.getZone(m, (byte) 0).players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__shenron_smoke_"));
             DragonShenronManager.resetAllForTest(); BlackStarEventManager.setStorageFileForTest(null);
             MailboxDataStore.setStorageFileForTest(null); ClanDataStore.setStoreDirForTest(null, false); deleteTree(tmpDir); ClanDataStore.loadAll();
         }
@@ -253,19 +253,21 @@ public final class ShenronBlackStarSmokeTest {
 
     private static void verifyBlackStarEvent(Path rewardFile) throws Exception {
         long t0 = System.currentTimeMillis();
-        GameWorld.ZoneInstance z28 = GameWorld.getZone(28, (byte) 0);
-        PlayerAccount p1 = mkPlayer(z28, 9103, "StarHolder1", 1, 50), p2 = mkPlayer(z28, 9104, "ClanMate2", 2, 50), p3 = mkPlayer(z28, 9105, "SoloHolder3", 3, 50);
+        int hubMap = BlackStarMapNpcHelper.RETURN_MAP_ID;
+        float npcX = BlackStarMapNpcHelper.KAME_NPC_X;
+        GameWorld.ZoneInstance zHub = GameWorld.getZone(hubMap, (byte) 0);
+        PlayerAccount p1 = mkPlayer(zHub, 9103, "StarHolder1", 4, 50), p2 = mkPlayer(zHub, 9104, "ClanMate2", 5, 50), p3 = mkPlayer(zHub, 9105, "SoloHolder3", 3, 50);
         ClanSmokeTest.MockConn mc1 = (ClanSmokeTest.MockConn) p1.conn, mc2 = (ClanSmokeTest.MockConn) p2.conn;
 
-        // 1. Đóng: menu 2 nút + Thông tin; sync #28=false; login kẹt Sao Đen về #28; chặn đổi khu khi đóng
-        BlackStarEventManager.syncZoneHolderOnJoin(mc1, 28, (byte) 0); check(!lastEventActiveSync(mc1), "Vào #28 lúc đóng phải sync active=false");
+        // 1. Đóng: menu 2 nút + Thông tin; sync hubMap=false; login kẹt Sao Đen về đúng Trạm Tàu; chặn đổi khu khi đóng
+        BlackStarEventManager.syncZoneHolderOnJoin(mc1, hubMap, (byte) 0); check(!lastEventActiveSync(mc1), "Vào Trạm Tàu lúc đóng phải sync active=false");
         NpcDialogueManager.handleNpcTalk(p1, 32);
         check(p1.lastNpcMenuOpts.length == 2 && "Thông tin".equals(p1.lastNpcMenuOpts[0]) && "Đóng".equals(p1.lastNpcMenuOpts[1]), "Khi đóng NPC #32 phải có [Thông tin, Đóng]");
         NpcDialogueManager.handleNpcMenuSelect(p1, 0); check("Hiện chưa có buff Ngọc Rồng Sao Đen nào.".equals(readNpcDialogueText(mc1)), "Thông tin khi chưa có buff");
         p1.mapId = 111; p1.zoneId = 0; p1.pkType = 2; TlrServerMain.handleZoneChange(p1, (byte) 1); check(p1.zoneId == 0, "Đóng sự kiện chặn đổi khu #111");
-        MapTransferManager.enterGame(p1, false); check(p1.mapId == 28 && p1.pkType == 0, "Login kẹt #111 đưa về #28 pkType=0");
+        MapTransferManager.enterGame(p1, false); check(p1.mapId == BlackStarMapNpcHelper.returnMapFor(p1) && p1.pkType == 0, "Login kẹt #111 đưa về đúng Trạm Tàu pkType=0");
 
-        // 2. Mở sự kiện: sync active=true; chặn NPC/shipMenu ngoài #28/Doanh Trại/xa NPC/cooldown; menu 7 hành tinh ẩn %/còn; vào #111 pkType=2
+        // 2. Mở sự kiện: sync active=true; chặn NPC/shipMenu ngoài 3 Trạm Tàu/Doanh Trại/xa NPC/cooldown; menu 7 hành tinh ẩn %/còn; vào #111 pkType=2
         BlackStarEventManager.startEventForTest(t0); check(BlackStarEventManager.isEventActive() && lastEventActiveSync(mc1), "Mở NRSD phải sync active=true");
         for (int star = 1; star <= 7; star++) {
             int mapId = BlackStarEventManager.EVENT_MAP_BY_STAR[star];
@@ -277,10 +279,10 @@ public final class ShenronBlackStarSmokeTest {
         ClanPacketHandler.handlePacket(p1, (byte) 95, dis(cb.toByteArray()));
         ClanDataStore.ClanRecord clan = ClanManager.getPlayerClan(p1); check(clan != null, "Tạo Bang cho p1");
         synchronized (ClanDataStore.CLAN_LOCK) { ClanDataStore.ClanMember cm = new ClanDataStore.ClanMember(); cm.playerId = p2.playerId; cm.name = p2.name; cm.level = p2.level; cm.classId = p2.classId; clan.members.add(cm); p2.clanId = clan.id; }
-        p2.mapId = 5; NpcDialogueManager.handleNpcTalk(p2, 32); check(mc2.lastToast().contains("Đảo Kame"), "Talk NPC #32 ngoài #28 bị chặn");
-        p2.lastNpcId = 32; p2.lastNpcMenuOpts = new String[]{"Tham gia"}; NpcDialogueManager.handleNpcMenuSelect(p2, 0); check(mc2.lastToast().contains("Đảo Kame"), "Select Tham gia ngoài #28 bị chặn");
-        p2.mapId = 28; NpcDialogueManager.handleNpcTalk(p1, 32);
-        check(readNpcDialogueText(mc1).equals("Ngọc rồng sao đen đã mở cửa") && p1.lastNpcMenuOpts.length == 3 && "Tham gia".equals(p1.lastNpcMenuOpts[0]), "Kame mở 3 nút");
+        p2.mapId = 5; NpcDialogueManager.handleNpcTalk(p2, 32); check(mc2.lastToast().contains("Omega Shenron"), "Talk NPC #32 ngoài Trạm Tàu bị chặn");
+        p2.lastNpcId = 32; p2.lastNpcMenuOpts = new String[]{"Tham gia"}; NpcDialogueManager.handleNpcMenuSelect(p2, 0); check(mc2.lastToast().contains("Omega Shenron"), "Select Tham gia ngoài Trạm Tàu bị chặn");
+        p2.mapId = hubMap; NpcDialogueManager.handleNpcTalk(p1, 32);
+        check(readNpcDialogueText(mc1).equals("Ngọc rồng sao đen đã mở cửa") && p1.lastNpcMenuOpts.length == 3 && "Tham gia".equals(p1.lastNpcMenuOpts[0]), "Trạm Tàu mở 3 nút");
         NpcDialogueManager.handleNpcMenuSelect(p1, 0); check(p1.shipMenu != null && p1.shipMenu.size() == 7 && mc1.lastCmd(89) != null, "Tham gia mở cmd=89 7 hành tinh");
         try (DataInputStream in = dis(mc1.lastCmd(89).data)) {
             in.readByte(); in.readInt(); check(in.readByte() == 7, "cmd=89 đủ 7 hành tinh");
@@ -289,14 +291,15 @@ public final class ShenronBlackStarSmokeTest {
         MapTransferManager.joinZoneAndSendMap(p1, 38, (byte) 0, 400f, 360f, false); check(p1.shipMenu == null, "Đổi sang Doanh Trại #38 phải xóa shipMenu");
         SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == 38, "Từ Doanh Trại #38 không được vào #111");
         p1.shipMenu = Collections.singletonList(new int[]{3, 1, 0, 0}); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == 38, "Bypass shipMenu từ Doanh Trại #38 bị chặn");
-        MapTransferManager.joinZoneAndSendMap(p1, 28, (byte) 0, 100f, 360f, false); p1.lastMapChangeMs = 0L;
+        MapTransferManager.joinZoneAndSendMap(p1, hubMap, (byte) 0, 100f, 240f, false); p1.lastMapChangeMs = 0L;
         NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0);
-        check(p1.mapId == 28 && mc1.lastToast().contains("lại gần"), "Đứng xa NPC #32 tại Đảo Kame chặn vào #111");
-        p1.x = 2040f; p1.lastMapChangeMs = System.currentTimeMillis();
-        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == 28, "Cooldown chuyển map chặn vào #111");
+        check(p1.mapId == hubMap && mc1.lastToast().contains("lại gần"), "Đứng xa NPC #32 tại Trạm Tàu chặn vào #111");
+        p1.x = npcX; p1.lastMapChangeMs = System.currentTimeMillis();
+        NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == hubMap, "Cooldown chuyển map chặn vào #111");
         p1.lastMapChangeMs = 0L; NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0);
         check(p1.mapId == 111 && p1.zoneId == 0 && Math.abs(p1.x - 580f) < 1f && p1.pkType == 2 && "Hành tinh Sao Đen 1 sao".equals(DataMain.MAPS.get(111).name) && !DragonShenronManager.trySummonFromBag(p1, 0, t0), "Vào #111 & chặn Rồng Thần");
-        p2.x = 2040f; p3.x = 2040f;
+        p2.x = npcX; p3.x = npcX;
+        p3.mapId = HubWorldManager.MAP_SPACEPORT_NAMEK; // Verify Namek (#3) can enter from #77 Trạm tàu Namếc too!
         NpcDialogueManager.handleNpcTalk(p2, 32); NpcDialogueManager.handleNpcMenuSelect(p2, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p2, 0);
         NpcDialogueManager.handleNpcTalk(p3, 32); NpcDialogueManager.handleNpcMenuSelect(p3, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p3, 0);
         GameWorld.ZoneInstance z111 = GameWorld.getZone(111, (byte) 0);
@@ -331,7 +334,7 @@ public final class ShenronBlackStarSmokeTest {
         p2.x = p1.x; p2.y = p1.y; p3.x = p1.x; p3.y = p1.y; p3.hp = 0L;
         NamekSkillExecutor.tryExecute(z111, p2, 18, 5, 5, DataMain.SKILLS.get(18).getLevel(5), 0, 0L, 1, p1.playerId, t0 + 2600L); check(p1.hp > 0L && p3.hp == 0L, "Namek #18 hồi sinh đồng đội");
         p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1); TlrServerMain.handleDeathReviveAction(p1, z111, (byte) 1); check(p1.mapId == 111 && p1.pkType == 2 && p1.hp == p1.maxHp && p1.gem == 49L, "HS 1 Ngọc giữ pkType=2");
-        p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1); TlrServerMain.handleDeathReviveAction(p1, z111, (byte) 2); check(p1.mapId == 28 && p1.pkType == 0 && p1.hp == 1L, "sub=2 về #28");
+        p1.hp = 0L; GameWorld.clearMonkeyAndMobMeOnDeath(z111, p1); TlrServerMain.handleDeathReviveAction(p1, z111, (byte) 2); check(p1.mapId == BlackStarMapNpcHelper.returnMapFor(p1) && p1.pkType == 0 && p1.hp == 1L, "sub=2 về đúng Trạm Tàu");
 
         GameWorld.GroundDrop d1b = z111.drops.get(redrop1); p2.x = d1b.x; p2.y = d1b.y; p2.gem = 100L; MobDropPickupManager.handlePickItem(p2, redrop1);
         p2.x = 420f; NpcDialogueManager.handleNpcTalk(p2, 32); NpcDialogueManager.handleNpcMenuSelect(p2, 0); NpcDialogueManager.handleNpcMenuSelect(p2, 0);
@@ -383,7 +386,7 @@ public final class ShenronBlackStarSmokeTest {
         check(p1.gem == 150L && p1.maxHp == b7Hp && p1.attack == b7Atk && p1.hp == b7Hp && mc1.sent.subList(preDup, mc1.sent.size()).stream().anyMatch(s -> s.cmd == 52 && s.data.length > 0 && s.data[0] == 0) && MailboxDataStore.getInbox(p2.playerId).size() == 1 && mc1.lastToast().contains("hôm nay rồi"), "7★ lần 2 giữ nguyên Ngọc, xóa Phù hộ x7 & gửi refresh");
         NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 1);
         check(readNpcDialogueText(mc1).contains("1 sao (+10% Sức đánh)") && readNpcDialogueText(mc1).contains("7 sao: Đã nhận 100 Ngọc xanh hôm nay"), "Thông tin hiện buff 1★ & dòng 7★");
-        AdminChatCommandManager.handleChatCommand(p1, "/nrsd stop"); check(p1.mapId == 28 && p1.pkType == 0 && !lastEventActiveSync(mc1), "/nrsd stop về #28 & sync active=false");
+        AdminChatCommandManager.handleChatCommand(p1, "/nrsd stop"); check(p1.mapId == BlackStarMapNpcHelper.returnMapFor(p1) && p1.pkType == 0 && !lastEventActiveSync(mc1), "/nrsd stop về Trạm Tàu & sync active=false");
     }
 
     private static void deleteTree(Path dir) {

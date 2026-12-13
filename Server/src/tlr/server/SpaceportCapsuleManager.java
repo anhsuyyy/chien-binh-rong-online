@@ -39,6 +39,13 @@ public final class SpaceportCapsuleManager {
         rows.add(new int[]{0, homeMap, 0, 0});
         labels.add("Về nhà (" + (homeMd != null ? homeMd.name : ("Map " + homeMap)) + ")");
 
+        if (FeatureFlags.ENABLE_HUB_MAPS) {
+            String marketLabel = "Siêu Thị (Mua bán, Ký gửi, Vòng quay)"
+                + (p.mapId == HubWorldManager.MAP_SUPERMARKET ? " (đang ở đây)" : "");
+            rows.add(new int[]{1, HubWorldManager.MAP_SUPERMARKET, 420, 0});
+            labels.add(marketLabel);
+        }
+
         for (WorldRegions.Planet pl : WorldRegions.PLANETS) {
             if ((pl.id == WorldRegions.KANASSA || pl.id == WorldRegions.VAMPA)
                     && !FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS) {
@@ -52,8 +59,8 @@ public final class SpaceportCapsuleManager {
                 continue;
             }
             if (!pl.starterPlanet && pl.id != WorldRegions.COLD) continue;
-            String label = pl.name.startsWith("Hành tinh") ? pl.name : ("Hành tinh " + pl.name);
-            if (here != null && here.id == pl.id) label += " (đang ở đây)";
+            String label = pl.name.startsWith("Hành tinh") ? pl.name : ("Trạm tàu " + pl.name);
+            if (p.mapId == pl.entryMapId) label += " (đang ở đây)";
             if (QuestManager.checkMapGateReason(p, pl.entryMapId) != null) label = "[Khóa] " + label;
             rows.add(new int[]{1, pl.entryMapId, Math.round(pl.entryX), 0});
             labels.add(label);
@@ -61,18 +68,24 @@ public final class SpaceportCapsuleManager {
     }
 
     private static final int[][] CAPSULE_HUBS = new int[][]{
-        {8,  2790}, // Làng Aru (Trái Đất)
-        {28, 1050}, // Đảo Kame (Trái Đất)
+        {79, 420},  // Siêu Thị (Trung tâm mua bán, ký gửi, vòng quay)
+        {76, 520},  // Trạm tàu Trái Đất
+        {8,  660},  // Làng Aru (Trái Đất)
+        {28, 1240}, // Đảo Kame (Hub Biển An Toàn)
         {30, 1850}, // Thị trấn Manta (Sa mạc Manta)
         {16, 800},  // Thánh địa Karin
-        {19, 1300}, // Rừng Karin (Phó bản Trại Độc Nhãn)
+        {19, 460},  // Rừng Karin (Phó bản Trại Độc Nhãn)
         {18, 800},  // Thần điện Thượng đế
         {35, 700},  // Đại hội võ thuật
-        {3,  3100}, // Làng Neiru (Namếc -> Chiến trường Fide)
-        {4,  320},  // Đảo Guru (Namếc)
-        {13, 2500}  // Làng Kakarot (Xayda)
+        {77, 520},  // Trạm tàu Namếc
+        {3,  460},  // Làng Neiru (Namếc -> Chiến trường Fide)
+        {4,  2320}, // Đảo Guru (Namếc)
+        {78, 520},  // Trạm tàu Xayda
+        {13, 420}   // Làng Kakarot (Xayda)
     };
     private static final String[] CAPSULE_HUB_LABELS = new String[]{
+        "Siêu Thị - Trung tâm giao thương",
+        "Trạm tàu Trái Đất",
         "Làng Aru - Trái Đất",
         "Đảo Kame - Trái Đất",
         "Thị trấn Manta",
@@ -80,8 +93,10 @@ public final class SpaceportCapsuleManager {
         "Rừng Karin",
         "Thần điện Thượng đế",
         "Đại hội võ thuật",
+        "Trạm tàu Namếc",
         "Làng Neiru - Namếc",
         "Đảo Guru - Namếc",
+        "Trạm tàu Xayda",
         "Làng Kakarot - Xayda"
     };
 
@@ -117,9 +132,11 @@ public final class SpaceportCapsuleManager {
             rows.add(new int[]{2, mid, sx, 1});
             labels.add(label);
         }
-        if (QuestManager.checkMapGateReason(p, 72) == null) {
-            String mgLabel = "Vùng Ma Giới - Cửa Tàu Babidi" + (p.mapId == 72 ? " (đang ở đây)" : "");
-            rows.add(new int[]{2, 72, 480, 1});
+        int mgEntry = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_MAGIOI_HUB : 72;
+        if (QuestManager.checkMapGateReason(p, mgEntry) == null) {
+            String mgLabel = (FeatureFlags.ENABLE_HUB_MAPS ? "Vùng Ma Giới - Doanh Trại Ma Giới" : "Vùng Ma Giới - Cửa Tàu Babidi")
+                + (p.mapId == mgEntry ? " (đang ở đây)" : "");
+            rows.add(new int[]{2, mgEntry, 480, 1});
             labels.add(mgLabel);
         }
         sendShipMenu(p, rows, labels);
@@ -166,11 +183,11 @@ public final class SpaceportCapsuleManager {
             return;
         }
 
-        // Spaceport (type=1) allows starter planets + Hành tinh Cold (#54) + Vùng Ma Giới (#72 when unlocked);
-        // Capsule (type=2) allows starter planets + Vùng Ma Giới (#72 when unlocked), NEVER Tương Lai or Endgame expansion!
+        // Spaceport (type=1) allows starter planets + Siêu Thị (#79) + Hành tinh Cold (#54) + Vùng Ma Giới (#81/#72 when unlocked);
+        // Capsule (type=2) allows starter planets + Vùng Ma Giới (#81/#72 when unlocked), NEVER Tương Lai or Endgame expansion!
         boolean allowDest = WorldRegions.isStarterPlanetMap(targetMapId)
-            || (type == 1 && targetMapId == 54)
-            || (targetMapId == 72 && QuestManager.checkMapGateReason(p, 72) == null);
+            || (type == 1 && (targetMapId == 54 || targetMapId == HubWorldManager.MAP_SUPERMARKET))
+            || ((targetMapId == 72 || targetMapId == HubWorldManager.MAP_MAGIOI_HUB) && QuestManager.checkMapGateReason(p, targetMapId) == null);
         if (!allowDest) {
             PacketWriter.sendToast(p.conn, "Khu vực này cần di chuyển qua NPC vận chuyển tương ứng!");
             p.shipMenu = null;
@@ -212,7 +229,7 @@ public final class SpaceportCapsuleManager {
     static boolean tryHandleRegionNpcTalk(
         PlayerAccount p, int npcTemplateId, String portraitStr, String npcName, boolean isQuestTarget
     ) {
-        if (npcTemplateId == 41 && (p.mapId == 8 || p.mapId == 20)) {
+        if (npcTemplateId == 41 && (p.mapId == 8 || p.mapId == 20 || p.mapId == HubWorldManager.MAP_FUTURE_HUB)) {
             boolean canDarkAbyss = QuestManager.checkMapGateReason(p, 44) == null;
             if (p.mapId == 8) {
                 if (QuestManager.checkMapGateReason(p, 20) != null) {
@@ -222,25 +239,25 @@ public final class SpaceportCapsuleManager {
                     return true;
                 }
                 String[] opts = canDarkAbyss
-                    ? NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đến Tương Lai (TP.Phía Tây)", "Đến Vực U Linh (Tương Lai)", "Đóng")
-                    : NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đến Tương Lai (TP.Phía Tây)", "Đóng");
+                    ? NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đến Căn Cứ Tương Lai", "Đến Vực U Linh (Tương Lai)", "Đóng")
+                    : NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đến Căn Cứ Tương Lai", "Đóng");
                 NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                    "Ta là Trunks Tương Lai! Cỗ máy thời gian đã sẵn sàng đưa bạn tới Thế giới Tương Lai.", opts);
+                    "Ta là Trunks Tương Lai! Cỗ máy thời gian đã sẵn sàng đưa bạn tới Căn Cứ Tương Lai an toàn.", opts);
                 return true;
             }
             String[] opts = canDarkAbyss
                 ? NpcDialogueManager.withOptionalQuest(isQuestTarget, "Quay về Hiện Tại (Làng Aru)", "Đến Vực U Linh (Tương Lai)", "Đóng")
                 : NpcDialogueManager.withOptionalQuest(isQuestTarget, "Quay về Hiện Tại (Làng Aru)", "Đóng");
             NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Thành phố Tương Lai đang bị đe dọa, bạn muốn di chuyển tới đâu?", opts);
+                "Đây là Căn Cứ Tương Lai an toàn, bước qua cổng phải là Thành phố phía tây. Bạn muốn đi đâu?", opts);
             return true;
         }
-        if (npcTemplateId == 42 && (p.mapId == 18 || p.mapId == 72)) {
+        if (npcTemplateId == 42 && (p.mapId == 18 || p.mapId == 72 || p.mapId == HubWorldManager.MAP_MAGIOI_HUB)) {
             if (p.mapId == 18) {
                 if (QuestManager.checkMapGateReason(p, 72) == null) {
                     NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                        "Ta là Thần Vũ Trụ Shin! Phong ấn Ma Giới đã mở, hãy cùng ta tiến tới Cửa Tàu Babidi để ngăn chặn Ma Bư!",
-                        NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đến Vùng Ma Giới (Cửa Tàu Babidi)", "Đóng"));
+                        "Ta là Thần Vũ Trụ Shin! Phong ấn Ma Giới đã mở, hãy cùng ta tiến tới Doanh Trại Ma Giới để chuẩn bị đối đầu Ma Bư!",
+                        NpcDialogueManager.withOptionalQuest(isQuestTarget, "Đến Doanh Trại Ma Giới", "Đóng"));
                 } else {
                     NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
                         "Cánh cổng tới Vùng Ma Giới đang phong ấn! Hãy đánh bại Hoàng Đế Băng Giá Cooler (Chương 5) trước.",
@@ -249,7 +266,7 @@ public final class SpaceportCapsuleManager {
                 return true;
             }
             NpcDialogueManager.openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Không gian Ma Giới đầy rẫy hiểm nguy, bạn muốn quay về Thần Điện không?",
+                "Đây là Doanh Trại Ma Giới an toàn, đi sang phải sẽ tới Cửa Tàu Babidi. Bạn muốn quay về Thần Điện không?",
                 NpcDialogueManager.withOptionalQuest(isQuestTarget, "Quay về Thần Điện (#18)", "Đóng"));
             return true;
         }
@@ -292,17 +309,19 @@ public final class SpaceportCapsuleManager {
     static boolean tryHandleRegionNpcSelect(PlayerAccount p, int npcId, String chosen) {
         if (p == null || chosen == null) return false;
         switch (chosen) {
+            case "Đến Căn Cứ Tương Lai":
             case "Đến Tương Lai (TP.Phía Tây)":
-                NpcDialogueManager.travelViaNpc(p, 20, 620f);
+                NpcDialogueManager.travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_FUTURE_HUB : 20, 480f);
                 return true;
             case "Đến Vực U Linh (Tương Lai)":
                 NpcDialogueManager.travelViaNpc(p, 44, 420f);
                 return true;
             case "Quay về Hiện Tại (Làng Aru)":
-                NpcDialogueManager.travelViaNpc(p, 8, 1650f);
+                NpcDialogueManager.travelViaNpc(p, 8, 880f);
                 return true;
+            case "Đến Doanh Trại Ma Giới":
             case "Đến Vùng Ma Giới (Cửa Tàu Babidi)":
-                NpcDialogueManager.travelViaNpc(p, 72, 480f);
+                NpcDialogueManager.travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_MAGIOI_HUB : 72, 480f);
                 return true;
             case "Quay về Thần Điện (#18)":
                 NpcDialogueManager.travelViaNpc(p, 18, 1460f);

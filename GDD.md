@@ -19,17 +19,18 @@
 
 ---
 
-## Chương 2. Thế Giới 75 Bản Đồ, Di Chuyển & Quy Hoạch NPC
+## Chương 2. Thế Giới 81 Bản Đồ, Hệ Thống Map Hub & Quy Hoạch NPC
 
-### 2.1. Hệ thống 75 Bản đồ (`#1 → #75`)
-- Gồm **71 bản đồ gốc** (`#34` đổi tên thành **Võ đài Xên Bọ Hung**) cộng **4 bản đồ Vùng Ma Giới (`#72 → #75`)** mở `24/7`:
-  - **Hành tinh Trái Đất**: Nhà Gohan (`#6`), Làng Aru (`#7`), Trạm tàu Trái Đất (`#8`), Đảo Kame (`#28`), Rừng Karin (`#19`), Tháp Karin (`#17`), Thần Điện (`#18`) và chuỗi rừng/thung lũng/thành phố/sa mạc/vực u linh/Võ đài Xên (`#34`).
-  - **Hành tinh Namếc**: Nhà Moori (`#1`), Làng Moori (`#2`), Trạm tàu Namếc (`#3`), Đảo Guru (`#4`) và Chiến trường Fide (`#23..#27, #71`).
-  - **Hành tinh Xayda**: Nhà Vegeta (`#11`), Làng Kakarot (`#12`), Trạm tàu Xayda (`#13`) và Thảo nguyên/Đồng bằng Zita (`#14, #15`).
-  - **Hành tinh Cold (`#52 → #56`)**: Đi qua `3` Trạm tàu vũ trụ khởi đầu (`#8, #3, #13`).
-  - **Vùng Ma Giới (`#72 → #75`)**: Cửa Tàu Babidi (`#72`) → Tầng Hầm Ma Giới (`#73`) → Phòng Kén Ma Bư (`#74`) → Thánh Địa Kaio (`#75`), vào qua **Thần Vũ Trụ Shin (`#42`)** tại `#18 Thần Điện` hoặc Capsule sau Chương 5.
+### 2.1. Hệ thống 81 Bản đồ (`#1 → #81`) & 6 Map Hub An Toàn (`0` quái)
+- Gồm **71 bản đồ gốc** (`#34` đổi tên thành **Võ đài Xên Bọ Hung**), **4 bản đồ Vùng Ma Giới (`#72 → #75`)** mở `24/7`, và **6 Map Hub An Toàn (`#76 → #81`, `0` quái)**:
+  - **3 Trạm Tàu Vũ Trụ (`#76 Trạm tàu Trái Đất`, `#77 Trạm tàu Namếc`, `#78 Trạm tàu Xayda`)**: Vào từ đầu `3` Làng (`#8, #3, #13`), dùng chung bộ ảnh `076_Tram_Tau_Vu_Tru`, đặt Kỹ sư hành tinh (`#11 Brief`, `#12 Neiru`, `#13 Ginger`) + **Omega Shenron (`#32`)** sự kiện Sao Đen 20h, mở tuyến bay liên hành tinh, Hành tinh Cold và **Siêu Thị (`#79`)**.
+  - **Siêu Thị (`#79`, `3000×1520`, `0` quái)**: Trung tâm mua bán, giao dịch & giải trí toàn server — đặt Kỹ sư bay về `3` Trạm Tàu, Shop `3` hành tinh (`Bulma, Dende, Appule`), `Mr. Satan (#25)`, **`Uron (#37)`** (Sách Kỹ Năng & Hỗ trợ), **`Ký Gửi (#38)`** (Chợ Vàng `cmd=33` & Cải trang Ngọc `cmd=111`), **`Vòng Quay (#28)`** (`cmd=19`) và **`Quản Lý Bang (#29)`**.
+  - **Căn Cứ Tương Lai (`#80`, `0` quái, nối trước `#20 TP Phía Tây`)**: Điểm đáp an toàn qua `Trunks Tương Lai (#41)`, đặt `Trunks`, `Launch (#19)` và `2` Máy đo lực đấm (`#95`).
+  - **Doanh Trại Ma Giới (`#81`, `0` quái, nối trước `#72 Cửa Tàu Babidi`)**: Điểm đáp an toàn qua `Thần Vũ Trụ Shin (#42)` từ `#18 Thần Điện` hoặc Capsule sau Chương 5.
+  - **Đảo Kame (`#28`, `0` quái)**: Hub Biển An Toàn (`Quy Lão Kame #7`, `Rùa Biển #30`, `Bà Hạt Mít #10`, `Mr. Satan #25`; `Ốc mượn hồn #91` & bước NV 8 `15 Vỏ ốc anh vũ` chuyển sang bờ Đông `#10 Sông Naoki`).
+  - **Quy chuẩn Safe Zone `>= 500px`**: Toàn bộ map vừa có NPC vừa có quái (`#8, #3, #13, #4, #16, #19, #54` vẫn giữ lạnh Cold, `#49, #60, #63, #38, #70`) khóa cứng không spawn quái trong bán kính `< 500px` quanh mọi NPC.
   - **Vùng mở rộng dự trữ (`ENABLE_ENDGAME_EXPANSION_REGIONS = false`)**: Kanassa (`#49..#51`), Kugan (`#57..#59`), Vampa (`#60..#65`) tạm phong ấn chờ bản mở rộng `Lv.80 → Lv.150`.
-  - **Phó bản Doanh Trại Độc Nhãn (`7` phòng)**: Cổng vào qua **Lính canh tháp (`#35`)** tại `#19 Rừng Karin` *(đã mở `ENABLE_DOANH_TRAI = true` trên nhánh `feature/doanh-trai-and-function-tabs`, 1 lượt/Bang & nhân vật/ngày)*.
+  - **Phó bản Doanh Trại Độc Nhãn (`7` phòng)**: Cổng vào qua **Lính canh tháp (`#35`)** tại đầu `#19 Rừng Karin` *(đã mở `ENABLE_DOANH_TRAI = true`, 1 lượt/Bang & nhân vật/ngày)*.
 
 ### 2.2. Di chuyển & Phương tiện
 - **Waypoint biên bản đồ**: Chạm mép tự động chuyển map mượt không cần bấm phím.

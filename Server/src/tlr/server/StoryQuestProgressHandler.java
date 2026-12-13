@@ -102,7 +102,7 @@ public final class StoryQuestProgressHandler {
                     if (++k.mainQuestProgress >= 25) {
                         int h177 = Math.min(15, k.countItemInBag(177));
                         setStepAndNotify(k, h177 >= 15 ? 3 : 2, h177 >= 15 ? 1 : h177,
-                            h177 >= 15 ? "Đã đủ 25 quái và 15 Vỏ ốc anh vũ! Hãy gặp Quy lão Kame." : "Đã diệt đủ 25 quái ngoại ô! Sang Đảo Kame nhặt 15 Vỏ ốc anh vũ.", true);
+                            h177 >= 15 ? "Đã đủ 25 quái và 15 Vỏ ốc anh vũ! Hãy gặp Quy lão Kame." : "Đã diệt đủ 25 quái ngoại ô! Tới Sông Naoki nhặt 15 Vỏ ốc anh vũ.", true);
                     } else { sendProgressTick(k); k.save(); }
                 }
                 break;
