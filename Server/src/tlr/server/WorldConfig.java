@@ -657,13 +657,15 @@ public final class WorldConfig {
         placeRelayMapMobs(55, 158, 67, 159, 68, 162, 68, 260f,  6320f, true);  // Cánh đồng tuyết: Tai tím Lv67 -> Abo Lv68 + Da xanh Lv68
         placeRelayMapMobs(56, 159, 69, 160, 70, 162, 70, 260f,  6320f, true);  // Dòng sông băng: Abo Lv69 -> Kado Lv70 + Da xanh Lv70 (bảo vệ Boss Cooler!)
 
-        // 6. Chiến trường Fide (#2 -> #23 -> #24 -> #25 -> #26 -> #27 -> #71): Lv.16 -> Lv.30!
-        placeRelayMapMobs(23, 46,  16, 47,  18, 0, 0,   260f, 6320f, true);   // Cao nguyên Nazin: Soldier Lv16 -> Blueberry Lv18
-        placeRelayMapMobs(24, 47,  19, 48,  21, 0, 0,   260f, 6320f, true);   // Đỉnh núi mờ sương: Blueberry Lv19 -> Raspberry Lv21
-        placeRelayMapMobs(25, 48,  22, 49,  24, 0, 0,   260f, 6320f, true);   // Dốc ba tầng: Raspberry Lv22 -> Nabana Lv24
-        placeRelayMapMobs(26, 49,  25, 82,  27, 0, 0,   260f, 6320f, true);   // Núi Maima: Nabana Lv25 -> Beeta Lv27
-        placeRelayMapMobs(27, 83,  27, 84,  29, 0, 0,   260f, 6320f, true);   // Thung lũng Namek: Yuno Lv27 -> Muno Lv29
-        placeRelayMapMobs(71, 111, 29, 113, 30, 0, 0,   320f, 8880f, true);   // Chiến trường Namek: Salza Lv29 -> Dore Lv30
+        // 6. Chiến trường Fide (#2 -> #23 -> #24 -> #25 -> #26 -> #27 -> #71): Lv.16 -> Lv.30 (thay #82/#83/#84 bằng 5 quái Fide mới #164..#168)!
+        placeRelayMapMobs(23, 46,  16, 47,  18, 0,   0,  260f, 6320f, true);  // Cao nguyên Nazin: Soldier Lv16 -> Blueberry Lv18
+        placeRelayMapMobs(24, 47,  19, 48,  21, 167, 21, 260f, 6320f, true);  // Đỉnh núi mờ sương: Blueberry Lv19 -> Raspberry Lv21 + Quỷ đầu to Lv21
+        placeRelayMapMobs(25, 48,  22, 49,  24, 167, 24, 260f, 6320f, true);  // Dốc ba tầng: Raspberry Lv22 -> Nabana Lv24 + Quỷ đầu to Lv24
+        placeRelayMapMobs(26, 49,  25, 164, 27, 167, 27, 260f, 6320f, true);  // Núi Maima: Nabana Lv25 -> Lính đầu trọc Lv27 + Quỷ đầu to Lv27
+        placeRelayMapMobs(27, 164, 27, 165, 29, 168, 29, 260f, 6320f, true);  // Thung lũng Namek: Lính đầu trọc Lv27 -> Lính tai dài Lv29 + Dơi da xanh Lv29
+        appendExtraGroundMobs(27, 166, 29, new float[]{4750f, 5400f, 6050f}); // + Lính vũ trụ Lv29 cuối bãi gối vào Chiến trường Namek
+        placeRelayMapMobs(71, 111, 29, 113, 30, 168, 30, 320f, 8880f, true);  // Chiến trường Namek: Salza Lv29 -> Dore Lv30 + Dơi da xanh Lv30
+        appendExtraGroundMobs(71, 166, 29, new float[]{720f, 1380f});         // + Lính vũ trụ Lv29 gối từ Thung lũng Namek
         appendExtraGroundMobs(71, 112, 29, new float[]{2100f, 2900f});        // + Neiz Lv29
         appendExtraGroundMobs(71, 114, 30, new float[]{6400f, 7900f});        // + Glacius Lv30
 

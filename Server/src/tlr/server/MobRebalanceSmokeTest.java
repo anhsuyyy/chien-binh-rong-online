@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Kiểm thử hồi quy 6 vùng quái đã quy chuẩn (Trái Đất, Namếc, Xayda, Thành phố Tương Lai, Ma Giới, Hành tinh Cold)
- * cùng 8 bộ quái Ma Giới mới (#148..#155, animId 164..171), 8 bộ quái Cold mới (#156..#163, animId 172..179) & biến thể Tinh anh / Thủ lĩnh.
+ * Kiểm thử hồi quy 7 vùng quái đã quy chuẩn (Trái Đất, Namếc, Xayda, Thành phố Tương Lai, Ma Giới, Hành tinh Cold, Chiến trường Fide)
+ * cùng 8 quái Ma Giới (#148..#155), 8 quái Cold (#156..#163), 5 quái Fide (#164..#168) & biến thể Tinh anh / Thủ lĩnh.
  */
 public final class MobRebalanceSmokeTest {
     private MobRebalanceSmokeTest() {}
@@ -31,7 +31,7 @@ public final class MobRebalanceSmokeTest {
         checks = 0;
         Path mobsDir = root.resolve("Assets_Game/02_Quai_Mob");
 
-        // 1. Kiểm tra đủ 8 quái Ma Giới (#148..#155) + 8 quái Hành tinh Cold (#156..#163), 3 biến thể (0/1/2) và ảnh PNG sạch
+        // 1. Kiểm tra đủ 8 quái Ma Giới (#148..#155) + 8 quái Cold (#156..#163) + 5 quái Fide (#164..#168), 3 biến thể (0/1/2) và ảnh PNG sạch
         Object[][] newMobs = {
             {148, 164, 1, 10, "164_Vo_si_An_M"},
             {149, 165, 1, 10, "165_Cho_soi_Dia_nguc"},
@@ -48,7 +48,12 @@ public final class MobRebalanceSmokeTest {
             {160, 176, 1, 10, "176_Kado"},
             {161, 177, 2, 8,  "177_Robot_trinh_sat_Cold"},
             {162, 178, 2, 12, "178_Da_xanh"},
-            {163, 179, 1, 10, "179_Linh_ban_tia_Cold"}
+            {163, 179, 1, 10, "179_Linh_ban_tia_Cold"},
+            {164, 180, 1, 10, "180_Linh_dau_troc"},
+            {165, 181, 1, 10, "181_Linh_tai_dai"},
+            {166, 182, 1, 10, "182_Linh_vu_tru"},
+            {167, 183, 2, 8,  "183_Quy_dau_to"},
+            {168, 184, 2, 8,  "184_Doi_da_xanh"}
         };
         for (Object[] row : newMobs) {
             int mid = (Integer) row[0], aid = (Integer) row[1], mv = (Integer) row[2], fc = (Integer) row[3];
@@ -130,6 +135,23 @@ public final class MobRebalanceSmokeTest {
         QuestManager.QuestView q35 = QuestManager.buildMainQuestView(nam);
         check(q35.steps[0][1].contains("Abo") && q35.steps[0][1].contains("Kado") && q35.steps[0][1].contains("Da xanh")
             && !q35.steps[0][1].contains("Người tuyết"), "NV 35 Cold phải đồng bộ tên đội quân Cold mới");
+
+        // 5. Kiểm tra Chiến trường Fide (#23..#27, #71): thay sạch #82/#83/#84 bằng 5 quái Fide mới #164..#168 + đồng bộ NV 14/16
+        check(mobIdsOnMap(23).equals(Set.of(46, 47))
+            && mobIdsOnMap(24).equals(Set.of(47, 48, 167))
+            && mobIdsOnMap(25).equals(Set.of(48, 49, 167))
+            && mobIdsOnMap(26).equals(Set.of(49, 164, 167))
+            && mobIdsOnMap(27).equals(Set.of(164, 165, 166, 168))
+            && mobIdsOnMap(71).equals(Set.of(166, 111, 112, 113, 114, 168)),
+            "Chiến trường Fide (#23..#27/#71) phải thay sạch #82/#83/#84 bằng #164..#168 và có quái bay #167/#168");
+        nam.mainQuestId = 14; nam.mainQuestStep = 2; nam.mapId = 26;
+        QuestManager.QuestView q14 = QuestManager.buildMainQuestView(nam);
+        check(q14.steps[1][1].contains("Lính đầu trọc") && q14.steps[1][1].contains("Quỷ đầu to") && !q14.steps[1][1].contains("Beeta"),
+            "NV 14 Fide phải đồng bộ Lính đầu trọc & Quỷ đầu to");
+        nam.mainQuestId = 16; nam.mainQuestStep = 1; nam.mapId = 27;
+        QuestManager.QuestView q16 = QuestManager.buildMainQuestView(nam);
+        check(q16.steps[0][1].contains("Lính tai dài") && q16.steps[0][1].contains("Lính vũ trụ") && !q16.steps[0][1].contains("Yuno"),
+            "NV 16 Fide phải đồng bộ 4 quái mới tại Thung lũng Namek");
         return checks;
     }
 }

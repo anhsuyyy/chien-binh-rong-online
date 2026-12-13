@@ -219,13 +219,13 @@ public final class StoryQuestSmokeTest {
         QuestManager.onBossPhaseDefeated(p, "Mập Đầu Đinh", 1); check(p.mainQuestStep == 3, "NV13 B2->3 ĐĐĐ");
         QuestManager.onBossPhaseDefeated(p, "Rambo", 1); check(p.mainQuestStep == 4, "NV13 B3->4 Rambo");
         turnIn(p, 12, 14, "NV13->14");
-        killMany(p, 25, 48, 0, 130); killMany(p, 26, 82, 0, 160); turnIn(p, 12, 15, "NV14->15");
+        killMany(p, 25, 48, 0, 130); killMany(p, 26, 164, 0, 160); turnIn(p, 12, 15, "NV14->15");
         p.mapId = 26;
         for (String mem : new String[]{"Số 4 (Guldo)", "Số 3 (Recoome)", "Số 2 (Burter)", "Số 1 (Jeice)", "Đội Trưởng Ginyu"}) {
             QuestManager.onBossPhaseDefeated(p, mem, 1);
         }
         check(p.mainQuestStep == 6, "NV15 hạ 5 Ginyu lên B6"); turnIn(p, 12, 16, "NV15->16");
-        killMany(p, 27, 83, 0, 180); turnIn(p, 12, 17, "NV16->17");
+        killMany(p, 27, 165, 0, 180); turnIn(p, 12, 17, "NV16->17");
         killMany(p, 71, 111, 0, 200); killMany(p, 71, 113, 0, 200); turnIn(p, 12, 18, "NV17->18");
         killBossPhases(p, 71, "Fide Cấp 1", "Fide Cấp 2", "Fide Cấp 3"); turnIn(p, 4, 19, "NV18->19");
         check(QuestManager.checkMapGateReason(p, 20) == null && QuestManager.checkMapGateReason(p, 30) == null

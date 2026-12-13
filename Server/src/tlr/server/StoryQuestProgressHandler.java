@@ -66,8 +66,8 @@ public final class StoryQuestProgressHandler {
         switch (q) {
             case 12: return dualStep(k, st, k.mapId == 23 && tpl == 46, 80, "Đã đủ 80 Soldier! Tiếp tục diệt 100 Blueberry.",
                 (k.mapId == 23 || k.mapId == 24) && tpl == 47, 100, "Đã hoàn thành! Hãy báo cáo Neiru tại Làng Neiru.");
-            case 14: return dualStep(k, st, k.mapId == 25 && tpl == 48, 130, "Đã đủ 130 Raspberry! Tiến sang Núi Maima diệt 160 Nabana hoặc Beeta.",
-                k.mapId == 26 && (tpl == 49 || tpl == 82), 160, "Đã xuyên thủng phòng tuyến Namek! Báo cáo Neiru tại Làng Neiru.");
+            case 14: return dualStep(k, st, k.mapId == 25 && tpl == 48, 130, "Đã đủ 130 Raspberry! Tiến sang Núi Maima diệt 160 Nabana hoặc Lính đầu trọc.",
+                k.mapId == 26 && (tpl == 49 || tpl == 164 || tpl == 167), 160, "Đã xuyên thủng phòng tuyến Namek! Báo cáo Neiru tại Làng Neiru.");
             case 17: return dualStep(k, st, k.mapId == 71 && (tpl == 111 || tpl == 112), 200, "Đã đủ 200 Salza hoặc Neiz! Tiếp tục diệt 200 Dore hoặc Glacius.",
                 k.mapId == 71 && (tpl == 113 || tpl == 114), 200, "Đã càn quét Chiến trường Namek! Báo cáo Neiru tại Làng Neiru.");
             case 24: return dualStep(k, st, k.mapId == 33 && normalMob, 400, "Đã đủ 400 quái Thung lũng cát! Tiến sang Sa mạc quỷ diệt 400 quái.",
@@ -111,7 +111,7 @@ public final class StoryQuestProgressHandler {
             case 11: if (k.mapId == 19 && normalMob) advanceKillCounter(k, 30, "Đã diệt 30 quái Rừng Karin! Tới Làng Neiru gặp Neiru."); break;
             case 13: if (noWb && k.mapId >= 23 && k.mapId <= 25 && normalMob) advanceKillCounter(k, 60, null); break;
             case 15: if (noWb && k.mapId >= 25 && k.mapId <= 27 && normalMob) advanceKillCounter(k, 120, null); break;
-            case 16: if (k.mapId == 27 && (tpl == 83 || tpl == 84)) advanceKillCounter(k, 180, null); break;
+            case 16: if (k.mapId == 27 && (tpl == 164 || tpl == 165 || tpl == 166 || tpl == 168)) advanceKillCounter(k, 180, null); break;
             case 18: if (noWb && k.mapId == 71 && normalMob) advanceKillCounter(k, 250, "Đã quét sạch Chiến trường Namek! Về Làng Aru gặp Bulma."); break;
             case 19: if (k.mapId == 20 && normalMob) advanceKillCounter(k, 250, "Đã diệt 250 quái Thành phố phía tây! Báo cáo Trunks Tương Lai."); break;
             case 20: if (noWb && k.mapId == 20 && normalMob) advanceKillCounter(k, 250, null); break;

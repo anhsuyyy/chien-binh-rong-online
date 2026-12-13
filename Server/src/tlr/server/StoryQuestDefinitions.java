@@ -224,9 +224,9 @@ public final class StoryQuestDefinitions {
                 return;
             case 14:
                 setupDualMobFarmQuest(v, p, "Xuyên Thủng Phòng Tuyến Namek",
-                    "Quét sạch 130 Raspberry tại Dốc ba tầng và 160 Nabana hoặc Beeta tại Núi Maima rồi báo cáo Neiru.",
+                    "Quét sạch 130 Raspberry tại Dốc ba tầng và 160 Nabana hoặc Lính đầu trọc tại Núi Maima rồi báo cáo Neiru.",
                     "Tiêu diệt 130 Raspberry", "Đánh 130 Raspberry tại Dốc ba tầng", 130,
-                    "Tiêu diệt 160 Nabana hoặc Beeta", "Đánh 160 Nabana hoặc Beeta tại Núi Maima", 160,
+                    "Tiêu diệt 160 Nabana hoặc Lính đầu trọc", "Đánh 160 Nabana, Lính đầu trọc hoặc Quỷ đầu to tại Núi Maima", 160,
                     12, neiruMap, neiru, 7_500_000, 1_100_000, 102, 5);
                 return;
             case 15:
@@ -250,8 +250,8 @@ public final class StoryQuestDefinitions {
                 return;
             case 16:
                 setupKillOrCollect(v, p, "Tiến Vào Thung Lũng Namek",
-                    "Tiến vào Thung lũng Namek tiêu diệt 180 Yuno hoặc Muno rồi báo cáo Neiru.",
-                    "Tiêu diệt 180 Yuno hoặc Muno", "Đánh 180 Yuno hoặc Muno tại Thung lũng Namek", 180,
+                    "Tiến vào Thung lũng Namek tiêu diệt 180 Lính đầu trọc, Lính tai dài hoặc Lính vũ trụ rồi báo cáo Neiru.",
+                    "Tiêu diệt 180 lính Fide Thung lũng Namek", "Đánh 180 Lính đầu trọc, Lính tai dài, Lính vũ trụ hoặc Dơi da xanh tại Thung lũng Namek", 180,
                     12, neiruMap, neiru, 11_500_000, 1_850_000, 102, 5);
                 return;
             case 17:
