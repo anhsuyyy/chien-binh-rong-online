@@ -62,13 +62,17 @@ public final class ShenronBlackStarSmokeTest {
             check(Files.readAllLines(root.resolve("Client/patch_src/BlackStarClientState.java")).size() <= 120, "BlackStarClientState <= 120 dòng");
             check(Files.readAllLines(root.resolve("Client/patch_src/BossEngine.java")).size() <= 400, "BossEngine <= 400 dòng");
         }
-        check(Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303200.png"))
-            && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303201.png"))
-            && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303202.png"))
-            && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303203.png"))
-            && DataMain.mapVersion >= 123
-            && DataMain.NPCS.get(32) != null && "Omega Shenron".equals(DataMain.NPCS.get(32).name) && DataMain.NPCS.get(32).portraitFrame == 303203,
-            "NPC #32 phải là Omega Shenron, mapVersion >= 123, đủ 303200..303203 và portraitFrame == 303203");
+        check(Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303200.png")) && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303201.png"))
+            && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303202.png")) && Files.isRegularFile(root.resolve("Assets_Game/03_NPC/032_Dark_Star_Shenron/303203.png"))
+            && DataMain.mapVersion >= 127 && DataMain.NPCS.get(32) != null && "Omega Shenron".equals(DataMain.NPCS.get(32).name) && DataMain.NPCS.get(32).portraitFrame == 303203,
+            "NPC #32 phải là Omega Shenron, mapVersion >= 127, đủ 303200..303203 và portraitFrame == 303203");
+        String[] nrsdDirs = {"", "111_Hanh_Tinh_Imecka", "112_Hanh_Tinh_Namek_Sao_Den", "113_Hanh_Tinh_Lua_Gelbo", "114_Hanh_Tinh_Bang_Cuc_Quang", "115_Hanh_Tinh_Co_Khi_M2", "116_Hanh_Tinh_Dem_Yardrat", "117_Tan_Hanh_Tinh_Tuffle"};
+        for (int s = 1; s <= 7; s++) {
+            int mid = 110 + s, expW = (s == 7) ? 6580 : 5120, expH = (s == 7) ? 1800 : 1600, expP = (s == 7) ? 18 : 14;
+            DataMain.MapDef bm = DataMain.MAPS.get(mid); float gN = bm.findGroundY(420f), gS = bm.findGroundY(580f), gB = bm.findSurfaceBelow(4200f, expH * 0.5f);
+            check(bm.visualMapId == mid && bm.pixelW == expW && bm.pixelH == expH && gN >= 180f && gN <= 800f && gS >= 180f && gS <= 800f && gB >= 180f && gB <= 800f, "Map NRSD #" + mid);
+            for (int pi = 1; pi <= expP; pi++) { Path pf = root.resolve("Assets_Game/06_Ban_Do_Map").resolve(nrsdDirs[s]).resolve(String.format("6%03d%02d.png", mid, pi)); check(Files.isRegularFile(pf) && Files.size(pf) < 2L * 1024L * 1024L, "Ảnh NRSD " + pf.getFileName()); }
+        }
 
         Path tmpDir = Files.createTempDirectory("tlr_shenron_bs_");
         Path rewardFile = tmpDir.resolve("blackstar_rewards.json");
@@ -271,7 +275,7 @@ public final class ShenronBlackStarSmokeTest {
         BlackStarEventManager.startEventForTest(t0); check(BlackStarEventManager.isEventActive() && lastEventActiveSync(mc1), "Mở NRSD phải sync active=true");
         for (int star = 1; star <= 7; star++) {
             int mapId = BlackStarEventManager.EVENT_MAP_BY_STAR[star];
-            check(GameWorld.getMaxZones(mapId) == 5 && !WorldRegions.isColdMap(mapId) && WorldConfig.MAP_MOBS.get(mapId).stream().allMatch(m -> m.x >= 1200f), "Map #" + mapId);
+            check(GameWorld.getMaxZones(mapId) == 5 && !WorldRegions.isColdMap(mapId) && DataMain.MAPS.get(mapId).visualMapId == mapId && WorldConfig.MAP_MOBS.get(mapId).stream().allMatch(m -> m.x >= 1200f && m.x <= DataMain.MAPS.get(mapId).pixelW - 180f), "Map #" + mapId);
             for (byte zi = 0; zi < 5; zi++) { int did = BlackStarEventManager.getGroundDropIdForStarZoneTest(star, zi); check(did > 0 && GameWorld.getZone(mapId, zi).drops.get(did).templateId == 288 + star, "Thiếu drop " + star + "s Khu " + zi); }
         }
         p1.gem = 500L; ByteArrayOutputStream cb = new ByteArrayOutputStream();
@@ -297,7 +301,7 @@ public final class ShenronBlackStarSmokeTest {
         p1.x = npcX; p1.lastMapChangeMs = System.currentTimeMillis();
         NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0); check(p1.mapId == hubMap, "Cooldown chuyển map chặn vào #111");
         p1.lastMapChangeMs = 0L; NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p1, 0);
-        check(p1.mapId == 111 && p1.zoneId == 0 && Math.abs(p1.x - 580f) < 1f && p1.pkType == 2 && "Hành tinh Sao Đen 1 sao".equals(DataMain.MAPS.get(111).name) && !DragonShenronManager.trySummonFromBag(p1, 0, t0), "Vào #111 & chặn Rồng Thần");
+        check(p1.mapId == 111 && p1.zoneId == 0 && Math.abs(p1.x - 580f) < 1f && p1.pkType == 2 && DataMain.MAPS.get(111).visualMapId == 111 && "Hành Tinh Imecka (1 Sao Đen)".equals(DataMain.MAPS.get(111).name) && !DragonShenronManager.trySummonFromBag(p1, 0, t0), "Vào #111 & chặn Rồng Thần");
         p2.x = npcX; p3.x = npcX;
         p3.mapId = HubWorldManager.MAP_SPACEPORT_NAMEK; // Verify Namek (#3) can enter from #77 Trạm tàu Namếc too!
         NpcDialogueManager.handleNpcTalk(p2, 32); NpcDialogueManager.handleNpcMenuSelect(p2, 0); SpaceportCapsuleManager.handleSpaceshipTravel(p2, 0);
