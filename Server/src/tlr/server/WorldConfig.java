@@ -650,13 +650,12 @@ public final class WorldConfig {
         placeRelayMapMobs(69, 81, 58, 128, 59, 0, 0,  260f, 2650f, false);   // Tầng 4: Robot titan + Lính canh tháp (+ Boss Đại tá Violet!)
         placeRelayMapMobs(70, 88, 59, 81, 60, 0, 0,   800f, 1550f, false);   // Hầm quái vật: cách Lính canh #35 (260) >=540px
 
-        // 5b. Hành tinh Cold (#54 -> #52 -> #53 -> #55 -> #56): Lv.61 -> Lv.70 (100% Đội Quân Hoàng Gia Cold — bỏ sạch động vật & người tuyết)!
-        placeRelayMapMobs(54, 156, 61, 157, 62, 0,   0,  1150f, 6320f, false); // Làng Jingle: Lính trinh sát Cold Lv61 -> Cận vệ Đao băng Lv62 (cách Tàu/Suno >=570px)
-        placeRelayMapMobs(52, 157, 63, 158, 64, 161, 64, 260f,  6320f, true);  // Núi băng: Cận vệ Đao băng Lv63 -> Tai tím Lv64 + Robot trinh sát Cold Lv64
-        placeRelayMapMobs(53, 158, 65, 159, 66, 161, 66, 260f,  6320f, true);  // Rừng băng: Tai tím Lv65 -> Abo Lv66 + Robot trinh sát Cold Lv66
-        placeRelayMapMobs(55, 159, 67, 160, 68, 162, 68, 260f,  6320f, true);  // Cánh đồng tuyết: Abo Lv67 -> Kado Lv68 + Da xanh Lv68
-        placeRelayMapMobs(56, 158, 69, 160, 70, 162, 70, 260f,  6320f, true);  // Dòng sông băng: Tai tím Lv69 -> Kado Lv70 + Da xanh Lv70
-        appendExtraGroundMobs(56, 159, 70, new float[]{2850f, 3650f, 4450f});  // + Abo Lv70 tinh nhuệ cùng Kado & Tai tím bảo vệ Boss Cooler!
+        // 5b. Hành tinh Cold (#54 -> #52 -> #53 -> #55 -> #56): Lv.61 -> Lv.70 (100% Đội Quân Hoàng Gia Cold đủ 8 quái #156..#163 — bỏ sạch động vật & người tuyết)!
+        placeRelayMapMobs(54, 156, 61, 163, 62, 0,   0,  1150f, 6320f, false); // Làng Jingle: Lính trinh sát Cold Lv61 -> Lính bắn tỉa Cold Lv62 (cách Tàu/Suno >=570px)
+        placeRelayMapMobs(52, 163, 63, 157, 64, 161, 64, 260f,  6320f, true);  // Núi băng: Lính bắn tỉa Cold Lv63 -> Cận vệ Đao băng Lv64 + Robot trinh sát Cold Lv64
+        placeRelayMapMobs(53, 157, 65, 158, 66, 161, 66, 260f,  6320f, true);  // Rừng băng: Cận vệ Đao băng Lv65 -> Tai tím Lv66 + Robot trinh sát Cold Lv66
+        placeRelayMapMobs(55, 158, 67, 159, 68, 162, 68, 260f,  6320f, true);  // Cánh đồng tuyết: Tai tím Lv67 -> Abo Lv68 + Da xanh Lv68
+        placeRelayMapMobs(56, 159, 69, 160, 70, 162, 70, 260f,  6320f, true);  // Dòng sông băng: Abo Lv69 -> Kado Lv70 + Da xanh Lv70 (bảo vệ Boss Cooler!)
 
         // 6. Chiến trường Fide (#2 -> #23 -> #24 -> #25 -> #26 -> #27 -> #71): Lv.16 -> Lv.30!
         placeRelayMapMobs(23, 46,  16, 47,  18, 0, 0,   260f, 6320f, true);   // Cao nguyên Nazin: Soldier Lv16 -> Blueberry Lv18

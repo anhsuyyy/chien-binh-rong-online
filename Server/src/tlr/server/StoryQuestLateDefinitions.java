@@ -97,21 +97,21 @@ public final class StoryQuestLateDefinitions {
             case 33:
                 setupDualMobFarmQuest(v, p, "Cơn Lạnh Hành Tinh Cold",
                     "Bay sang Hành tinh Cold, tiêu diệt 600 quái Làng Jingle và 700 quái Núi băng rồi báo cáo Suno.",
-                    "Tiêu diệt 600 quái Làng Jingle", "Đánh 600 Lính trinh sát Cold hoặc Cận vệ Đao băng tại Làng Jingle", 600,
-                    "Tiêu diệt 700 quái Núi băng", "Đánh 700 Cận vệ Đao băng, Tai tím hoặc Robot trinh sát Cold tại Núi băng", 700,
+                    "Tiêu diệt 600 quái Làng Jingle", "Đánh 600 Lính trinh sát Cold hoặc Lính bắn tỉa Cold tại Làng Jingle", 600,
+                    "Tiêu diệt 700 quái Núi băng", "Đánh 700 Lính bắn tỉa Cold, Cận vệ Đao băng hoặc Robot trinh sát Cold tại Núi băng", 700,
                     36, coldHubMap, suno, 75_000_000, 18_000_000, 102, 8);
                 return;
             case 34:
                 setupDualMobFarmQuest(v, p, "Xuyên Qua Bão Tuyết",
                     "Tiến vào Rừng băng diệt 850 quái và qua Cánh đồng tuyết diệt 900 quái rồi báo cáo Suno.",
-                    "Tiêu diệt 850 quái Rừng băng", "Đánh 850 Tai tím, Abo hoặc Robot trinh sát Cold tại Rừng băng", 850,
-                    "Tiêu diệt 900 quái Cánh đồng tuyết", "Đánh 900 Abo, Kado hoặc Da xanh tại Cánh đồng tuyết", 900,
+                    "Tiêu diệt 850 quái Rừng băng", "Đánh 850 Cận vệ Đao băng, Tai tím hoặc Robot trinh sát Cold tại Rừng băng", 850,
+                    "Tiêu diệt 900 quái Cánh đồng tuyết", "Đánh 900 Tai tím, Abo hoặc Da xanh tại Cánh đồng tuyết", 900,
                     36, coldHubMap, suno, 95_000_000, 25_000_000, 102, 10);
                 return;
             case 35:
                 setupKillOrCollect(v, p, "Tiến Về Dòng Sông Băng",
                     "Tiến tới Dòng sông băng tiêu diệt 1,000 quái vật giữa bão tuyết rồi báo cáo Suno.",
-                    "Tiêu diệt 1,000 quái Dòng sông băng", "Đánh 1,000 Tai tím, Abo, Kado hoặc Da xanh tại Dòng sông băng", 1_000,
+                    "Tiêu diệt 1,000 quái Dòng sông băng", "Đánh 1,000 Abo, Kado hoặc Da xanh tại Dòng sông băng", 1_000,
                     36, coldHubMap, suno, 110_000_000, 30_000_000, 205, 2);
                 return;
             case 36: {

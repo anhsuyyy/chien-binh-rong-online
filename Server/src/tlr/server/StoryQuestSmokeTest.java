@@ -260,8 +260,8 @@ public final class StoryQuestSmokeTest {
         turnIn(p, 11, 33, "NV32->33"); check(QuestManager.checkMapGateReason(p, 54) == null, "NV33 mở Cold");
 
         // Chương 5 (NV 33..36 Hành tinh Cold) & Chương 6 (NV 37..42 Ma Giới)
-        killMany(p, 54, 156, 0, 600); killMany(p, 52, 158, 0, 700); turnIn(p, 36, 34, "NV33->34");
-        killMany(p, 53, 159, 0, 850); killMany(p, 55, 160, 0, 900); turnIn(p, 36, 35, "NV34->35");
+        killMany(p, 54, 156, 0, 600); killMany(p, 52, 163, 0, 700); turnIn(p, 36, 34, "NV33->34");
+        killMany(p, 53, 158, 0, 850); killMany(p, 55, 159, 0, 900); turnIn(p, 36, 35, "NV34->35");
         killMany(p, 56, 160, 0, 1_000); turnIn(p, 36, 36, "NV35->36");
         killBossPhases(p, 56, "Cooler", "Cooler Hoàn Thiện"); turnIn(p, 36, 37, "NV36->37");
         check(p.countItemInBag(338) >= 1 && QuestManager.checkMapGateReason(p, 72) == null, "NV37 thưởng #338 & mở Ma Giới #72");
