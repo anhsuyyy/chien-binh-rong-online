@@ -32,11 +32,10 @@ public final class PlayerPvpDuelManager {
     }
 
     static final class DuelMatch {
-        final int p1Id, p2Id, mapId;
-        final byte zoneId;
+        final int p1Id, p2Id, mapId, zoneId;
         final long expiresAtMs;
         boolean ended;
-        DuelMatch(int p1, int p2, int m, byte z, long exp) {
+        DuelMatch(int p1, int p2, int m, int z, long exp) {
             p1Id = p1; p2Id = p2; mapId = m; zoneId = z; expiresAtMs = exp;
         }
         int otherId(int pid) { return pid == p1Id ? p2Id : (pid == p2Id ? p1Id : 0); }
@@ -233,7 +232,7 @@ public final class PlayerPvpDuelManager {
         sendZoneSystemNotice(z, o.zoneMsg);
     }
 
-    private static void resetPkAfterDuel(GameWorld.ZoneInstance z, PlayerAccount p, int mapId, byte zoneId) {
+    private static void resetPkAfterDuel(GameWorld.ZoneInstance z, PlayerAccount p, int mapId, int zoneId) {
         if (p == null || p.pkType != 1) return;
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarEventManager.isPlayerHoldingBall(p.playerId)) return;
         GameWorld.ZoneInstance targetZ = (p.mapId == mapId && p.zoneId == zoneId) ? z : GameWorld.getZone(p.mapId, p.zoneId);

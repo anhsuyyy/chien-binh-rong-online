@@ -211,7 +211,7 @@ public class PlayerAccount {
     public transient long last30sRegenMs = 0L;
 
     public int mapId = 6;
-    public byte zoneId = 0;
+    public int zoneId = 0;
     public float x = 1330f;
     public float y = 800.1f;
 

@@ -228,7 +228,7 @@ public final class NroCombatTargetingSmokeTest {
         byte oldPk = rt.actor.pkType;
         long oldHp = rt.actor.hp;
         int oldMap = rt.actor.mapId;
-        byte oldZone = rt.actor.zoneId;
+        int oldZone = rt.actor.zoneId;
         float oldX = rt.actor.x, oldY = rt.actor.y;
         try {
             rt.state = BossAiManager.STATE_ACTIVE;

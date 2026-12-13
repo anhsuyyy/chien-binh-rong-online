@@ -39,6 +39,10 @@ public final class NpcDialogueManager {
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarMapNpcHelper.tryHandleNpcTalk(p, npcTemplateId)) {
             return;
         }
+        if (FeatureFlags.ENABLE_HUB_MAPS && HubWorldManager.tryHandleHubNpcTalk(p, npcTemplateId, portraitStr, npcName,
+                FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId))) {
+            return;
+        }
         if (npcTemplateId == ForgeSystem.NPC_BABA) { // Bà Hạt Mít (#10 tại #28 Đảo Kame)
             if (!FeatureFlags.ENABLE_FORGE) {
                 openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít",
@@ -75,15 +79,19 @@ public final class NpcDialogueManager {
             }
             return;
         }
-        if (npcTemplateId == 25) { // Mr. Satan (#25 tại #28 Đảo Kame)
+        if (npcTemplateId == 25) { // Mr. Satan (#25 tại #28 Đảo Kame & #79 Siêu Thị)
             boolean isQuest25 = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
             List<String> opts = new ArrayList<>();
             opts.add("Cửa hàng");
-            if (FeatureFlags.ENABLE_CONSIGNMENT) { opts.add("Ký gửi đồ"); opts.add("Ký gửi cải trang"); }
-            if (FeatureFlags.ENABLE_LUCKY_WHEEL) opts.add("Vòng quay may mắn");
+            if (!FeatureFlags.ENABLE_HUB_MAPS) {
+                if (FeatureFlags.ENABLE_CONSIGNMENT) { opts.add("Ký gửi đồ"); opts.add("Ký gửi cải trang"); }
+                if (FeatureFlags.ENABLE_LUCKY_WHEEL) opts.add("Vòng quay may mắn");
+            }
             opts.add("Đóng");
-            openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Haha! Ta là nhà vô địch Mr. Satan, hãy xem cửa hàng hoặc thử vận may nào!",
+            String msg = FeatureFlags.ENABLE_HUB_MAPS
+                ? "Haha! Ta là nhà vô địch Mr. Satan — xem Shop Cải trang, Phụ kiện & Giáp Luyện Tập nhé! (Chợ Ký Gửi & Vòng Quay có quầy riêng tại Siêu Thị!)"
+                : "Haha! Ta là nhà vô địch Mr. Satan, hãy xem cửa hàng hoặc thử vận may nào!";
+            openNpcMenu(p, npcTemplateId, portraitStr, npcName, msg,
                 withOptionalQuest(isQuest25, opts.toArray(new String[0])));
             return;
         }
@@ -143,8 +151,8 @@ public final class NpcDialogueManager {
             return;
         }
 
-        // 1b. Return from Hành tinh Cold (#54 Làng Jingle) -> 3 hành tinh khởi đầu (#8 / #3 / #13)
-        if (npcTemplateId == 13 && p.mapId == 54) {
+        // 1b. Return from Hành tinh Cold (#82 Trạm Đáp Cold / #54 Làng Jingle) -> 3 Trạm Tàu (#76 / #77 / #78)
+        if (npcTemplateId == 13 && (p.mapId == 54 || p.mapId == HubExpansionManager.MAP_COLD_HUB)) {
             openNpcMenu(p, npcTemplateId, portraitStr, "NPC Vận chuyển",
                 "Hành tinh Cold lạnh thấu xương, chiến binh muốn bay về đâu?",
                 withOptionalQuest(isQuestTarget, "Về Trái Đất", "Về Namếc", "Về Xayda", "Đóng"));
@@ -188,10 +196,10 @@ public final class NpcDialogueManager {
             return;
         }
 
-        // 6b. NPC Suno (#36) tại Làng Jingle (#54): giới thiệu Áo khoác mùa đông chống lạnh
-        if (npcTemplateId == 36 && p.mapId == 54) {
+        // 6b. NPC Suno (#36) tại Trạm Đáp Cold (#82) / Làng Jingle (#54): giới thiệu Áo khoác mùa đông chống lạnh
+        if (npcTemplateId == 36 && (p.mapId == 54 || p.mapId == HubExpansionManager.MAP_COLD_HUB)) {
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Làng Jingle tuyết phủ quanh năm! Hãy mua Áo khoác mùa đông (500,000 Vàng) để chống lạnh trên Hành tinh Cold nhé.",
+                "Hành tinh Cold tuyết phủ quanh năm! Trong trạm tuy ấm áp nhưng bước ra Làng Jingle sẽ bị đóng băng — hãy mua Áo khoác mùa đông (500,000 Vàng) nhé!",
                 withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
             return;
         }
@@ -327,6 +335,9 @@ public final class NpcDialogueManager {
         if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA && MartialArtsArenaManager.tryHandleArenaNpcSelect(p, npcId, chosen, portraitStr, npcName)) {
             return;
         }
+        if (FeatureFlags.ENABLE_HUB_MAPS && HubWorldManager.tryHandleHubNpcSelect(p, npcId, chosen)) {
+            return;
+        }
         if (SpaceportCapsuleManager.tryHandleRegionNpcSelect(p, npcId, chosen)) {
             return;
         }
@@ -349,23 +360,26 @@ public final class NpcDialogueManager {
                 DoanhTraiDungeon.leaveDungeon(p, "Bạn đã rời Phó bản Trại Độc Nhãn về Rừng Karin.");
                 return;
             case "Đến Hành tinh Cold":
-                travelViaNpc(p, 54, 1400f);
+                travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubExpansionManager.MAP_COLD_HUB : 54, 480f);
                 return;
             case "Về Trái Đất":
-                travelViaNpc(p, 8, 2790f);
+                travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_SPACEPORT_EARTH : 8,
+                    FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.SPACEPORT_SPAWN_X : 2790f);
                 return;
             case "Về Namếc":
-                travelViaNpc(p, 3, 3100f);
+                travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_SPACEPORT_NAMEK : 3,
+                    FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.SPACEPORT_SPAWN_X : 3100f);
                 return;
             case "Về Xayda":
             case "Về Kakarot":
             case "Về Làng Kakarot (Xayda)":
-                travelViaNpc(p, 13, 2500f);
+                travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_SPACEPORT_XAYDA : 13,
+                    FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.SPACEPORT_SPAWN_X : 2500f);
                 return;
             case "Cửa hàng":
                 if (npcId == 25 && FeatureFlags.ENABLE_FORGE) {
                     ShopManager.openSatanShop(p);
-                } else if (npcId == 36 && p.mapId == 54) {
+                } else if (npcId == 36 && (p.mapId == 54 || p.mapId == HubExpansionManager.MAP_COLD_HUB)) {
                     ShopManager.openJingleColdShop(p);
                 } else {
                     ShopManager.openClassShop(p);
@@ -404,7 +418,7 @@ public final class NpcDialogueManager {
         joinZoneAndSendMap(p, targetMapId, pickZoneForMapChange(targetMapId), sx, sy, true);
     }
 
-    private static void healPlayerFull(PlayerAccount p) {
+    static void healPlayerFull(PlayerAccount p) {
         boolean wasDead = (p.hp <= 0);
         ZoneInstance z = getZone(p.mapId, p.zoneId);
         if (wasDead) {

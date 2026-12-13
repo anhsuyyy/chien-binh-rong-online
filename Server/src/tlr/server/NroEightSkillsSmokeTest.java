@@ -342,7 +342,7 @@ public final class NroEightSkillsSmokeTest {
         long oldDame = rt.currentDame; int oldBurn = rt.spec.burnKiPct;
         long oldBossHp = rt.actor.hp, oldBossMaxHp = rt.actor.maxHp, oldShield = rt.shieldUntilMs;
         byte oldState = rt.state, oldPk = rt.actor.pkType;
-        int oldMap = rt.actor.mapId, oldTgt = rt.targetPlayerId; byte oldZone = rt.actor.zoneId;
+        int oldMap = rt.actor.mapId, oldTgt = rt.targetPlayerId, oldZone = rt.actor.zoneId;
         try {
             rt.state = BossAiManager.STATE_ACTIVE; rt.actor.pkType = 3; rt.actor.mapId = z.mapId; rt.actor.zoneId = z.zoneId;
             rt.currentDame = 50_000L; rt.spec.burnKiPct = 25; rt.actor.maxHp = 10_000L; rt.actor.hp = 5000L;

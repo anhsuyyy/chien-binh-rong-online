@@ -161,6 +161,18 @@ public final class ShopManager {
         });
     }
 
+    /** Cửa hàng Uron tại #79 Siêu Thị: Sách Kỹ Năng & Vật Phẩm Hỗ Trợ (Đợt 1; Đợt 2 nâng cấp full Sách NRO từng cấp). */
+    public static void openUronSupportShop(PlayerAccount p) {
+        List<PlayerAccount.ItemInst> tabSupport = buildSupportTab(p.classId, true);
+        final int shopSeqId = 210 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
+        PacketWriter.send(p.conn, 61, out -> {
+            out.writeInt(shopSeqId);
+            out.writeBoolean(true);
+            out.writeByte(1);
+            writeShopTab(out, "Sách và Hỗ trợ", tabSupport, 170);
+        });
+    }
+
     static long getBaseItemShopPrice(int templateId, int currencyTplId) {
         if (currencyTplId == 174) {
             return ExtendedEquipManager.getShopGemPrice(templateId);

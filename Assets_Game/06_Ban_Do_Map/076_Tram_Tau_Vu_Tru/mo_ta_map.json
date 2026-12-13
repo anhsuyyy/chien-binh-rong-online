@@ -1,0 +1,20 @@
+{
+  "map_id": 76,
+  "ten_map": "Trạm tàu Trái Đất",
+  "kich_thuoc_pixel": "2560x1360",
+  "loai_map": "Hub An Toan (0 quai)",
+  "floor_y": 240,
+  "lg0_parallax": [
+    "607601.png"
+  ],
+  "lg1_terrain": [
+    "607602.png",
+    "607603.png",
+    "607604.png"
+  ],
+  "lg2_foreground": [
+    "607605.png",
+    "607606.png",
+    "607607.png"
+  ]
+}

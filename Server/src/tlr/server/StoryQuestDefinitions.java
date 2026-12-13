@@ -88,10 +88,14 @@ public final class StoryQuestDefinitions {
 
     private static void buildChapter1To3Quest(QuestView v, PlayerAccount p) {
         int elderNpc = elderNpcFor(p.classId), homeMap = WorldConfig.homeMapForClass(p.classId), vilMap = villageMapFor(p.classId);
+        int shipMap = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.spaceportMapForClass(p.classId) : vilMap;
         int shopNpc = villageShopNpcFor(p.classId), shipNpc = villageShipNpcFor(p.classId);
         String elderName = elderNameFor(p.classId), homeName = homeMapNameFor(p.classId), t1Name = tier1MapNameFor(p.classId);
-        String vilName = villageMapNameFor(p.classId), shopName = nName(shopNpc), shipName = nName(shipNpc);
-        String neiru = "Neiru tại Làng Neiru", trunks = "Trunks Tương Lai";
+        String vilName = villageMapNameFor(p.classId), shipMapName = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.spaceportNameForClass(p.classId) : vilName;
+        String shopName = nName(shopNpc), shipName = nName(shipNpc);
+        int neiruMap = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_SPACEPORT_NAMEK : 3;
+        int futureHubMap = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_FUTURE_HUB : 20;
+        String neiru = FeatureFlags.ENABLE_HUB_MAPS ? "Neiru tại Trạm tàu Namếc" : "Neiru tại Làng Neiru", trunks = "Trunks Tương Lai";
 
         switch (v.qId) {
             case 4: {
@@ -108,25 +112,25 @@ public final class StoryQuestDefinitions {
             }
             case 6:
                 v.title = "Thăm Làng Chính";
-                v.desc = "Đến " + vilName + " làm quen với thương nhân trang bị và kỹ sư trạm tàu vũ trụ.";
+                v.desc = "Đến " + vilName + " làm quen thương nhân trang bị rồi vào " + shipMapName + " gặp kỹ sư trạm tàu vũ trụ.";
                 v.steps = new String[][]{{"Gặp " + shopName, "Tìm " + shopName + " tại " + vilName + " để trò chuyện"},
-                    {"Gặp " + shipName, "Đến sân đỗ tàu vũ trụ tại " + vilName + " gặp " + shipName}};
+                    {"Gặp " + shipName, "Vào " + shipMapName + " gặp " + shipName}};
                 v.curStepIdx = (v.stepId <= 1) ? 0 : 1;
                 v.targetCount = 1;
                 v.progress = 1;
                 v.goldReward = 300_000;
                 v.expReward = 15_000;
                 v.targetNpcId = (v.stepId <= 1) ? shopNpc : shipNpc;
-                v.targetMapId = vilMap;
+                v.targetMapId = (v.stepId <= 1) ? vilMap : shipMap;
                 return;
             case 7: {
                 String m1 = WorldConfig.isXaydaClass(p.classId) ? "Linh cẩu Saiyan" : WorldConfig.isNamekClass(p.classId) ? "Heo rừng Namek" : "Heo Tím";
                 String m2 = WorldConfig.isXaydaClass(p.classId) ? "Rồng 2 sừng" : WorldConfig.isNamekClass(p.classId) ? "Thằn lằn da xanh" : "Diều hâu";
                 setupDualMobFarmQuest(v, p, "Lương Thực và Bầu Trời",
-                    "Thu thập 10 Thịt heo rừng và 10 Lông vũ tại " + vilName + " rồi giao cho " + shipName + " để mở khóa du hành.",
+                    "Thu thập 10 Thịt heo rừng và 10 Lông vũ tại " + vilName + " rồi giao cho " + shipName + " tại " + shipMapName + ".",
                     "Thu thập 10 Thịt heo rừng", "Đánh " + m1 + " tại " + vilName + " nhặt đủ 10 Thịt heo rừng", 10,
                     "Thu thập 10 Lông vũ", "Bay lên tại " + vilName + ", đánh " + m2 + " nhặt đủ 10 Lông vũ", 10,
-                    shipNpc, vilMap, shipName, 650_000, 40_000, 224, 5);
+                    shipNpc, shipMap, shipName, 650_000, 40_000, 224, 5);
                 return;
             }
             case 8: {
@@ -134,9 +138,9 @@ public final class StoryQuestDefinitions {
                     : WorldConfig.isNamekClass(p.classId) ? "Đảo Guru hoặc Nam Guru" : "Thác nước hoặc Sông Naoki";
                 int reward8 = FeatureFlags.STRICT_4_EQUIP_SLOTS ? 204 : 248;
                 setupDualMobFarmQuest(v, p, "Hành Trình Đảo Kame",
-                    "Tiêu diệt 25 quái tại " + outer + ", rồi sang Đảo Kame thu thập 15 Vỏ ốc anh vũ tặng Quy lão Kame.",
+                    "Tiêu diệt 25 quái tại " + outer + ", rồi thu thập 15 Vỏ ốc anh vũ tại Sông Naoki mang sang Đảo Kame tặng Quy lão Kame.",
                     "Tiêu diệt 25 quái ngoại ô", "Diệt 25 quái vật tại " + outer, 25,
-                    "Thu thập 15 Vỏ ốc anh vũ", "Tới Đảo Kame đánh quái nhặt đủ 15 Vỏ ốc anh vũ", 15,
+                    "Thu thập 15 Vỏ ốc anh vũ", "Tới Sông Naoki đánh Ốc mượn hồn nhặt đủ 15 Vỏ ốc anh vũ rồi mang sang Đảo Kame", 15,
                     7, 28, "Quy lão Kame tại Đảo Kame", 1_500_000, 120_000, reward8, 1);
                 return;
             }
@@ -192,14 +196,14 @@ public final class StoryQuestDefinitions {
                 setupKillOrCollect(v, p, "Tín Hiệu Cầu Cứu Từ Namek",
                     "Tiêu diệt 30 quái vật tại Rừng Karin rồi bay tới Làng Neiru gặp Neiru mở đường ra Chiến trường Fide.",
                     "Tiêu diệt 30 quái Rừng Karin", "Xuống Rừng Karin đánh 30 quái vật", 30,
-                    12, 3, neiru, 3_200_000, 340_000, 204, 1);
+                    12, neiruMap, neiru, 3_200_000, 340_000, 204, 1);
                 return;
             case 12:
                 setupDualMobFarmQuest(v, p, "Đổ Bộ Cao Nguyên Nazin",
                     "Từ Thị trấn Neiru sang Cao nguyên Nazin diệt 80 Soldier và 100 Blueberry rồi báo cáo Neiru.",
                     "Tiêu diệt 80 Soldier", "Đánh 80 Soldier tại Cao nguyên Nazin", 80,
                     "Tiêu diệt 100 Blueberry", "Đánh 100 Blueberry tại Cao nguyên Nazin hoặc Đỉnh núi mờ sương", 100,
-                    12, 3, neiru, 4_000_000, 480_000, 102, 4);
+                    12, neiruMap, neiru, 4_000_000, 480_000, 102, 4);
                 return;
             case 13:
                 if (FeatureFlags.ENABLE_WORLD_BOSSES) {
@@ -209,13 +213,13 @@ public final class StoryQuestDefinitions {
                             {"Hạ Boss Kuku", "Tìm và đánh bại Kuku tại Chiến trường Fide"},
                             {"Hạ Boss Mập Đầu Đinh", "Tìm và đánh bại Mập Đầu Đinh tại Chiến trường Fide"},
                             {"Hạ Boss Rambo", "Tìm và đánh bại Rambo tại Chiến trường Fide"},
-                            {"Báo cáo " + neiru, "Quay về Làng Neiru báo cáo Neiru"}
-                        }, 12, 3, 6_000_000, 800_000, 207, 2);
+                            {"Báo cáo " + neiru, "Quay về báo cáo " + neiru}
+                        }, 12, neiruMap, 6_000_000, 800_000, 207, 2);
                 } else {
                     setupKillOrCollect(v, p, "Truy Quét Chiến Trường Fide",
                         "Tiêu diệt 60 quái vật tại Chiến trường Fide rồi báo cáo Neiru.",
                         "Tiêu diệt 60 quái Chiến trường Fide", "Đánh 60 quái tại Cao nguyên Nazin, Đỉnh núi mờ sương hoặc Dốc ba tầng", 60,
-                        12, 3, neiru, 6_000_000, 800_000, 207, 2);
+                        12, neiruMap, neiru, 6_000_000, 800_000, 207, 2);
                 }
                 return;
             case 14:
@@ -223,7 +227,7 @@ public final class StoryQuestDefinitions {
                     "Quét sạch 130 Raspberry tại Dốc ba tầng và 160 Nabana hoặc Beeta tại Núi Maima rồi báo cáo Neiru.",
                     "Tiêu diệt 130 Raspberry", "Đánh 130 Raspberry tại Dốc ba tầng", 130,
                     "Tiêu diệt 160 Nabana hoặc Beeta", "Đánh 160 Nabana hoặc Beeta tại Núi Maima", 160,
-                    12, 3, neiru, 7_500_000, 1_100_000, 102, 5);
+                    12, neiruMap, neiru, 7_500_000, 1_100_000, 102, 5);
                 return;
             case 15:
                 if (FeatureFlags.ENABLE_WORLD_BOSSES) {
@@ -235,27 +239,27 @@ public final class StoryQuestDefinitions {
                             {"Hạ Số 2 Burter", "Tiếp tục hạ Số 2 Burter"},
                             {"Hạ Số 1 Jeice", "Tiếp tục hạ Số 1 Jeice"},
                             {"Hạ Đội Trưởng Ginyu", "Hạ gục Đội Trưởng Ginyu để kết thúc tiểu đội"},
-                            {"Báo cáo " + neiru, "Quay về Làng Neiru báo cáo Neiru"}
-                        }, 12, 3, 10_500_000, 1_600_000, 205, 1);
+                            {"Báo cáo " + neiru, "Quay về báo cáo " + neiru}
+                        }, 12, neiruMap, 10_500_000, 1_600_000, 205, 1);
                 } else {
                     setupKillOrCollect(v, p, "Phá Vòng Vây Fide",
                         "Tiêu diệt 120 quái vật tại Dốc ba tầng, Núi Maima hoặc Thung lũng Namek rồi báo cáo Neiru.",
                         "Tiêu diệt 120 quái vùng sâu Fide", "Đánh 120 quái tại Dốc ba tầng, Núi Maima hoặc Thung lũng Namek", 120,
-                        12, 3, neiru, 10_500_000, 1_600_000, 205, 1);
+                        12, neiruMap, neiru, 10_500_000, 1_600_000, 205, 1);
                 }
                 return;
             case 16:
                 setupKillOrCollect(v, p, "Tiến Vào Thung Lũng Namek",
                     "Tiến vào Thung lũng Namek tiêu diệt 180 Yuno hoặc Muno rồi báo cáo Neiru.",
                     "Tiêu diệt 180 Yuno hoặc Muno", "Đánh 180 Yuno hoặc Muno tại Thung lũng Namek", 180,
-                    12, 3, neiru, 11_500_000, 1_850_000, 102, 5);
+                    12, neiruMap, neiru, 11_500_000, 1_850_000, 102, 5);
                 return;
             case 17:
                 setupDualMobFarmQuest(v, p, "Càn Quét Chiến Trường Namek",
                     "Vào Chiến trường Namek diệt 200 Salza hoặc Neiz và 200 Dore hoặc Glacius rồi báo cáo Neiru.",
                     "Tiêu diệt 200 Salza hoặc Neiz", "Đánh 200 Salza hoặc Neiz tại Chiến trường Namek", 200,
                     "Tiêu diệt 200 Dore hoặc Glacius", "Đánh 200 Dore hoặc Glacius tại Chiến trường Namek", 200,
-                    12, 3, neiru, 13_000_000, 2_100_000, 102, 6);
+                    12, neiruMap, neiru, 13_000_000, 2_100_000, 102, 6);
                 return;
             case 18:
                 if (FeatureFlags.ENABLE_WORLD_BOSSES) {
@@ -278,7 +282,7 @@ public final class StoryQuestDefinitions {
                 setupKillOrCollect(v, p, "Bước Qua Cánh Cổng Tương Lai",
                     "Gặp Trunks Tương Lai tại Làng Aru sang Thành phố phía tây, diệt 250 Lưu manh hoặc Kẻ cướp rồi báo Trunks Tương Lai.",
                     "Tiêu diệt 250 quái Thành phố phía tây", "Qua Trunks sang Thành phố phía tây đánh 250 Lưu manh hoặc Kẻ cướp", 250,
-                    41, 20, trunks, 18_500_000, 3_300_000, 102, 6);
+                    41, futureHubMap, trunks, 18_500_000, 3_300_000, 102, 6);
                 return;
             case 20:
                 if (FeatureFlags.ENABLE_WORLD_BOSSES) {
@@ -288,25 +292,25 @@ public final class StoryQuestDefinitions {
                             {"Hạ Boss APK 19", "Đánh bại APK 19 tại Thành phố phía tây"},
                             {"Hạ Boss APK 20", "Tiếp tục đánh bại APK 20 tại Thành phố phía tây"},
                             {"Báo cáo " + trunks, "Gặp Trunks Tương Lai để báo cáo"}
-                        }, 41, 20, 22_000_000, 4_200_000, 207, 2);
+                        }, 41, futureHubMap, 22_000_000, 4_200_000, 207, 2);
                 } else {
                     setupKillOrCollect(v, p, "Bảo Vệ Thành Phố Phía Tây",
                         "Tiêu diệt 250 quái tại Thành phố phía tây rồi báo cáo Trunks Tương Lai.",
                         "Tiêu diệt 250 quái Thành phố phía tây", "Đánh 250 quái tại Thành phố phía tây", 250,
-                        41, 20, trunks, 22_000_000, 4_200_000, 207, 2);
+                        41, futureHubMap, trunks, 22_000_000, 4_200_000, 207, 2);
                 }
                 return;
             case 21:
                 setupKillOrCollect(v, p, "Giải Phóng Thành Phố Satan",
                     "Tiến sang Thành phố Satan tiêu diệt 300 Kẻ cướp hoặc Du côn rồi báo cáo Trunks Tương Lai.",
                     "Tiêu diệt 300 quái Thành phố Satan", "Đánh 300 Kẻ cướp hoặc Du côn tại Thành phố Satan", 300,
-                    41, 20, trunks, 24_000_000, 4_700_000, 102, 7);
+                    41, futureHubMap, trunks, 24_000_000, 4_700_000, 102, 7);
                 return;
             case 22:
                 setupKillOrCollect(v, p, "Tiến Quân Thành Phố Phía Đông",
                     "Tiến sang Thành phố phía đông tiêu diệt 350 Du côn hoặc Đầu gấu rồi báo cáo Trunks Tương Lai.",
                     "Tiêu diệt 350 quái Thành phố phía đông", "Đánh 350 Du côn hoặc Đầu gấu tại Thành phố phía đông", 350,
-                    41, 20, trunks, 26_500_000, 5_200_000, 102, 7);
+                    41, futureHubMap, trunks, 26_500_000, 5_200_000, 102, 7);
                 return;
             case 23:
                 if (FeatureFlags.ENABLE_WORLD_BOSSES) {
@@ -317,12 +321,12 @@ public final class StoryQuestDefinitions {
                             {"Hạ Boss Poc", "Tiếp tục đánh bại Poc tại Thành phố phía đông"},
                             {"Hạ Boss King Kong", "Hạ gục King Kong tại Thành phố phía đông"},
                             {"Báo cáo " + trunks, "Quay gặp Trunks Tương Lai để báo cáo"}
-                        }, 41, 20, 30_000_000, 6_000_000, 205, 1);
+                        }, 41, futureHubMap, 30_000_000, 6_000_000, 205, 1);
                 } else {
                     setupKillOrCollect(v, p, "Giải Phóng Thành Phố Phía Đông",
                         "Tiêu diệt 350 quái tại Thành phố phía đông rồi báo cáo Trunks Tương Lai.",
                         "Tiêu diệt 350 quái Thành phố phía đông", "Đánh 350 quái tại Thành phố phía đông", 350,
-                        41, 20, trunks, 30_000_000, 6_000_000, 205, 1);
+                        41, futureHubMap, trunks, 30_000_000, 6_000_000, 205, 1);
                 }
                 return;
             case 24:
@@ -330,14 +334,14 @@ public final class StoryQuestDefinitions {
                     "Tiêu diệt 400 quái tại Thung lũng cát và 400 quái tại Sa mạc quỷ rồi báo cáo Trunks Tương Lai.",
                     "Tiêu diệt 400 quái Thung lũng cát", "Đánh 400 quái tại Thung lũng cát", 400,
                     "Tiêu diệt 400 quái Sa mạc quỷ", "Tiến sang Sa mạc quỷ đánh 400 quái", 400,
-                    41, 20, trunks, 33_000_000, 6_600_000, 102, 7);
+                    41, futureHubMap, trunks, 33_000_000, 6_600_000, 102, 7);
                 return;
             default:
                 setupDualMobFarmQuest(v, p, "Bí Ẩn Cỗ Máy Thời Gian",
                     "Tiêu diệt 450 quái tại Thị trấn Manta hoặc Ốc đảo và 450 quái tại Làng cát rồi báo Trunks nhận Máy dò Capsule.",
                     "Tiêu diệt 450 quái Manta hoặc Ốc đảo", "Đánh 450 quái tại Thị trấn Manta hoặc Ốc đảo", 450,
                     "Tiêu diệt 450 quái Làng cát", "Tiến tới Làng cát đánh 450 quái", 450,
-                    41, 20, trunks, 36_000_000, 7_200_000, MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR, 3);
+                    41, futureHubMap, trunks, 36_000_000, 7_200_000, MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR, 3);
         }
     }
 }

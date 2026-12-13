@@ -44,7 +44,7 @@ public final class GameWorld {
         public boolean isWorldBoss = false;
         public int worldBossId = -1;
         public String bossDisplayName = null;
-        public byte bossZoneId = 0;
+        public int bossZoneId = 0;
         public int bossMapId = 0;
         public int bossRespawnMinutes = 15;
         public int[] bossSpecialDrops = null;
@@ -67,12 +67,12 @@ public final class GameWorld {
 
     public static class ZoneInstance {
         public final int mapId;
-        public final byte zoneId;
+        public final int zoneId;
         public final List<PlayerAccount> players = new CopyOnWriteArrayList<>();
         public final List<LiveMob> mobs = new CopyOnWriteArrayList<>();
         public final Map<Integer, GroundDrop> drops = new ConcurrentHashMap<>();
 
-        public ZoneInstance(int mapId, byte zoneId) {
+        public ZoneInstance(int mapId, int zoneId) {
             this.mapId = mapId;
             this.zoneId = zoneId;
             rebuildMobs();
@@ -160,7 +160,7 @@ public final class GameWorld {
         }
         for (Integer mapId : DataMain.MAPS.keySet()) {
             int maxZ = getMaxZones(mapId);
-            for (byte z = 0; z < maxZ; z++) {
+            for (int z = 0; z < maxZ; z++) {
                 ZONES.put(zoneKey(mapId, z), new ZoneInstance(mapId, z));
             }
         }
@@ -269,17 +269,33 @@ public final class GameWorld {
     }
 
     private static long zoneKey(int mapId, int zoneId) {
-        return (((long) mapId) << 8) | (zoneId & 0xFF);
+        return (((long) mapId) << 32) | (zoneId & 0xFFFFFFFFL);
     }
 
     public static int getMaxZones(int mapId) {
+        if (WorldRegions.isNoZonePrivateMap(mapId)) return 0;
         return WorldRegions.isBlackStarMap(mapId) ? BlackStarMapNpcHelper.BLACK_STAR_ZONES : ZONES_PER_MAP;
     }
 
     public static ZoneInstance getZone(int mapId, int zoneId) {
+        if (WorldRegions.isNoZonePrivateMap(mapId)) {
+            int safeInst = Math.max(0, zoneId);
+            return ZONES.computeIfAbsent(zoneKey(mapId, safeInst), k -> new ZoneInstance(mapId, safeInst));
+        }
         int maxZ = getMaxZones(mapId);
         int safeZone = Math.max(0, Math.min(maxZ - 1, zoneId));
-        return ZONES.computeIfAbsent(zoneKey(mapId, safeZone), k -> new ZoneInstance(mapId, (byte) safeZone));
+        return ZONES.computeIfAbsent(zoneKey(mapId, safeZone), k -> new ZoneInstance(mapId, safeZone));
+    }
+
+    /** Tra cứu ZoneInstance đang tồn tại trong RAM mà không tạo mới (tránh sinh phòng rỗng khi dọn phó bản). */
+    public static ZoneInstance getZoneIfPresent(int mapId, int zoneId) {
+        return ZONES.get(zoneKey(mapId, Math.max(0, zoneId)));
+    }
+
+    /** Dọn sạch phòng riêng (Doanh Trại Độc Nhãn / Doanh Trại Bang Hội) khỏi RAM khi đóng hoặc trống. */
+    public static void removePrivateZone(int mapId, int instanceId) {
+        if (!WorldRegions.isNoZonePrivateMap(mapId)) return;
+        ZONES.remove(zoneKey(mapId, Math.max(0, instanceId)));
     }
 
     public static void cancelEnergyRecovery(PlayerAccount p) {
@@ -562,7 +578,7 @@ public final class GameWorld {
         return MapTransferManager.tryUseWaypoint(p, w, clickRequest);
     }
 
-    public static void joinZoneAndSendMap(PlayerAccount p, int targetMapId, byte targetZoneId, float spawnX, float spawnY, boolean capsuleLanding) {
+    public static void joinZoneAndSendMap(PlayerAccount p, int targetMapId, int targetZoneId, float spawnX, float spawnY, boolean capsuleLanding) {
         MapTransferManager.joinZoneAndSendMap(p, targetMapId, targetZoneId, spawnX, spawnY, capsuleLanding);
     }
 

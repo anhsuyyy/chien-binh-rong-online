@@ -1,0 +1,20 @@
+{
+  "map_id": 80,
+  "ten_map": "Căn Cứ Tương Lai",
+  "kich_thuoc_pixel": "2560x1360",
+  "loai_map": "Hub An Toan (0 quai)",
+  "floor_y": 250,
+  "lg0_parallax": [
+    "608001.png"
+  ],
+  "lg1_terrain": [
+    "608002.png",
+    "608003.png",
+    "608004.png"
+  ],
+  "lg2_foreground": [
+    "608005.png",
+    "608006.png",
+    "608007.png"
+  ]
+}

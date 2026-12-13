@@ -492,14 +492,14 @@ public final class WorldConfig {
         linkChain(new int[]{40, 41, 42, 43, 16, 19});     // Thác nước Naoki -> Núi đá -> Thung lũng đá -> Cao nguyên đá -> Đông Karin -> Thánh địa Karin -> Rừng Karin
         linkCustomPortal(16, 1480f, 396f, 17, 780f, 569f, true); // Thánh địa Karin -> Tháp Karin
         linkCustomPortal(17, 1780f, 569f, 18, 460f, 343f, true); // Tháp Karin -> Thần điện
-        linkCustomPortal(8, 3550f, 486f, 35, 360f, 258f, true);  // Làng Aru -> Đại hội võ thuật (#35)
+        linkCustomPortal(8, 420f, 439f, 35, 360f, 258f, true);  // Làng Aru (bậc trái Safe Zone) -> Đại hội võ thuật (#35)
 
         // 1b) VÙNG TƯƠNG LAI (Tách riêng — vào qua Trunks Tương Lai #41 tại #8)
         linkChain(new int[]{20, 22, 21, 44, 45, 46, 47, 48, 34}); // TP.Phía Tây -> TP.Satan -> TP.Phía Đông -> Vách núi đen..Dòng sông chết -> Võ đài Xên Bọ Hung
 
         // 2) HÀNH TINH NAMẾC & CHIẾN TRƯỜNG FIDE (Khớp 100% Bản đồ Namếc gốc TLR)
         linkChain(new int[]{1, 2, 3, 4, 5});              // Núi Moori -> Thị trấn Neiru -> Làng Neiru -> Đảo Guru -> Nam Guru
-        linkMaps(2, 23);
+        if (!FeatureFlags.ENABLE_HUB_MAPS) linkMaps(2, 23); // Khi bật Hub: #2 <-> #84 Hang Trú Ẩn Namek <-> #23
         linkChain(new int[]{23, 24, 25, 26, 27, 71});     // Thị trấn Neiru -> Cao nguyên Nazin -> Đỉnh núi mờ sương -> Dốc ba tầng -> Núi Maima -> Thung lũng Namek -> Chiến trường Namek
 
         // 3) HÀNH TINH XAYDA (Khớp 100% Bản đồ Xayda gốc TLR)
@@ -535,26 +535,23 @@ public final class WorldConfig {
         addNpcOnSurface(1, 1, 760f, 508.1f);     // Ông Moori
         addNpcOnSurface(1, 23, 1050f, 508.1f);   // Rương đồ
 
-        // 2) 3 Làng Trung Tâm & Trạm Tàu Vũ Trụ (Đã bỏ Rương đồ & Baba)
-        addNpcOnSurface(8, 4, 1320f, 510f);      // Bulma (Shop Trái Đất)
-        addNpcOnGround(8,  41, 1650f);           // Trunks Tương Lai (Vận chuyển & NV Tương Lai)
-        addNpcOnSurface(8, 11, 2930f, 486f);     // Tiến sĩ Brief (Trạm tàu Làng Aru)
+        // 2) 3 Làng Trung Tâm — gom cụm đầu map bên trái Safe Zone >= 500px (Kỹ sư Trạm tàu chuyển vào #76/#77/#78)
+        addNpcOnGround(8, 4, 660f);              // Bulma (Shop Trái Đất — đầu Làng Aru)
+        addNpcOnGround(8, 41, 880f);             // Trunks Tương Lai (Vận chuyển & NV Tương Lai)
 
-        addNpcOnSurface(3, 5, 2320f, 684f);      // Dende (Shop Namếc)
-        addNpcOnSurface(3, 12, 3240f, 488f);     // Neiru (Trạm tàu Làng Neiru + NV Fide)
+        addNpcOnGround(3, 5, 460f);              // Dende (Shop Namếc — đầu Làng Neiru)
 
-        addNpcOnSurface(13, 13, 2640f, 643f);    // Ginger (Trạm tàu Làng Kakarot)
-        addNpcOnSurface(13, 9, 2860f, 868f);     // Vua Vegeta (Đi Vampa #60)
-        addNpcOnSurface(13, 31, 3120f, 868f);    // Bardock (Đi Kanassa #49)
-        addNpcOnSurface(13, 6, 3220f, 493f);     // Appule (Shop Xayda)
+        addNpcOnGround(13, 6, 420f);             // Appule (Shop Xayda — đầu Làng Kakarot)
+        addNpcOnGround(13, 9, 640f);             // Vua Vegeta (Đi Vampa #60)
+        addNpcOnGround(13, 31, 860f);            // Bardock (Đi Kanassa #49)
 
         // 3) Hai Trung Tâm Nâng Cấp Trang Bị & Mở Giới Hạn Level
-        // #28 Đảo Kame: Bà Hạt Mít (#10: Đập cấp, Đá khảm, Ghép đá) + Quy lão Kame (#7) + Mr. Satan (#25)
-        addNpcOnSurface(28, 10, 1080f, 360f);    // Bà Hạt Mít (Cường hóa +1..+7, Khảm/Tháo Đá, Ghép Đá)
+        // #28 Đảo Kame (Hub Biển An Toàn 0 quái): Bà Hạt Mít (#10) + Quy lão Kame (#7) + Turtle (#30) + Mr. Satan (#25)
+        addNpcOnSurface(28, 10, 1080f, 360f);    // Bà Hạt Mít (Cường hóa +1..+10, Khảm/Tháo Đá, Ghép Đá)
         addNpcOnSurface(28, 7, 1400f, 360f);     // Quy lão Kame
-        addNpcOnSurface(28, 25, 1720f, 360f);    // Mr. Satan (Shop Vàng / Cải trang / Phụ trợ)
+        addNpcOnSurface(28, 25, 1760f, 360f);    // Mr. Satan (Shop Cải trang / Phụ kiện / Giáp LT)
 
-        // #4 Đảo Guru: Quốc Vương Namek (#8: Mở giới hạn Level 50-60-70 + Linh Hồn Hóa + Ép Linh Hồn Rồng)
+        // #4 Đảo Guru: Quốc Vương Namek (#8: Mở giới hạn Level 50-60-70-80 + Linh Hồn Hóa + Ép Linh Hồn Rồng; Safe Zone khoét >=500px quanh cửa nhà Guru)
         addNpcOnSurface(4, 8, 2320f, 505f);      // Quốc Vương Namek (Trước cửa nhà Trưởng lão Guru)
 
         // 4) Chuỗi Karin, Thần Điện & Phó Bản Doanh Trại Độc Nhãn
@@ -565,50 +562,51 @@ public final class WorldConfig {
         addNpcOnSurface(18, 18, 1140f, 343f);    // Thượng đế
         addNpcOnSurface(18, 42, 1460f, 343f);    // Thần Vũ Trụ (Shin)
         addNpcOnSurface(18, 43, 1780f, 343f);    // Thiên Sứ Whis
-        addNpcOnGround(19,  35, 1400f);          // Lính canh tháp (Mở Phó bản Doanh Trại Độc Nhãn #38..#70)
+        addNpcOnGround(19,  35, 460f);           // Lính canh tháp (Đầu Rừng Karin — Safe Zone >=500px, mở Phó bản Doanh Trại #38..#70)
         addNpcOnSurface(38, 35, 7600f, 268f);    // Lính canh tháp (Trong #38 Trại độc nhãn)
         addNpcOnGround(70,  35, 260f);           // Lính canh tháp (Thoát phó bản tại #70 Hầm quái vật)
 
-        // 5) Thành Phố, ĐHVT & Trạm Quay Về Ngoài Hành Tinh
-        addNpcOnSurface(20, 19, 1380f, 360f);    // Launch (Shop TP Phía Tây)
-        addNpcOnSurface(20, 41, 1960f, 360f);    // Trunks Tương Lai (NV Chương 3 Android & Xên)
+        // 5) ĐHVT & Trạm Quay Về Ngoài Hành Tinh (Khi bật Hub: Suno/Tàu Cold -> #82, Cheelai/Lemo Vampa -> #83, Cheelai Kanassa -> #85)
         addNpcOnSurface(35, 27, 960f, 258f);     // Ghi danh (Đại hội võ thuật)
         addNpcOnSurface(35, 26, 1270f, 258f);    // Trọng tài (Đại hội võ thuật)
-        addNpcOnGround(54,  13, 1400f);          // Tàu vũ trụ (Làng Jingle -> Về 3 hành tinh)
-        addNpcOnSurface(54, 36, 2060f, 849f);    // Suno (NV Hành tinh Cold)
-        addNpcOnGround(49,  34, 480f);           // Cheelai (Tàu Kanassa -> Về Làng Kakarot #13)
-        addNpcOnGround(60,  34, 430f);           // Cheelai (Tàu Đồi hoang Vampa -> Về Làng Kakarot #13)
-        addNpcOnSurface(63, 33, 430f, 741f);     // Lemo (Tàu Núi Vampa -> Về Làng Kakarot #13)
-        addNpcOnSurface(63, 34, 990f, 741f);     // Cheelai (Núi Vampa)
-        addNpcOnSurface(72, 42, 420f, 520f);     // Thần Vũ Trụ Shin (Cửa Tàu Babidi -> NV Ma Giới & về #18)
+        if (!FeatureFlags.ENABLE_HUB_MAPS) {
+            addNpcOnGround(54,  13, 360f);       // Tàu vũ trụ (Đầu Làng Jingle -> Về 3 Trạm Tàu)
+            addNpcOnGround(54,  36, 580f);       // Suno (Đầu Làng Jingle)
+            addNpcOnGround(49,  34, 480f);       // Cheelai (Tàu Kanassa -> Về Làng Kakarot #13)
+            addNpcOnGround(60,  34, 430f);       // Cheelai (Tàu Đồi hoang Vampa -> Về Làng Kakarot #13)
+            addNpcOnSurface(63, 33, 430f, 741f); // Lemo (Tàu Núi Vampa -> Về Làng Kakarot #13)
+            addNpcOnSurface(63, 34, 990f, 741f); // Cheelai (Núi Vampa)
+        }
+
+        // 6) Đăng ký 6 Map Hub An Toàn (#76..#81: 3 Trạm Tàu, Siêu Thị, Căn Cứ Tương Lai, Doanh Trại Ma Giới)
+        HubWorldManager.registerHubsPortalsAndNpcs();
 
         // =========================================================
-        // 3. 75-MAP RELAY MONSTER TABLE (WEST -> EAST + SKY FLYING)
+        // 3. 81-MAP RELAY MONSTER TABLE (WEST -> EAST + SKY FLYING + SAFE ZONE >=500px)
         // =========================================================
         // 0. Home Maps: 5x Người rơm (#20, Lv.1, 10 HP) in eastern valley
         addStrawMen(6, new float[]{1920f, 2320f, 2920f, 3820f, 4420f});
         addStrawMen(11, new float[]{1850f, 2280f, 2750f, 3850f, 4400f});
         addStrawMen(1, new float[]{1580f, 2150f, 2650f, 3250f, 3950f});
 
-        // Punching Machines (#95) in West City (#20) & Satan City (#22)
-        addFixedMobs(20, 95, 1, new float[]{3650f, 4180f});
+        // Punching Machines (#95) in Satan City (#22); West City's 2 machines moved to #80 Căn Cứ Tương Lai
         addFixedMobs(22, 95, 1, new float[]{1650f, 3380f});
 
-        // 1. Starter & Village Relay (Symmetric across Earth, Namek, Xayda)
+        // 1. Starter & Village Relay (Symmetric across Earth, Namek, Xayda — Safe Zone >= 500px from left NPC cluster)
         placeRelayMapMobs(7,  1, 3,   17, 5,   0, 0,   240f, 4900f, true);   // Thung lũng Aru: Giran Lv3 -> Hổ răng kiếm Lv5
-        placeRelayMapMobs(8,  17, 7,  15, 10,  18, 12, 580f, 4920f, false);  // Làng Aru: Hổ răng kiếm Lv7 -> Heo Tím Lv10 + Diều hâu Lv12
+        placeRelayMapMobs(8,  17, 7,  15, 10,  18, 12, 1420f, 4920f, false); // Làng Aru: cách Bulma/Trunks >=540px
         placeRelayMapMobs(2,  2, 3,   19, 5,   0, 0,   240f, 4900f, true);   // Thị trấn Neiru: Cymbal Lv3 -> Cá sấu Namek Lv5
-        placeRelayMapMobs(3,  19, 7,  58, 10,  21, 12, 260f, 4920f, false);  // Làng Neiru: Cá sấu Namek Lv7 -> Heo rừng Namek Lv10 + Thằn lằn da xanh Lv12
+        placeRelayMapMobs(3,  19, 7,  58, 10,  21, 12, 1000f, 4920f, false); // Làng Neiru: cách Dende >=540px
         placeRelayMapMobs(12, 14, 3,  25, 5,   0, 0,   240f, 4900f, true);   // Cao nguyên Savah: Khỉ Saiyan Lv3 -> Bọ cạp đất Lv5
-        placeRelayMapMobs(13, 25, 7,  26, 10,  24, 12, 260f, 4920f, false);  // Làng Kakarot: Bọ cạp đất Lv7 -> Linh cẩu Saiyan Lv10 + Rồng 2 sừng Lv12
+        placeRelayMapMobs(13, 25, 7,  26, 10,  24, 12, 1400f, 4920f, false); // Làng Kakarot: cách Appule/Vegeta/Bardock >=540px
 
-        // 2. Rivers, Islands & Zita Plains (Lv.10 -> Lv.15)
+        // 2. Rivers, Islands & Zita Plains (Lv.10 -> Lv.15) — #28 Đảo Kame là Hub Biển An Toàn (0 quái); Ốc mượn hồn (#91) dời sang bờ Đông #10 Sông Naoki
         placeRelayMapMobs(9,  15, 10, 16, 11,  3, 12,  240f, 4900f, true);   // Thác nước Naoki: Heo Tím Lv10 -> Trâu xanh Lv11 + Thằn lằn bay Lv12
-        placeRelayMapMobs(10, 11, 11, 23, 12,  0, 0,   240f, 4900f, true);   // Sông Naoki: Gấu tướng cướp Lv11 -> Rùa cá sấu Lv12
-        placeRelayMapMobs(28, 91, 14, 91, 15,  90, 15, 240f, 2680f, false);  // Đảo Kame: Ốc mượn hồn Lv14..15 + Hải âu trắng Lv15
+        placeRelayMapMobs(10, 11, 11, 23, 12,  0, 0,   240f, 3400f, true);   // Sông Naoki: Gấu tướng cướp Lv11 -> Rùa cá sấu Lv12
+        appendExtraGroundMobs(10, 91, 14, new float[]{3600f, 3920f, 4240f, 4560f, 4800f}); // + Ốc mượn hồn Lv14 bờ Đông sát Đảo Kame (NV 8)
 
-        // Nhánh Thành phố Trái Đất (#9 -> #20 TP Phía Tây -> #22 TP Satan -> #21 TP Phía Đông): Lv.31 -> Lv.42
-        placeRelayMapMobs(20, 27, 31, 28, 34, 0, 0, 2950f, 4860f, false);  // Thành phố phía tây: Lưu manh Lv31 -> Kẻ cướp Lv34
+        // Nhánh Thành phố Trái Đất (#80 -> #20 TP Phía Tây -> #22 TP Satan -> #21 TP Phía Đông): Lv.31 -> Lv.42
+        placeRelayMapMobs(20, 27, 31, 28, 34, 0, 0, 600f,  4860f, false);  // Thành phố phía tây: Lưu manh Lv31 -> Kẻ cướp Lv34
         placeRelayMapMobs(22, 28, 35, 29, 38, 0, 0, 260f,  4820f, false);  // Thành phố Satan: Kẻ cướp Lv35 -> Du côn Lv38
         placeRelayMapMobs(21, 29, 39, 30, 42, 0, 0, 300f,  4820f, false);  // Thành phố phía đông: Du côn Lv39 -> Đầu gấu Lv42
 
@@ -625,7 +623,7 @@ public final class WorldConfig {
         placeRelayMapMobs(42, 10, 14, 4, 15,   6, 15,  240f, 4900f, true);   // Cao nguyên đá: Chuỳ gai Lv14 -> Khỉ giáp vàng Lv15 + Tambourine Lv15
         placeRelayMapMobs(43, 4, 15,  12, 15,  6, 16,  240f, 4900f, true);   // Đông Karin: Khỉ giáp vàng Lv15 -> Piano Lv15 + Tambourine Lv16
         placeRelayMapMobs(16, 12, 15, 13, 16,  0, 0,   1850f, 3980f, true);  // Thánh địa Karin: Piano Lv15 -> Drum Lv16
-        placeRelayMapMobs(19, 13, 16, 4, 16,   6, 16,  240f, 4900f, true);   // Rừng Karin: Drum Lv16 -> Khỉ giáp vàng Lv16 + Tambourine Lv16
+        placeRelayMapMobs(19, 13, 16, 4, 16,   6, 16,  1000f, 4900f, true);  // Rừng Karin: cách Lính canh tháp >=540px
 
         // 4. Nhánh Sa mạc Manta (#8 -> #33 -> #29 -> #30 -> #31 -> #32): Lv.36 -> Lv.51 tăng dần mượt!
         placeRelayMapMobs(33, 65, 36, 66, 38,  22, 38, 260f, 6320f, true);   // Thung lũng cát: Bọ cạp sa mạc Lv36 -> Lạc đà cát Lv38 + Rồng cát Lv38
@@ -643,16 +641,16 @@ public final class WorldConfig {
         placeRelayMapMobs(48, 69, 58, 70, 60,  146, 60, 260f, 6320f, true);  // Dòng sông chết: Hổ đại úy Lv58 -> Sói xám Lv60 + Usher Lv60
 
         // 5. Phó bản Doanh Trại Độc Nhãn (#38 -> #39 -> #68 -> #67 -> #66 -> #69 -> #70): Lv.50 -> Lv.60!
-        placeRelayMapMobs(38, 75, 50, 76, 51,  77, 52, 1750f, 7350f, true);  // Trại độc nhãn: Lính canh Lv50 -> Lính độc nhãn Lv51 + Không tặc Lv52
+        placeRelayMapMobs(38, 75, 50, 76, 51,  77, 52, 1750f, 7050f, true);  // Trại độc nhãn: cách Lính canh #35 (7600) >=550px
         placeRelayMapMobs(39, 88, 52, 89, 53,  85, 54, 280f, 7900f, true);   // Tháp canh: Sói đỏ Lv52 -> Lính cảnh vệ Lv53 + Máy giám sát Lv54
         placeRelayMapMobs(68, 128, 54, 76, 55, 73, 55, 260f, 2650f, false);  // Tầng 1: Lính canh tháp + Lính độc nhãn + Robot thép (+ Boss Đại tá Silver!)
         placeRelayMapMobs(67, 81, 56, 73, 57, 73, 57, 260f, 2650f, false);   // Tầng 2: Robot titan + Robot thép (+ Boss Đại tướng Blue!)
         placeRelayMapMobs(66, 128, 57, 89, 58, 0, 0,   260f, 2650f, false);  // Tầng 3: Lính canh tháp + Lính cảnh vệ (+ Boss Ninja Murasaki!)
         placeRelayMapMobs(69, 81, 58, 128, 59, 0, 0,  260f, 2650f, false);   // Tầng 4: Robot titan + Lính canh tháp (+ Boss Đại tá Violet!)
-        placeRelayMapMobs(70, 88, 59, 81, 60, 0, 0,   260f, 1150f, false);   // Hầm quái vật: Sói đỏ + Robot titan (+ Boss cuối Buyon!)
+        placeRelayMapMobs(70, 88, 59, 81, 60, 0, 0,   800f, 1550f, false);   // Hầm quái vật: cách Lính canh #35 (260) >=540px
 
         // 5b. Vùng Tuyết / Hành tinh Cold (#54 -> #52 -> #53 -> #55 -> #56): Lv.61 -> Lv.70!
-        placeRelayMapMobs(54, 126, 61, 122, 62, 0,   0,  260f, 6320f, false); // Làng Jingle: Cánh cụt Lv61 -> Cáo tuyết Lv62
+        placeRelayMapMobs(54, 126, 61, 122, 62, 0,   0,  1150f, 6320f, false); // Làng Jingle: cách Tàu/Suno >=570px (vẫn giữ debuff lạnh Cold)
         placeRelayMapMobs(52, 122, 63, 123, 64, 124, 64, 260f, 6320f, true);  // Núi băng: Cáo tuyết Lv63 -> Báo tuyết Lv64 + Cú tuyết Lv64
         placeRelayMapMobs(53, 123, 65, 121, 66, 124, 66, 260f, 6320f, true);  // Rừng băng: Báo tuyết Lv65 -> Gấu tuyết Lv66 + Cú tuyết Lv66
         placeRelayMapMobs(55, 121, 67, 127, 68, 147, 68, 260f, 6320f, true);  // Cánh đồng tuyết: Gấu tuyết Lv67 -> Sói tuyết Lv68 + Người tuyết Lv68
@@ -669,13 +667,13 @@ public final class WorldConfig {
         appendExtraGroundMobs(71, 114, 30, new float[]{6400f, 7900f});        // + Glacius Lv30
 
         // 7. Endgame Kanassa (#49..#51: Lv.66-72) & Endgame Vampa (#60..#65: Lv.73-80 MAX)!
-        placeRelayMapMobs(49, 50, 66, 55, 68,  51, 68, 260f, 6320f, true);   // Thung lũng Kanassa: Nuzar Lv66 -> Lemony Lv68 + Zerak Lv68
+        placeRelayMapMobs(49, 50, 66, 55, 68,  51, 68, 1050f, 6320f, true);   // Thung lũng Kanassa: cách Cheelai >=570px
         placeRelayMapMobs(50, 55, 68, 50, 70,  52, 70, 320f, 6320f, true);   // Vách núi Kanassa: Lemony Lv68 -> Nuzar Lv70 + Strawberry Lv70
         placeRelayMapMobs(51, 50, 70, 55, 72,  53, 72, 260f, 6320f, true);   // TP.Kanassa: Nuzar Lv70 -> Lemony Lv72 + Yebal Lv72
         placeRelayMapMobs(57, 96, 68, 97, 70,  54, 70, 420f, 6160f, true);   // Sông Kugan (dự phòng)
         placeRelayMapMobs(58, 97, 70, 129, 72, 0, 0,   420f, 6320f, true);   // Thung lũng Kugan (dự phòng)
         placeRelayMapMobs(59, 129, 71, 130, 72, 0, 0,  260f, 6320f, true);   // Đồng cỏ lau (dự phòng)
-        placeRelayMapMobs(60, 130, 73, 131, 74, 0, 0,  260f, 6320f, true);   // Đồi hoang: Bokka Lv73 -> Kabocha Lv74
+        placeRelayMapMobs(60, 130, 73, 131, 74, 0, 0,  1000f, 6320f, true);  // Đồi hoang: cách Cheelai >=570px
         placeRelayMapMobs(61, 131, 74, 132, 75, 0, 0,  260f, 6320f, true);   // Sông Acid: Kabocha Lv74 -> Chibana Lv75
         placeRelayMapMobs(62, 132, 75, 97, 76,  0, 0,  260f, 6320f, true);   // Vực cấm: Chibana Lv75 -> Davol Lv76
         placeRelayMapMobs(63, 118, 76, 119, 78, 0, 0,  1720f, 6320f, true);  // Núi Vampa (east of ship): Bọ MA Lv76 -> BA Lv78
@@ -698,6 +696,7 @@ public final class WorldConfig {
             MAP_NPCS.put(e.getKey(), new ArrayList<>(e.getValue()));
         }
         BlackStarMapNpcHelper.registerVirtualMapsAndSpawns();
+        HubWorldManager.enforceNpcSafeZones();
 
         // =========================================================
         // 5. AUTHENTIC NRO × TLR GDD MULTI-PHASE BOSSES, SQUADS & RANDOM MULTI-MAP SPAWNS
@@ -841,7 +840,7 @@ public final class WorldConfig {
         addFixedMobs(mapId, 20, 1, xs);
     }
 
-    private static void addFixedMobs(int mapId, int mobId, int level, float[] xs) {
+    static void addFixedMobs(int mapId, int mobId, int level, float[] xs) {
         DataMain.MapDef md = DataMain.MAPS.get(mapId);
         DataMain.MobTemplateDef tpl = DataMain.MOBS.get(mobId);
         if (md == null || tpl == null) return;
@@ -1107,7 +1106,7 @@ public final class WorldConfig {
         from.destY = m.findGroundY(x) + 70f;
     }
 
-    private static void linkMaps(int mapA, int mapB) {
+    static void linkMaps(int mapA, int mapB) {
         DataMain.MapDef a = DataMain.MAPS.get(mapA);
         DataMain.MapDef b = DataMain.MAPS.get(mapB);
         if (a == null || b == null) return;
@@ -1123,7 +1122,7 @@ public final class WorldConfig {
         wb.add(w2);
     }
 
-    private static void linkCustomPortal(int mapA, float ax, float aSurfaceY, int mapB, float bx, float bSurfaceY, boolean clickPortal) {
+    static void linkCustomPortal(int mapA, float ax, float aSurfaceY, int mapB, float bx, float bSurfaceY, boolean clickPortal) {
         DataMain.MapDef a = DataMain.MAPS.get(mapA);
         DataMain.MapDef b = DataMain.MAPS.get(mapB);
         if (a == null || b == null) return;

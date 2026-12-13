@@ -6,7 +6,7 @@ import java.util.*;
 /**
  * Smoke test Phó bản Bang hội Doanh Trại Độc Nhãn (<= 360 dòng):
  *  - Chặn thiếu Bang / quest < 11, bảo toàn #178 khi bị từ chối, mở thành công trừ đúng 1 #178.
- *  - Chống clan-hop & giới hạn 1 lượt/Bang/ngày, lưu atomic DoanhTraiDailyStore, trần 5 slot (0..4), đuổi khi mất Bang.
+ *  - Chống clan-hop & giới hạn 1 lượt/Bang/ngày, lưu atomic DoanhTraiDailyStore, không giới hạn 5 phòng (mỗi Bang 1 phó bản riêng không có Khu), đuổi khi mất Bang.
  *  - 5 Boss tầng chỉ dùng skill thuộc ALL_19_TLR_BOSS_SKILLS (không #1), HP/DMG scale theo powerScale > 1.0f.
  *  - Khóa cổng tiến phòng, diệt quái trước rồi diệt Boss sau cùng qua onDungeonBossKilled (tầng 1..4 & phòng 7 #70).
  *  - Phá đảo #70 rơi Ngọc Rồng 4-7 sao + #247 + #102, thưởng 10M Vàng / 5M EXP (1 lần) & +200k EXP Bang, hết hạn về #19.
@@ -136,37 +136,40 @@ public final class DoanhTraiSmokeTest {
             check(DoanhTraiDungeon.openOrEnter(a2) && a2.mapId == 38 && a2.zoneId == instA.id
                 && instA.participantPlayerIds.contains(a2.playerId), "Đồng đội cùng Bang phải vào chung phiên");
 
-            // Chặn đổi khu / Né Boss trong Doanh Trại
-            byte zBeforeAvoid = a1.zoneId;
+            // Chặn đổi khu / mở danh sách khu / Né Boss trong Doanh Trại
+            check(GameWorld.getMaxZones(38) == 0 && WorldRegions.isNoZonePrivateMap(38), "Map Doanh Trại phải ở chế độ 0 khu (phó bản riêng)");
+            int zBeforeAvoid = a1.zoneId;
             MapTransferManager.handleAvoidBossEscape(a1);
-            check(a1.zoneId == zBeforeAvoid, "Né Boss không được đổi khu bên trong Doanh Trại");
+            TlrServerMain.handleZoneChange(a1, (byte) 0);
+            ClanHallInstanceManager.handleZoneListRequest(a1);
+            check(a1.zoneId == zBeforeAvoid, "Né Boss / Đổi khu không được đổi phòng bên trong Doanh Trại");
 
             // 3. Chống clan-hop & chặn Bang mở lượt 2 trong ngày & test đuổi khỏi Bang
             PlayerAccount b1 = mkHero(karin, 9705, "DtLeadB", 50, 0);
             PlayerAccount b2 = mkHero(karin, 9706, "DtMemB2", 50, 0);
             ClanDataStore.ClanRecord cB = createClan(b1, "DtClanB");
             addMember(cB, b1, b2);
-            check(DoanhTraiDungeon.openOrEnter(b1) && b1.zoneId == 1, "Bang B phải mở được slot 1");
+            check(DoanhTraiDungeon.openOrEnter(b1) && b1.zoneId != a1.zoneId && b1.zoneId > 0, "Bang B phải mở được phó bản riêng khác Bang A");
             DoanhTraiDungeon.Instance instB = DoanhTraiDungeon.findActiveForClan(cB.id);
 
             ClanMembershipService.leaveClan(a2);
             addMember(cB, b1, a2);
             check(!DoanhTraiDungeon.openOrEnter(a2) && a2.zoneId != instB.id, "Phải chặn đổi Bang ăn ké lượt 2 cùng ngày");
-            GameWorld.ZoneInstance z38a = GameWorld.getZone(38, (byte) instA.id);
+            GameWorld.ZoneInstance z38a = GameWorld.getZone(38, instA.id);
             z38a.players.add(a2);
-            a2.mapId = 38; a2.zoneId = (byte) instA.id;
+            a2.mapId = 38; a2.zoneId = instA.id;
             DoanhTraiDungeon.tick(System.currentTimeMillis());
             check(a2.mapId == 19 && a2.doanhTraiInstanceId == -1, "Người không còn thuộc Bang chủ phiên phải bị tick() đưa về #19");
 
             instB.expiresAtMs = instB.openedAtMs + 5_000L;
             DoanhTraiDungeon.tick(instB.openedAtMs + 5_010L);
-            check(!instB.active && instA.active && !DoanhTraiDungeon.openOrEnter(b1) && !DoanhTraiDungeon.openOrEnter(b2),
-                "Bang B đã đi hôm nay phải bị chặn mở lượt thứ 2 trong ngày");
+            check(!instB.active && GameWorld.getZoneIfPresent(38, instB.id) == null && instA.active && !DoanhTraiDungeon.openOrEnter(b1) && !DoanhTraiDungeon.openOrEnter(b2),
+                "Đóng phiên Bang B phải dọn sạch phòng RAM và chặn Bang B mở lượt 2 trong ngày");
 
-            // Test trần 5 slot song song (0..4): slot 0 (cA) + mở thêm 4 bang cho slot 1..4 -> Bang thứ 6 bị chặn
+            // Test KHÔNG giới hạn 5 phòng: mở thêm 6 Bang song song (tổng 7 phó bản hoạt động đồng thời, vượt trần cũ 5/5)
             List<DoanhTraiDungeon.Instance> extraInsts = new ArrayList<>();
             PlayerAccount capSlot2Owner = null, reconNonPart = null;
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 6; i++) {
                 PlayerAccount lx = mkHero(karin, 9710 + i, "DtCap" + i, 50, 0);
                 ClanDataStore.ClanRecord cExtra = createClan(lx, "DtCapClan" + i);
                 if (i == 1) {
@@ -174,33 +177,34 @@ public final class DoanhTraiSmokeTest {
                     reconNonPart = mkHero(karin, 9721, "DtReconNonPart", 50, 0);
                     addMember(cExtra, lx, reconNonPart);
                 }
-                check(DoanhTraiDungeon.openOrEnter(lx), "Phải mở được slot song song #" + (i + 1));
+                check(DoanhTraiDungeon.openOrEnter(lx), "Phải mở được phó bản song song #" + (i + 2) + " (không giới hạn 5 phòng)");
                 extraInsts.add(DoanhTraiDungeon.findActiveForPlayer(lx));
             }
-            PlayerAccount lOver = mkHero(karin, 9720, "DtOver", 50, 0);
-            createClan(lOver, "DtOverClan");
-            lOver.addItemToBag(new PlayerAccount.ItemInst(178, 1));
-            ItemUseManager.useConsumable(lOver, 0, 1);
-            check(lOver.countItemInBag(178) == 1 && !WorldRegions.isDoanhTraiMap(lOver.mapId), "Đủ 5/5 phiên phải chặn mở thêm và giữ #178");
+            check(DoanhTraiDungeon.activeInstanceCount() == 7, "Phải mở đồng thời 7 phó bản riêng cho 7 Bang (thực tế: " + DoanhTraiDungeon.activeInstanceCount() + ")");
+            Set<Integer> uniqueInstIds = new HashSet<>();
+            uniqueInstIds.add(instA.id);
+            for (DoanhTraiDungeon.Instance ei : extraInsts) uniqueInstIds.add(ei.id);
+            check(uniqueInstIds.size() == 7, "Mỗi Bang phải có 1 instance ID riêng biệt tuyệt đối");
 
-            // Test Reconnect #70: non-participant đẩy về #19; participant slot 2 với zoneId=0 ép chuẩn zoneId=2
+            // Test Reconnect #70: non-participant đẩy về #19; participant với zoneId=0 ép chuẩn đúng instance ID
             DoanhTraiDungeon.Instance inst2 = extraInsts.get(1);
-            check(inst2.id == 2 && !inst2.participantPlayerIds.contains(reconNonPart.playerId), "Slot 2 phải hoạt động và chưa có reconNonPart");
+            check(inst2.id > 0 && !inst2.participantPlayerIds.contains(reconNonPart.playerId), "Phiên phụ phải hoạt động và chưa có reconNonPart");
             reconNonPart.mapId = 70; reconNonPart.zoneId = 0; reconNonPart.doanhTraiInstanceId = -1;
             karin.players.remove(reconNonPart);
             MapTransferManager.enterGame(reconNonPart, false);
             check(reconNonPart.mapId == 19 && reconNonPart.doanhTraiInstanceId == -1, "Non-participant reconnect ở #70 phải bị đẩy về #19");
             capSlot2Owner.mapId = 70; capSlot2Owner.zoneId = 0; capSlot2Owner.doanhTraiInstanceId = -1;
-            GameWorld.getZone(38, (byte) 2).players.remove(capSlot2Owner);
+            GameWorld.getZone(38, inst2.id).players.remove(capSlot2Owner);
             MapTransferManager.enterGame(capSlot2Owner, false);
-            check(capSlot2Owner.mapId == 70 && capSlot2Owner.zoneId == 2 && capSlot2Owner.doanhTraiInstanceId == 2
-                && GameWorld.getZone(70, (byte) 2).players.contains(capSlot2Owner),
-                "Participant slot 2 reconnect với zoneId=0 phải giữ #70 và ép chuẩn zoneId=2");
+            check(capSlot2Owner.mapId == 70 && capSlot2Owner.zoneId == inst2.id && capSlot2Owner.doanhTraiInstanceId == inst2.id
+                && GameWorld.getZone(70, inst2.id).players.contains(capSlot2Owner),
+                "Participant reconnect với zoneId=0 phải giữ #70 và ép chuẩn đúng instanceId");
             for (DoanhTraiDungeon.Instance ei : extraInsts) {
                 ei.expiresAtMs = ei.openedAtMs + 10_000L;
                 DoanhTraiDungeon.tick(ei.openedAtMs + 10_010L);
+                check(GameWorld.getZoneIfPresent(38, ei.id) == null, "Đóng phiên phụ phải dọn sạch RAM phòng #" + ei.id);
             }
-            check(instA.active, "Đóng các slot phụ không được làm mất instA");
+            check(instA.active && DoanhTraiDungeon.activeInstanceCount() == 1, "Đóng các phiên phụ không được làm mất instA");
 
             // 4. Kiểm tra 5 Boss tầng dùng 100% ALL_19_TLR_BOSS_SKILLS (không #1) & HP/DMG scale > 1.0f
             long[] baseHp = {4_500_000L, 6_500_000L, 9_000_000L, 12_000_000L, 18_000_000L};
@@ -218,31 +222,31 @@ public final class DoanhTraiSmokeTest {
 
             // 5 & 6. Khóa cổng khi còn quái/Boss; diệt quái trước rồi diệt Boss sau cùng qua onDungeonBossKilled
             long now = System.currentTimeMillis();
-            GameWorld.ZoneInstance z38 = GameWorld.getZone(38, (byte) instA.id);
-            a1.mapId = 38; a1.zoneId = (byte) instA.id;
+            GameWorld.ZoneInstance z38 = GameWorld.getZone(38, instA.id);
+            a1.mapId = 38; a1.zoneId = instA.id;
             check(DoanhTraiDungeon.checkForwardPortalLock(a1, 38, 39) != null, "Còn quái #38 phải khóa cổng sang #39");
             killZoneMobs(z38, a1, now);
             check(DoanhTraiDungeon.checkForwardPortalLock(a1, 38, 39) == null, "Hết quái #38 phải mở cổng sang #39");
 
-            GameWorld.ZoneInstance z68 = GameWorld.getZone(68, (byte) instA.id);
-            a1.mapId = 68; a1.zoneId = (byte) instA.id;
+            GameWorld.ZoneInstance z68 = GameWorld.getZone(68, instA.id);
+            a1.mapId = 68; a1.zoneId = instA.id;
             killZoneMobs(z68, a1, now);
             check(DoanhTraiDungeon.checkForwardPortalLock(a1, 68, 67) != null, "Hết quái nhưng còn Boss Silver phải khóa cổng #68->#67");
             killBossViaHitAndTick(z68, a1, 0, instA.id, now);
             check(instA.roomClearedAnnounced[2] && DoanhTraiDungeon.checkForwardPortalLock(a1, 68, 67) == null,
                 "Hạ Boss Silver sau cùng qua onDungeonBossKilled phải mở cổng #68->#67");
 
-            GameWorld.ZoneInstance z67 = GameWorld.getZone(67, (byte) instA.id);
-            a1.mapId = 67; a1.zoneId = (byte) instA.id;
+            GameWorld.ZoneInstance z67 = GameWorld.getZone(67, instA.id);
+            a1.mapId = 67; a1.zoneId = instA.id;
             killBossViaHitAndTick(z67, a1, 1, instA.id, now);
             check(DoanhTraiDungeon.checkForwardPortalLock(a1, 67, 66) != null, "Hạ Boss Blue nhưng còn quái phải khóa cổng #67->#66");
             killZoneMobs(z67, a1, now);
             check(DoanhTraiDungeon.checkForwardPortalLock(a1, 67, 66) == null, "Dọn nốt quái #67 phải mở cổng sang #66");
 
             // Phòng 7 (#70): diệt hết quái trước, rồi hạ Buyon sau cùng qua applyPlayerHitToBoss + tickAllBosses
-            GameWorld.ZoneInstance z70 = GameWorld.getZone(70, (byte) instA.id);
-            GameWorld.joinZoneAndSendMap(a1, 70, (byte) instA.id, 420f, 300f, false);
-            GameWorld.joinZoneAndSendMap(a3, 70, (byte) instA.id, 460f, 300f, false);
+            GameWorld.ZoneInstance z70 = GameWorld.getZone(70, instA.id);
+            GameWorld.joinZoneAndSendMap(a1, 70, instA.id, 420f, 300f, false);
+            GameWorld.joinZoneAndSendMap(a3, 70, instA.id, 460f, 300f, false);
             killZoneMobs(z70, a1, now);
             z70.drops.clear();
             check(!instA.cleared, "Chưa hạ Buyon tại #70 thì chưa được phá đảo");
@@ -283,21 +287,14 @@ public final class DoanhTraiSmokeTest {
             check(a1.gold - a1Gold0 == 10_000_000L && cA.contributionPoints - clanExpBeforeClear == 200_000L,
                 "Không được thưởng lặp nếu onDungeonBossKilled gọi lại");
 
-            // 7. Hết grace window closeAtMs -> đưa về #19 Rừng Karin & giải phóng slot
+            // 7. Hết grace window closeAtMs -> đưa về #19 Rừng Karin & giải phóng phòng RAM
             DoanhTraiDungeon.tick(instA.closeAtMs + 10L);
             check(!instA.active && a1.mapId == 19 && a3.mapId == 19 && a1.doanhTraiInstanceId == -1
+                && GameWorld.getZoneIfPresent(70, instA.id) == null
                 && BossAiManager.countAliveDungeonBossesInZone(z70) == 0,
-                "Hết closeAtMs phải đưa tất cả về #19 Rừng Karin và giải phóng slot");
+                "Hết closeAtMs phải đưa tất cả về #19 Rừng Karin, dọn sạch RAM và giải phóng phiên");
         } finally {
             DoanhTraiDungeon.resetAll();
-            for (int mapId : WorldRegions.DOANH_TRAI_ROOMS) {
-                for (byte zi = 0; zi < DoanhTraiDungeon.MAX_INSTANCES; zi++) {
-                    GameWorld.ZoneInstance z = GameWorld.getZone(mapId, zi);
-                    z.players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__dt_smoke_"));
-                    z.drops.clear();
-                    z.rebuildMobs();
-                }
-            }
             karin.players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__dt_smoke_"));
             DoanhTraiDailyStore.setStorageFileForTest(null);
             ClanDataStore.setStoreDirForTest(null, false);

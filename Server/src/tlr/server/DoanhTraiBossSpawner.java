@@ -20,8 +20,8 @@ final class DoanhTraiBossSpawner {
         while (it.hasNext()) {
             BossRuntime rt = it.next().getValue();
             if (rt.isDungeonBoss && rt.dungeonInstanceId == instanceSlotId) {
-                GameWorld.ZoneInstance z = GameWorld.getZone(rt.actor.mapId, rt.actor.zoneId);
-                BossPacketBroadcaster.broadcastBossExitMap(z, rt.actor.playerId, (byte) 0);
+                GameWorld.ZoneInstance z = GameWorld.getZoneIfPresent(rt.actor.mapId, rt.actor.zoneId);
+                if (z != null) BossPacketBroadcaster.broadcastBossExitMap(z, rt.actor.playerId, (byte) 0);
                 it.remove();
             }
         }
@@ -53,7 +53,7 @@ final class DoanhTraiBossSpawner {
         float scale = Math.max(1.0f, Math.min(3.0f, Float.isFinite(powerScale) ? powerScale : 1.0f));
         synchronized (BossAiManager.BOSS_LOCK) {
             clearDoanhTraiInstanceBossesLocked(instanceSlotId);
-            byte zId = (byte) instanceSlotId;
+            int zId = instanceSlotId;
 
             Object[][] floors = new Object[][]{
                 {0, 68, 3050f, 87,  "Đại tá Silver",  54, 15_000L,  4_500_000L, 194, 119400, new int[]{377, 102, 245}, new int[]{36, 17, 8, 15, 23},

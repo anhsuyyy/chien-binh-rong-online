@@ -40,6 +40,7 @@ public class anf extends Table {
     private aob ab;
     private Button ac;
     private Actor worldChatHud;
+    private boolean lastHideZoneHud = false;
     private final com.badlogic.gdx.math.Vector2 tmpTouchpadVec = new com.badlogic.gdx.math.Vector2();
 
     public anf(ye canvas) {
@@ -309,6 +310,19 @@ public class anf extends Table {
         if (abh.aa() != null) {
             this.m.setVisible(!chatOpen && afz.bw > 0);
             this.n.setVisible(!chatOpen && afz.d != null);
+        }
+        aar curMap = (xk.a != null && xk.a.a() != null) ? xk.a.a().h() : null;
+        boolean hideZone = curMap != null && curMap.l < 0;
+        if (hideZone != this.lastHideZoneHud) {
+            this.lastHideZoneHud = hideZone;
+            if (this.e != null) {
+                this.e.setVisible(!hideZone);
+                this.e.setTouchable(hideZone ? Touchable.disabled : Touchable.enabled);
+            }
+            if (this.f != null) {
+                float rightPad = hideZone ? 12.0f : 210.0f;
+                this.f.setPosition((float) ye.i - rightPad - this.f.getWidth(), (float) (ye.j - 53));
+            }
         }
         WorldChatTopHudHelper.update(this.worldChatHud, dt);
     }

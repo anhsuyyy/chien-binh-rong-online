@@ -5,11 +5,12 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Phó bản Bang hội Doanh Trại Độc Nhãn (7 phòng: #38 -> #39 -> #68 -> #67 -> #66 -> #69 -> #70):
- *  - 30 phút/phiên, tối đa 5 phiên song song (zoneId 0..4), 1 lượt/Bang/ngày & 1 lượt/nhân vật/ngày.
+ *  - 30 phút/phiên, mỗi Bang mở là 1 phó bản riêng không có Khu (không giới hạn 5 phòng), 1 lượt/Bang/ngày & 1 lượt/nhân vật/ngày.
  *  - Chống deadlock: không bao giờ giữ DUNGEON_LOCK khi gọi BossAiManager.*, ClanManager.* hoặc joinZoneAndSendMap.
  */
 public final class DoanhTraiDungeon {
-    public static final int MAX_INSTANCES = 5;
+    /** Trần kỹ thuật bảo vệ dải ID Boss (200_000..249_999); thay cho trần cũ 5 phòng. */
+    public static final int MAX_ACTIVE_INSTANCES = 4999;
     public static final long DURATION_MS = 30L * 60_000L;
     public static final long POST_CLEAR_GRACE_MS = 60_000L;
     public static final int ENTRY_NPC_MAP_ID = 19;
@@ -33,29 +34,43 @@ public final class DoanhTraiDungeon {
     }
 
     private static final Object DUNGEON_LOCK = new Object();
-    private static final Instance[] INSTANCES = new Instance[MAX_INSTANCES];
-    static { for (int i = 0; i < MAX_INSTANCES; i++) INSTANCES[i] = new Instance(i); }
-
+    private static final Map<Integer, Instance> ACTIVE_BY_ID = new LinkedHashMap<>();
     private DoanhTraiDungeon() {}
 
+    public static int activeInstanceCount() { synchronized (DUNGEON_LOCK) { return ACTIVE_BY_ID.size(); } }
+    private static int allocateInstanceIdLocked() {
+        for (int id = 1; id <= MAX_ACTIVE_INSTANCES; id++) if (!ACTIVE_BY_ID.containsKey(id)) return id;
+        return -1;
+    }
+
     public static void resetAll() {
-        synchronized (DUNGEON_LOCK) { for (Instance inst : INSTANCES) resetInstanceFieldsLocked(inst); }
-        for (int slot = 0; slot < MAX_INSTANCES; slot++) BossAiManager.clearDoanhTraiInstanceBosses(slot);
+        List<Integer> ids;
+        synchronized (DUNGEON_LOCK) {
+            ids = new ArrayList<>(ACTIVE_BY_ID.keySet());
+            for (Instance inst : ACTIVE_BY_ID.values()) resetInstanceFieldsLocked(inst);
+            ACTIVE_BY_ID.clear();
+        }
+        for (int id : ids) { BossAiManager.clearDoanhTraiInstanceBosses(id); cleanupInstanceZones(id); }
+        if (GameWorld.ZONES != null) {
+            GameWorld.ZONES.entrySet().removeIf(e -> e.getValue() != null && WorldRegions.isDoanhTraiMap(e.getValue().mapId));
+        }
+    }
+
+    private static void cleanupInstanceZones(int instId) {
+        if (instId <= 0) return;
+        for (int mapId : WorldRegions.DOANH_TRAI_ROOMS) GameWorld.removePrivateZone(mapId, instId);
     }
 
     private static void resetInstanceFieldsLocked(Instance inst) {
         inst.active = inst.cleared = inst.closing = inst.warned5Min = inst.warned1Min = false;
-        inst.clanId = inst.ownerPlayerId = 0;
-        inst.clanName = inst.ownerName = null;
-        inst.powerScale = 1.0f;
+        inst.clanId = inst.ownerPlayerId = 0; inst.clanName = inst.ownerName = null; inst.powerScale = 1.0f;
         inst.openedAtMs = inst.expiresAtMs = inst.closeAtMs = 0L;
-        inst.participantPlayerIds.clear();
-        inst.rewardedPlayerIds.clear();
-        Arrays.fill(inst.roomClearedAnnounced, false);
+        inst.participantPlayerIds.clear(); inst.rewardedPlayerIds.clear(); Arrays.fill(inst.roomClearedAnnounced, false);
     }
 
-    public static Instance getInstance(int slotId) {
-        return (slotId >= 0 && slotId < MAX_INSTANCES) ? INSTANCES[slotId] : null;
+    public static Instance getInstance(int instId) {
+        if (instId <= 0) return null;
+        synchronized (DUNGEON_LOCK) { return ACTIVE_BY_ID.get(instId); }
     }
 
     public static Instance findActiveForClan(int clanId) {
@@ -64,7 +79,7 @@ public final class DoanhTraiDungeon {
     }
 
     private static Instance findActiveForClanLocked(int clanId) {
-        for (Instance inst : INSTANCES) {
+        for (Instance inst : ACTIVE_BY_ID.values()) {
             if (inst.active && !inst.closing && inst.clanId == clanId) return inst;
         }
         return null;
@@ -73,9 +88,9 @@ public final class DoanhTraiDungeon {
     public static Instance findActiveForPlayer(PlayerAccount p) {
         if (p == null || p.clanId <= 0) return null;
         synchronized (DUNGEON_LOCK) {
-            if (p.doanhTraiInstanceId >= 0 && p.doanhTraiInstanceId < MAX_INSTANCES) {
-                Instance inst = INSTANCES[p.doanhTraiInstanceId];
-                if (inst.active && !inst.closing && inst.clanId == p.clanId) return inst;
+            if (p.doanhTraiInstanceId > 0) {
+                Instance inst = ACTIVE_BY_ID.get(p.doanhTraiInstanceId);
+                if (inst != null && inst.active && !inst.closing && inst.clanId == p.clanId) return inst;
             }
             return findActiveForClanLocked(p.clanId);
         }
@@ -102,47 +117,32 @@ public final class DoanhTraiDungeon {
 
         float scale = computeClanPowerScale(clan, p);
         long now = System.currentTimeMillis(), remMin = 0L;
-        int slotToEnter = -1;
-        boolean openedNew = false;
-        String denyMsg = null;
+        int slotToEnter = -1; boolean openedNew = false; String denyMsg = null;
 
         synchronized (DUNGEON_LOCK) {
             Instance existing = findActiveForClanLocked(clan.id);
             if (existing != null) {
-                if (existing.cleared || now >= existing.expiresAtMs) {
-                    denyMsg = "Phó bản Trại Độc Nhãn của Bang đã kết thúc, vui lòng chờ đóng phòng!";
-                } else if (DoanhTraiDailyStore.hasPlayerRunToday(p.playerId)
-                        && !existing.participantPlayerIds.contains(p.playerId)) {
-                    denyMsg = "Bạn đã tham gia Doanh Trại Độc Nhãn ở Bang khác hôm nay rồi!";
-                } else {
-                    existing.participantPlayerIds.add(p.playerId);
-                    DoanhTraiDailyStore.markPlayerRunToday(p.playerId);
-                    p.doanhTraiInstanceId = existing.id;
-                    slotToEnter = existing.id;
+                if (existing.cleared || now >= existing.expiresAtMs) denyMsg = "Phó bản Trại Độc Nhãn của Bang đã kết thúc, vui lòng chờ đóng phòng!";
+                else if (DoanhTraiDailyStore.hasPlayerRunToday(p.playerId) && !existing.participantPlayerIds.contains(p.playerId)) denyMsg = "Bạn đã tham gia Doanh Trại Độc Nhãn ở Bang khác hôm nay rồi!";
+                else {
+                    existing.participantPlayerIds.add(p.playerId); DoanhTraiDailyStore.markPlayerRunToday(p.playerId);
+                    p.doanhTraiInstanceId = existing.id; slotToEnter = existing.id;
                     remMin = Math.max(1L, (existing.expiresAtMs - now + 59_999L) / 60_000L);
                 }
-            } else if (DoanhTraiDailyStore.hasClanRunToday(clan.id)) {
-                denyMsg = "Bang hội của bạn đã hết lượt Doanh Trại Độc Nhãn hôm nay! Hãy quay lại sau 00:00.";
-            } else if (DoanhTraiDailyStore.hasPlayerRunToday(p.playerId)) {
-                denyMsg = "Bạn đã tham gia Doanh Trại Độc Nhãn hôm nay rồi! Hãy quay lại sau 00:00.";
-            } else {
-                Instance free = null;
-                for (Instance inst : INSTANCES) if (!inst.active && !inst.closing) { free = inst; break; }
-                if (free == null) {
-                    denyMsg = "Phó bản Trại Độc Nhãn hiện đã đầy (5/5 phòng), vui lòng thử lại sau!";
-                } else {
+            } else if (DoanhTraiDailyStore.hasClanRunToday(clan.id)) denyMsg = "Bang hội của bạn đã hết lượt Doanh Trại Độc Nhãn hôm nay! Hãy quay lại sau 00:00.";
+            else if (DoanhTraiDailyStore.hasPlayerRunToday(p.playerId)) denyMsg = "Bạn đã tham gia Doanh Trại Độc Nhãn hôm nay rồi! Hãy quay lại sau 00:00.";
+            else {
+                int newId = allocateInstanceIdLocked();
+                if (newId <= 0) denyMsg = "Hệ thống Phó bản Trại Độc Nhãn đang quá tải, vui lòng thử lại sau!";
+                else {
+                    Instance free = new Instance(newId);
                     resetDungeonRoomsAndMobs(free.id, scale);
-                    resetInstanceFieldsLocked(free);
-                    free.active = true;
-                    free.clanId = clan.id; free.clanName = clan.name;
-                    free.ownerPlayerId = p.playerId; free.ownerName = p.name;
-                    free.powerScale = scale;
+                    free.active = true; free.clanId = clan.id; free.clanName = clan.name;
+                    free.ownerPlayerId = p.playerId; free.ownerName = p.name; free.powerScale = scale;
                     free.openedAtMs = now; free.expiresAtMs = now + DURATION_MS;
-                    free.participantPlayerIds.add(p.playerId);
-                    p.doanhTraiInstanceId = free.id;
-                    DoanhTraiDailyStore.markClanAndPlayerRunToday(clan.id, p.playerId);
-                    slotToEnter = free.id;
-                    openedNew = true;
+                    free.participantPlayerIds.add(p.playerId); ACTIVE_BY_ID.put(free.id, free);
+                    p.doanhTraiInstanceId = free.id; DoanhTraiDailyStore.markClanAndPlayerRunToday(clan.id, p.playerId);
+                    slotToEnter = free.id; openedNew = true;
                 }
             }
         }
@@ -179,9 +179,9 @@ public final class DoanhTraiDungeon {
         return (float) Math.max(1.0, Math.min(3.0, raw));
     }
 
-    private static void resetDungeonRoomsAndMobs(int slotId, float powerScale) {
+    private static void resetDungeonRoomsAndMobs(int instId, float powerScale) {
         for (int mapId : WorldRegions.DOANH_TRAI_ROOMS) {
-            GameWorld.ZoneInstance z = GameWorld.getZone(mapId, (byte) slotId);
+            GameWorld.ZoneInstance z = GameWorld.getZone(mapId, instId);
             z.drops.clear();
             z.rebuildMobs();
             for (GameWorld.LiveMob m : z.mobs) {
@@ -196,7 +196,7 @@ public final class DoanhTraiDungeon {
     private static void enterRoom0(PlayerAccount p, int instanceId) {
         int startMap = WorldRegions.DOANH_TRAI_ROOMS[0];
         DataMain.MapDef md = DataMain.MAPS.get(startMap);
-        if (md != null) GameWorld.joinZoneAndSendMap(p, startMap, (byte) instanceId, 420f, md.findGroundY(420f) + 68f, false);
+        if (md != null) GameWorld.joinZoneAndSendMap(p, startMap, instanceId, 420f, md.findGroundY(420f) + 68f, false);
     }
 
     public static String checkForwardPortalLock(PlayerAccount p, int fromMapId, int toMapId) {
@@ -254,7 +254,7 @@ public final class DoanhTraiDungeon {
         boolean isFinalRoom = (roomIdx == WorldRegions.DOANH_TRAI_ROOMS.length - 1);
         List<PlayerAccount> playersToReward = Collections.emptyList();
         synchronized (DUNGEON_LOCK) {
-            Instance inst = getInstance(z.zoneId);
+            Instance inst = ACTIVE_BY_ID.get(z.zoneId);
             if (inst == null || !inst.active || inst.closing || inst.roomClearedAnnounced[roomIdx]) return;
             inst.roomClearedAnnounced[roomIdx] = true;
             slotId = inst.id; clanId = inst.clanId;
@@ -309,12 +309,12 @@ public final class DoanhTraiDungeon {
 
         boolean clearBosses = false;
         synchronized (DUNGEON_LOCK) {
-            Instance inst = getInstance(prevSlot);
+            Instance inst = ACTIVE_BY_ID.get(prevSlot);
             if (inst != null && inst.active && !inst.closing && inst.cleared && collectPlayersInInstance(inst.id).isEmpty()) {
-                resetInstanceFieldsLocked(inst); clearBosses = true;
+                ACTIVE_BY_ID.remove(inst.id); resetInstanceFieldsLocked(inst); clearBosses = true;
             }
         }
-        if (clearBosses) BossAiManager.clearDoanhTraiInstanceBosses(prevSlot);
+        if (clearBosses) { BossAiManager.clearDoanhTraiInstanceBosses(prevSlot); cleanupInstanceZones(prevSlot); }
     }
 
     public static String describeStatusForPlayer(PlayerAccount p) {
@@ -336,7 +336,7 @@ public final class DoanhTraiDungeon {
         List<PlayerAccount> nonMembers = null;
 
         synchronized (DUNGEON_LOCK) {
-            for (Instance inst : INSTANCES) {
+            for (Instance inst : ACTIVE_BY_ID.values()) {
                 if (!inst.active || inst.closing) continue;
                 if ((inst.cleared && inst.closeAtMs > 0 && now >= inst.closeAtMs) || (!inst.cleared && now >= inst.expiresAtMs)) {
                     inst.closing = true;
@@ -377,15 +377,19 @@ public final class DoanhTraiDungeon {
             PacketWriter.sendToast(pl.conn, toast);
         }
         BossAiManager.clearDoanhTraiInstanceBosses(slotId);
+        cleanupInstanceZones(slotId);
         synchronized (DUNGEON_LOCK) {
-            Instance inst = getInstance(slotId);
+            Instance inst = ACTIVE_BY_ID.remove(slotId);
             if (inst != null) resetInstanceFieldsLocked(inst);
         }
     }
 
-    private static List<PlayerAccount> collectPlayersInInstance(int slotId) {
+    private static List<PlayerAccount> collectPlayersInInstance(int instId) {
         List<PlayerAccount> out = new ArrayList<>();
-        for (int mapId : WorldRegions.DOANH_TRAI_ROOMS) out.addAll(GameWorld.getZone(mapId, (byte) slotId).players);
+        for (int mapId : WorldRegions.DOANH_TRAI_ROOMS) {
+            GameWorld.ZoneInstance z = GameWorld.getZoneIfPresent(mapId, instId);
+            if (z != null && !z.players.isEmpty()) out.addAll(z.players);
+        }
         return out;
     }
 

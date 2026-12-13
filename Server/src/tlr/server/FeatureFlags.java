@@ -105,4 +105,7 @@ public final class FeatureFlags {
 
     /** Mật Khẩu Cấp 2 bảo vệ giao dịch, gửi thư kèm đồ, ký gửi & đập đồ (cmd=29). */
     public static final boolean ENABLE_PASSWORD2 = true;
+
+    /** 6 Map Hub An Toàn (#76..#81: 3 Trạm Tàu, Siêu Thị, Căn Cứ Tương Lai, Doanh Trại Ma Giới), Đảo Kame 0 quái & Safe Zone >= 500px quanh NPC. */
+    public static final boolean ENABLE_HUB_MAPS = true;
 }

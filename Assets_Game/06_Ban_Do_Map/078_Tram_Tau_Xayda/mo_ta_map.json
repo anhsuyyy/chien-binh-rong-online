@@ -1,0 +1,20 @@
+{
+  "map_id": 78,
+  "ten_map": "Trạm tàu Xayda",
+  "kich_thuoc_pixel": "2560x1360",
+  "loai_map": "Hub An Toan (0 quai)",
+  "floor_y": 240,
+  "lg0_parallax": [
+    "607801.png"
+  ],
+  "lg1_terrain": [
+    "607802.png",
+    "607803.png",
+    "607804.png"
+  ],
+  "lg2_foreground": [
+    "607805.png",
+    "607806.png",
+    "607807.png"
+  ]
+}

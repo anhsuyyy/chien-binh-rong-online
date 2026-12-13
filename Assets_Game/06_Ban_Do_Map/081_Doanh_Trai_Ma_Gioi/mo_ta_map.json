@@ -1,0 +1,20 @@
+{
+  "map_id": 81,
+  "ten_map": "Doanh Trại Ma Giới",
+  "kich_thuoc_pixel": "2560x1360",
+  "loai_map": "Hub An Toan (0 quai)",
+  "floor_y": 270,
+  "lg0_parallax": [
+    "608101.png"
+  ],
+  "lg1_terrain": [
+    "608102.png",
+    "608103.png",
+    "608104.png"
+  ],
+  "lg2_foreground": [
+    "608105.png",
+    "608106.png",
+    "608107.png"
+  ]
+}

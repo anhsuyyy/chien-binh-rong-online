@@ -32,10 +32,10 @@ public final class DragonShenronManager {
     };
 
     static final class ShenronSession {
-        final int playerId, mapId;
-        final byte zoneId, dragonType;
+        final int playerId, mapId, zoneId;
+        final byte dragonType;
         final long expiresAtMs;
-        ShenronSession(int playerId, int mapId, byte zoneId, byte dragonType, long expiresAtMs) {
+        ShenronSession(int playerId, int mapId, int zoneId, byte dragonType, long expiresAtMs) {
             this.playerId = playerId; this.mapId = mapId; this.zoneId = zoneId;
             this.dragonType = dragonType; this.expiresAtMs = expiresAtMs;
         }

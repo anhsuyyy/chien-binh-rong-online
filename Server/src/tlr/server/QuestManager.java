@@ -90,15 +90,22 @@ public final class QuestManager {
         if ((toMapId == 7 || toMapId == 2 || toMapId == 12) && p.mainQuestId < 4) {
             return "Hãy hoàn thành nhiệm vụ tân thủ của " + elderNameFor(p.classId) + " trước khi rời sân nhà!";
         }
-        if ((toMapId == 8 || toMapId == 3 || toMapId == 13) && p.mainQuestId < 6) {
-            return "Hãy hoàn thành nhiệm vụ tại " + tier1MapNameFor(p.classId) + " trước khi tiến vào Làng chính!";
+        if ((toMapId == 8 || toMapId == 3 || toMapId == 13
+                || toMapId == HubWorldManager.MAP_SPACEPORT_EARTH
+                || toMapId == HubWorldManager.MAP_SPACEPORT_NAMEK
+                || toMapId == HubWorldManager.MAP_SPACEPORT_XAYDA
+                || toMapId == HubWorldManager.MAP_SUPERMARKET
+                || toMapId == HubExpansionManager.MAP_CLAN_HALL) && p.mainQuestId < 6) {
+            return "Hãy hoàn thành nhiệm vụ tại " + tier1MapNameFor(p.classId) + " trước khi tiến vào Làng chính và Trạm tàu!";
         }
         if ((toMapId == 9 || toMapId == 4 || toMapId == 14 || toMapId == 10 || toMapId == 5 || toMapId == 15 || toMapId == 28)
                 && p.mainQuestId < 8) {
             return "Hãy hoàn thành nhiệm vụ Lương Thực và Bầu Trời tại " + villageMapNameFor(p.classId) + " để ra Ngoại ô và Đảo Kame!";
         }
         if ((toMapId == 40 || toMapId == 41 || toMapId == 42 || toMapId == 43
-                || toMapId == 16 || toMapId == 17 || toMapId == 18 || toMapId == 19) && p.mainQuestId < 9) {
+                || toMapId == 16 || toMapId == 17 || toMapId == 18 || toMapId == 19
+                || toMapId == HubExpansionManager.MAP_TIME_CHAMBER
+                || toMapId == HubExpansionManager.MAP_BEERUS_PLANET) && p.mainQuestId < 9) {
             return "Hãy hoàn thành nhiệm vụ giao Vỏ ốc anh vũ cho Quy lão Kame tại Đảo Kame trước!";
         }
         if (WorldRegions.isDoanhTraiMap(toMapId)) {
@@ -109,10 +116,10 @@ public final class QuestManager {
                 return "Hãy hoàn thành nhiệm vụ đánh bại Raditz tại Thần điện để mở Phó bản Doanh Trại Độc Nhãn!";
             }
         }
-        if (((toMapId >= 23 && toMapId <= 27) || toMapId == 71) && p.mainQuestId < 12) {
+        if ((toMapId == HubExpansionManager.MAP_NAMEK_HIDEOUT || (toMapId >= 23 && toMapId <= 27) || toMapId == 71) && p.mainQuestId < 12) {
             return "Hãy hoàn thành Chương 1 tại Rừng Karin trước khi tiến vào Chiến trường Fide!";
         }
-        if (((toMapId >= 20 && toMapId <= 22) || (toMapId >= 29 && toMapId <= 33)) && p.mainQuestId < 19) {
+        if ((toMapId == HubWorldManager.MAP_FUTURE_HUB || (toMapId >= 20 && toMapId <= 22) || (toMapId >= 29 && toMapId <= 33)) && p.mainQuestId < 19) {
             return "Hãy đánh bại Fide Đại Đế (Chương 2) để mở khóa Thành phố Tương Lai và Sa mạc Manta!";
         }
         if ((toMapId >= 44 && toMapId <= 48) && p.mainQuestId < 26) {
@@ -121,7 +128,7 @@ public final class QuestManager {
         if (toMapId == 34 && p.mainQuestId < 32) {
             return "Hãy hoàn thành nhiệm vụ Dòng sông chết để mở lối bước lên Võ đài Xên Bọ Hung!";
         }
-        if ((toMapId >= 52 && toMapId <= 56) && p.mainQuestId < 33) {
+        if ((toMapId == HubExpansionManager.MAP_COLD_HUB || (toMapId >= 52 && toMapId <= 56)) && p.mainQuestId < 33) {
             return "Hãy đánh bại Xên Hoàn Thiện tại Võ đài Xên Bọ Hung (Chương 4) để bay tới Hành tinh Cold!";
         }
         if (WorldRegions.isMaGioiMap(toMapId) && p.mainQuestId < 37) {
