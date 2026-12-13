@@ -17,7 +17,7 @@ public final class StoryQuestProgressHandler {
         if (ThreadLocalRandom.current().nextInt(100) >= chance) return -1;
         if (killer.mainQuestId == 7 && killer.mainQuestStep == 1 && (tpl == 15 || tpl == 58 || tpl == 26)) return 180;
         if (killer.mainQuestId == 7 && killer.mainQuestStep == 2 && (tpl == 18 || tpl == 21 || tpl == 24 || tpl == 3 || tpl == 45 || tpl == 51)) return 181;
-        if (killer.mainQuestId == 8 && killer.mainQuestStep == 2 && (tpl == 91 || tpl == 90 || tpl == 11 || tpl == 23 || tpl == 59 || tpl == 60 || tpl == 41 || tpl == 42)) return 177;
+        if (killer.mainQuestId == 8 && killer.mainQuestStep == 2 && (tpl == 91 || tpl == 90 || tpl == 11 || tpl == 23 || tpl == 59 || tpl == 60 || tpl == 41 || tpl == 42 || tpl == 4)) return 177;
         return -1;
     }
 
@@ -95,7 +95,7 @@ public final class StoryQuestProgressHandler {
     private static void handleSingleStepKill(PlayerAccount k, int st, int q, int tpl, boolean normalMob) {
         boolean noWb = !FeatureFlags.ENABLE_WORLD_BOSSES;
         switch (q) {
-            case 4: if (tpl == 1 || tpl == 2 || tpl == 14) advanceKillCounter(k, 15, null); break;
+            case 4: if (tpl == 1 || tpl == 5 || tpl == 14) advanceKillCounter(k, 15, null); break;
             case 5: if (tpl == 17 || tpl == 19 || tpl == 25) advanceKillCounter(k, 20, null); break;
             case 8:
                 if ((k.mapId == 9 || k.mapId == 4 || k.mapId == 14 || k.mapId == 10 || k.mapId == 5 || k.mapId == 15) && normalMob) {

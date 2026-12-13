@@ -595,35 +595,36 @@ public final class WorldConfig {
         // 1. Starter & Village Relay (Symmetric across Earth, Namek, Xayda — Safe Zone >= 500px from left NPC cluster)
         placeRelayMapMobs(7,  1, 3,   17, 5,   0, 0,   240f, 4900f, true);   // Thung lũng Aru: Giran Lv3 -> Hổ răng kiếm Lv5
         placeRelayMapMobs(8,  17, 7,  15, 10,  18, 12, 1420f, 4920f, false); // Làng Aru: cách Bulma/Trunks >=540px
-        placeRelayMapMobs(2,  2, 3,   19, 5,   0, 0,   240f, 4900f, true);   // Thị trấn Neiru: Cymbal Lv3 -> Cá sấu Namek Lv5
+        placeRelayMapMobs(2,  5, 3,   19, 5,   0, 0,   240f, 4900f, true);   // Thị trấn Neiru: Frogu Lv3 -> Cá sấu Namek Lv5
         placeRelayMapMobs(3,  19, 7,  58, 10,  21, 12, 1000f, 4920f, false); // Làng Neiru: cách Dende >=540px
         placeRelayMapMobs(12, 14, 3,  25, 5,   0, 0,   240f, 4900f, true);   // Cao nguyên Savah: Khỉ Saiyan Lv3 -> Bọ cạp đất Lv5
         placeRelayMapMobs(13, 25, 7,  26, 10,  24, 12, 1400f, 4920f, false); // Làng Kakarot: cách Appule/Vegeta/Bardock >=540px
 
         // 2. Rivers, Islands & Zita Plains (Lv.10 -> Lv.15) — #28 Đảo Kame là Hub Biển An Toàn (0 quái); Ốc mượn hồn (#91) dời sang bờ Đông #10 Sông Naoki
         placeRelayMapMobs(9,  15, 10, 16, 11,  3, 12,  240f, 4900f, true);   // Thác nước Naoki: Heo Tím Lv10 -> Trâu xanh Lv11 + Thằn lằn bay Lv12
-        placeRelayMapMobs(10, 11, 11, 23, 12,  0, 0,   240f, 3400f, true);   // Sông Naoki: Gấu tướng cướp Lv11 -> Rùa cá sấu Lv12
+        placeRelayMapMobs(10, 11, 11, 23, 12,  90, 13, 240f, 3400f, true);   // Sông Naoki: Gấu tướng cướp Lv11 -> Rùa cá sấu Lv12 + Hải âu trắng Lv13
         appendExtraGroundMobs(10, 91, 14, new float[]{3600f, 3920f, 4240f, 4560f, 4800f}); // + Ốc mượn hồn Lv14 bờ Đông sát Đảo Kame (NV 8)
 
         // Nhánh Thành phố Trái Đất (#80 -> #20 TP Phía Tây -> #22 TP Satan -> #21 TP Phía Đông): Lv.31 -> Lv.42
-        placeRelayMapMobs(20, 27, 31, 28, 34, 0, 0, 600f,  4860f, false);  // Thành phố phía tây: Lưu manh Lv31 -> Kẻ cướp Lv34
-        placeRelayMapMobs(22, 28, 35, 29, 38, 0, 0, 260f,  4820f, false);  // Thành phố Satan: Kẻ cướp Lv35 -> Du côn Lv38
-        placeRelayMapMobs(21, 29, 39, 30, 42, 0, 0, 300f,  4820f, false);  // Thành phố phía đông: Du côn Lv39 -> Đầu gấu Lv42
+        placeRelayMapMobs(20, 129, 31, 130, 34, 0, 0, 600f,  4860f, false);  // Thành phố phía tây: Renkon Lv31 -> Bokka Lv34
+        placeRelayMapMobs(22, 130, 35, 131, 38, 0, 0, 260f,  4820f, false);  // Thành phố Satan: Bokka Lv35 -> Kabocha Lv38
+        placeRelayMapMobs(21, 131, 39, 132, 42, 0, 0, 300f,  4820f, false);  // Thành phố phía đông: Kabocha Lv39 -> Chibana Lv42
 
         placeRelayMapMobs(4,  58, 10, 59, 11,  45, 12, 240f, 4900f, true);   // Đảo Guru: Heo rừng Namek Lv10 -> Kỳ nhông xanh Lv11 + Rồng xanh Lv12
         placeRelayMapMobs(5,  59, 12, 60, 14,  45, 15, 240f, 4900f, true);   // Nam Guru: Kỳ nhông xanh Lv12 -> Ếch độc Namek Lv14 + Rồng xanh Lv15
 
         placeRelayMapMobs(14, 26, 10, 40, 11,  51, 12, 240f, 4900f, true);   // Thảo nguyên Zita: Linh cẩu Lv10 -> Zikku Lv11 + Zerak Lv12
-        placeRelayMapMobs(15, 40, 12, 41, 14,  0, 0,   240f, 4900f, true);   // Đồng bằng Zita: Zikku Lv12 -> Moah Lv14
-        appendExtraGroundMobs(15, 42, 15, new float[]{4200f, 4720f});        // + Tomo Lv15
+        placeRelayMapMobs(15, 40, 12, 41, 13,  51, 15, 240f, 3500f, true);   // Đồng bằng Zita: Zikku Lv12 -> Moah Lv13 + Zerak Lv15
+        appendExtraGroundMobs(15, 42, 14, new float[]{3680f, 4020f});        // + Tomo Lv14
+        appendExtraGroundMobs(15, 4,  15, new float[]{4320f, 4600f, 4840f}); // + Khỉ giáp vàng Lv15 (đón từ Karin về Xayda)
 
         // 3. Nhánh Núi đá & Karin (#9 -> #40 -> #41 -> #42 -> #43 -> #16 -> #19): Lv.12 -> Lv.16 tuyến tính!
         placeRelayMapMobs(40, 9, 12,  8, 13,   0, 0,   240f, 4900f, true);   // Núi đá: Thỏ ốm Lv12 -> Thỏ mập Lv13
         placeRelayMapMobs(41, 8, 13,  10, 14,  6, 14,  240f, 4900f, true);   // Thung lũng đá: Thỏ mập Lv13 -> Chuỳ gai Lv14 + Tambourine Lv14
-        placeRelayMapMobs(42, 10, 14, 4, 15,   6, 15,  240f, 4900f, true);   // Cao nguyên đá: Chuỳ gai Lv14 -> Khỉ giáp vàng Lv15 + Tambourine Lv15
-        placeRelayMapMobs(43, 4, 15,  12, 15,  6, 16,  240f, 4900f, true);   // Đông Karin: Khỉ giáp vàng Lv15 -> Piano Lv15 + Tambourine Lv16
+        placeRelayMapMobs(42, 10, 14, 2, 15,   6, 15,  240f, 4900f, true);   // Cao nguyên đá: Chuỳ gai Lv14 -> Cymbal Lv15 + Tambourine Lv15
+        placeRelayMapMobs(43, 2, 15,  12, 15,  6, 16,  240f, 4900f, true);   // Đông Karin: Cymbal Lv15 -> Piano Lv15 + Tambourine Lv16
         placeRelayMapMobs(16, 12, 15, 13, 16,  0, 0,   1850f, 3980f, true);  // Thánh địa Karin: Piano Lv15 -> Drum Lv16
-        placeRelayMapMobs(19, 13, 16, 4, 16,   6, 16,  1000f, 4900f, true);  // Rừng Karin: cách Lính canh tháp >=540px
+        placeRelayMapMobs(19, 13, 16, 2, 16,   6, 16,  1000f, 4900f, true);  // Rừng Karin: Drum Lv16 -> Cymbal Lv16 + Tambourine Lv16 (cách Lính canh tháp >=540px)
 
         // 4. Nhánh Sa mạc Manta (#8 -> #33 -> #29 -> #30 -> #31 -> #32): Lv.36 -> Lv.51 tăng dần mượt!
         placeRelayMapMobs(33, 65, 36, 66, 38,  22, 38, 260f, 6320f, true);   // Thung lũng cát: Bọ cạp sa mạc Lv36 -> Lạc đà cát Lv38 + Rồng cát Lv38
@@ -680,11 +681,13 @@ public final class WorldConfig {
         placeRelayMapMobs(64, 118, 78, 119, 79, 0, 0,  260f, 6320f, true);   // Cao nguyên Vampa: Bọ MA Lv78 -> BA Lv79
         placeRelayMapMobs(65, 119, 79, 120, 80, 0, 0,  260f, 6320f, true);   // Đồi cánh cứng: BA Lv79 -> Cua hoàng đế Lv80 MAX!
 
-        // 8. Vùng Ma Giới (#72 -> #73 -> #74 -> #75): Lv.71 -> Lv.80 MAX!
-        placeRelayMapMobs(72, 96,  71, 97,  72, 72,  72, 260f, 4860f, true);  // Cửa Tàu Babidi (5120x1600): Tooro Lv71 -> Davol Lv72 + Dơi hút máu Lv72
-        placeRelayMapMobs(73, 129, 73, 130, 75, 146, 75, 260f, 4860f, true);  // Tầng Hầm Ma Giới (5120x1280): Renkon Lv73 -> Bokka Lv75 + Usher Lv75
-        placeRelayMapMobs(74, 130, 76, 131, 78, 146, 78, 260f, 4860f, true);  // Phòng Kén Ma Bư (5120x1600): Bokka Lv76 -> Kabocha Lv78 + Usher Lv78
-        placeRelayMapMobs(75, 131, 79, 132, 80, 146, 80, 260f, 6320f, true);  // Thánh Địa Kaio (6580x1800): Kabocha Lv79 -> Chibana Lv80 + Usher Lv80 MAX!
+        // 8. Vùng Ma Giới (#72 -> #73 -> #74 -> #75): Lv.71 -> Lv.80 MAX (8 bộ quái Ma Giới chuẩn nguyên tác)!
+        placeRelayMapMobs(72, 148, 71, 149, 72, 154, 72, 260f, 4860f, true);  // Cửa Tàu Babidi (5120x1600): Võ sĩ Ấn M Lv71 -> Chó sói Địa ngục Lv72 + Ác quỷ có cánh Lv72
+        placeRelayMapMobs(73, 149, 73, 150, 75, 154, 75, 260f, 4860f, true);  // Tầng Hầm Ma Giới (5120x1280): Chó sói Địa ngục Lv73 -> Chiến binh Ma giới Lv75 + Ác quỷ có cánh Lv75
+        placeRelayMapMobs(74, 150, 76, 151, 78, 155, 78, 260f, 4860f, true);  // Phòng Kén Ma Bư (5120x1600): Chiến binh Ma giới Lv76 -> Ác quỷ cầm đao Lv78 + Long quỷ Hắc ám Lv78
+        appendExtraGroundMobs(74, 152, 78, new float[]{2120f, 3000f});        // + Quỷ khổng lồ Ma giới Lv78 hộ vệ 2 bên Kén Ma Bư
+        placeRelayMapMobs(75, 151, 79, 153, 80, 155, 80, 260f, 6320f, true);  // Thánh Địa Kaio (6580x1800): Ác quỷ cầm đao Lv79 -> Tướng quỷ Babidi Lv80 + Long quỷ Hắc ám Lv80 MAX!
+        appendExtraGroundMobs(75, 152, 79, new float[]{2850f, 3450f, 4050f}); // + Quỷ khổng lồ Ma giới Lv79 gối từ Phòng Kén
 
         // =========================================================
         // 4. APPLY WEB STUDIO CUSTOM MAP VISUAL EDITOR OVERRIDES

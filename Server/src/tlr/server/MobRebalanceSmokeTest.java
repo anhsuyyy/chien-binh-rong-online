@@ -1,0 +1,107 @@
+package tlr.server;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Kiểm thử hồi quy 5 vùng quái đã quy chuẩn (Trái Đất, Namếc, Xayda, Thành phố Tương Lai, Ma Giới)
+ * cùng 8 bộ quái Ma Giới mới (#148..#155, animId 164..171) & biến thể Tinh anh / Thủ lĩnh.
+ */
+public final class MobRebalanceSmokeTest {
+    private MobRebalanceSmokeTest() {}
+
+    private static int checks = 0;
+
+    private static void check(boolean cond, String msg) {
+        if (!cond) throw new IllegalStateException("MOB_REBALANCE_SMOKE_FAIL: " + msg);
+        checks++;
+    }
+
+    private static Set<Integer> mobIdsOnMap(int mapId) {
+        Set<Integer> ids = new HashSet<>();
+        List<WorldConfig.MobSpawnSpec> list = WorldConfig.MAP_MOBS.get(mapId);
+        if (list != null) for (WorldConfig.MobSpawnSpec s : list) ids.add(s.mobTemplateId);
+        return ids;
+    }
+
+    public static int verifyAll(Path root) throws Exception {
+        checks = 0;
+        Path mobsDir = root.resolve("Assets_Game/02_Quai_Mob");
+
+        // 1. Kiểm tra đủ 8 quái Ma Giới mới (#148..#155, anim 164..171), 3 biến thể (0/1/2) và ảnh PNG sạch
+        Object[][] newMobs = {
+            {148, 164, 1, 10, "164_Vo_si_An_M"},
+            {149, 165, 1, 10, "165_Cho_soi_Dia_nguc"},
+            {150, 166, 1, 10, "166_Chien_binh_Ma_gioi"},
+            {151, 167, 1, 10, "167_Ac_quy_cam_dao"},
+            {152, 168, 1, 10, "168_Quy_khong_lo_Ma_gioi"},
+            {153, 169, 1, 10, "169_Tuong_quy_Babidi"},
+            {154, 170, 2, 8,  "170_Ac_quy_co_canh"},
+            {155, 171, 2, 8,  "171_Long_quy_Hac_am"}
+        };
+        for (Object[] row : newMobs) {
+            int mid = (Integer) row[0], aid = (Integer) row[1], mv = (Integer) row[2], fc = (Integer) row[3];
+            String dirName = (String) row[4];
+            DataMain.MobTemplateDef tpl = DataMain.MOBS.get(mid);
+            check(tpl != null && tpl.moveType == mv && tpl.hasVariant(0) && tpl.hasVariant(1) && tpl.hasVariant(2),
+                "Quái Ma Giới #" + mid + " thiếu template, sai moveType hoặc thiếu 3 biến thể (0/1/2)");
+            check(tpl.variants.stream().allMatch(v -> v.animId == aid),
+                "Quái Ma Giới #" + mid + " phải trỏ toàn bộ biến thể tới animId=" + aid);
+            Path dir = mobsDir.resolve(dirName);
+            check(Files.isRegularFile(dir.resolve("mo_ta_pose.json")), "Thiếu mo_ta_pose.json ở " + dirName);
+            for (int sl = 1; sl <= fc; sl++) {
+                Path png = dir.resolve((200000 + aid * 100 + sl) + ".png");
+                check(Files.isRegularFile(png) && Files.size(png) > 100L, "Thiếu ảnh frame " + png.getFileName());
+            }
+        }
+
+        // 2. Kiểm tra #5 Frogu và #129..#132 đều đã có đủ 3 biến thể (Thường / Tinh anh / Thủ lĩnh)
+        for (int upgraded : new int[]{5, 129, 130, 131, 132}) {
+            DataMain.MobTemplateDef tpl = DataMain.MOBS.get(upgraded);
+            check(tpl != null && tpl.hasVariant(0) && tpl.hasVariant(1) && tpl.hasVariant(2),
+                "Quái #" + upgraded + " phải có đủ 3 biến thể (0/1/2)");
+        }
+
+        // 3. Kiểm tra quy chuẩn 5 vùng đã chốt & trả #2 Cymbal về Karin
+        Set<Integer> m10 = mobIdsOnMap(10);
+        check(m10.contains(90) && m10.contains(11) && m10.contains(23) && m10.contains(91),
+            "Trái Đất #10 Sông Naoki phải có Hải âu trắng #90 cùng #11, #23, #91");
+
+        Set<Integer> m2 = mobIdsOnMap(2);
+        check(m2.contains(5) && m2.contains(19) && !m2.contains(2),
+            "Namếc #2 Thị trấn Neiru phải kích hoạt #5 Frogu và bỏ #2 Cymbal");
+        PlayerAccount nam = new PlayerAccount();
+        nam.initCharacter("NamekNV4", 3);
+        nam.mainQuestId = 4; nam.mainQuestStep = 1; nam.mapId = 2;
+        QuestManager.QuestView q4 = QuestManager.buildMainQuestView(nam);
+        check(q4.desc.contains("Frogu") && !q4.desc.contains("Cymbal"), "NV 4 Namếc phải hướng dẫn đánh Frogu");
+        GameWorld.LiveMob frogu = new GameWorld.LiveMob();
+        frogu.templateId = 5; frogu.variantId = 0;
+        for (int i = 0; i < 15; i++) QuestManager.onMobKilled(nam, frogu);
+        check(nam.mainQuestStep == 2, "NV 4 Namếc diệt 15 #5 Frogu phải chuyển bước 2");
+
+        Set<Integer> m15 = mobIdsOnMap(15);
+        check(m15.contains(4) && m15.contains(40) && m15.contains(41) && m15.contains(42) && m15.contains(51),
+            "Xayda #15 Đồng bằng Zita phải đón #4 Khỉ giáp vàng về cùng #40/#41/#42/#51");
+        for (int karinMap : new int[]{42, 43, 19}) {
+            Set<Integer> km = mobIdsOnMap(karinMap);
+            check(km.contains(2) && !km.contains(4), "Karin #" + karinMap + " phải dùng #2 Cymbal và bỏ #4 Khỉ giáp vàng");
+        }
+
+        check(mobIdsOnMap(20).equals(Set.of(129, 130))
+            && mobIdsOnMap(22).containsAll(Set.of(130, 131, 95)) && !mobIdsOnMap(22).contains(28)
+            && mobIdsOnMap(21).equals(Set.of(131, 132)),
+            "Thành phố Tương Lai (#20/#22/#21) phải dùng gối #129..#132");
+
+        Set<Integer> m72 = mobIdsOnMap(72), m73 = mobIdsOnMap(73), m74 = mobIdsOnMap(74), m75 = mobIdsOnMap(75);
+        check(m72.equals(Set.of(148, 149, 154))
+            && m73.equals(Set.of(149, 150, 154))
+            && m74.equals(Set.of(150, 151, 152, 155))
+            && m75.equals(Set.of(151, 152, 153, 155)),
+            "Ma Giới (#72..#75) phải dùng trọn bộ gối 8 quái mới #148..#155, loại bỏ #96/#97/#129..#132/#146");
+        return checks;
+    }
+}
