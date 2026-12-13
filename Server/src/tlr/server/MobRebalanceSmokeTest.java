@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Kiểm thử hồi quy 10 vùng quái đã quy chuẩn (Trái Đất, Namếc, Xayda, TP Tương Lai, Ma Giới, Cold, Fide, Doanh Trại, Sa mạc Manta, Núi đá & Karin)
- * cùng 27 bộ quái mới (#148..#174, animId 164..190) & biến thể Tinh anh / Thủ lĩnh.
+ * Kiểm thử hồi quy trọn bộ 11/11 vùng quái đã quy chuẩn (Trái Đất, Namếc, Xayda, TP Tương Lai, Ma Giới, Cold, Fide, Doanh Trại, Sa mạc Manta, Núi đá & Karin, Vực U Linh)
+ * cùng 29 bộ quái mới (#148..#176, animId 164..192) & biến thể Tinh anh / Thủ lĩnh.
  */
 public final class MobRebalanceSmokeTest {
     private MobRebalanceSmokeTest() {}
@@ -31,7 +31,7 @@ public final class MobRebalanceSmokeTest {
         checks = 0;
         Path mobsDir = root.resolve("Assets_Game/02_Quai_Mob");
 
-        // 1. Kiểm tra đủ 27 quái mới (#148..#174: 8 Ma Giới, 8 Cold, 5 Fide, 1 Doanh Trại, 2 Manta, 3 Núi đá & Karin), 3 biến thể (0/1/2) và ảnh PNG sạch
+        // 1. Kiểm tra đủ 29 quái mới (#148..#176: 8 Ma Giới, 8 Cold, 5 Fide, 1 Doanh Trại, 2 Manta, 3 Núi đá & Karin, 2 Vực U Linh), 3 biến thể (0/1/2) và ảnh PNG sạch
         Object[][] newMobs = {
             {148, 164, 1, 10, "164_Vo_si_An_M"},
             {149, 165, 1, 10, "165_Cho_soi_Dia_nguc"},
@@ -59,7 +59,9 @@ public final class MobRebalanceSmokeTest {
             {171, 187, 1, 10, "187_Quy_dat_me"},
             {172, 188, 1, 10, "188_Bulon"},
             {173, 189, 1, 10, "189_Khung_long_me"},
-            {174, 190, 2, 8,  "190_Than_lan_me"}
+            {174, 190, 2, 8,  "190_Than_lan_me"},
+            {175, 191, 1, 10, "191_Kinkarn"},
+            {176, 192, 2, 8,  "192_Quy_chim"}
         };
         for (Object[] row : newMobs) {
             int mid = (Integer) row[0], aid = (Integer) row[1], mv = (Integer) row[2], fc = (Integer) row[3];
@@ -174,6 +176,13 @@ public final class MobRebalanceSmokeTest {
             && mobIdsOnMap(31).equals(Set.of(27, 28, 22))
             && mobIdsOnMap(32).equals(Set.of(28, 29, 30)),
             "Sa mạc Manta (#33/#29..#32) phải loại bỏ #62/#63/#64/#66 và dùng chuỗi gối #170 Quỷ đất -> #171 Quỷ đất mẹ -> băng cướp #27..#30");
+        // 8. Kiểm tra Vực U Linh / Tương Lai Đổ Nát (#44..#48): bỏ sạch #67..#70 & #146 Usher, gối chuẩn #82..#84 -> #118/#119 -> #175 Kinkarn + #71/#72/#176 Quỷ chim
+        check(mobIdsOnMap(44).equals(Set.of(82, 83, 71))
+            && mobIdsOnMap(45).equals(Set.of(83, 84, 71))
+            && mobIdsOnMap(46).equals(Set.of(84, 118, 72))
+            && mobIdsOnMap(47).equals(Set.of(118, 119, 72))
+            && mobIdsOnMap(48).equals(Set.of(119, 175, 176)),
+            "Vực U Linh (#44..#48) phải loại bỏ #67..#70/#146 và dùng chuỗi gối #82..#84 -> #118/#119 -> #175 Kinkarn + #71/#72/#176 Quỷ chim");
         return checks;
     }
 }

@@ -245,14 +245,14 @@ public final class StoryQuestSmokeTest {
             "NV26 thưởng 3 #316 & mở #44..#48, khóa #34");
 
         // Chương 4 (NV 26..32, gồm NV 27/30 CSKB & NV 32 #34 Võ đài Xên)
-        killMany(p, 44, 67, 0, 450); killMany(p, 45, 68, 0, 450); turnIn(p, 41, 27, "NV26->27");
+        killMany(p, 44, 82, 0, 450); killMany(p, 45, 83, 0, 450); turnIn(p, 41, 27, "NV26->27");
         for (int i = 0; i < 30; i++) { p.addItemToBag(new PlayerAccount.ItemInst(505, 1)); QuestManager.onQuestItemPicked(p, 505); }
         turnIn(p, 41, 28, "NV27->28"); check(p.countItemInBag(505) == 30, "NV27 không được xóa #505");
-        killMany(p, 46, 69, 0, 550); killMany(p, 47, 70, 0, 550); turnIn(p, 41, 29, "NV28->29");
+        killMany(p, 46, 84, 0, 550); killMany(p, 47, 118, 0, 550); turnIn(p, 41, 29, "NV28->29");
         killBossPhases(p, 47, "Xên Bọ Hung Cấp 1", "Xên Bọ Hung Cấp 2", "Xên Hoàn Thiện"); turnIn(p, 41, 30, "NV29->30");
         for (int i = 0; i < 50; i++) { p.addItemToBag(new PlayerAccount.ItemInst(505, 1)); QuestManager.onQuestItemPicked(p, 505); }
         turnIn(p, 41, 31, "NV30->31"); check(p.countItemInBag(505) == 80, "NV30 không được xóa #505");
-        killMany(p, 48, 69, 0, 750); turnIn(p, 41, 32, "NV31->32");
+        killMany(p, 48, 175, 0, 750); turnIn(p, 41, 32, "NV31->32");
         check(QuestManager.checkMapGateReason(p, 34) == null && QuestManager.checkMapGateReason(p, 54) != null, "NV32 mở #34, khóa #54");
         p.mapId = 47; QuestManager.onBossPhaseDefeated(p, "Xên Hoàn Thiện", 1);
         check(p.mainQuestStep == 1, "Hạ Xên tại #47 không được tính cho NV32 tại #34");

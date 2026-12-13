@@ -634,12 +634,12 @@ public final class WorldConfig {
         placeRelayMapMobs(32, 28,  49, 29,  51, 0,  0,  260f, 6320f, true);   // Làng cát: Kẻ cướp Lv49 -> Du côn Lv51
         appendExtraGroundMobs(32, 30, 51, new float[]{5300f, 5820f});         // + Đầu gấu Lv51
 
-        // 4b. Nhánh Vực U Linh (#43 -> #44 -> #45 -> #46 -> #47 -> #48): Lv.48 -> Lv.60
-        placeRelayMapMobs(44, 67, 48, 68, 50,  71, 51, 260f, 6320f, true);   // Vách núi đen: Heo đao phủ Lv48 -> Heo xạ thủ Lv50 + Thằn lằn tím Lv51
-        placeRelayMapMobs(45, 68, 51, 69, 53,  71, 54, 260f, 6320f, true);   // Thung lũng sương mù: Heo xạ thủ Lv51 -> Hổ đại úy Lv53 + Thằn lằn tím Lv54
-        placeRelayMapMobs(46, 69, 54, 70, 56,  72, 56, 260f, 6320f, true);   // Bờ vực sương mù: Hổ đại úy Lv54 -> Sói xám Lv56 + Dơi hút máu Lv56
-        placeRelayMapMobs(47, 70, 56, 67, 58,  72, 58, 260f, 6320f, true);   // Vực u linh: Sói xám Lv56 -> Heo đao phủ Lv58 + Dơi hút máu Lv58
-        placeRelayMapMobs(48, 69, 58, 70, 60,  146, 60, 260f, 6320f, true);  // Dòng sông chết: Hổ đại úy Lv58 -> Sói xám Lv60 + Usher Lv60
+        // 4b. Nhánh Vực U Linh / Tương Lai Đổ Nát (#44 -> #45 -> #46 -> #47 -> #48): Lv.48 -> Lv.60 (bỏ #67..#70 One Piece/Sói & #146 Usher, tận dụng #82..#84/#118/#119/#71/#72 + thêm #175 Kinkarn & #176 Quỷ chim [BAY])!
+        placeRelayMapMobs(44, 82,  48, 83,  50, 71,  51, 260f, 6320f, true); // Vách núi đen: Beeta Lv48 -> Yuno Lv50 + Thằn lằn tím Lv51
+        placeRelayMapMobs(45, 83,  51, 84,  53, 71,  54, 260f, 6320f, true); // Thung lũng sương mù: Yuno Lv51 -> Muno Lv53 + Thằn lằn tím Lv54
+        placeRelayMapMobs(46, 84,  54, 118, 56, 72,  56, 260f, 6320f, true); // Bờ vực sương mù: Muno Lv54 -> Bọ MA Lv56 + Dơi hút máu Lv56
+        placeRelayMapMobs(47, 118, 56, 119, 58, 72,  58, 260f, 6320f, true); // Vực u linh: Bọ MA Lv56 -> BA Lv58 + Dơi hút máu Lv58
+        placeRelayMapMobs(48, 119, 58, 175, 60, 176, 60, 260f, 6320f, true); // Dòng sông chết: BA Lv58 -> Kinkarn Lv60 + Quỷ chim Lv60
 
         // 5. Phó bản Doanh Trại Độc Nhãn (#38 -> #39 -> #68 -> #67 -> #66 -> #69 -> #70): Lv.50 -> Lv.60 (bỏ #88 Sói đỏ & vá trùng #73 bằng #169 Robot bảo vệ)!
         placeRelayMapMobs(38, 75,  50, 76,  51, 77, 52, 1750f, 7050f, true);  // Trại độc nhãn: cách Lính canh #35 (7600) >=550px
