@@ -22,6 +22,10 @@ public class anl extends akz {
         this.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
+                aar map = (xk.a != null && xk.a.a() != null) ? xk.a.a().h() : null;
+                if (map == null || map.l < 0) {
+                    return;
+                }
                 adz.a().h();
             }
         });
@@ -30,7 +34,7 @@ public class anl extends akz {
     @Override
     public void draw(Batch batch, float parentAlpha) {
         aar map = xk.a.a().h();
-        if (map == null) {
+        if (map == null || map.l < 0) {
             return;
         }
         if (map.l != this.lastZoneId) {

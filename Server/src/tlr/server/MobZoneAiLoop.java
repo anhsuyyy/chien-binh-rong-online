@@ -22,6 +22,9 @@ public final class MobZoneAiLoop {
         if (FeatureFlags.ENABLE_DOANH_TRAI) {
             DoanhTraiDungeon.tick(now);
         }
+        if (FeatureFlags.ENABLE_HUB_MAPS) {
+            ClanHallInstanceManager.tick();
+        }
 
         for (ZoneInstance z : ZONES.values()) {
             if (z.players.isEmpty()) continue;

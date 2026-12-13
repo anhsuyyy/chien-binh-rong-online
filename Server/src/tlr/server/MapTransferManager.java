@@ -42,9 +42,12 @@ public final class MapTransferManager {
                 p.y = exitMd != null ? (exitMd.findGroundY(p.x) + 68f) : 360f;
                 p.doanhTraiInstanceId = -1;
             } else {
-                p.zoneId = (byte) inst.id;
+                p.zoneId = inst.id;
                 p.doanhTraiInstanceId = inst.id;
             }
+        }
+        if (WorldRegions.isClanHallMap(p.mapId)) {
+            ClanHallInstanceManager.resolveReconnect(p);
         }
         if (!FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS && WorldRegions.isEndgameExpansionMap(p.mapId)) {
             DataMain.MapDef kakarot = DataMain.MAPS.get(13);
@@ -106,8 +109,9 @@ public final class MapTransferManager {
 
     public static byte pickZoneForMapChange(int mapId) {
         int maxZ = getMaxZones(mapId);
+        if (maxZ <= 0) return 0;
         for (int zi = 0; zi < maxZ; zi++) {
-            if (getZone(mapId, (byte) zi).players.size() < MAP_CHANGE_ZONE_CAPACITY) {
+            if (getZone(mapId, zi).players.size() < MAP_CHANGE_ZONE_CAPACITY) {
                 return (byte) zi;
             }
         }
@@ -170,12 +174,12 @@ public final class MapTransferManager {
             PacketWriter.sendToast(p.conn, gateReason);
             return true;
         }
-        byte nextZone = WorldRegions.isDoanhTraiMap(w.toMapId) ? p.zoneId : pickZoneForMapChange(w.toMapId);
+        int nextZone = WorldRegions.isDoanhTraiMap(w.toMapId) ? p.zoneId : pickZoneForMapChange(w.toMapId);
         joinZoneAndSendMap(p, w.toMapId, nextZone, w.destX, w.destY, false);
         return true;
     }
 
-    public static void joinZoneAndSendMap(PlayerAccount p, int targetMapId, byte targetZoneId, float spawnX, float spawnY, boolean capsuleLanding) {
+    public static void joinZoneAndSendMap(PlayerAccount p, int targetMapId, int targetZoneId, float spawnX, float spawnY, boolean capsuleLanding) {
         p.shipMenu = null;
         final int prevMapId = p.mapId;
         removeFromCurrentZone(p, (byte) (capsuleLanding ? 1 : 0));
@@ -188,7 +192,9 @@ public final class MapTransferManager {
         final boolean nowBlackStar = WorldRegions.isBlackStarMap(targetMapId);
         final int visId = md.visualMapId > 0 ? md.visualMapId : md.id;
         p.mapId = targetMapId;
-        p.zoneId = (byte) Math.max(0, Math.min(getMaxZones(targetMapId) - 1, targetZoneId));
+        p.zoneId = WorldRegions.isNoZonePrivateMap(targetMapId)
+            ? Math.max(0, targetZoneId)
+            : Math.max(0, Math.min(getMaxZones(targetMapId) - 1, targetZoneId));
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) {
             if (nowBlackStar) {
                 if (!BlackStarEventManager.isPlayerHoldingBall(p.playerId)) p.pkType = 2;
@@ -224,7 +230,7 @@ public final class MapTransferManager {
             out.writeByte(capsuleLanding ? 1 : 0);
             out.writeInt(visId);
             out.writeUTF(md.name);
-            out.writeByte(z.zoneId);
+            out.writeByte(WorldRegions.isNoZonePrivateMap(p.mapId) ? -1 : z.zoneId);
             out.writeInt(md.pixelW);
             out.writeInt(md.pixelH);
 
@@ -441,6 +447,9 @@ public final class MapTransferManager {
                     out.writeInt(p.playerId);
                     out.writeByte(exitType);
                 });
+                if (WorldRegions.isClanHallMap(z.mapId) && z.players.isEmpty() && z.drops.isEmpty()) {
+                    GameWorld.removePrivateZone(z.mapId, z.zoneId);
+                }
             }
         }
     }
@@ -448,7 +457,7 @@ public final class MapTransferManager {
     /** Switches player to a Boss-free zone on the same map when [Né Boss] triggers on Client! */
     public static void handleAvoidBossEscape(PlayerAccount p) {
         if (p == null || p.conn == null || !p.conn.isConnected() || p.hp <= 0L) return;
-        if (WorldRegions.isDoanhTraiMap(p.mapId) || p.mapId == 83) return;
+        if (WorldRegions.isNoZonePrivateMap(p.mapId)) return;
         long now = System.currentTimeMillis();
         if (now - p.lastMapChangeMs < 1500L) return;
         if (!BossAiManager.hasAnyBossInZone(p.mapId, p.zoneId)) return;

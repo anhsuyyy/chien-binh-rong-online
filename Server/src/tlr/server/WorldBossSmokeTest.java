@@ -21,7 +21,7 @@ public final class WorldBossSmokeTest {
         if (!cond) throw new IllegalStateException("WORLD_BOSS_SMOKE_FAIL: " + msg);
     }
 
-    private static PlayerAccount mkPlayer(String name, int classId, int pid, int mapId, byte zoneId, float x, float y) {
+    private static PlayerAccount mkPlayer(String name, int classId, int pid, int mapId, int zoneId, float x, float y) {
         PlayerAccount p = new PlayerAccount();
         p.username = "__wb_smoke_" + pid + "__";
         p.initCharacter(name, classId);

@@ -169,7 +169,7 @@ final class PetItemGearFusionService {
 
             final int expectedMasterId = master.playerId;
             final int expectedMapId = master.mapId;
-            final byte expectedZoneId = master.zoneId;
+            final int expectedZoneId = master.zoneId;
             GameWorld.schedule(() -> {
                 synchronized (master) {
                     try {

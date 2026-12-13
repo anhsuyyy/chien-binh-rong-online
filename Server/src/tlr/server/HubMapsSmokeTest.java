@@ -150,7 +150,8 @@ public final class HubMapsSmokeTest {
         NpcDialogueManager.handleNpcTalk(p, 29);
         check(p.lastNpcMenuOpts != null && "Về Doanh Trại Bang Hội".equals(p.lastNpcMenuOpts[0]), "Quản Lý Bang ở #79 mở #88");
         NpcDialogueManager.handleNpcMenuSelect(p, 0);
-        check(p.mapId == 88, "Chọn Về Doanh Trại Bang Hội phải sang #88 (thực tế: " + p.mapId + ")");
+        check(p.mapId == 79, "Chưa có Bang phải bị chặn vào #88 Doanh Trại Bang Hội (thực tế: " + p.mapId + ")");
+        verifyPrivateClanHallInstances(rootDir);
         p.mapId = 84; p.hp = 1; p.lastMapChangeMs = 0L;
         NpcDialogueManager.handleNpcTalk(p, 5);
         NpcDialogueManager.handleNpcMenuSelect(p, 0);
@@ -172,6 +173,78 @@ public final class HubMapsSmokeTest {
             }
         }
         return checks;
+    }
+
+    /** Kiểm thử #88 Doanh Trại Bang Hội: tách riêng 100% theo từng Bang, 0 khu, reconnect chuẩn & đẩy về #79 khi rời Bang. */
+    private static void verifyPrivateClanHallInstances(Path rootDir) throws Exception {
+        check(GameWorld.getMaxZones(88) == 0 && WorldRegions.isNoZonePrivateMap(88),
+            "#88 Doanh Trại Bang Hội phải ở chế độ 0 khu (phòng riêng theo Bang)");
+        String anlSrc = Files.readString(rootDir.resolve("Client/patch_src/anl.java"));
+        String anfSrc = Files.readString(rootDir.resolve("Client/patch_src/anf.java"));
+        check(anlSrc.contains("map.l < 0") && anfSrc.contains("curMap.l < 0"),
+            "Client anl.java & anf.java phải ẩn nút Khu khi server gửi zoneId = -1");
+
+        Path tmpDir = Files.createTempDirectory("tlr_ch_smoke_");
+        GameWorld.ZoneInstance market = GameWorld.getZone(79, 0);
+        try {
+            ClanDataStore.setStoreDirForTest(tmpDir.resolve("clans"), false);
+            PlayerAccount a1 = mkClanHubHero(market, 9851, "HubClanA1");
+            PlayerAccount a2 = mkClanHubHero(market, 9852, "HubClanA2");
+            PlayerAccount b1 = mkClanHubHero(market, 9853, "HubClanB1");
+            ClanManager.createClan(a1, "HubClanA", 1);
+            ClanDataStore.ClanRecord cA = ClanManager.getPlayerClan(a1);
+            check(cA != null, "Tạo HubClanA thất bại");
+            ClanJoinInviteService.requestJoinClan(a2, cA.id);
+            ClanJoinInviteService.reviewJoinRequest(a1, a2.playerId, true);
+            ClanManager.createClan(b1, "HubClanB", 1);
+            ClanDataStore.ClanRecord cB = ClanManager.getPlayerClan(b1);
+            check(cB != null && cB.id != cA.id, "Tạo HubClanB thất bại");
+
+            // Bang A (a1, a2) cùng vào 1 phòng riêng; Bang B (b1) vào phòng riêng khác biệt hoàn toàn
+            check(ClanHallInstanceManager.enterClanHall(a1) && a1.mapId == 88 && a1.zoneId == cA.id, "a1 phải vào phòng riêng Bang A");
+            check(ClanHallInstanceManager.enterClanHall(a2) && a2.mapId == 88 && a2.zoneId == cA.id, "a2 cùng Bang phải vào chung phòng a1");
+            check(ClanHallInstanceManager.enterClanHall(b1) && b1.mapId == 88 && b1.zoneId == cB.id, "b1 phải vào phòng riêng Bang B");
+            GameWorld.ZoneInstance zA = GameWorld.getZoneIfPresent(88, cA.id);
+            GameWorld.ZoneInstance zB = GameWorld.getZoneIfPresent(88, cB.id);
+            check(zA != null && zB != null && zA != zB && zA.players.contains(a1) && zA.players.contains(a2)
+                && !zA.players.contains(b1) && zB.players.contains(b1),
+                "2 Bang khác nhau phải ở 2 ZoneInstance tách biệt tuyệt đối trong #88");
+
+            // Chặn đổi khu & chặn mở danh sách khu trong #88
+            TlrServerMain.handleZoneChange(a1, (byte) 0);
+            ClanHallInstanceManager.handleZoneListRequest(a1);
+            check(a1.mapId == 88 && a1.zoneId == cA.id, "Đổi khu trong #88 phải bị chặn");
+
+            // Reconnect: còn Bang ép chuẩn zoneId = clanId; rời Bang tự đẩy về #79 và dọn phòng trống khỏi RAM
+            a1.zoneId = 0;
+            MapTransferManager.enterGame(a1, false);
+            check(a1.mapId == 88 && a1.zoneId == cA.id, "Reconnect trong #88 phải giữ phòng riêng của Bang A");
+            ClanMembershipService.leaveClan(a2);
+            check(a2.mapId == 79, "Rời Bang khi đang ở #88 phải lập tức đưa về #79 Siêu Thị");
+            GameWorld.joinZoneAndSendMap(b1, 79, 0, 2580f, 318f, false);
+            check(GameWorld.getZoneIfPresent(88, cB.id) == null, "Người cuối rời phòng #88 phải tự dọn RAM phòng riêng");
+            GameWorld.joinZoneAndSendMap(a1, 79, 0, 2580f, 318f, false);
+            check(GameWorld.getZoneIfPresent(88, cA.id) == null, "Phòng Bang A trống phải tự dọn RAM");
+        } finally {
+            market.players.removeIf(pl -> pl != null && pl.username != null && pl.username.startsWith("__hubch_"));
+            if (GameWorld.ZONES != null) GameWorld.ZONES.entrySet().removeIf(e -> e.getValue() != null && e.getValue().mapId == 88);
+            ClanDataStore.setStoreDirForTest(null, false);
+            try (java.util.stream.Stream<Path> walk = Files.walk(tmpDir)) {
+                walk.sorted(java.util.Comparator.reverseOrder()).forEach(path -> { try { Files.deleteIfExists(path); } catch (Exception ignored) {} });
+            } catch (Exception ignored) {}
+            ClanDataStore.loadAll();
+        }
+    }
+
+    private static PlayerAccount mkClanHubHero(GameWorld.ZoneInstance z, int pid, String name) {
+        PlayerAccount p = new PlayerAccount();
+        p.username = "__hubch_" + pid + "__";
+        p.initCharacter(name, 1);
+        p.playerId = pid; p.level = 30; p.mainQuestId = 12; p.gem = 1000L;
+        p.mapId = z.mapId; p.zoneId = z.zoneId;
+        p.conn = new ClanSmokeTest.MockConn();
+        z.players.add(p);
+        return p;
     }
 
     private static boolean hasNpc(int mapId, int npcId) {

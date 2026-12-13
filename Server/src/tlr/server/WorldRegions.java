@@ -147,6 +147,11 @@ public final class WorldRegions {
 
     public static boolean isDoanhTraiMap(int mapId) { return doanhTraiRoomIndex(mapId) >= 0; }
 
+    public static boolean isClanHallMap(int mapId) { return mapId == HubExpansionManager.MAP_CLAN_HALL; }
+
+    /** Các bản đồ phó bản / doanh trại riêng theo Bang: không có danh sách khu, mỗi Bang 1 phòng độc lập. */
+    public static boolean isNoZonePrivateMap(int mapId) { return isDoanhTraiMap(mapId) || isClanHallMap(mapId); }
+
     public static boolean isEndgameExpansionMap(int mapId) {
         return mapId == HubExpansionManager.MAP_VAMPA_HUB || mapId == HubExpansionManager.MAP_KANASSA_HUB
             || (mapId >= 49 && mapId <= 51) || (mapId >= 57 && mapId <= 65);

@@ -201,7 +201,7 @@ public final class HubExpansionManager {
                 return false;
             case "Về Doanh Trại Bang Hội":
                 if (npcId == HubWorldManager.NPC_CLAN_ADMIN && p.mapId == HubWorldManager.MAP_SUPERMARKET) {
-                    NpcDialogueManager.travelViaNpc(p, MAP_CLAN_HALL, 460f);
+                    ClanHallInstanceManager.enterClanHall(p);
                     return true;
                 }
                 return false;

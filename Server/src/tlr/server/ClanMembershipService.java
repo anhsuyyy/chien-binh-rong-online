@@ -128,6 +128,7 @@ public final class ClanMembershipService {
             ClanPacketWriter.sendMyClan(targetAcc, null);
             PacketWriter.sendFullMyPlayerRefresh(targetAcc.conn, targetAcc);
             ClanPacketWriter.broadcastBadgeInZone(targetAcc, null);
+            ClanHallInstanceManager.evictIfInClanHall(targetAcc, "Bạn đã bị mời rời khỏi bang [" + c.name + "]! Đã đưa về Siêu Thị.");
             PacketWriter.sendToast(targetAcc.conn, "Bạn đã bị mời rời khỏi bang [" + c.name + "]!");
         }
     }
@@ -170,6 +171,7 @@ public final class ClanMembershipService {
         ClanPacketWriter.sendMyClan(actor, null);
         PacketWriter.sendFullMyPlayerRefresh(actor.conn, actor);
         ClanPacketWriter.broadcastBadgeInZone(actor, null);
+        ClanHallInstanceManager.evictIfInClanHall(actor, "Bạn đã rời khỏi bang [" + c.name + "]! Đã đưa về Siêu Thị.");
         PacketWriter.sendToast(actor.conn, "Bạn đã rời khỏi bang [" + c.name + "]!");
     }
 
@@ -215,6 +217,7 @@ public final class ClanMembershipService {
                 ClanPacketWriter.sendMyClan(acc, null);
                 PacketWriter.sendFullMyPlayerRefresh(acc.conn, acc);
                 ClanPacketWriter.broadcastBadgeInZone(acc, null);
+                ClanHallInstanceManager.evictIfInClanHall(acc, "Bang hội [" + clanName + "] đã giải tán! Đã đưa về Siêu Thị.");
                 PacketWriter.sendToast(acc.conn, "Bang hội [" + clanName + "] đã giải tán!");
             }
         }

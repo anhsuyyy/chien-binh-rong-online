@@ -928,16 +928,7 @@ public final class TlrServerMain {
                 break;
             }
             case 76: {
-                int maxZ = GameWorld.getMaxZones(p.mapId);
-                PacketWriter.send(conn, 76, out -> {
-                    out.writeByte(maxZ);
-                    for (byte zi = 0; zi < maxZ; zi++) {
-                        int cnt = GameWorld.getZone(p.mapId, zi).players.size();
-                        out.writeByte(zi);
-                        out.writeByte(cnt);
-                        out.writeByte(15);
-                    }
-                });
+                ClanHallInstanceManager.handleZoneListRequest(p);
                 break;
             }
             case 31: {
@@ -1338,6 +1329,7 @@ public final class TlrServerMain {
         synchronized (p) {
             if (p.hp <= 0L) { PacketWriter.sendToast(conn, "Không thể đổi khu khi đang kiệt sức!"); return; }
             if (WorldRegions.isDoanhTraiMap(p.mapId)) { PacketWriter.sendToast(conn, "Không thể đổi khu bên trong Phó bản Trại Độc Nhãn!"); return; }
+            if (WorldRegions.isClanHallMap(p.mapId)) { PacketWriter.sendToast(conn, "Doanh Trại Bang Hội là bản đồ riêng của Bang, không có khu!"); return; }
             if (WorldRegions.isBlackStarMap(p.mapId) && !BlackStarEventManager.isEventActive()) {
                 PacketWriter.sendToast(conn, "Sự kiện Ngọc Rồng Sao Đen đã kết thúc!"); return;
             }

@@ -98,7 +98,7 @@ public final class BlackStarEventManager {
         return true;
     }
 
-    public static boolean isEventBallDrop(int mapId, byte zoneId, int dropId) {
+    public static boolean isEventBallDrop(int mapId, int zoneId, int dropId) {
         if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT || !eventActive || !WorldRegions.isBlackStarMap(mapId) || zoneId < 0 || zoneId >= ZONES || dropId <= 0) return false;
         BallState bs = BALLS[mapId - BlackStarMapNpcHelper.MAP_BASE][zoneId];
         return bs != null && !bs.won && bs.groundDropId == dropId;
@@ -355,7 +355,7 @@ public final class BlackStarEventManager {
         }
     }
 
-    static void syncZoneHolderOnJoin(Connection conn, int mapId, byte zoneId) {
+    static void syncZoneHolderOnJoin(Connection conn, int mapId, int zoneId) {
         if (!FeatureFlags.ENABLE_BLACK_STAR_EVENT || conn == null) return;
         PacketWriter.send(conn, 92, out -> { out.writeByte(62); out.writeByte(0); });
         if (BlackStarMapNpcHelper.isEntryHubMap(mapId)) BlackStarMapNpcHelper.sendEventActiveState(conn, eventActive);
