@@ -1,0 +1,20 @@
+{
+  "map_id": 84,
+  "ten_map": "Hang Trú Ẩn Namek",
+  "kich_thuoc_pixel": "2560x1360",
+  "loai_map": "Hub An Toan (0 quai)",
+  "floor_y": 250,
+  "lg0_parallax": [
+    "608401.png"
+  ],
+  "lg1_terrain": [
+    "608402.png",
+    "608403.png",
+    "608404.png"
+  ],
+  "lg2_foreground": [
+    "608405.png",
+    "608406.png",
+    "608407.png"
+  ]
+}

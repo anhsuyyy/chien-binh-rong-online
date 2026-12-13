@@ -35,7 +35,8 @@ public final class HubWorldManager {
     }
 
     public static boolean isHubMap(int mapId) {
-        return mapId >= MAP_SPACEPORT_EARTH && mapId <= MAP_MAGIOI_HUB;
+        return (mapId >= MAP_SPACEPORT_EARTH && mapId <= MAP_MAGIOI_HUB)
+            || HubExpansionManager.isExpansionHubMap(mapId);
     }
 
     public static boolean isSafeNoMobHub(int mapId) {
@@ -94,6 +95,9 @@ public final class HubWorldManager {
 
         // 7. Thêm Turtle (#30) làm bạn cạnh Quy lão Kame trên #28 Đảo Kame (Hub Biển An Toàn 0 quái)
         WorldConfig.addNpcOnSurface(28, NPC_TURTLE, 1560f, 360f);
+
+        // 8. Đăng ký 7 Hub Mở Rộng (#82..#88: Cold, Vampa, Hang Namek, Kanassa, Phòng Tập, Beerus, Doanh Trại Bang)
+        HubExpansionManager.registerExpansionHubs();
     }
 
     /**
@@ -170,6 +174,7 @@ public final class HubWorldManager {
         }
         if (npcTemplateId == NPC_CLAN_ADMIN && p.mapId == MAP_SUPERMARKET) {
             List<String> opts = new ArrayList<>();
+            opts.add("Về Doanh Trại Bang Hội");
             if (FeatureFlags.ENABLE_CLAN_SYSTEM) opts.add("Danh sách Bang Hội");
             if (FeatureFlags.ENABLE_IN_GAME_RANKINGS) opts.add("Bảng Xếp Hạng");
             if (FeatureFlags.ENABLE_MAILBOX) opts.add("Hòm Thư");
@@ -182,7 +187,7 @@ public final class HubWorldManager {
                 opts.toArray(new String[0]));
             return true;
         }
-        return false;
+        return HubExpansionManager.tryHandleExpansionNpcTalk(p, npcTemplateId, portraitStr, npcName, isQuestTarget);
     }
 
     /** Xử lý chọn nút menu của các NPC Hub mới. */
@@ -246,7 +251,7 @@ public final class HubWorldManager {
                 }
                 return true;
             default:
-                return false;
+                return HubExpansionManager.tryHandleExpansionNpcSelect(p, npcId, chosen);
         }
     }
 }

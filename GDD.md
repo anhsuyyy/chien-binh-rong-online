@@ -19,17 +19,24 @@
 
 ---
 
-## Chương 2. Thế Giới 81 Bản Đồ, Hệ Thống Map Hub & Quy Hoạch NPC
+## Chương 2. Thế Giới 88 Bản Đồ, Hệ Thống 13 Map Hub & Quy Hoạch NPC
 
-### 2.1. Hệ thống 81 Bản đồ (`#1 → #81`) & 6 Map Hub An Toàn (`0` quái)
-- Gồm **71 bản đồ gốc** (`#34` đổi tên thành **Võ đài Xên Bọ Hung**), **4 bản đồ Vùng Ma Giới (`#72 → #75`)** mở `24/7`, và **6 Map Hub An Toàn (`#76 → #81`, `0` quái)**:
-  - **3 Trạm Tàu Vũ Trụ (`#76 Trạm tàu Trái Đất`, `#77 Trạm tàu Namếc`, `#78 Trạm tàu Xayda`)**: Vào từ đầu `3` Làng (`#8, #3, #13`), dùng chung bộ ảnh `076_Tram_Tau_Vu_Tru`, đặt Kỹ sư hành tinh (`#11 Brief`, `#12 Neiru`, `#13 Ginger`) + **Omega Shenron (`#32`)** sự kiện Sao Đen 20h, mở tuyến bay liên hành tinh, Hành tinh Cold và **Siêu Thị (`#79`)**.
-  - **Siêu Thị (`#79`, `3000×1520`, `0` quái)**: Trung tâm mua bán, giao dịch & giải trí toàn server — đặt Kỹ sư bay về `3` Trạm Tàu, Shop `3` hành tinh (`Bulma, Dende, Appule`), `Mr. Satan (#25)`, **`Uron (#37)`** (Sách Kỹ Năng & Hỗ trợ), **`Ký Gửi (#38)`** (Chợ Vàng `cmd=33` & Cải trang Ngọc `cmd=111`), **`Vòng Quay (#28)`** (`cmd=19`) và **`Quản Lý Bang (#29)`**.
+### 2.1. Hệ thống 88 Bản đồ (`#1 → #88`) & 13 Map Hub An Toàn (`0` quái)
+- Gồm **71 bản đồ gốc** (`#34` đổi tên thành **Võ đài Xên Bọ Hung**), **4 bản đồ Vùng Ma Giới (`#72 → #75`)** mở `24/7`, và **13 Map Hub An Toàn (`#76 → #88`, `0` quái tấn công, 13 bộ ảnh 3 lớp riêng biệt)**:
+  - **3 Trạm Tàu Vũ Trụ riêng bản sắc (`#76 Trạm tàu Trái Đất`, `#77 Trạm tàu Namếc`, `#78 Trạm tàu Xayda`)**: Vào từ đầu `3` Làng (`#8, #3, #13`), mỗi hành tinh có bộ ảnh kiến trúc riêng (`076`, `077`, `078`), đặt Kỹ sư hành tinh (`#11 Brief`, `#12 Neiru`, `#13 Ginger`) + **Omega Shenron (`#32`)** sự kiện Sao Đen 20h, mở tuyến bay liên hành tinh, Hành tinh Cold và **Siêu Thị (`#79`)**.
+  - **Siêu Thị (`#79`, `3000×1520`, `0` quái)**: Trung tâm mua bán, giao dịch & giải trí toàn server — đặt Kỹ sư bay về `3` Trạm Tàu, Shop `3` hành tinh (`Bulma, Dende, Appule`), `Mr. Satan (#25)`, **`Uron (#37)`** (Sách Kỹ Năng & Hỗ trợ), **`Ký Gửi (#38)`** (Chợ Vàng `cmd=33` & Cải trang Ngọc `cmd=111`), **`Vòng Quay (#28)`** (`cmd=19`) và **`Quản Lý Bang (#29)`** (có nút về `#88 Doanh Trại Bang Hội`).
   - **Căn Cứ Tương Lai (`#80`, `0` quái, nối trước `#20 TP Phía Tây`)**: Điểm đáp an toàn qua `Trunks Tương Lai (#41)`, đặt `Trunks`, `Launch (#19)` và `2` Máy đo lực đấm (`#95`).
   - **Doanh Trại Ma Giới (`#81`, `0` quái, nối trước `#72 Cửa Tàu Babidi`)**: Điểm đáp an toàn qua `Thần Vũ Trụ Shin (#42)` từ `#18 Thần Điện` hoặc Capsule sau Chương 5.
+  - **Trạm Đáp Hành Tinh Cold (`#82`, `0` quái, ấm áp không bị lạnh `-50%`, nối phải ↔ `#54 Làng Jingle`)**: Điểm hạ cánh tàu vũ trụ (`#13`) và nhà gỗ của `Suno (#36)` (bán Áo khoác mùa đông & nhận trả NV `33..36`); bước ra `#54..#56` mới áp debuff lạnh `-50%`.
+  - **Trạm Đáp Hành Tinh Vampa (`#83`, `0` quái, nối phải ↔ `#60 Đồi hoang`)**: Hang tàu `Cheelai (#34)` (có lối tắt sang `#63 Núi Vampa`) & `Lemo (#33)` (hồi phục/shop), thuộc cụm mở rộng Endgame.
+  - **Hang Trú Ẩn Namek (`#84`, `0` quái, nối `#2 Thị trấn Neiru ↔ #84 ↔ #23 Cao nguyên Nazin`)**: Hang giấu tàu Capsule của `Bulma (#4)` & `Dende (#5)` (hồi phục `100%` HP/KI/Thể lực miễn phí + hỗ trợ Capsule sau Q12) làm điểm tập kết trước Chiến trường Fide.
+  - **Tiền Đồn Kanassa (`#85`, `0` quái, nối phải ↔ `#49 Thung lũng Kanassa`)**: Trạm đáp an toàn của `Cheelai (#34)` & `Bardock (#31)`, thuộc cụm mở rộng Endgame.
+  - **Phòng Tập Thời Gian (`#86`, `0` quái)**: Vào qua `Mr. Popo (#17)` tại `#18 Thần Điện` (và có cổng trái đi bộ về `#18`), trang bị `3` Máy đo lực đấm (`#95`) và hồi phục tại chỗ.
+  - **Hành Tinh Thần Hủy Diệt (`#87`, `0` quái)**: Vào qua `Thiên Sứ Whis (#43)` tại `#18 Thần Điện`, cảnh giới tu luyện của Ngài Beerus kèm `2` Máy đo lực đấm (`#95`) và hồi phục thần lực.
+  - **Doanh Trại Bang Hội (`#88`, `0` quái)**: Vào qua `#29 Quản Lý Bang` tại `#79 Siêu Thị` (cổng trái đi bộ về `#79`), tụ họp anh em cùng Bang với `3` Máy đo lực đấm (`#95`), hồi phục & đầy đủ tiện ích Bang Hội.
   - **Đảo Kame (`#28`, `0` quái)**: Hub Biển An Toàn (`Quy Lão Kame #7`, `Rùa Biển #30`, `Bà Hạt Mít #10`, `Mr. Satan #25`; `Ốc mượn hồn #91` & bước NV 8 `15 Vỏ ốc anh vũ` chuyển sang bờ Đông `#10 Sông Naoki`).
-  - **Quy chuẩn Safe Zone `>= 500px`**: Toàn bộ map vừa có NPC vừa có quái (`#8, #3, #13, #4, #16, #19, #54` vẫn giữ lạnh Cold, `#49, #60, #63, #38, #70`) khóa cứng không spawn quái trong bán kính `< 500px` quanh mọi NPC.
-  - **Vùng mở rộng dự trữ (`ENABLE_ENDGAME_EXPANSION_REGIONS = false`)**: Kanassa (`#49..#51`), Kugan (`#57..#59`), Vampa (`#60..#65`) tạm phong ấn chờ bản mở rộng `Lv.80 → Lv.150`.
+  - **Quy chuẩn Safe Zone `>= 500px`**: Toàn bộ map còn lại vừa có NPC vừa có quái (`#8, #3, #13, #4, #16, #19, #38, #70`) khóa cứng không spawn quái trong bán kính `< 500px` quanh mọi NPC.
+  - **Vùng mở rộng dự trữ (`ENABLE_ENDGAME_EXPANSION_REGIONS = false`)**: Kanassa (`#85, #49..#51`), Kugan (`#57..#59`), Vampa (`#83, #60..#65`) tạm phong ấn chờ bản mở rộng `Lv.80 → Lv.150`.
   - **Phó bản Doanh Trại Độc Nhãn (`7` phòng)**: Cổng vào qua **Lính canh tháp (`#35`)** tại đầu `#19 Rừng Karin` *(đã mở `ENABLE_DOANH_TRAI = true`, 1 lượt/Bang & nhân vật/ngày)*.
 
 ### 2.2. Di chuyển & Phương tiện

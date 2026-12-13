@@ -1,0 +1,20 @@
+{
+  "map_id": 85,
+  "ten_map": "Tiền Đồn Kanassa",
+  "kich_thuoc_pixel": "2560x1360",
+  "loai_map": "Hub An Toan (0 quai)",
+  "floor_y": 250,
+  "lg0_parallax": [
+    "608501.png"
+  ],
+  "lg1_terrain": [
+    "608502.png",
+    "608503.png",
+    "608504.png"
+  ],
+  "lg2_foreground": [
+    "608505.png",
+    "608506.png",
+    "608507.png"
+  ]
+}

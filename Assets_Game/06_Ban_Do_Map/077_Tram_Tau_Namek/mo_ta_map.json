@@ -1,0 +1,20 @@
+{
+  "map_id": 77,
+  "ten_map": "Trạm tàu Namếc",
+  "kich_thuoc_pixel": "2560x1360",
+  "loai_map": "Hub An Toan (0 quai)",
+  "floor_y": 240,
+  "lg0_parallax": [
+    "607701.png"
+  ],
+  "lg1_terrain": [
+    "607702.png",
+    "607703.png",
+    "607704.png"
+  ],
+  "lg2_foreground": [
+    "607705.png",
+    "607706.png",
+    "607707.png"
+  ]
+}

@@ -24,10 +24,13 @@ public final class HubMapsSmokeTest {
         checks = 0;
         check(FeatureFlags.ENABLE_HUB_MAPS, "FeatureFlags.ENABLE_HUB_MAPS phải được bật");
 
-        // 1. Đủ 6 Map Hub (#76..#81) với kích thước, mặt đất, 0 quái tấn công & bộ ảnh 28 PNG < 2 MB
+        // 1. Đủ 13 Map Hub (#76..#88) với kích thước, mặt đất, 0 quái tấn công & bộ ảnh 13 gói (91 PNG < 2 MB)
         int[][] hubDims = {
             {76, 2560, 1360, 240}, {77, 2560, 1360, 240}, {78, 2560, 1360, 240},
-            {79, 3000, 1520, 250}, {80, 2560, 1360, 250}, {81, 2560, 1360, 270}
+            {79, 3000, 1520, 250}, {80, 2560, 1360, 250}, {81, 2560, 1360, 270},
+            {82, 2560, 1360, 250}, {83, 2560, 1360, 250}, {84, 2560, 1360, 250},
+            {85, 2560, 1360, 250}, {86, 2560, 1360, 250}, {87, 2560, 1360, 250},
+            {88, 2560, 1360, 250}
         };
         for (int[] h : hubDims) {
             DataMain.MapDef md = DataMain.MAPS.get(h[0]);
@@ -40,8 +43,11 @@ public final class HubMapsSmokeTest {
             check(!hasHostile, "Map Hub #" + h[0] + " không được có quái tấn công!");
         }
         String[][] assetDirs = {
-            {"076_Tram_Tau_Vu_Tru", "6076"}, {"079_Sieu_Thi", "6079"},
-            {"080_Can_Cu_Tuong_Lai", "6080"}, {"081_Doanh_Trai_Ma_Gioi", "6081"}
+            {"076_Tram_Tau_Vu_Tru", "6076"}, {"077_Tram_Tau_Namek", "6077"}, {"078_Tram_Tau_Xayda", "6078"},
+            {"079_Sieu_Thi", "6079"}, {"080_Can_Cu_Tuong_Lai", "6080"}, {"081_Doanh_Trai_Ma_Gioi", "6081"},
+            {"082_Tram_Dap_Cold", "6082"}, {"083_Tram_Dap_Vampa", "6083"}, {"084_Hang_Tru_An_Namek", "6084"},
+            {"085_Tien_Don_Kanassa", "6085"}, {"086_Phong_Tap_Thoi_Gian", "6086"},
+            {"087_Hanh_Tinh_Than_Huy_Diet", "6087"}, {"088_Doanh_Trai_Bang_Hoi", "6088"}
         };
         Path mapAssets = rootDir.resolve("Assets_Game").resolve("06_Ban_Do_Map");
         for (String[] ad : assetDirs) {
@@ -93,14 +99,62 @@ public final class HubMapsSmokeTest {
         NpcDialogueManager.handleNpcTalk(p, 29);
         check(p.lastNpcMenuOpts != null && p.lastNpcMenuOpts.length >= 4, "Quản Lý Bang mở menu dịch vụ Bang Hội");
 
-        // 5. #80 Căn Cứ Tương Lai -> #20 & #81 Doanh Trại Ma Giới -> #72 + #54 Làng Jingle giữ debuff lạnh
+        // 5. #80 Căn Cứ Tương Lai -> #20 & #81 Doanh Trại Ma Giới -> #72
         check(hasPortal(80, 20) && hasPortal(20, 80) && hasNpc(80, 41) && hasNpc(80, 19) && !hasNpc(20, 41) && !hasNpc(20, 19),
             "#80 Căn Cứ Tương Lai phải chứa Trunks/Launch và nối #20");
         long dummy80 = WorldConfig.MAP_MOBS.getOrDefault(80, List.of()).stream().filter(m -> m.mobTemplateId == 95).count();
         check(dummy80 == 2, "#80 Căn Cứ Tương Lai phải có 2 Máy đo lực đấm (#95)");
         check(hasPortal(81, 72) && hasPortal(72, 81) && hasNpc(81, 42) && !hasNpc(72, 42),
             "#81 Doanh Trại Ma Giới phải chứa Shin #42 và nối #72");
-        check(WorldRegions.isColdMap(54), "#54 Làng Jingle vẫn phải giữ debuff lạnh chuẩn Hành tinh Cold");
+
+        // 5b. 7 Hub Mở Rộng (#82..#88): Cold, Vampa, Hang Namek, Kanassa, Phòng Tập Thời Gian, Beerus & Doanh Trại Bang
+        check(hasPortal(82, 54) && hasPortal(54, 82) && hasNpc(82, 13) && hasNpc(82, 36) && !hasNpc(54, 13) && !hasNpc(54, 36),
+            "#82 Trạm Đáp Hành Tinh Cold phải chứa Tàu #13 + Suno #36 và nối #54");
+        check(!WorldRegions.isColdMap(82) && WorldRegions.isColdMap(54),
+            "#82 Trạm Đáp Cold phải ấm áp (không debuff lạnh) còn #54 Làng Jingle giữ debuff lạnh -50%");
+        check(hasPortal(83, 60) && hasPortal(60, 83) && hasNpc(83, 34) && hasNpc(83, 33) && !hasNpc(60, 34) && !hasNpc(63, 33),
+            "#83 Trạm Đáp Vampa phải chứa Cheelai #34 + Lemo #33 và nối #60");
+        check(WorldRegions.isEndgameExpansionMap(83) && WorldRegions.isEndgameExpansionMap(85),
+            "#83 Vampa và #85 Kanassa phải nằm trong khóa Endgame Expansion");
+        check(hasPortal(2, 84) && hasPortal(84, 2) && hasPortal(84, 23) && hasPortal(23, 84) && !hasPortal(2, 23),
+            "#84 Hang Trú Ẩn Namek phải nối 2 chiều #2 <-> #84 <-> #23");
+        check(hasNpc(84, 4) && hasNpc(84, 5), "#84 Hang Trú Ẩn Namek phải có Bulma #4 và Dende #5");
+        check(hasPortal(85, 49) && hasPortal(49, 85) && hasNpc(85, 34) && hasNpc(85, 31) && !hasNpc(49, 34),
+            "#85 Tiền Đồn Kanassa phải chứa Cheelai #34 + Bardock #31 và nối #49");
+        check(hasPortal(86, 18) && hasNpc(86, 17) && countDummies(86) == 3,
+            "#86 Phòng Tập Thời Gian phải có Mr. Popo #17, 3 Máy đo lực đấm và cổng về #18");
+        check(hasNpc(87, 43) && countDummies(87) == 2,
+            "#87 Hành Tinh Thần Hủy Diệt phải có Whis #43 và 2 Máy đo lực đấm");
+        check(hasPortal(88, 79) && hasNpc(88, 29) && !hasNpc(88, 23) && countDummies(88) == 3,
+            "#88 Doanh Trại Bang Hội phải có Quản Lý Bang #29, 3 Máy đo lực đấm, cổng về #79 và không đặt #23");
+
+        // Kiểm thử luồng di chuyển thực tế qua NPC cho #86, #87, #88 & cổng khóa Q12/Q33
+        p.mainQuestId = 11;
+        check(QuestManager.checkMapGateReason(p, 84) != null && QuestManager.checkMapGateReason(p, 82) != null,
+            "#84 phải khóa trước Q12 và #82 phải khóa trước Q33");
+        p.mainQuestId = 12;
+        check(QuestManager.checkMapGateReason(p, 84) == null && QuestManager.checkMapGateReason(p, 86) == null
+            && QuestManager.checkMapGateReason(p, 87) == null && QuestManager.checkMapGateReason(p, 88) == null,
+            "Q12 phải mở #84, #86, #87, #88");
+        p.mapId = 18; p.lastMapChangeMs = 0L;
+        NpcDialogueManager.handleNpcTalk(p, 17);
+        check(p.lastNpcMenuOpts != null && "Vào Phòng Tập Thời Gian".equals(p.lastNpcMenuOpts[0]), "Popo #17 ở #18 mở Phòng Tập");
+        NpcDialogueManager.handleNpcMenuSelect(p, 0);
+        check(p.mapId == 86, "Chọn vào Phòng Tập phải sang #86 (thực tế: " + p.mapId + ")");
+        p.mapId = 18; p.lastMapChangeMs = 0L;
+        NpcDialogueManager.handleNpcTalk(p, 43);
+        check(p.lastNpcMenuOpts != null && "Đến Hành Tinh Thần Hủy Diệt".equals(p.lastNpcMenuOpts[0]), "Whis #43 ở #18 mở Beerus");
+        NpcDialogueManager.handleNpcMenuSelect(p, 0);
+        check(p.mapId == 87, "Chọn tới Beerus phải sang #87 (thực tế: " + p.mapId + ")");
+        p.mapId = 79; p.lastMapChangeMs = 0L;
+        NpcDialogueManager.handleNpcTalk(p, 29);
+        check(p.lastNpcMenuOpts != null && "Về Doanh Trại Bang Hội".equals(p.lastNpcMenuOpts[0]), "Quản Lý Bang ở #79 mở #88");
+        NpcDialogueManager.handleNpcMenuSelect(p, 0);
+        check(p.mapId == 88, "Chọn Về Doanh Trại Bang Hội phải sang #88 (thực tế: " + p.mapId + ")");
+        p.mapId = 84; p.hp = 1; p.lastMapChangeMs = 0L;
+        NpcDialogueManager.handleNpcTalk(p, 5);
+        NpcDialogueManager.handleNpcMenuSelect(p, 0);
+        check(p.hp == p.maxHp, "Dende (#5) tại #84 Hang Trú Ẩn Namek phải hồi đầy HP");
 
         // 6. BẤT BIẾN SAFE ZONE >= 500px trên TOÀN BỘ bản đồ quái
         for (Integer mapId : WorldConfig.MAP_MOBS.keySet()) {
@@ -122,6 +176,10 @@ public final class HubMapsSmokeTest {
 
     private static boolean hasNpc(int mapId, int npcId) {
         return WorldConfig.MAP_NPCS.getOrDefault(mapId, List.of()).stream().anyMatch(n -> n.npcTemplateId == npcId);
+    }
+
+    private static long countDummies(int mapId) {
+        return WorldConfig.MAP_MOBS.getOrDefault(mapId, List.of()).stream().filter(m -> m.mobTemplateId == 95).count();
     }
 
     private static boolean hasPortal(int fromMap, int toMap) {

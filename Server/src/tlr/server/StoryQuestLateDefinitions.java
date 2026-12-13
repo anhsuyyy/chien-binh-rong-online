@@ -10,10 +10,11 @@ public final class StoryQuestLateDefinitions {
 
     public static void buildLateQuest(QuestView v, PlayerAccount p) {
         String trunks = "Trunks Tương Lai";
-        String suno = "Suno tại Làng Jingle";
+        String suno = FeatureFlags.ENABLE_HUB_MAPS ? "Suno tại Trạm Đáp Hành Tinh Cold" : "Suno tại Làng Jingle";
         String shin = "Thần Vũ Trụ Shin";
         int futureHubMap = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_FUTURE_HUB : 20;
         int earthSpaceport = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_SPACEPORT_EARTH : 8;
+        int coldHubMap = FeatureFlags.ENABLE_HUB_MAPS ? HubExpansionManager.MAP_COLD_HUB : 54;
         int magioiHubMap = FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_MAGIOI_HUB : 72;
 
         switch (v.qId) {
@@ -95,23 +96,23 @@ public final class StoryQuestLateDefinitions {
                 return;
             case 33:
                 setupDualMobFarmQuest(v, p, "Cơn Lạnh Hành Tinh Cold",
-                    "Bay sang Làng Jingle, tiêu diệt 600 quái Làng Jingle và 700 quái Núi băng rồi báo cáo Suno.",
+                    "Bay sang Hành tinh Cold, tiêu diệt 600 quái Làng Jingle và 700 quái Núi băng rồi báo cáo Suno.",
                     "Tiêu diệt 600 quái Làng Jingle", "Đánh 600 Cánh cụt hoặc Cáo tuyết tại Làng Jingle", 600,
                     "Tiêu diệt 700 quái Núi băng", "Đánh 700 Cáo tuyết, Báo tuyết hoặc Cú tuyết tại Núi băng", 700,
-                    36, 54, suno, 75_000_000, 18_000_000, 102, 8);
+                    36, coldHubMap, suno, 75_000_000, 18_000_000, 102, 8);
                 return;
             case 34:
                 setupDualMobFarmQuest(v, p, "Xuyên Qua Bão Tuyết",
                     "Tiến vào Rừng băng diệt 850 quái và qua Cánh đồng tuyết diệt 900 quái rồi báo cáo Suno.",
                     "Tiêu diệt 850 quái Rừng băng", "Đánh 850 quái tại Rừng băng", 850,
                     "Tiêu diệt 900 quái Cánh đồng tuyết", "Đánh 900 quái tại Cánh đồng tuyết", 900,
-                    36, 54, suno, 95_000_000, 25_000_000, 102, 10);
+                    36, coldHubMap, suno, 95_000_000, 25_000_000, 102, 10);
                 return;
             case 35:
                 setupKillOrCollect(v, p, "Tiến Về Dòng Sông Băng",
                     "Tiến tới Dòng sông băng tiêu diệt 1,000 quái vật giữa bão tuyết rồi báo cáo Suno.",
                     "Tiêu diệt 1,000 quái Dòng sông băng", "Đánh 1,000 Sói tuyết, Gấu tuyết hoặc Người tuyết tại Dòng sông băng", 1_000,
-                    36, 54, suno, 110_000_000, 30_000_000, 205, 2);
+                    36, coldHubMap, suno, 110_000_000, 30_000_000, 205, 2);
                 return;
             case 36: {
                 int bonus36 = FeatureFlags.ENABLE_PETS ? 338 : 205;
@@ -122,13 +123,13 @@ public final class StoryQuestLateDefinitions {
                         new String[][]{
                             {"Tiêu diệt Cooler", "Đến Dòng sông băng hạ gục Cooler"},
                             {"Tiêu diệt Cooler Hoàn Thiện", "Tiếp tục hạ gục Cooler Hoàn Thiện tại Dòng sông băng"},
-                            {"Báo cáo " + suno, "Quay về Làng Jingle báo cáo Suno"}
-                        }, 36, 54, 130_000_000, 36_000_000, bonus36, qty36);
+                            {"Báo cáo " + suno, FeatureFlags.ENABLE_HUB_MAPS ? "Quay về Trạm Đáp Hành Tinh Cold báo cáo Suno" : "Quay về Làng Jingle báo cáo Suno"}
+                        }, 36, coldHubMap, 130_000_000, 36_000_000, bonus36, qty36);
                 } else {
                     setupKillOrCollect(v, p, "Chinh Phục Dòng Sông Băng",
                         "Tiêu diệt 1,000 quái tại Dòng sông băng rồi báo cáo Suno.",
                         "Tiêu diệt 1,000 quái Dòng sông băng", "Đánh 1,000 quái tại Dòng sông băng", 1_000,
-                        36, 54, suno, 130_000_000, 36_000_000, bonus36, qty36);
+                        36, coldHubMap, suno, 130_000_000, 36_000_000, bonus36, qty36);
                 }
                 return;
             }

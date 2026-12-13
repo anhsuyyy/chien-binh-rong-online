@@ -32,13 +32,13 @@ public final class RegressionSmokeVerifier {
         DataMain.loadAll(serverDir.resolve("data").resolve("versions"), serverDir.resolve("data").resolve("studio-overrides.json"));
         WorldConfig.buildWorld();
 
-        int baseMaps = FeatureFlags.ENABLE_HUB_MAPS ? 81 : 75;
+        int baseMaps = FeatureFlags.ENABLE_HUB_MAPS ? 88 : 75;
         int expectedMaps = FeatureFlags.ENABLE_BLACK_STAR_EVENT ? (baseMaps + 7) : baseMaps;
         check(DataMain.MAPS.size() == expectedMaps, "Số lượng bản đồ chuẩn phải là " + expectedMaps + " (hiện tại: " + DataMain.MAPS.size() + ")");
         for (int m = 1; m <= baseMaps; m++) {
             check(DataMain.MAPS.containsKey(m), "Thiếu bản đồ #" + m);
         }
-        check(!DataMain.MAPS.containsKey(baseMaps + 1) && !DataMain.MAPS.containsKey(84), "Còn sót bản đồ ngoài phạm vi #1..#" + baseMaps);
+        check(!DataMain.MAPS.containsKey(baseMaps + 1) && !DataMain.MAPS.containsKey(95), "Còn sót bản đồ ngoài phạm vi #1..#" + baseMaps);
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) {
             int[] ev = {0, 49, 50, 51, 60, 61, 63, 65};
             for (int s = 1; s <= 7; s++) {
@@ -176,7 +176,7 @@ public final class RegressionSmokeVerifier {
                             "FriendSocialManager.java", "FriendSocialStore.java", "PrivateChatInspectManager.java",
                             "QuestManager.java", "DailyQuestManager.java", "QuestItemsRamSmokeTest.java",
                             "FpsThermalPerfSmokeTest.java", "NroCombatTargetingSmokeTest.java", "NroSkillPvpHelper.java", "NroEightSkillsSmokeTest.java",
-                            "DoanhTraiDailyStore.java", "DoanhTraiDungeon.java", "DoanhTraiBossSpawner.java", "DoanhTraiSmokeTest.java", "WorldBossSmokeTest.java", "PrivateDuelBossManager.java", "MysteryCapsuleManager.java", "PrivateDuelBossSmokeTest.java", "MysteryCapsuleSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java", "PlayerTradeManager.java", "PlayerTradeExecutor.java", "PlayerTradeSmokeTest.java", "InGameRankingManager.java", "MailboxDataStore.java", "MailboxManager.java", "WelfareDataStore.java", "WelfareManager.java", "FunctionTabsSmokeTest.java", "DragonShenronManager.java", "DragonBallFusionManager.java", "BlackStarEventManager.java", "BlackStarMapNpcHelper.java", "BlackStarRewardStore.java", "ShenronBlackStarSmokeTest.java", "PlayerPvpDuelManager.java", "MartialArtsArenaManager.java", "ArenaDailyStore.java", "PartyTeamManager.java", "PartyTeamPacketWriter.java", "PvpArenaPartySmokeTest.java", "ConsignmentDataStore.java", "ConsignmentManager.java", "LuckyWheelManager.java", "Password2Manager.java", "ConsignmentWheelPass2SmokeTest.java", "HubWorldManager.java", "HubMapsSmokeTest.java").contains(fn)) maxAllowed = 400;
+                            "DoanhTraiDailyStore.java", "DoanhTraiDungeon.java", "DoanhTraiBossSpawner.java", "DoanhTraiSmokeTest.java", "WorldBossSmokeTest.java", "PrivateDuelBossManager.java", "MysteryCapsuleManager.java", "PrivateDuelBossSmokeTest.java", "MysteryCapsuleSmokeTest.java", "ItemTradePolicy.java", "ItemBalanceTradeLockSmokeTest.java", "PickupAntiSpamGuard.java", "PickupAntiSpamSmokeTest.java", "TerrainAntiUndergroundGuard.java", "TerrainAntiUndergroundSmokeTest.java", "StatsDropGlowSmokeTest.java", "StudioDataExportService.java", "StudioAccountApiHandler.java", "WebStudioSmokeTest.java", "PlayerTradeManager.java", "PlayerTradeExecutor.java", "PlayerTradeSmokeTest.java", "InGameRankingManager.java", "MailboxDataStore.java", "MailboxManager.java", "WelfareDataStore.java", "WelfareManager.java", "FunctionTabsSmokeTest.java", "DragonShenronManager.java", "DragonBallFusionManager.java", "BlackStarEventManager.java", "BlackStarMapNpcHelper.java", "BlackStarRewardStore.java", "ShenronBlackStarSmokeTest.java", "PlayerPvpDuelManager.java", "MartialArtsArenaManager.java", "ArenaDailyStore.java", "PartyTeamManager.java", "PartyTeamPacketWriter.java", "PvpArenaPartySmokeTest.java", "ConsignmentDataStore.java", "ConsignmentManager.java", "LuckyWheelManager.java", "Password2Manager.java", "ConsignmentWheelPass2SmokeTest.java", "HubWorldManager.java", "HubExpansionManager.java", "HubMapsSmokeTest.java").contains(fn)) maxAllowed = 400;
                 else if ("PlayerAccount.java".equals(fn)) maxAllowed = 1800;
                 else if ("TlrServerMain.java".equals(fn)) maxAllowed = 1400;
                 else if ("WorldConfig.java".equals(fn)) maxAllowed = 1200;
@@ -409,14 +409,15 @@ public final class RegressionSmokeVerifier {
         int[][] coldReturnExpect = FeatureFlags.ENABLE_HUB_MAPS
             ? new int[][]{{0, 76}, {1, 77}, {2, 78}} : new int[][]{{0, 8}, {1, 3}, {2, 13}};
         String[] coldLabels = new String[]{"Về Trái Đất", "Về Namếc", "Về Xayda"};
+        int coldTestMap = FeatureFlags.ENABLE_HUB_MAPS ? HubExpansionManager.MAP_COLD_HUB : 54;
         for (int ci = 0; ci < coldReturnExpect.length; ci++) {
-            np.mapId = 54; np.lastMapChangeMs = 0L;
+            np.mapId = coldTestMap; np.lastMapChangeMs = 0L;
             NpcDialogueManager.handleNpcTalk(np, 13);
             check(java.util.Arrays.equals(np.lastNpcMenuOpts, new String[]{"Về Trái Đất", "Về Namếc", "Về Xayda", "Đóng"}),
-                "Sai nhãn nút NPC #13 tại Hành tinh Cold (#54)");
+                "Sai nhãn nút NPC #13 tại Hành tinh Cold (#" + coldTestMap + ")");
             NpcDialogueManager.handleNpcMenuSelect(np, coldReturnExpect[ci][0]);
             check(np.mapId == coldReturnExpect[ci][1],
-                "Chọn '" + coldLabels[ci] + "' ở NPC #13 (#54) phải bay về mapId=" + coldReturnExpect[ci][1] + " (thực tế: " + np.mapId + ")");
+                "Chọn '" + coldLabels[ci] + "' ở NPC #13 (#" + coldTestMap + ") phải bay về mapId=" + coldReturnExpect[ci][1] + " (thực tế: " + np.mapId + ")");
         }
         np.mainQuestId = 1;
 

@@ -1,0 +1,20 @@
+{
+  "map_id": 88,
+  "ten_map": "Doanh Trại Bang Hội",
+  "kich_thuoc_pixel": "2560x1360",
+  "loai_map": "Hub An Toan (0 quai)",
+  "floor_y": 250,
+  "lg0_parallax": [
+    "608801.png"
+  ],
+  "lg1_terrain": [
+    "608802.png",
+    "608803.png",
+    "608804.png"
+  ],
+  "lg2_foreground": [
+    "608805.png",
+    "608806.png",
+    "608807.png"
+  ]
+}

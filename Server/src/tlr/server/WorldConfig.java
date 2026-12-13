@@ -499,7 +499,7 @@ public final class WorldConfig {
 
         // 2) HÀNH TINH NAMẾC & CHIẾN TRƯỜNG FIDE (Khớp 100% Bản đồ Namếc gốc TLR)
         linkChain(new int[]{1, 2, 3, 4, 5});              // Núi Moori -> Thị trấn Neiru -> Làng Neiru -> Đảo Guru -> Nam Guru
-        linkMaps(2, 23);
+        if (!FeatureFlags.ENABLE_HUB_MAPS) linkMaps(2, 23); // Khi bật Hub: #2 <-> #84 Hang Trú Ẩn Namek <-> #23
         linkChain(new int[]{23, 24, 25, 26, 27, 71});     // Thị trấn Neiru -> Cao nguyên Nazin -> Đỉnh núi mờ sương -> Dốc ba tầng -> Núi Maima -> Thung lũng Namek -> Chiến trường Namek
 
         // 3) HÀNH TINH XAYDA (Khớp 100% Bản đồ Xayda gốc TLR)
@@ -566,15 +566,17 @@ public final class WorldConfig {
         addNpcOnSurface(38, 35, 7600f, 268f);    // Lính canh tháp (Trong #38 Trại độc nhãn)
         addNpcOnGround(70,  35, 260f);           // Lính canh tháp (Thoát phó bản tại #70 Hầm quái vật)
 
-        // 5) ĐHVT & Trạm Quay Về Ngoài Hành Tinh (Launch/Trunks Tương Lai chuyển về #80; Shin Ma Giới chuyển về #81)
+        // 5) ĐHVT & Trạm Quay Về Ngoài Hành Tinh (Khi bật Hub: Suno/Tàu Cold -> #82, Cheelai/Lemo Vampa -> #83, Cheelai Kanassa -> #85)
         addNpcOnSurface(35, 27, 960f, 258f);     // Ghi danh (Đại hội võ thuật)
         addNpcOnSurface(35, 26, 1270f, 258f);    // Trọng tài (Đại hội võ thuật)
-        addNpcOnGround(54,  13, 360f);           // Tàu vũ trụ (Đầu Làng Jingle -> Về 3 Trạm Tàu)
-        addNpcOnGround(54,  36, 580f);           // Suno (Đầu Làng Jingle — Safe Zone >=500px, vẫn giữ debuff lạnh Cold)
-        addNpcOnGround(49,  34, 480f);           // Cheelai (Tàu Kanassa -> Về Làng Kakarot #13)
-        addNpcOnGround(60,  34, 430f);           // Cheelai (Tàu Đồi hoang Vampa -> Về Làng Kakarot #13)
-        addNpcOnSurface(63, 33, 430f, 741f);     // Lemo (Tàu Núi Vampa -> Về Làng Kakarot #13)
-        addNpcOnSurface(63, 34, 990f, 741f);     // Cheelai (Núi Vampa)
+        if (!FeatureFlags.ENABLE_HUB_MAPS) {
+            addNpcOnGround(54,  13, 360f);       // Tàu vũ trụ (Đầu Làng Jingle -> Về 3 Trạm Tàu)
+            addNpcOnGround(54,  36, 580f);       // Suno (Đầu Làng Jingle)
+            addNpcOnGround(49,  34, 480f);       // Cheelai (Tàu Kanassa -> Về Làng Kakarot #13)
+            addNpcOnGround(60,  34, 430f);       // Cheelai (Tàu Đồi hoang Vampa -> Về Làng Kakarot #13)
+            addNpcOnSurface(63, 33, 430f, 741f); // Lemo (Tàu Núi Vampa -> Về Làng Kakarot #13)
+            addNpcOnSurface(63, 34, 990f, 741f); // Cheelai (Núi Vampa)
+        }
 
         // 6) Đăng ký 6 Map Hub An Toàn (#76..#81: 3 Trạm Tàu, Siêu Thị, Căn Cứ Tương Lai, Doanh Trại Ma Giới)
         HubWorldManager.registerHubsPortalsAndNpcs();

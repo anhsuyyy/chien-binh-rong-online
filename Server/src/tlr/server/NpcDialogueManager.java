@@ -151,8 +151,8 @@ public final class NpcDialogueManager {
             return;
         }
 
-        // 1b. Return from Hành tinh Cold (#54 Làng Jingle) -> 3 hành tinh khởi đầu (#8 / #3 / #13)
-        if (npcTemplateId == 13 && p.mapId == 54) {
+        // 1b. Return from Hành tinh Cold (#82 Trạm Đáp Cold / #54 Làng Jingle) -> 3 Trạm Tàu (#76 / #77 / #78)
+        if (npcTemplateId == 13 && (p.mapId == 54 || p.mapId == HubExpansionManager.MAP_COLD_HUB)) {
             openNpcMenu(p, npcTemplateId, portraitStr, "NPC Vận chuyển",
                 "Hành tinh Cold lạnh thấu xương, chiến binh muốn bay về đâu?",
                 withOptionalQuest(isQuestTarget, "Về Trái Đất", "Về Namếc", "Về Xayda", "Đóng"));
@@ -196,10 +196,10 @@ public final class NpcDialogueManager {
             return;
         }
 
-        // 6b. NPC Suno (#36) tại Làng Jingle (#54): giới thiệu Áo khoác mùa đông chống lạnh
-        if (npcTemplateId == 36 && p.mapId == 54) {
+        // 6b. NPC Suno (#36) tại Trạm Đáp Cold (#82) / Làng Jingle (#54): giới thiệu Áo khoác mùa đông chống lạnh
+        if (npcTemplateId == 36 && (p.mapId == 54 || p.mapId == HubExpansionManager.MAP_COLD_HUB)) {
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Làng Jingle tuyết phủ quanh năm! Hãy mua Áo khoác mùa đông (500,000 Vàng) để chống lạnh trên Hành tinh Cold nhé.",
+                "Hành tinh Cold tuyết phủ quanh năm! Trong trạm tuy ấm áp nhưng bước ra Làng Jingle sẽ bị đóng băng — hãy mua Áo khoác mùa đông (500,000 Vàng) nhé!",
                 withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
             return;
         }
@@ -360,7 +360,7 @@ public final class NpcDialogueManager {
                 DoanhTraiDungeon.leaveDungeon(p, "Bạn đã rời Phó bản Trại Độc Nhãn về Rừng Karin.");
                 return;
             case "Đến Hành tinh Cold":
-                travelViaNpc(p, 54, 460f);
+                travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubExpansionManager.MAP_COLD_HUB : 54, 480f);
                 return;
             case "Về Trái Đất":
                 travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubWorldManager.MAP_SPACEPORT_EARTH : 8,
@@ -379,7 +379,7 @@ public final class NpcDialogueManager {
             case "Cửa hàng":
                 if (npcId == 25 && FeatureFlags.ENABLE_FORGE) {
                     ShopManager.openSatanShop(p);
-                } else if (npcId == 36 && p.mapId == 54) {
+                } else if (npcId == 36 && (p.mapId == 54 || p.mapId == HubExpansionManager.MAP_COLD_HUB)) {
                     ShopManager.openJingleColdShop(p);
                 } else {
                     ShopManager.openClassShop(p);
@@ -418,7 +418,7 @@ public final class NpcDialogueManager {
         joinZoneAndSendMap(p, targetMapId, pickZoneForMapChange(targetMapId), sx, sy, true);
     }
 
-    private static void healPlayerFull(PlayerAccount p) {
+    static void healPlayerFull(PlayerAccount p) {
         boolean wasDead = (p.hp <= 0);
         ZoneInstance z = getZone(p.mapId, p.zoneId);
         if (wasDead) {

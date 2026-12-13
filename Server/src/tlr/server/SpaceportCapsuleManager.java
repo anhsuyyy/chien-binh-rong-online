@@ -79,6 +79,7 @@ public final class SpaceportCapsuleManager {
         {35, 700},  // Đại hội võ thuật
         {77, 520},  // Trạm tàu Namếc
         {3,  460},  // Làng Neiru (Namếc -> Chiến trường Fide)
+        {84, 480},  // Hang Trú Ẩn Namek (Chiến trường Fide)
         {4,  2320}, // Đảo Guru (Namếc)
         {78, 520},  // Trạm tàu Xayda
         {13, 420}   // Làng Kakarot (Xayda)
@@ -95,6 +96,7 @@ public final class SpaceportCapsuleManager {
         "Đại hội võ thuật",
         "Trạm tàu Namếc",
         "Làng Neiru - Namếc",
+        "Hang Trú Ẩn Namek - Chiến trường Fide",
         "Đảo Guru - Namếc",
         "Trạm tàu Xayda",
         "Làng Kakarot - Xayda"
@@ -186,7 +188,7 @@ public final class SpaceportCapsuleManager {
         // Spaceport (type=1) allows starter planets + Siêu Thị (#79) + Hành tinh Cold (#54) + Vùng Ma Giới (#81/#72 when unlocked);
         // Capsule (type=2) allows starter planets + Vùng Ma Giới (#81/#72 when unlocked), NEVER Tương Lai or Endgame expansion!
         boolean allowDest = WorldRegions.isStarterPlanetMap(targetMapId)
-            || (type == 1 && (targetMapId == 54 || targetMapId == HubWorldManager.MAP_SUPERMARKET))
+            || (type == 1 && (targetMapId == 54 || targetMapId == HubExpansionManager.MAP_COLD_HUB || targetMapId == HubWorldManager.MAP_SUPERMARKET))
             || ((targetMapId == 72 || targetMapId == HubWorldManager.MAP_MAGIOI_HUB) && QuestManager.checkMapGateReason(p, targetMapId) == null);
         if (!allowDest) {
             PacketWriter.sendToast(p.conn, "Khu vực này cần di chuyển qua NPC vận chuyển tương ứng!");
@@ -334,14 +336,14 @@ public final class SpaceportCapsuleManager {
                     PacketWriter.sendToast(p.conn, "Cánh cổng tới Hành tinh Kanassa / Vampa đang phong ấn — sẽ mở khi ra bản mở rộng Lv.80 → Lv.150!");
                     return true;
                 }
-                NpcDialogueManager.travelViaNpc(p, 49, 620f);
+                NpcDialogueManager.travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubExpansionManager.MAP_KANASSA_HUB : 49, 480f);
                 return true;
             case "Tới Vampa":
                 if (!FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS) {
                     PacketWriter.sendToast(p.conn, "Cánh cổng tới Hành tinh Kanassa / Vampa đang phong ấn — sẽ mở khi ra bản mở rộng Lv.80 → Lv.150!");
                     return true;
                 }
-                NpcDialogueManager.travelViaNpc(p, 60, 620f);
+                NpcDialogueManager.travelViaNpc(p, FeatureFlags.ENABLE_HUB_MAPS ? HubExpansionManager.MAP_VAMPA_HUB : 60, 480f);
                 return true;
             default:
                 return false;
