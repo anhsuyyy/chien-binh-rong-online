@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Kiểm thử hồi quy 9 vùng quái đã quy chuẩn (Trái Đất, Namếc, Xayda, TP Tương Lai, Ma Giới, Cold, Fide, Doanh Trại, Sa mạc Manta)
- * cùng 24 bộ quái mới (#148..#171, animId 164..187) & biến thể Tinh anh / Thủ lĩnh.
+ * Kiểm thử hồi quy 10 vùng quái đã quy chuẩn (Trái Đất, Namếc, Xayda, TP Tương Lai, Ma Giới, Cold, Fide, Doanh Trại, Sa mạc Manta, Núi đá & Karin)
+ * cùng 27 bộ quái mới (#148..#174, animId 164..190) & biến thể Tinh anh / Thủ lĩnh.
  */
 public final class MobRebalanceSmokeTest {
     private MobRebalanceSmokeTest() {}
@@ -31,7 +31,7 @@ public final class MobRebalanceSmokeTest {
         checks = 0;
         Path mobsDir = root.resolve("Assets_Game/02_Quai_Mob");
 
-        // 1. Kiểm tra đủ 24 quái mới (#148..#171: 8 Ma Giới, 8 Cold, 5 Fide, 1 Doanh Trại, 2 Manta), 3 biến thể (0/1/2) và ảnh PNG sạch
+        // 1. Kiểm tra đủ 27 quái mới (#148..#174: 8 Ma Giới, 8 Cold, 5 Fide, 1 Doanh Trại, 2 Manta, 3 Núi đá & Karin), 3 biến thể (0/1/2) và ảnh PNG sạch
         Object[][] newMobs = {
             {148, 164, 1, 10, "164_Vo_si_An_M"},
             {149, 165, 1, 10, "165_Cho_soi_Dia_nguc"},
@@ -56,7 +56,10 @@ public final class MobRebalanceSmokeTest {
             {168, 184, 2, 8,  "184_Doi_da_xanh"},
             {169, 185, 1, 10, "185_Robot_bao_ve"},
             {170, 186, 1, 10, "186_Quy_dat"},
-            {171, 187, 1, 10, "187_Quy_dat_me"}
+            {171, 187, 1, 10, "187_Quy_dat_me"},
+            {172, 188, 1, 10, "188_Bulon"},
+            {173, 189, 1, 10, "189_Khung_long_me"},
+            {174, 190, 2, 8,  "190_Than_lan_me"}
         };
         for (Object[] row : newMobs) {
             int mid = (Integer) row[0], aid = (Integer) row[1], mv = (Integer) row[2], fc = (Integer) row[3];
@@ -102,10 +105,14 @@ public final class MobRebalanceSmokeTest {
         Set<Integer> m15 = mobIdsOnMap(15);
         check(m15.contains(4) && m15.contains(40) && m15.contains(41) && m15.contains(42) && m15.contains(51),
             "Xayda #15 Đồng bằng Zita phải đón #4 Khỉ giáp vàng về cùng #40/#41/#42/#51");
-        for (int karinMap : new int[]{42, 43, 19}) {
-            Set<Integer> km = mobIdsOnMap(karinMap);
-            check(km.contains(2) && !km.contains(4), "Karin #" + karinMap + " phải dùng #2 Cymbal và bỏ #4 Khỉ giáp vàng");
-        }
+        // 7. Kiểm tra Núi đá & Karin (#40..#43/#16/#19): bỏ #10 Chuỳ gai & #4 Khỉ giáp vàng, gối chuẩn #172 Bulon / #173 Khủng long mẹ / #174 Thằn lằn mẹ + bộ tứ Piccolo
+        check(mobIdsOnMap(40).equals(Set.of(9, 8))
+            && mobIdsOnMap(41).equals(Set.of(8, 172, 174))
+            && mobIdsOnMap(42).equals(Set.of(172, 173, 174))
+            && mobIdsOnMap(43).equals(Set.of(173, 2, 6))
+            && mobIdsOnMap(16).equals(Set.of(2, 12))
+            && mobIdsOnMap(19).equals(Set.of(12, 13, 6)),
+            "Núi đá & Karin (#40..#43/#16/#19) phải loại bỏ #10 Chuỳ gai & #4 Khỉ giáp vàng, dùng chuỗi gối #172/#173/#174 + bộ tứ Piccolo");
 
         check(mobIdsOnMap(20).equals(Set.of(129, 130))
             && mobIdsOnMap(22).containsAll(Set.of(130, 131, 95)) && !mobIdsOnMap(22).contains(28)

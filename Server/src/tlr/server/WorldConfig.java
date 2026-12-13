@@ -618,13 +618,13 @@ public final class WorldConfig {
         appendExtraGroundMobs(15, 42, 14, new float[]{3680f, 4020f});        // + Tomo Lv14
         appendExtraGroundMobs(15, 4,  15, new float[]{4320f, 4600f, 4840f}); // + Khỉ giáp vàng Lv15 (đón từ Karin về Xayda)
 
-        // 3. Nhánh Núi đá & Karin (#9 -> #40 -> #41 -> #42 -> #43 -> #16 -> #19): Lv.12 -> Lv.16 tuyến tính!
-        placeRelayMapMobs(40, 9, 12,  8, 13,   0, 0,   240f, 4900f, true);   // Núi đá: Thỏ ốm Lv12 -> Thỏ mập Lv13
-        placeRelayMapMobs(41, 8, 13,  10, 14,  6, 14,  240f, 4900f, true);   // Thung lũng đá: Thỏ mập Lv13 -> Chuỳ gai Lv14 + Tambourine Lv14
-        placeRelayMapMobs(42, 10, 14, 2, 15,   6, 15,  240f, 4900f, true);   // Cao nguyên đá: Chuỳ gai Lv14 -> Cymbal Lv15 + Tambourine Lv15
-        placeRelayMapMobs(43, 2, 15,  12, 15,  6, 16,  240f, 4900f, true);   // Đông Karin: Cymbal Lv15 -> Piano Lv15 + Tambourine Lv16
-        placeRelayMapMobs(16, 12, 15, 13, 16,  0, 0,   1850f, 3980f, true);  // Thánh địa Karin: Piano Lv15 -> Drum Lv16
-        placeRelayMapMobs(19, 13, 16, 2, 16,   6, 16,  1000f, 4900f, true);  // Rừng Karin: Drum Lv16 -> Cymbal Lv16 + Tambourine Lv16 (cách Lính canh tháp >=540px)
+        // 3. Nhánh Núi đá & Karin (#9 -> #40 -> #41 -> #42 -> #43 -> #16 -> #19): Lv.12 -> Lv.16 (bỏ #10 Chuỳ gai, thêm #172 Bulon, #173 Khủng long mẹ, #174 Thằn lằn mẹ [BAY])!
+        placeRelayMapMobs(40, 9,   12, 8,   13, 0,   0,  240f, 4900f, true);   // Núi đá: Thỏ ốm Lv12 -> Thỏ mập Lv13
+        placeRelayMapMobs(41, 8,   13, 172, 14, 174, 14, 240f, 4900f, true);   // Thung lũng đá: Thỏ mập Lv13 -> Bulon Lv14 + Thằn lằn mẹ Lv14
+        placeRelayMapMobs(42, 172, 14, 173, 15, 174, 15, 240f, 4900f, true);   // Cao nguyên đá: Bulon Lv14 -> Khủng long mẹ Lv15 + Thằn lằn mẹ Lv15
+        placeRelayMapMobs(43, 173, 15, 2,   15, 6,   16, 240f, 4900f, true);   // Đông Karin: Khủng long mẹ Lv15 -> Cymbal Lv15 + Tambourine Lv16
+        placeRelayMapMobs(16, 2,   15, 12,  16, 0,   0,  1850f, 3980f, true);  // Thánh địa Karin: Cymbal Lv15 -> Piano Lv16
+        placeRelayMapMobs(19, 12,  16, 13,  16, 6,   16, 1000f, 4900f, true);  // Rừng Karin: Piano Lv16 -> Drum Lv16 + Tambourine Lv16 (cách Lính canh tháp >=540px)
 
         // 4. Nhánh Sa mạc Manta (#8 -> #33 -> #29 -> #30 -> #31 -> #32): Lv.36 -> Lv.51 (bỏ #66/#62/#63/#64, thêm #170 Quỷ đất & #171 Quỷ đất mẹ)!
         placeRelayMapMobs(33, 65,  36, 170, 38, 22, 38, 260f, 6320f, true);   // Thung lũng cát: Bọ cạp sa mạc Lv36 -> Quỷ đất Lv38 + Rồng cát Lv38
