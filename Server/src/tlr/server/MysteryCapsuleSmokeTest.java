@@ -88,7 +88,7 @@ public final class MysteryCapsuleSmokeTest {
 
         // Tắt #316 -> 0 rơi tại #44..#48
         p.itemBuffUntilMs.clear();
-        GameWorld.ZoneInstance z44 = new GameWorld.ZoneInstance(44, (byte) 9);
+        GameWorld.ZoneInstance z44 = new GameWorld.ZoneInstance(44, (byte) 4);
         List<GameWorld.GroundDrop> spawned = new ArrayList<>();
         for (int i = 0; i < 150; i++) MysteryCapsuleManager.tryDropMysteryCapsule(z44, spawned, p, mob, 500f, 300f, now);
         check(spawned.isEmpty(), "Không bật #316 tại #44 cấm rơi #505");
@@ -96,14 +96,14 @@ public final class MysteryCapsuleSmokeTest {
         // Bật #316 nhưng ở #54 Cold, #72 Ma Giới, #8 Làng Aru, #20 TP Phía Tây -> 0 rơi
         p.itemBuffUntilMs.put(316, now + 1_800_000L);
         for (int badMap : new int[]{54, 72, 8, 20, 34}) {
-            GameWorld.ZoneInstance zBad = new GameWorld.ZoneInstance(badMap, (byte) 9);
+            GameWorld.ZoneInstance zBad = new GameWorld.ZoneInstance(badMap, (byte) 4);
             for (int i = 0; i < 80; i++) MysteryCapsuleManager.tryDropMysteryCapsule(zBad, spawned, p, mob, 500f, 300f, now);
             check(spawned.isEmpty(), "Bản đồ #" + badMap + " ngoài #44..#48 cấm rơi #505");
         }
 
         // Bật #316 tại cả 5 map #44..#48 -> có rơi #505
         for (int goodMap = 44; goodMap <= 48; goodMap++) {
-            GameWorld.ZoneInstance zGood = new GameWorld.ZoneInstance(goodMap, (byte) 9);
+            GameWorld.ZoneInstance zGood = new GameWorld.ZoneInstance(goodMap, (byte) 4);
             List<GameWorld.GroundDrop> goodDrops = new ArrayList<>();
             for (int i = 0; i < 40; i++) MysteryCapsuleManager.tryDropMysteryCapsule(zGood, goodDrops, p, mob, 500f, 300f, now);
             check(!goodDrops.isEmpty() && goodDrops.stream().allMatch(d -> d.templateId == 505 && d.ownerPlayerId == p.playerId),

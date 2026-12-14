@@ -31,16 +31,16 @@ public final class PrivateDuelBossManager {
         final long maxHp, atk;
         final float spawnX;
         final String name;
-        final int[] drops, skills;
+        final int[] drops;
         final String[] talkBefore, talkMiddle, talkAfter;
 
         DuelSpec(int expectedMapId, String name, int charDataId, int avatarIconId, int mobTplId, int level,
-                 long maxHp, long atk, float spawnX, int[] drops, int[] skills,
+                 long maxHp, long atk, float spawnX, int[] drops,
                  String[] talkBefore, String[] talkMiddle, String[] talkAfter) {
             this.expectedMapId = expectedMapId; this.name = name; this.charDataId = charDataId;
             this.avatarIconId = avatarIconId; this.mobTplId = mobTplId; this.level = level;
             this.maxHp = maxHp; this.atk = atk; this.spawnX = spawnX;
-            this.drops = drops; this.skills = skills;
+            this.drops = drops;
             this.talkBefore = talkBefore; this.talkMiddle = talkMiddle; this.talkAfter = talkAfter;
         }
     }
@@ -49,19 +49,19 @@ public final class PrivateDuelBossManager {
         switch (bossKey) {
             case BOSS_TAU_PAY_PAY:
                 return new DuelSpec(16, "Tàu Pảy Pảy", 269, 126900, 31, 14, 35_000L, 420L, 1650f,
-                    new int[]{102, 204, 491}, new int[]{BossRuntime.BOSS_MELEE_SKILL_ID, 2, 10, 14, 25},
+                    new int[]{102, 204, 491},
                     new String[]{"Ai to gan dám thách đấu sát thủ Tàu Pảy Pảy?!", "Đỡ lấy tuyệt kỹ Dodon của ta đây!!"},
                     new String[]{"Coi thường sát thủ đệ nhất thiên hạ là sai lầm đấy!", "Quá chậm chạp!"},
                     new String[]{"Không thể tin nổi... sát thủ như ta lại bại dưới tay ngươi..."});
             case BOSS_RADITZ:
                 return new DuelSpec(18, "Raditz", 130, 113000, 38, 15, 65_000L, 620L, 1520f,
-                    new int[]{207, 204, 249}, new int[]{BossRuntime.BOSS_MELEE_SKILL_ID, 8, 13, 15, 17},
+                    new int[]{207, 204, 249},
                     new String[]{"Hừ! Một tên sâu kiến dám đối đầu chiến binh Saiyan sao?!", "Nếm thử sức mạnh của Raditz đi!!"},
                     new String[]{"Đỡ lấy chưởng lực Saiyan đây!!", "Sức chiến đấu của ngươi chỉ có bấy nhiêu thôi à?!"},
                     new String[]{"Khá lắm... hãy coi chừng đồng đội Saiyan của ta..."});
             case BOSS_YAJIROBE:
                 return new DuelSpec(17, "Yajirobe", 143, 114300, 31, 13, 22_000L, 280L, 1560f,
-                    new int[]{193, 102}, new int[]{BossRuntime.BOSS_MELEE_SKILL_ID, 17, 25, 26},
+                    new int[]{193, 102},
                     new String[]{"Muốn rèn luyện với kiếm sĩ Yajirobe à? Lên đi!!", "Đừng để ta đói bụng giữa chừng nhé!"},
                     new String[]{"Đỡ nhát chém này xem sao!!", "Khá đấy nhóc!"},
                     new String[]{"Ôi chao... mệt quá, ta đi ăn cơm đây!"});
@@ -152,7 +152,7 @@ public final class PrivateDuelBossManager {
 
             WorldConfig.WorldBossSpec spec = new WorldConfig.WorldBossSpec(
                 specId, ds.mobTplId, 0, ds.name, z.mapId, sx, ds.level, ds.atk, ds.maxHp, 999, ds.drops
-            ).withAppearance(ds.charDataId, 0, ds.avatarIconId, 0).withAllowedSkills(ds.skills);
+            ).withAppearance(ds.charDataId, 0, ds.avatarIconId, 0);
 
             PlayerAccount actor = BossRuntime.createBossPlayerAccount(spec);
             actor.playerId = PRIVATE_DUEL_PLAYER_ID_BASE + seq;
@@ -185,6 +185,7 @@ public final class PrivateDuelBossManager {
             BossAiManager.BossRuntime rt = new BossAiManager.BossRuntime(spec, actor, meta);
             rt.duelOwnerPlayerId = p.playerId;
             rt.duelExpireAtMs = now + DUEL_TIMEOUT_MS;
+            rt.buildCharacterSkills(spec.allowedSkills);
             rt.homeX = sx;
             rt.homeY = gy;
             copyDialogue(ds.talkBefore, rt.talkBefore);
@@ -218,14 +219,21 @@ public final class PrivateDuelBossManager {
     }
 
     public static boolean canPlayerDamageBoss(BossRuntime rt, PlayerAccount attacker) {
-        return canPlayerDamageBoss(rt, attacker, true);
+        return canPlayerDamageBoss(rt, attacker, true, attacker != null && attacker.petOwnerMaster == null);
     }
 
     public static boolean canPlayerDamageBoss(BossRuntime rt, PlayerAccount attacker, boolean sendToast) {
+        return canPlayerDamageBoss(rt, attacker, sendToast, attacker != null && attacker.petOwnerMaster == null);
+    }
+
+    public static boolean canPlayerDamageBoss(
+        BossRuntime rt, PlayerAccount attacker, boolean sendToast, boolean attackerIsPlayer
+    ) {
         if (rt == null) return false;
         if (!rt.isPrivateDuel()) return true;
-        if (attacker != null && attacker.playerId == rt.duelOwnerPlayerId) return true;
-        if (sendToast && attacker != null && attacker.conn != null) {
+        if (!attackerIsPlayer || attacker == null || attacker.petOwnerMaster != null) return false;
+        if (attacker.playerId == rt.duelOwnerPlayerId) return true;
+        if (sendToast && attacker.conn != null) {
             long now = System.currentTimeMillis();
             long prev = LAST_DENY_TOAST_MS.getOrDefault(attacker.playerId, 0L);
             if (now - prev >= 1500L) {
@@ -272,7 +280,6 @@ public final class PrivateDuelBossManager {
         BossPhaseDeathManager.clearAllBossStatusDebuffsLocked(z, rt);
         BossSpawnSyncService.RUNTIMES_BY_PLAYER_ID.remove(rt.actor.playerId);
         if (z != null) {
-            z.mobs.remove(rt.mob);
             BossPacketBroadcaster.broadcastBossExitMap(z, rt.actor.playerId, (byte) 0);
             if (reason != null && !reason.isEmpty()) {
                 PlayerAccount owner = findOwnerInZone(z, ownerId);

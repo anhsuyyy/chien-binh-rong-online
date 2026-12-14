@@ -30,7 +30,7 @@ public final class CharmShopSmokeTest {
     }
     private static PlayerAccount mkPlayer(int pid, String name, int cls, int mapId) {
         PlayerAccount p = new PlayerAccount(); p.username = "__smoke_charm_" + pid + "__";
-        p.initCharacter(name, cls); p.playerId = pid; p.mapId = mapId; p.zoneId = 9; p.level = 30; p.hasCharacter = true;
+        p.initCharacter(name, cls); p.playerId = pid; p.mapId = mapId; p.zoneId = 4; p.level = 30; p.hasCharacter = true;
         p.recalcStats(true); p.hp = p.maxHp; p.mp = p.maxMp; return p;
     }
     private static GameWorld.LiveMob mkMob(int id, int tpl, int lv, long hp, float x, float y) {
@@ -136,7 +136,7 @@ public final class CharmShopSmokeTest {
         p.mapId = 28; p.gem = 2L; handleCharmShopBuy(p, 0, 508, 1);
         check(p.gem == 2L && !hasCharm(p, 508, System.currentTimeMillis()), "Input spoof / sai map / thiếu Ngọc không được trừ Ngọc");
 
-        GameWorld.ZoneInstance z28 = GameWorld.getZone(28, (byte) 9);
+        GameWorld.ZoneInstance z28 = GameWorld.getZone(28, (byte) 4);
         PlayerAccount peer = mkPlayer(9703, "TradePeer", 1, 28); peer.conn = new RecordingConn();
         p.x = 1080f; p.y = 360f; peer.x = 1100f; peer.y = 360f; p.gem = 500L;
         try {
@@ -197,7 +197,7 @@ public final class CharmShopSmokeTest {
             master.charmExpireMs.put(506, fut); master.charmExpireMs.put(514, fut); master.charmExpireMs.put(515, fut);
             PlayerExpLevelManager.addPlayerExp(master, 100L);
             check(master.exp == 100L, "EXP ngoài chiến đấu quái (Quest/Clear) không được nhân Trí Tuệ");
-            GameWorld.ZoneInstance z = GameWorld.getZone(8, (byte) 9);
+            GameWorld.ZoneInstance z = GameWorld.getZone(8, (byte) 4);
             PlayerAccount ally = mkPlayer(9712, "AfkAlly", 1, 8); ally.level = 1; ally.exp = 0L;
             ally.charmExpireMs.put(506, fut); ally.charmExpireMs.put(514, fut); ally.charmExpireMs.put(515, fut);
             try {
@@ -227,7 +227,7 @@ public final class CharmShopSmokeTest {
     }
     private static void verifyCombatAndMagnetCharms() {
         long now = System.currentTimeMillis(), fut = now + 600_000L;
-        GameWorld.ZoneInstance z = GameWorld.getZone(8, (byte) 9);
+        GameWorld.ZoneInstance z = GameWorld.getZone(8, (byte) 4);
         PlayerAccount p = mkPlayer(9720, "CombatHero", 1, 8); RecordingConn rc = new RecordingConn(); p.conn = rc;
         p.attack = 1000L; p.defense = 0L; p.crit = 0L; p.x = 2000f; p.y = 300f; p.dodgePct = 0; p.reflectPct = 0; p.skills.put(1, 7);
         GameWorld.LiveMob mob = mkMob(77001, 17, 10, 5_000_000L, 2000f, 300f);
@@ -294,7 +294,7 @@ public final class CharmShopSmokeTest {
     private static int countTotalItems(PlayerAccount p) { int c = 0; for (PlayerAccount.ItemInst it : p.bagItems) if (it != null) c += it.quantity; return c; }
     private static void verifyDiscipleCharmAndServerWiring(Path root) throws Exception {
         long now = System.currentTimeMillis(), fut = now + 600_000L;
-        GameWorld.ZoneInstance z = GameWorld.getZone(11, (byte) 9);
+        GameWorld.ZoneInstance z = GameWorld.getZone(11, (byte) 4);
         DataMain.MapDef md11 = DataMain.MAPS.get(11);
         float surfY = md11 != null ? (md11.findSurfaceBelow(500f, 750f) + 68f) : WorldConfig.homeSpawnYForClass(1);
         PlayerAccount master = mkPlayer(9730, "PetCharmMaster", 1, 11); master.x = 500f; master.y = surfY;
@@ -334,7 +334,7 @@ public final class CharmShopSmokeTest {
 
             WorldConfig.WorldBossSpec bSpec = new WorldConfig.WorldBossSpec(9901, 1, 0, "BossTest", 11, 560f, 10, 1000L, 1_000_000L, 15, null);
             PlayerAccount bActor = BossRuntime.createBossPlayerAccount(bSpec);
-            bActor.playerId = BossRuntime.BOSS_PLAYER_ID_BASE + 9901; bActor.zoneId = 9; bActor.x = 560f; bActor.y = surfY; bActor.pkType = 3;
+            bActor.playerId = BossRuntime.BOSS_PLAYER_ID_BASE + 9901; bActor.zoneId = 4; bActor.x = 560f; bActor.y = surfY; bActor.pkType = 3;
             GameWorld.LiveMob bMob = mkMob(bActor.playerId, 1, 10, 1_000_000L, 560f, surfY); bMob.isWorldBoss = true; bMob.bossDisplayName = "BossTest";
             BossAiManager.BossRuntime rt = new BossAiManager.BossRuntime(bSpec, bActor, bMob);
             rt.state = BossRuntime.STATE_ACTIVE; rt.actor.blindUntilMs = now + 120_000L;

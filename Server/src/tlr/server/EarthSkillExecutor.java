@@ -30,10 +30,14 @@ public final class EarthSkillExecutor {
                     if (BossAiManager.isBossImmuneCc(br)) {
                         BossAiManager.notifyCcImmuneBoss(z, br);
                     } else {
+                        boolean applied = false;
                         synchronized (BossAiManager.BOSS_LOCK) {
-                            br.actor.blindUntilMs = now + blindMs;
+                            if (!BossRuntime.isBossShieldActive(br, now)) {
+                                br.actor.blindUntilMs = now + blindMs;
+                                applied = true;
+                            }
                         }
-                        hitBosses.add(br);
+                        if (applied) hitBosses.add(br);
                     }
                 }
                 for (LiveMob m : hitMobs) m.blindUntilMs = now + blindMs;
@@ -362,6 +366,7 @@ public final class EarthSkillExecutor {
                 int appliedStunMs = stunMs;
 
                 if (hitBoss) {
+                    final boolean bossHadShield = BossAiManager.isBossShieldActiveLocked(bossTarget, now);
                     boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, bossTarget.actor.bindUntilMs, now);
                     long raw = computeRawPlayerSkillDamage(p, strikePct, isCrit);
                     long dealt = BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, raw, false, 180, now, 41, false);
@@ -369,11 +374,19 @@ public final class EarthSkillExecutor {
                     if (BossAiManager.isBossImmuneCc(bossTarget)) {
                         appliedStunMs = 0;
                         BossAiManager.notifyCcImmuneBoss(z, bossTarget);
-                    } else if (dealt > 0L && bossTarget.actor.hp > 0L) {
+                    } else if (!bossHadShield && dealt > 0L && bossTarget.actor.hp > 0L) {
+                        boolean shieldBlocked;
                         synchronized (BossAiManager.BOSS_LOCK) {
-                            bossTarget.actor.blindUntilMs = Math.max(bossTarget.actor.blindUntilMs, now + stunMs);
+                            shieldBlocked = BossRuntime.isBossShieldActive(bossTarget, now);
+                            if (!shieldBlocked) {
+                                bossTarget.actor.blindUntilMs = Math.max(bossTarget.actor.blindUntilMs, now + stunMs);
+                            }
                         }
-                        z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(primId); out.writeInt(stunMs); });
+                        if (shieldBlocked) {
+                            appliedStunMs = 0;
+                        } else {
+                            z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(primId); out.writeInt(stunMs); });
+                        }
                     } else {
                         appliedStunMs = 0;
                     }
@@ -473,10 +486,15 @@ public final class EarthSkillExecutor {
                         BossAiManager.notifyCcImmuneBoss(z, bossTarget);
                         break;
                     }
+                    boolean shieldBlocked;
                     synchronized (BossAiManager.BOSS_LOCK) {
-                        bossTarget.actor.sleepUntilMs = now + sleepMs;
-                        bossTarget.actor.sleepWakeBonusPct = 0;
+                        shieldBlocked = BossRuntime.isBossShieldActive(bossTarget, now);
+                        if (!shieldBlocked) {
+                            bossTarget.actor.sleepUntilMs = now + sleepMs;
+                            bossTarget.actor.sleepWakeBonusPct = 0;
+                        }
                     }
+                    if (shieldBlocked) break;
                     z.broadcast(80, out -> { out.writeByte(5); out.writeByte(0); out.writeInt(primId); out.writeInt(sleepMs); });
                 } else {
                     mobTarget.sleepUntilMs = now + sleepMs;

@@ -188,6 +188,22 @@ public final class WorldConfig {
             return this;
         }
 
+        public WorldBossSpec withImmuneBeam(boolean enabled) {
+            this.immuneBeam = enabled;
+            return this;
+        }
+
+        public WorldBossSpec withMaxDmgPctHp(double pct) {
+            this.maxDmgPctHp = Math.max(0.0, pct);
+            return this;
+        }
+
+        public WorldBossSpec withBerserk(int hpPct, int bonusDmgPct) {
+            this.berserkHpPct = Math.max(0, Math.min(95, hpPct));
+            this.berserkBonusDmgPct = Math.max(5, bonusDmgPct);
+            return this;
+        }
+
         public List<BossPhaseSpec> effectivePhases() {
             if (!this.phases.isEmpty()) return this.phases;
             List<BossPhaseSpec> list = new ArrayList<>();
@@ -774,6 +790,9 @@ public final class WorldConfig {
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 33,  32,  "Broly Type A",           9,  2500f, 50,  55_000L,  15_000_000L,    15, new int[]{465, 205, 245})
             .withAppearance(134, 135, 113400, 113500)
             .withRandomMaps(new int[]{9, 4, 14, 29, 31, 44}, 2500f)
+            .withImmuneBeam(true)
+            .withMaxDmgPctHp(10.0)
+            .withBerserk(30, 25)
             .addPhase("Super Broly Huyền Thoại", 135, 113500, 32, 95_000L, 420_000_000L, new int[]{466, 205, 245}));
         int brolyVampaMap = FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS ? 63 : 55;
         float brolyVampaX = FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS ? 4150f : 3200f;

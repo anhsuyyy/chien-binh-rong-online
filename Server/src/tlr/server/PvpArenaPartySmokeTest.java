@@ -217,8 +217,8 @@ public final class PvpArenaPartySmokeTest {
         // 2. Vòng 1: Boss 19 skills, safeSensor=false, ssj=0, khóa chủ & timeout 3p + rời khu hủy sạch
         BossAiManager.BossRuntime rt1 = MartialArtsArenaManager.startArenaMatch(hero, 1);
         check(rt1 != null && rt1.isArenaBoss && rt1.isPrivateDuel() && rt1.actor.ssjLevel == 0
-            && !rt1.actor.isFlying && !rt1.roamFlyMode && rt1.skillsAttack.size() == 19,
-            "Boss Võ đài phải là 1v1 khóa chủ, ssj=0, mặt đất & đủ 19 Boss skills");
+            && !rt1.actor.isFlying && !rt1.roamFlyMode && rt1.skillsAttack.size() == BossSkillTierConfig.TIER1_BASIC.length,
+            "Boss Võ đài Vòng 1 phải là 1v1 khóa chủ, ssj=0, mặt đất & dùng bộ chiêu Bậc 1");
         check(!PrivateDuelBossManager.canPlayerDamageBoss(rt1, guest, true)
             && MartialArtsArenaManager.startArenaMatch(guest, 1) == null,
             "Phải chặn người thứ 2 vào phá hoặc mở trùng trận trong cùng khu");
@@ -255,7 +255,7 @@ public final class PvpArenaPartySmokeTest {
 
         for (int i = 0; i < hero.bagItems.length; i++) hero.bagItems[i] = new PlayerAccount.ItemInst(193, 1); // Làm đầy 40/40 ô
         BossAiManager.BossRuntime rt7 = MartialArtsArenaManager.startArenaMatch(hero, 7);
-        check(rt7 != null && rt7.arenaRound == 7, "Phải mở được Vòng 7 Jacky Chun");
+        check(rt7 != null && rt7.arenaRound == 7 && rt7.skillsAttack.size() == 19, "Phải mở được Vòng 7 Jacky Chun với đủ 19 Boss skills");
         Runnable post7;
         synchronized (BossAiManager.BOSS_LOCK) {
             rt7.finalKiller = hero;

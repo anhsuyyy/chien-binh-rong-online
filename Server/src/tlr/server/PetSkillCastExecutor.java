@@ -90,7 +90,7 @@ final class PetSkillCastExecutor {
         boolean isBeamCast = (skillId == 33 || skillId == 34 || skillId == 35);
         long dealt;
         if (hitBoss) {
-            if (!PrivateDuelBossManager.canPlayerDamageBoss(targetBoss, master, false)) return;
+            if (!PrivateDuelBossManager.canPlayerDamageBoss(targetBoss, master, false, false)) return;
             dealt = BossAiManager.applyPlayerHitToBoss(z, master, petId, targetBoss, rawDmg, false, 120, now, skillId, false);
             long petBossExp = Math.max(30L, Math.min(dealt / 2L, 25_000L));
             final long bossDealt = dealt;
@@ -231,11 +231,20 @@ final class PetSkillCastExecutor {
                     hitMobs.add(m);
                 }
             }
-            if (targetBoss != null && PrivateDuelBossManager.canPlayerDamageBoss(targetBoss, master, false)
+            if (targetBoss != null && PrivateDuelBossManager.canPlayerDamageBoss(targetBoss, master, false, false)
                     && !targetBoss.spec.immuneCc && Math.hypot(targetBoss.actor.x - pet.x, targetBoss.actor.y - pet.y) <= 240.0) {
-                targetBoss.actor.blindUntilMs = Math.max(targetBoss.actor.blindUntilMs, now + blindMs);
-                final int bId = targetBoss.actor.playerId;
-                z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(bId); out.writeInt(blindMs); });
+                boolean stunned = false;
+                synchronized (BossAiManager.BOSS_LOCK) {
+                    if (BossAiManager.isBossAttackableInZone(targetBoss, z)
+                            && !BossRuntime.isBossShieldActive(targetBoss, now)) {
+                        targetBoss.actor.blindUntilMs = Math.max(targetBoss.actor.blindUntilMs, now + blindMs);
+                        stunned = true;
+                    }
+                }
+                if (stunned) {
+                    final int bId = targetBoss.actor.playerId;
+                    z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(bId); out.writeInt(blindMs); });
+                }
             }
             if (targetPlayer != null && now >= targetPlayer.shieldUntilMs && Math.hypot(targetPlayer.x - pet.x, targetPlayer.y - pet.y) <= 240.0) {
                 targetPlayer.blindUntilMs = Math.max(targetPlayer.blindUntilMs, now + blindMs);

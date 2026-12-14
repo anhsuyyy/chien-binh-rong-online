@@ -136,7 +136,7 @@ final class BossSpawnSyncService {
         double bestDist = Double.MAX_VALUE;
         for (BossAiManager.BossRuntime rt : RUNTIMES_BY_PLAYER_ID.values()) {
             if (!isBossAttackableInZone(rt, z)) continue;
-            if (attackerPlayerId > 0 && rt.isPrivateDuel() && rt.duelOwnerPlayerId != attackerPlayerId) continue;
+            if (attackerPlayerId != 0 && rt.isPrivateDuel() && (attackerPlayerId < 0 || rt.duelOwnerPlayerId != attackerPlayerId)) continue;
             if (Math.abs(rt.actor.x - px) > maxRx || Math.abs(rt.actor.y - py) > maxRy) continue;
             double d = Math.hypot(rt.actor.x - px, rt.actor.y - py);
             if (d < bestDist) {
@@ -158,7 +158,7 @@ final class BossSpawnSyncService {
     ) {
         List<BossAiManager.BossRuntime> list = new ArrayList<>();
         for (BossAiManager.BossRuntime rt : RUNTIMES_BY_PLAYER_ID.values()) {
-            if (attackerPlayerId > 0 && rt.isPrivateDuel() && rt.duelOwnerPlayerId != attackerPlayerId) continue;
+            if (attackerPlayerId != 0 && rt.isPrivateDuel() && (attackerPlayerId < 0 || rt.duelOwnerPlayerId != attackerPlayerId)) continue;
             if (isBossAttackableInZone(rt, z) && Math.hypot(rt.actor.x - cx, rt.actor.y - cy) <= radius) {
                 list.add(rt);
             }
@@ -186,8 +186,7 @@ final class BossSpawnSyncService {
         List<BossAiManager.BossRuntime> members = getSquadMembers(squadKey);
         if (members.isEmpty()) return;
         BossRuntime leader = members.get(0);
-        boolean questFixedZone = (leader.spec.level <= 65);
-        byte sharedZone = questFixedZone ? 0 : (byte) ThreadLocalRandom.current().nextInt(3);
+        byte sharedZone = (byte) ThreadLocalRandom.current().nextInt(GameWorld.ZONES_PER_MAP);
 
         int chosenMapId = leader.spec.mapId;
         float baseSquadX = leader.spec.x;
@@ -199,12 +198,12 @@ final class BossSpawnSyncService {
             baseSquadX = loc.x;
         }
         DataMain.MapDef md = DataMain.MAPS.get(chosenMapId);
-        if (md != null) {
-            baseSquadX = Math.max(240f, Math.min(md.pixelW - 900f, baseSquadX));
-        }
+        baseSquadX = BossSkillTierConfig.pickRandomGroundSpawnX(md, chosenMapId, baseSquadX);
+        float stepDir = (md != null && baseSquadX + Math.max(0, members.size() - 1) * 110f > md.pixelW - 220f) ? -110f : 110f;
 
         for (BossRuntime member : members) {
-            float memberX = baseSquadX + member.spec.squadOrder * 165f;
+            float rawMemberX = baseSquadX + member.spec.squadOrder * stepDir;
+            float memberX = BossSkillTierConfig.resolveSafeGroundXNear(md, chosenMapId, rawMemberX, baseSquadX);
             spawnBossIntoWorldAtLocked(member, chosenMapId, memberX, sharedZone, now, false, member.spec.squadOrder > 0);
         }
         if (announceWorld && md != null) {
@@ -220,8 +219,7 @@ final class BossSpawnSyncService {
     }
 
     static void spawnBossIntoWorldLocked(BossRuntime rt, long now, boolean announceWorld) {
-        boolean questFixedZone = (rt.spec.level <= 65);
-        byte chosenZone = questFixedZone ? 0 : (byte) ThreadLocalRandom.current().nextInt(3);
+        byte chosenZone = (byte) ThreadLocalRandom.current().nextInt(GameWorld.ZONES_PER_MAP);
         int chosenMapId = rt.spec.mapId;
         float chosenX = rt.spec.x;
         if (!rt.spec.spawnLocations.isEmpty()) {
@@ -231,6 +229,8 @@ final class BossSpawnSyncService {
             chosenMapId = loc.mapId;
             chosenX = loc.x;
         }
+        DataMain.MapDef md = DataMain.MAPS.get(chosenMapId);
+        chosenX = BossSkillTierConfig.pickRandomGroundSpawnX(md, chosenMapId, chosenX);
         spawnBossIntoWorldAtLocked(rt, chosenMapId, chosenX, chosenZone, now, announceWorld, false);
     }
 
@@ -250,6 +250,7 @@ final class BossSpawnSyncService {
         float groundY = BossRuntime.charGroundY(md, sx);
 
         rt.currentPhaseIdx = 0;
+        rt.buildCharacterSkills(rt.spec.allowedSkills);
         rt.evolvedPhase2 = false;
         rt.checkedCellJr50Pct = false;
         rt.berserkActive = false;
@@ -301,8 +302,10 @@ final class BossSpawnSyncService {
         rt.targetCountChangePlayerAttack = ThreadLocalRandom.current().nextInt(12, 22);
         rt.lastCombatActivityMs = now;
         rt.lastTimeAttackMs = now;
+        rt.nextSpecialSkillAtMs = 0L;
         rt.castLockUntilMs = 0L;
         rt.roamActive = false;
+        rt.roamFlyMode = false;
         rt.roamDestX = -1f;
         rt.nextRoamAtMs = now + ThreadLocalRandom.current().nextLong(BossRuntime.BOSS_ROAM_MIN_WAIT_MS, BossRuntime.BOSS_ROAM_MAX_WAIT_MS + 1L);
         rt.talkStep = 0;

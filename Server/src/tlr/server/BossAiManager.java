@@ -63,6 +63,12 @@ public final class BossAiManager {
         return tlr.server.BossRuntime.isBossImmuneCc(rt);
     }
 
+    public static boolean isBossShieldActiveLocked(tlr.server.BossRuntime rt, long now) {
+        synchronized (BOSS_LOCK) {
+            return tlr.server.BossRuntime.isBossShieldActive(rt, now);
+        }
+    }
+
     public static void notifyCcImmuneBoss(GameWorld.ZoneInstance z, tlr.server.BossRuntime rt) {
         BossPacketBroadcaster.notifyCcImmuneBoss(z, rt);
     }

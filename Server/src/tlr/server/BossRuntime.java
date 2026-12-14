@@ -13,11 +13,18 @@ public class BossRuntime {
     public static final int BOSS_CELL_JR_ID_BASE = 250_000;
     public static final String DEATH_POPUP_TEXT = "Bạn đã kiệt sức! Chọn hồi sinh hoặc quay về!";
 
-    public static final double BOSS_DETECT_RANGE = 520.0;
-    public static final double BOSS_AGGRO_LEASH_DIST = 680.0;
-    public static final double BOSS_MELEE_RANGE_X = 74.0;
-    public static final double BOSS_MELEE_RANGE_Y = 70.0;
-    public static final double BOSS_MELEE_RANGE = 74.0;
+    public static final double BOSS_DETECT_RANGE = 1100.0;
+    public static final double BOSS_AGGRO_LEASH_DIST = 1500.0;
+    public static final double BOSS_MELEE_RANGE_X = 115.0;
+    public static final double BOSS_MELEE_RANGE_Y = 110.0;
+    public static final double BOSS_MELEE_RANGE = 115.0;
+    public static final double BOSS_RANGED_MAX_DY = 320.0;
+    public static final double BOSS_MELEE_MAX_DY = 120.0;
+    public static final float BOSS_TELE_MELEE_GAP = 90f;
+    public static final float BOSS_TELE_RANGED_GAP = 360f;
+    public static final float BOSS_TELE_MIN_GAP = 65f;
+    public static final long BOSS_GLOBAL_SKILL_CD_MIN_MS = 2500L;
+    public static final long BOSS_GLOBAL_SKILL_CD_MAX_MS = 3500L;
     public static final int BOSS_MELEE_CADENCE_MS = 500;
     public static final long BOSS_TELEPORT_CD_MS = 5_000L;
     public static final long BOSS_SKILL_MIN_CD_MS = 5_000L;
@@ -60,17 +67,19 @@ public class BossRuntime {
     }
 
     public static boolean isBossIncapacitated(BossRuntime rt, long now) {
-        return now < rt.actor.blindUntilMs
-            || now < rt.actor.bindUntilMs
-            || now < rt.actor.sleepUntilMs
-            || now < rt.mafubaUntilMs;
+        PlayerAccount a = rt.actor;
+        return now < a.blindUntilMs || now < a.bindUntilMs
+            || now < a.sleepUntilMs || now < a.socolaUntilMs || now < rt.mafubaUntilMs;
+    }
+
+    public static boolean isBossShieldActive(BossRuntime rt, long now) {
+        return rt != null && now < rt.shieldUntilMs;
     }
 
     public static boolean isBeamPlayerSkill(int sid) {
         switch (sid) {
             case 2: case 5: case 8: case 9: case 10: case 11: case 13:
-            case 14: case 19: case 20: case 22: case 23:
-            case 33: case 34: case 35:
+            case 14: case 19: case 20: case 23: case 33: case 34: case 35:
                 return true;
             default:
                 return false;
@@ -95,10 +104,7 @@ public class BossRuntime {
     }
 
     private static boolean hasBlackStarDrop(int[] items) {
-        if (items == null) return false;
-        for (int id : items) {
-            if (id >= 289 && id <= 295) return true;
-        }
+        if (items != null) for (int id : items) if (id >= 289 && id <= 295) return true;
         return false;
     }
 
@@ -109,9 +115,7 @@ public class BossRuntime {
         return nm.contains("garlic") || nm.contains("dracula");
     }
 
-    public static boolean isEndgameExpansionBossSpec(WorldConfig.WorldBossSpec spec) {
-        return spec != null && WorldRegions.isEndgameExpansionMap(spec.mapId);
-    }
+    public static boolean isEndgameExpansionBossSpec(WorldConfig.WorldBossSpec spec) { return spec != null && WorldRegions.isEndgameExpansionMap(spec.mapId); }
 
     public static boolean isWorldBossSpecEnabled(WorldConfig.WorldBossSpec spec) {
         if (spec == null || !FeatureFlags.ENABLE_WORLD_BOSSES) return false;
@@ -380,20 +384,17 @@ public class BossRuntime {
 
     void buildCharacterSkills(int[] customAllowed) {
         skillsAttack.clear();
-        int[] sourceSkills = (customAllowed != null && customAllowed.length > 0) ? customAllowed : ALL_19_TLR_BOSS_SKILLS;
+        int[] sourceSkills = BossSkillTierConfig.resolveAllowedSkills(
+            spec, currentPhaseIdx, isPrivateDuel(), isArenaBoss, arenaRound, isCellJrMinion, customAllowed
+        );
         Set<Integer> added = new LinkedHashSet<>();
         for (int rawSid : sourceSkills) {
             int sid = (rawSid == 1) ? BOSS_MELEE_SKILL_ID : rawSid;
             if (!ALLOWED_TLR_BOSS_SKILLS.contains(sid) || !added.add(sid)) continue;
-            skillsAttack.add(new BossSkillSlot(
-                sid, sid != BOSS_MELEE_SKILL_ID, tlrBossDmgPercent(sid), tlrSkillCooldownMs(sid), tlrSkillCastLockMs(sid)
-            ));
+            skillsAttack.add(new BossSkillSlot(sid, sid != BOSS_MELEE_SKILL_ID, tlrBossDmgPercent(sid), tlrSkillCooldownMs(sid), tlrSkillCastLockMs(sid)));
         }
         if (skillsAttack.isEmpty()) {
-            skillsAttack.add(new BossSkillSlot(
-                BOSS_MELEE_SKILL_ID, false, tlrBossDmgPercent(BOSS_MELEE_SKILL_ID),
-                tlrSkillCooldownMs(BOSS_MELEE_SKILL_ID), tlrSkillCastLockMs(BOSS_MELEE_SKILL_ID)
-            ));
+            skillsAttack.add(new BossSkillSlot(BOSS_MELEE_SKILL_ID, false, tlrBossDmgPercent(BOSS_MELEE_SKILL_ID), tlrSkillCooldownMs(BOSS_MELEE_SKILL_ID), tlrSkillCastLockMs(BOSS_MELEE_SKILL_ID)));
         }
     }
 }

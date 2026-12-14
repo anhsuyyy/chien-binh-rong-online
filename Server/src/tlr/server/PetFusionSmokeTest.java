@@ -215,7 +215,7 @@ public final class PetFusionSmokeTest {
 
     private static void verifyPetHomeRegenAiCombatAndAsyncFusion() throws Exception {
         PlayerAccount p = mkMaster(9406, "AiMaster", 1);
-        p.mapId = 11; p.zoneId = 9;
+        p.mapId = 11; p.zoneId = 4;
         PetManager.grantOrReplaceDisciple(p, false, false);
         long t0 = System.currentTimeMillis();
 
@@ -322,7 +322,7 @@ public final class PetFusionSmokeTest {
             && !MobDropPickupManager.rollBrolyVampaP3EliteEgg(20) && !MobDropPickupManager.rollBrolyVampaP3EliteEgg(99),
             "rollBrolyVampaP3EliteEgg phải trả true đúng 20% (0..19)");
 
-        GameWorld.ZoneInstance zDrop = new GameWorld.ZoneInstance(63, (byte) 9);
+        GameWorld.ZoneInstance zDrop = new GameWorld.ZoneInstance(63, (byte) 4);
         GameWorld.LiveMob vampaP3 = new GameWorld.LiveMob();
         vampaP3.mobId = 99998; vampaP3.templateId = 117; vampaP3.level = 78;
         vampaP3.isWorldBoss = true; vampaP3.bossDisplayName = "Super Broly Vampa";

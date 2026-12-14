@@ -37,13 +37,7 @@ final class BossPhaseDeathManager {
         PlayerAccount a = rt.actor;
         if (rt.kaiokenUntilMs > 0L) {
             rt.kaiokenUntilMs = 0L;
-            if (z != null) {
-                z.broadcast(18, out -> {
-                    out.writeInt(a.playerId);
-                    out.writeByte(6);
-                    out.writeByte(1);
-                });
-            }
+            if (z != null) z.broadcast(18, out -> { out.writeInt(a.playerId); out.writeByte(6); out.writeByte(1); });
         }
         rt.shieldUntilMs = 0L;
         rt.regenUntilMs = 0L;
@@ -53,22 +47,15 @@ final class BossPhaseDeathManager {
         rt.nextMafubaTickMs = 0L;
         rt.berserkActive = false;
 
-        a.blindUntilMs = 0L;
-        a.bindUntilMs = 0L;
-        a.sleepUntilMs = 0L;
-        a.socolaUntilMs = 0L;
-        a.socolaBonusPct = 0;
-        a.skillLockUntilMs = 0L;
+        a.blindUntilMs = 0L; a.bindUntilMs = 0L; a.sleepUntilMs = 0L;
+        a.socolaUntilMs = 0L; a.socolaBonusPct = 0; a.skillLockUntilMs = 0L;
 
         if (z != null) {
             GameWorld.releaseTroiOnTarget(z, (byte) 1, a.playerId);
             z.broadcast(80, out -> { out.writeByte(0); out.writeByte(0); out.writeInt(a.playerId); out.writeInt(0); });
             z.broadcast(80, out -> { out.writeByte(5); out.writeByte(0); out.writeInt(a.playerId); out.writeInt(0); });
             z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(a.playerId); out.writeInt(0); });
-            z.broadcast(92, out -> {
-                out.writeByte(94);
-                out.writeInt(a.playerId);
-            });
+            z.broadcast(92, out -> { out.writeByte(94); out.writeInt(a.playerId); });
         }
     }
 
@@ -88,20 +75,17 @@ final class BossPhaseDeathManager {
         clearAllBossStatusDebuffsLocked(z, rt);
         rt.transformTriggerAttacker = attacker;
         BossPacketBroadcaster.setBossPkType(z, rt, (byte) 0);
+        BossMovementAi.groundWhitePkBossLocked(z, rt, now);
 
         String roar = rt.talkAfter.length > 0 ? rt.talkAfter[0] : "Ác quỷ biến hình, hêy aaa.......";
         BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, roar);
-        z.broadcast(18, out -> {
-            out.writeInt(rt.actor.playerId);
-            out.writeByte(21);
-            out.writeByte(0);
-            out.writeInt(1407);
-        });
+        z.broadcast(18, out -> { out.writeInt(rt.actor.playerId); out.writeByte(21); out.writeByte(0); out.writeInt(1407); });
 
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
         float dropY = (md != null ? md.findGroundY(rt.actor.x) : (rt.actor.y - 68f)) + 22f;
         final GameWorld.LiveMob mobSnapshot = copyMobSnapshot(rt.mob, finishedName, rt.actor.x, dropY);
         final Set<Integer> damagers = new HashSet<>(rt.damageContributorIds);
+        rt.damageContributorIds.clear();
 
         // Sole caller of QuestManager.onBossPhaseDefeated for mid-phase defeats (prevents double-advance)
         return () -> {
@@ -124,6 +108,7 @@ final class BossPhaseDeathManager {
         });
 
         rt.currentPhaseIdx++;
+        rt.buildCharacterSkills(rt.spec.allowedSkills);
         WorldConfig.BossPhaseSpec nextP;
         if (rt.currentPhaseIdx < rt.phases.size()) {
             nextP = rt.phases.get(rt.currentPhaseIdx);
@@ -203,8 +188,8 @@ final class BossPhaseDeathManager {
     ) {
         clearCellJrMinionsForParentLocked(cellRt.actor.playerId);
         cellRt.state = BossRuntime.STATE_CELL_WAIT_JR;
-        cellRt.roamActive = false;
         BossPacketBroadcaster.setBossPkType(z, cellRt, (byte) 0);
+        BossMovementAi.groundWhitePkBossLocked(z, cellRt, now);
         BossPacketBroadcaster.broadcastBossChat(z, cellRt.actor.playerId, "Hahaha!! Ra đây chơi đùa với đối thủ đi, 7 đứa con Xên Con của ta!!");
 
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
@@ -213,6 +198,7 @@ final class BossPhaseDeathManager {
         int jrLv = Math.max(35, cellRt.spec.level - 4);
         long jrDame = Math.max(8_000L, cellRt.currentDame / 3L);
         long jrHp = Math.max(2_000_000L, cellRt.actor.maxHp / 9L);
+        int initTarget = (attacker != null && attacker.playerId > 0) ? attacker.playerId : 0;
 
         for (int i = 0; i < 7; i++) {
             float sx = md != null ? Math.max(180f, Math.min(md.pixelW - 180f, center + offsets[i])) : (center + offsets[i]);
@@ -225,37 +211,28 @@ final class BossPhaseDeathManager {
 
             PlayerAccount jrActor = BossRuntime.createBossPlayerAccount(jrSpec);
             jrActor.playerId = BossRuntime.BOSS_CELL_JR_ID_BASE + (cellRt.spec.id * 10) + i;
-            jrActor.zoneId = z.zoneId;
-            jrActor.x = sx;
-            jrActor.y = sy;
-            jrActor.hp = jrHp;
-            jrActor.maxHp = jrHp;
-            jrActor.pkType = 3;
+            jrActor.zoneId = z.zoneId; jrActor.x = sx; jrActor.y = sy;
+            jrActor.hp = jrHp; jrActor.maxHp = jrHp; jrActor.pkType = 0; jrActor.isFlying = false;
 
             GameWorld.LiveMob meta = new GameWorld.LiveMob();
-            meta.mobId = jrActor.playerId;
-            meta.templateId = 1;
-            meta.level = jrLv;
-            meta.baseMaxHp = jrHp;
-            meta.maxHp = jrHp;
-            meta.hp = jrHp;
-            meta.x = sx;
-            meta.y = sy;
-            meta.noRespawn = true;
-            meta.isWorldBoss = false;
-            meta.bossDisplayName = jrName;
-            meta.bossMapId = z.mapId;
-            meta.bossZoneId = z.zoneId;
+            meta.mobId = jrActor.playerId; meta.templateId = 1; meta.level = jrLv;
+            meta.baseMaxHp = jrHp; meta.maxHp = jrHp; meta.hp = jrHp; meta.x = sx; meta.y = sy;
+            meta.noRespawn = true; meta.isWorldBoss = false; meta.bossDisplayName = jrName;
+            meta.bossMapId = z.mapId; meta.bossZoneId = z.zoneId;
             meta.bossSpecialDrops = new int[]{475, 102, 195};
 
             BossAiManager.BossRuntime jrRt = new BossAiManager.BossRuntime(jrSpec, jrActor, meta);
             jrRt.isCellJrMinion = true;
             jrRt.parentCellBossPlayerId = cellRt.actor.playerId;
-            jrRt.homeX = sx;
-            jrRt.homeY = sy;
+            jrRt.homeX = sx; jrRt.homeY = sy;
+            jrRt.buildCharacterSkills(jrSpec.allowedSkills);
+            jrRt.state = BossRuntime.STATE_TALK_BEFORE;
+            jrRt.talkStep = jrRt.talkBefore.length;
+            jrRt.stateUntilMs = now + 1_500L;
+            jrRt.roamActive = false;
+            jrRt.targetPlayerId = initTarget;
             BossSpawnSyncService.RUNTIMES_BY_PLAYER_ID.put(jrActor.playerId, jrRt);
             BossPacketBroadcaster.broadcastBossSpawn(z, jrRt, true);
-            BossMovementAi.engageActiveCombatLocked(z, jrRt, attacker != null ? attacker.playerId : -1, now);
         }
         if (attacker != null && attacker.conn != null) {
             PacketWriter.sendToast(attacker.conn, "Xên Hoàn Thiện đã triệu hồi 7 Xên Con! Hãy tiêu diệt hết 7 Xên Con để đánh tiếp Xên Hoàn Thiện!");
@@ -316,6 +293,7 @@ final class BossPhaseDeathManager {
                     }
                 }
                 if (!rt.isArenaBoss) GameWorld.onMobKilled(z, killer, mobSnapshot, damagers);
+                if (rt.isCellJrMinion) BossSkillTierConfig.dropCellJrSpecialLoot(z, killer, mobSnapshot);
                 if (allowClanFlagDrop) {
                     tryDropClanFlagOnFinalBossDeath(z, killer, mobSnapshot);
                 }
@@ -364,10 +342,6 @@ final class BossPhaseDeathManager {
             return null;
         }
 
-        rt.mob.respawnAtMs = now + Math.max(1, rt.spec.respawnMinutes) * 60_000L;
-        BossRuntime.syncMetadataMirror(rt);
-        BossPacketBroadcaster.broadcastBossExitMap(z, rt.actor.playerId, (byte) 0);
-
         if (rt.spec.squadKey != null) {
             List<BossAiManager.BossRuntime> members = BossSpawnSyncService.getSquadMembers(rt.spec.squadKey);
             BossRuntime nextMember = null;
@@ -378,6 +352,9 @@ final class BossPhaseDeathManager {
                 }
             }
             if (nextMember != null) {
+                rt.mob.respawnAtMs = 0L;
+                BossRuntime.syncMetadataMirror(rt);
+                BossPacketBroadcaster.broadcastBossExitMap(z, rt.actor.playerId, (byte) 0);
                 nextMember.state = BossRuntime.STATE_TALK_BEFORE;
                 nextMember.talkStep = 0;
                 nextMember.stateUntilMs = now + 600L;
@@ -387,11 +364,17 @@ final class BossPhaseDeathManager {
                     PacketWriter.sendToast(killer.conn, nextMember.actor.name + " đã bước lên tiếp chiến!");
                 }
             } else {
+                BossPacketBroadcaster.broadcastBossExitMap(z, rt.actor.playerId, (byte) 0);
                 long squadRespawnAt = now + Math.max(1, rt.spec.respawnMinutes) * 60_000L;
                 for (BossRuntime mem : members) {
                     mem.mob.respawnAtMs = squadRespawnAt;
+                    BossRuntime.syncMetadataMirror(mem);
                 }
             }
+        } else {
+            rt.mob.respawnAtMs = now + Math.max(1, rt.spec.respawnMinutes) * 60_000L;
+            BossRuntime.syncMetadataMirror(rt);
+            BossPacketBroadcaster.broadcastBossExitMap(z, rt.actor.playerId, (byte) 0);
         }
         return null;
     }

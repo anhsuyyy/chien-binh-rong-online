@@ -21,33 +21,50 @@ final class BossMovementAi {
         float plFloorY = md.findSurfaceBelow(pl.x, pl.y + 42f) + 68f;
         boolean plInAir = pl.isFlying || pl.y > (plFloorY + 75f);
 
-        float side = (a.x <= pl.x) ? -gapX : gapX;
-        float cand1 = clampX(md, pl.x + side);
-        float cand2 = clampX(md, pl.x - side);
+        float absGap = Math.max(BossRuntime.BOSS_TELE_MIN_GAP, Math.abs(gapX));
+        float dir = (a.x <= pl.x) ? -1f : 1f;
+        float[] gaps = new float[]{absGap, Math.max(BossRuntime.BOSS_TELE_MIN_GAP, absGap * 0.75f), 90f, BossRuntime.BOSS_TELE_MIN_GAP};
 
-        float destX = cand1;
-        float destY;
-        if (plInAir) {
-            destY = Math.max(plFloorY, Math.min(md.pixelH - 95f, pl.y));
-        } else {
-            // Search surface relative to pl.y so Boss on upper cliff teleports down onto player's floor.
-            float surf1 = md.findSurfaceBelow(cand1, pl.y + 45f) + 68f;
-            if (Math.abs(surf1 - pl.y) <= 56f && !md.hasSolidObstacleBetween(cand1, surf1, pl.x, pl.y)) {
-                destX = cand1;
-                destY = surf1;
-            } else {
-                float surf2 = md.findSurfaceBelow(cand2, pl.y + 45f) + 68f;
-                if (Math.abs(surf2 - pl.y) <= 56f && !md.hasSolidObstacleBetween(cand2, surf2, pl.x, pl.y)) {
-                    destX = cand2;
-                    destY = surf2;
+        float destX = -1f, destY = pl.y;
+        boolean found = false;
+        for (float g : gaps) {
+            for (int s = 0; s < 2 && !found; s++) {
+                float cand = clampX(md, pl.x + (s == 0 ? dir : -dir) * g);
+                if (Math.abs(cand - pl.x) < BossRuntime.BOSS_TELE_MIN_GAP - 1f) continue;
+                if (plInAir) {
+                    float cy = Math.max(plFloorY, Math.min(md.pixelH - 95f, pl.y));
+                    if (!md.hasSolidObstacleBetween(cand, cy, pl.x, pl.y)) { destX = cand; destY = cy; found = true; }
                 } else {
-                    destX = clampX(md, pl.x + (side * 0.35f));
-                    destY = pl.y;
+                    float surf = md.findSurfaceBelow(cand, pl.y + 45f) + 68f;
+                    if (BossSkillTierConfig.hasGroundBoundAt(md, cand) && Math.abs(surf - pl.y) <= 56f
+                            && !md.hasSolidObstacleBetween(cand, surf, pl.x, pl.y)) {
+                        destX = cand; destY = surf; found = true;
+                    }
                 }
             }
+            if (found) break;
+        }
+        boolean destFlying = plInAir;
+        if (!found) {
+            float fbGap = Math.max(BossRuntime.BOSS_TELE_MIN_GAP, absGap * 0.5f);
+            float c1 = clampX(md, pl.x + dir * fbGap), c2 = clampX(md, pl.x - dir * fbGap);
+            destX = (Math.abs(c1 - pl.x) >= Math.abs(c2 - pl.x)) ? c1 : c2;
+            destFlying = plInAir || !BossSkillTierConfig.hasGroundBoundAt(md, destX);
+            destY = destFlying
+                ? Math.max(plFloorY, Math.min(md.pixelH - 95f, pl.y))
+                : (md.findSurfaceBelow(destX, pl.y + 45f) + 68f);
         }
         rt.lastTeleportMs = now;
-        BossPacketBroadcaster.broadcastBossTeleport(z, rt, destX, destY, plInAir, now);
+        BossPacketBroadcaster.broadcastBossTeleport(z, rt, destX, destY, destFlying, now);
+    }
+
+    static void groundWhitePkBossLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
+        DataMain.MapDef md = DataMain.MAPS.get(rt.actor.mapId);
+        float gY = md != null ? (md.findSurfaceBelow(rt.actor.x, rt.actor.y + 85f) + 68f) : rt.actor.y;
+        if (rt.roamActive || rt.actor.isFlying || Math.abs(rt.actor.y - gY) > 6f) {
+            rt.roamActive = false;
+            BossPacketBroadcaster.broadcastBossMove(z, rt, rt.actor.x, gY, false, false, now);
+        }
     }
 
     static void stopInPlaceAndScheduleMapRoamLocked(
@@ -67,6 +84,7 @@ final class BossMovementAi {
 
     static void tickMapRoamLocked(GameWorld.ZoneInstance z, BossRuntime rt, DataMain.MapDef md, long now) {
         PlayerAccount a = rt.actor;
+        if (a.pkType == 0) { rt.roamActive = false; return; }
         if (!rt.roamActive) {
             if (rt.nextRoamAtMs <= 0L) {
                 rt.nextRoamAtMs = now + ThreadLocalRandom.current().nextLong(
@@ -85,7 +103,7 @@ final class BossMovementAi {
             }
             rt.roamDestX = clampX(md, chosenX);
             rt.homeX = rt.roamDestX;
-            rt.roamFlyMode = ThreadLocalRandom.current().nextBoolean();
+            rt.roamFlyMode = !rt.isDungeonBoss && ThreadLocalRandom.current().nextBoolean();
             rt.roamFlyAltitude = ThreadLocalRandom.current().nextInt(95, 175);
             rt.roamActive = true;
             rt.roamDeadlineMs = now + 9_500L;
@@ -129,7 +147,7 @@ final class BossMovementAi {
         GameWorld.ZoneInstance z, BossRuntime rt, DataMain.MapDef md, PlayerAccount pl, boolean keepBeamSpacing, long now
     ) {
         PlayerAccount a = rt.actor;
-        float desiredGap = keepBeamSpacing ? 155f : 42f;
+        float desiredGap = keepBeamSpacing ? 340f : 85f;
         float targetX = clampX(md, (a.x <= pl.x) ? (pl.x - desiredGap) : (pl.x + desiredGap));
 
         float plFloorY = md.findSurfaceBelow(pl.x, pl.y + 42f) + 68f;
@@ -144,28 +162,41 @@ final class BossMovementAi {
         float destY;
         boolean outFlying;
         if (navigateByAir) {
+            float maxFlightY = Math.min(md.pixelH - 120f, Math.max(a.y, pl.y) + 140f);
             float goalY = pl.y;
             if (solidWallBetween && Math.abs(dx) > 48f) {
-                float crestTop = Math.max(md.findHighestSurfaceY(a.x), md.findHighestSurfaceY(stepX)) + 92f;
-                goalY = Math.min(md.pixelH - 95f, Math.max(goalY, crestTop));
+                float lookX = clampX(md, a.x + Math.signum(dx) * Math.min(Math.abs(dx), 150f));
+                float clearTop = BossSkillTierConfig.findSolidObstacleClearTop(md, a.x, lookX, a.y, pl.y);
+                if (clearTop > 0f) {
+                    goalY = Math.min(maxFlightY, Math.max(goalY, clearTop));
+                    if (a.y < clearTop - 52f && md.hasSolidObstacleBetween(a.x, a.y, stepX, a.y)) stepX = a.x;
+                }
             }
             float dy = goalY - a.y;
             destY = Math.abs(dy) <= 40f ? goalY : (a.y + Math.signum(dy) * 40f);
-            float minSafeFloor = md.findSurfaceBelow(stepX, Math.max(destY, pl.y) + 35f) + 68f;
-            if (!plInAir && Math.abs(dx) <= 48f && Math.abs(destY - pl.y) <= 22f) {
-                destY = pl.y;
+            float supportSurf = md.findSurfaceBelow(stepX, Math.max(destY, pl.y) + 42f) + 68f;
+            boolean hasSupport = BossSkillTierConfig.hasGroundBoundAt(md, stepX)
+                && (Math.abs(supportSurf - destY) <= 40f || Math.abs(BossRuntime.charGroundY(md, stepX) - destY) <= 40f);
+            if (!plInAir && Math.abs(dx) <= 48f && Math.abs(destY - pl.y) <= 22f && hasSupport) {
+                destY = supportSurf;
                 outFlying = false;
             } else {
-                if (destY < minSafeFloor && minSafeFloor <= pl.y + 20f) destY = minSafeFloor;
-                destY = Math.max(70f, Math.min(md.pixelH - 95f, destY));
+                if (destY < supportSurf && supportSurf <= pl.y + 20f) destY = supportSurf;
+                destY = Math.max(70f, Math.min(maxFlightY, destY));
                 outFlying = true;
             }
         } else {
-            destY = md.findSurfaceBelow(stepX, pl.y + 55f) + 68f;
-            if (destY > a.y + 28f && !a.isFlying) {
-                z.broadcast(47, out -> { out.writeInt(a.playerId); out.writeByte(0); });
+            float nextSurf = md.findSurfaceBelow(stepX, Math.max(a.y, pl.y) + 55f) + 68f;
+            if (nextSurf < Math.min(a.y, pl.y) - 45f) {
+                destY = Math.max(a.y, pl.y);
+                outFlying = true;
+            } else {
+                destY = nextSurf;
+                if (destY > a.y + 28f && !a.isFlying) {
+                    z.broadcast(47, out -> { out.writeInt(a.playerId); out.writeByte(0); });
+                }
+                outFlying = false;
             }
-            outFlying = false;
         }
         BossPacketBroadcaster.broadcastBossMove(z, rt, stepX, destY, outFlying, false, now);
     }
@@ -298,15 +329,24 @@ final class BossMovementAi {
         BossPacketBroadcaster.setBossPkType(z, rt, (byte) 3);
     }
 
+    static BossRuntime.BossSkillSlot findReadyMeleeSkill(BossRuntime rt, long now) {
+        for (BossRuntime.BossSkillSlot s : rt.skillsAttack) {
+            if ((s.skillId == BossRuntime.BOSS_MELEE_SKILL_ID || s.skillId == 1) && s.isReady(now)) return s;
+        }
+        return null;
+    }
+
     static BossRuntime.BossSkillSlot pickReadyAttackSkill(
         BossRuntime rt, PlayerAccount victim, double hpRatio, long now
     ) {
         if (rt.skillsAttack.isEmpty()) return null;
+        boolean allowSpecial = (now >= rt.nextSpecialSkillAtMs);
         BossRuntime.BossSkillSlot bestSpecial = null;
         BossRuntime.BossSkillSlot basicMelee = null;
         for (BossRuntime.BossSkillSlot s : rt.skillsAttack) {
             if (!s.isReady(now)) continue;
             if (s.skillId == BossRuntime.BOSS_MELEE_SKILL_ID || s.skillId == 1) { basicMelee = s; continue; }
+            if (!allowSpecial) continue;
             if (s.skillId == 21 && hpRatio >= 0.92) continue;
             if (s.skillId == 6 && now < rt.kaiokenUntilMs) continue;
             if (s.skillId == 48 && now < rt.shieldUntilMs) continue;

@@ -149,6 +149,7 @@ final class PetAiLoopService {
         if (pet.clientStunLocked && now >= pet.blindUntilMs && now >= pet.sleepUntilMs && now >= pet.bindUntilMs) {
             pet.clientStunLocked = false;
             z.broadcast(79, out -> { out.writeByte(12); out.writeInt(petId); out.writeBoolean(false); });
+            z.broadcast(92, out -> { out.writeByte(94); out.writeInt(petId); });
         }
         if (PetCombatDamageHandler.isPetCrowdControlled(pet, now)) {
             if (pet.ttnlUntilMs > 0L) {
