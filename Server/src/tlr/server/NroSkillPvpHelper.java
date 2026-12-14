@@ -97,12 +97,29 @@ public final class NroSkillPvpHelper {
         if (z == null || caster == null) return hitPlayers;
         for (PlayerAccount pl : z.players) {
             if (!CombatDamageEngine.canPlayerAttackPlayer(caster, pl, now)) continue;
-            if (Math.hypot(pl.x - caster.x, pl.y - caster.y) > radius) continue;
-            if (now < pl.shieldUntilMs || pl.isChargingBigSkill(now)) continue;
-            pl.blindUntilMs = Math.max(pl.blindUntilMs, now + blindMs);
-            pl.clientStunLocked = true;
-            applyPvpCcCleanup(z, pl);
-            hitPlayers.add(pl);
+            if (Math.hypot(pl.x - caster.x, pl.y - caster.y) <= radius
+                    && now >= pl.shieldUntilMs && !pl.isChargingBigSkill(now)) {
+                pl.blindUntilMs = Math.max(pl.blindUntilMs, now + blindMs);
+                pl.clientStunLocked = true;
+                applyPvpCcCleanup(z, pl);
+                hitPlayers.add(pl);
+            }
+            if (FeatureFlags.ENABLE_PETS && PetZoneSyncService.isPetVisibleInWorld(pl) && pl.pet.hp > 0L
+                    && now >= pl.pet.shieldUntilMs && Math.hypot(pl.pet.x - caster.x, pl.pet.y - caster.y) <= radius) {
+                synchronized (pl) {
+                    if (PetZoneSyncService.isPetVisibleInWorld(pl) && pl.pet.hp > 0L && now >= pl.pet.shieldUntilMs) {
+                        pl.pet.blindUntilMs = Math.max(pl.pet.blindUntilMs, now + blindMs);
+                        pl.pet.clientStunLocked = true;
+                        if (pl.pet.ttnlUntilMs > 0L) {
+                            pl.pet.ttnlUntilMs = 0L;
+                            final int pId = -Math.abs(pl.playerId);
+                            z.broadcast(18, out -> { out.writeInt(pId); out.writeByte(21); out.writeByte(1); });
+                        }
+                        PlayerAccount petComb = PetCombatDamageHandler.buildLivePetCombatant(pl);
+                        if (petComb != null) hitPlayers.add(petComb);
+                    }
+                }
+            }
         }
         return hitPlayers;
     }
@@ -136,10 +153,10 @@ public final class NroSkillPvpHelper {
                 out.writeInt(blindMs);
                 out.writeBoolean(true);
             });
-            if (caster != null) {
-                PetManager.onMasterAttackedByActor(z, sp, caster.playerId, caster.name, now);
+            if (sp.petOwnerMaster == null) {
+                if (caster != null) PetManager.onMasterAttackedByActor(z, sp, caster.playerId, caster.name, now);
+                PacketWriter.sendHudBuffTimers(sp);
             }
-            PacketWriter.sendHudBuffTimers(sp);
         }
     }
 
@@ -255,5 +272,22 @@ public final class NroSkillPvpHelper {
             return true;
         }
         return false;
+    }
+
+    static PlayerAccount resolveTargetPvpPetMasterInRange(ZoneInstance z, PlayerAccount caster, int skillId, int learnedLv,
+                                                          int targetType, int targetId, long now) {
+        if (!FeatureFlags.ENABLE_PETS || z == null || caster == null || targetType != 1 || targetId >= 0) return null;
+        PlayerAccount master = CombatDamageEngine.findPlayerInZone(z, -targetId);
+        if (master == null || !CombatDamageEngine.canPlayerAttackPlayer(caster, master, now)) return null;
+        if (!PetZoneSyncService.isPetVisibleInWorld(master) || master.pet.hp <= 0L) return null;
+        float px = (master.pet.x != 0f || master.pet.y != 0f) ? master.pet.x : master.x;
+        float py = (master.pet.x != 0f || master.pet.y != 0f) ? master.pet.y : master.y;
+        return CombatDamageEngine.checkActorSkillRangeAndMeleeStep(caster, px, py, skillId, learnedLv, true) ? master : null;
+    }
+
+    public static boolean tryApplySingleTargetPvpCcToPet(ZoneInstance z, PlayerAccount caster, int skillId, int learnedLv,
+                                                         int targetType, int targetId, int durMs, int bonusPct, long now) {
+        PlayerAccount master = resolveTargetPvpPetMasterInRange(z, caster, skillId, learnedLv, targetType, targetId, now);
+        return master != null && PetCombatDamageHandler.applyPvpCcToPet(z, caster, master, skillId, durMs, bonusPct, now);
     }
 }

@@ -19,7 +19,9 @@ public final class CombatDamageEngine {
         long now = System.currentTimeMillis();
         if (targetType == 1) {
             if (resolveTargetBossInRange(z, p, skillId, learnedLv, targetType, targetId) != null) return true;
-            return resolveTargetPvpPlayerInRange(z, p, skillId, learnedLv, targetType, targetId, now) != null;
+            if (resolveTargetPvpPlayerInRange(z, p, skillId, learnedLv, targetType, targetId, now) != null) return true;
+            return (skillId == 42 || skillId == 45 || skillId == 47)
+                && NroSkillPvpHelper.resolveTargetPvpPetMasterInRange(z, p, skillId, learnedLv, targetType, targetId, now) != null;
         }
         if (resolveTargetMobInRange(z, p, skillId, learnedLv, targetType, targetId, true) != null) {
             return true;
@@ -197,7 +199,7 @@ public final class CombatDamageEngine {
     static final float BOSS_PVP_LATENCY_ALLOW_X = 90.0f;
     static final float BOSS_PVP_LATENCY_ALLOW_Y = 65.0f;
 
-    private static boolean checkActorSkillRangeAndMeleeStep(
+    static boolean checkActorSkillRangeAndMeleeStep(
             PlayerAccount p, float tx, float ty, int skillId, int learnedLv, boolean allowStep) {
         float maxRx = computeMaxSkillRangeX(p, skillId, learnedLv);
         float maxRy = computeMaxSkillRangeY(p, skillId, learnedLv);

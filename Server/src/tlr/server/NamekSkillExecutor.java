@@ -257,6 +257,12 @@ public final class NamekSkillExecutor {
             }
             case 45: {
                 // #45 Biến Sôcôla (Namếc, 30s cố định, +10% -> +40% sát thương phải nhận, hỗ trợ PvP!)
+                final int socolaMs = DataMain.getSkillExtraDurationMs(45, clampedLv, 30_000);
+                final int bonusPct = DataMain.getSkillExtraEffectPct(45, clampedLv, 5 + clampedLv * 5);
+                if (targetType == 1 && targetId < 0) {
+                    NroSkillPvpHelper.tryApplySingleTargetPvpCcToPet(z, p, 45, clampedLv, targetType, targetId, socolaMs, bonusPct, now);
+                    break;
+                }
                 BossAiManager.BossRuntime bossTarget = resolveTargetBossInRange(z, p, 45, clampedLv, targetType, targetId);
                 PlayerAccount pvpTarget = (bossTarget == null && targetType == 1)
                     ? resolveTargetPvpPlayerInRange(z, p, 45, clampedLv, targetType, targetId, now) : null;
@@ -265,8 +271,6 @@ public final class NamekSkillExecutor {
                 boolean hitPvp = (!hitBoss && pvpTarget != null && (targetType == 1 || mobTarget == null));
                 if (!hitBoss && !hitPvp && mobTarget == null) break;
 
-                final int socolaMs = DataMain.getSkillExtraDurationMs(45, clampedLv, 30_000);
-                final int bonusPct = DataMain.getSkillExtraEffectPct(45, clampedLv, 5 + clampedLv * 5);
                 if (hitPvp) {
                     NroSkillPvpHelper.applySingleTargetPvpCc(z, p, pvpTarget, 45, socolaMs, bonusPct, now);
                     break;

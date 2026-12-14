@@ -294,7 +294,7 @@ public final class MobZoneAiLoop {
                         || (p.autoBeanMpPct > 0 && (p.mp * 100L) < (p.maxMp * p.autoBeanMpPct))
                     );
                     boolean needPetBean = FeatureFlags.ENABLE_PETS && p.petAutoBean && p.pet != null && p.pet.exists && p.pet.status < 3 && (
-                        p.pet.hp <= 0L
+                        p.pet.hp <= 0L || p.pet.stamina <= 0
                         || (p.petBeanHpPct > 0 && (p.pet.hp * 100L) < (p.pet.maxHp * p.petBeanHpPct))
                         || (p.petBeanMpPct > 0 && (p.pet.mp * 100L) < (p.pet.maxMp * p.petBeanMpPct))
                     );

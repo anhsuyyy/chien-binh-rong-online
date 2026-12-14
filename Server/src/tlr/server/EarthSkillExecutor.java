@@ -448,6 +448,11 @@ public final class EarthSkillExecutor {
             }
             case 42: {
                 // #42 Thôi miên (5s->11s, không bonus sát thương đánh tỉnh giấc, hỗ trợ PvP!)
+                final int sleepMs = DataMain.getSkillExtraDurationMs(42, clampedLv, (clampedLv + 4) * 1000);
+                if (targetType == 1 && targetId < 0) {
+                    NroSkillPvpHelper.tryApplySingleTargetPvpCcToPet(z, p, 42, clampedLv, targetType, targetId, sleepMs, 0, now);
+                    break;
+                }
                 BossAiManager.BossRuntime bossTarget = resolveTargetBossInRange(z, p, 42, clampedLv, targetType, targetId);
                 PlayerAccount pvpTarget = (bossTarget == null && targetType == 1)
                     ? resolveTargetPvpPlayerInRange(z, p, 42, clampedLv, targetType, targetId, now) : null;
@@ -456,7 +461,6 @@ public final class EarthSkillExecutor {
                 boolean hitPvp = (!hitBoss && pvpTarget != null && (targetType == 1 || mobTarget == null));
                 if (!hitBoss && !hitPvp && mobTarget == null) break;
 
-                final int sleepMs = DataMain.getSkillExtraDurationMs(42, clampedLv, (clampedLv + 4) * 1000);
                 if (hitPvp) {
                     NroSkillPvpHelper.applySingleTargetPvpCc(z, p, pvpTarget, 42, sleepMs, 0, now);
                     break;

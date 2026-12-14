@@ -1,8 +1,10 @@
 package tlr.server;
 
+import java.util.concurrent.ThreadLocalRandom;
+
 /**
- * Xử lý Đệ tử nhận sát thương từ Quái / Boss, Khiên Năng Lượng 1.0x (giữ HP >= 1),
- * cơ chế Trả thù khi Sư phụ bị đánh, dựng proxy combatant cho Boss AI và trạng thái tử vong (30s hồi sinh).
+ * Xử lý Đệ tử nhận sát thương từ Quái / Boss (Né đòn, Phản ST, Sôcôla, đánh thức Ngủ),
+ * Khiên Năng Lượng 1.0x (giữ HP >= 1), PvP CC (#3/#42/#45/#47), Trả thù và tử vong (60s hồi sinh).
  */
 final class PetCombatDamageHandler {
     private PetCombatDamageHandler() {}
@@ -44,15 +46,24 @@ final class PetCombatDamageHandler {
             PlayerAccount.PetData pet = master.pet;
             if (pet == null || pet.hp <= 0L) return;
 
+            final int petId = -Math.abs(master.playerId);
+            if (pet.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < pet.dodgePct) {
+                z.broadcast(92, out -> { out.writeByte(4); out.writeInt(m.mobId); out.writeInt(petId); out.writeLong(0L); });
+                return;
+            }
+            if (now < pet.sleepUntilMs) wakeSleepingPetOnHit(z, master, now);
+
             long rawDmg = Math.max(5L, baseAtk - pet.defense);
             if (m.level - pet.level > 5) {
                 rawDmg *= 2L;
+            }
+            if (now < pet.socolaUntilMs && pet.socolaBonusPct > 0) {
+                rawDmg = Math.max(1L, Math.round(rawDmg * (1.0 + pet.socolaBonusPct / 100.0)));
             }
             if (FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(master, CharmShopManager.CHARM_DISCIPLE, now)) {
                 rawDmg = Math.max(1L, rawDmg / 2L);
             }
 
-            final int petId = -Math.abs(master.playerId);
             boolean shieldHeld = false;
             if (now < pet.shieldUntilMs) {
                 if (rawDmg > pet.maxHp) {
@@ -72,6 +83,10 @@ final class PetCombatDamageHandler {
                 pet.hp = Math.max(1L, pet.hp - 1L);
             } else {
                 pet.hp = Math.max(0L, pet.hp - dealt);
+            }
+            if (!shieldHeld && pet.reflectPct > 0 && dealt > 1L && m.hp > 1L && m.templateId != 20 && m.templateId != 95) {
+                long refl = Math.max(1L, (dealt * pet.reflectPct) / 100L);
+                m.hp = Math.max(1L, m.hp - refl);
             }
 
             z.broadcast(92, out -> {
@@ -105,7 +120,7 @@ final class PetCombatDamageHandler {
         c.name = cleanName;
         c.mapId = master.mapId;
         c.zoneId = master.zoneId;
-        c.x = pet.x != 0f ? pet.x : (master.x - 48f);
+        c.x = pet.x != 0f ? pet.x : (master.x - PetAiLoopService.FOLLOW_STAND_GAP_X);
         c.y = pet.y != 0f ? pet.y : master.y;
         c.isFlying = pet.isFlying;
         c.hp = pet.hp;
@@ -117,6 +132,10 @@ final class PetCombatDamageHandler {
         c.reflectPct = pet.reflectPct;
         c.shieldUntilMs = pet.shieldUntilMs;
         c.blindUntilMs = pet.blindUntilMs;
+        c.sleepUntilMs = pet.sleepUntilMs;
+        c.bindUntilMs = pet.bindUntilMs;
+        c.socolaUntilMs = pet.socolaUntilMs;
+        c.socolaBonusPct = pet.socolaBonusPct;
         return c;
     }
 
@@ -132,6 +151,7 @@ final class PetCombatDamageHandler {
             if (!PetZoneSyncService.isPetVisibleInWorld(master)) return false;
             PlayerAccount.PetData pet = master.pet;
             if (pet == null || pet.hp <= 0L) return false;
+            if (!shieldAbsorbed && dealt > 0L && now < pet.sleepUntilMs) wakeSleepingPetOnHit(z, master, now);
 
             if (shieldAbsorbed || (dealt == 1L && pet.shieldUntilMs > now)) {
                 pet.hp = Math.max(1L, pet.hp - 1L);
@@ -169,17 +189,7 @@ final class PetCombatDamageHandler {
             pet.ttnlUntilMs = 0L;
             if (z != null) z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(21); out.writeByte(1); });
         }
-        if (pet.clientStunLocked || pet.blindUntilMs > 0L) {
-            pet.clientStunLocked = false;
-            pet.blindUntilMs = 0L;
-            if (z != null) {
-                z.broadcast(79, out -> {
-                    out.writeByte(12);
-                    out.writeInt(petId);
-                    out.writeBoolean(false);
-                });
-            }
-        }
+        clearAllPetCc(z, master, true);
         if (wasMonkey) {
             pet.isMonkey = false;
             pet.monkeyUntilMs = 0L;
@@ -207,7 +217,7 @@ final class PetCombatDamageHandler {
         pet.stuckTargetKey = 0;
         pet.stuckSinceMs = 0L;
         pet.stuckBestDist = Double.MAX_VALUE;
-        pet.reviveAtMs = now + 30_000L;
+        pet.reviveAtMs = now + PetManager.PET_REVIVE_DELAY_MS;
         if (z != null && deathChat != null && !deathChat.isEmpty()) {
             PetZoneSyncService.broadcastPetChat(z, master, deathChat);
         }
@@ -224,12 +234,11 @@ final class PetCombatDamageHandler {
             if (pet.shieldUntilMs > 0L) z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(16); out.writeByte(1); });
             if (pet.mobMeUntilMs > 0L) z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(43); out.writeByte(2); });
             if (pet.ttnlUntilMs > 0L) z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(21); out.writeByte(1); });
-            if (pet.clientStunLocked || pet.blindUntilMs > 0L) z.broadcast(79, out -> { out.writeByte(12); out.writeInt(petId); out.writeBoolean(false); });
         }
+        clearAllPetCc(z, master, true);
         pet.isMonkey = false; pet.monkeyUntilMs = 0L; pet.ssjLevel = 0;
         pet.huytSaoUntilMs = 0L; pet.huytSaoHpBonusPct = 0;
         pet.shieldUntilMs = 0L; pet.mobMeUntilMs = 0L; pet.ttnlUntilMs = 0L; pet.lastTtnlTickMs = 0L;
-        pet.blindUntilMs = 0L; pet.clientStunLocked = false;
         PlayerAccount.recalcInlinePetStats(pet);
     }
 
@@ -238,5 +247,109 @@ final class PetCombatDamageHandler {
         master.pet.huytSaoUntilMs = 0L; master.pet.huytSaoHpBonusPct = 0;
         PlayerAccount.recalcInlinePetStats(master.pet);
         PetZoneSyncService.syncPetHpMpToZone(z, master); PetZoneSyncService.sendPetStatsOnly(master.conn, master);
+    }
+
+    static boolean isPetCrowdControlled(PlayerAccount.PetData pet, long now) {
+        return pet != null && (now < pet.blindUntilMs || now < pet.sleepUntilMs || now < pet.bindUntilMs || now < pet.socolaUntilMs);
+    }
+
+    static void clearExpiredPetCc(PlayerAccount.PetData pet, long now) {
+        if (pet == null) return;
+        if (pet.blindUntilMs > 0L && now >= pet.blindUntilMs) pet.blindUntilMs = 0L;
+        if (pet.sleepUntilMs > 0L && now >= pet.sleepUntilMs) pet.sleepUntilMs = 0L;
+        if (pet.bindUntilMs > 0L && now >= pet.bindUntilMs) pet.bindUntilMs = 0L;
+        if (pet.socolaUntilMs > 0L && now >= pet.socolaUntilMs) { pet.socolaUntilMs = 0L; pet.socolaBonusPct = 0; }
+    }
+
+    static void clearAllPetCc(GameWorld.ZoneInstance z, PlayerAccount master, boolean notifyPackets) {
+        if (master == null || master.pet == null) return;
+        PlayerAccount.PetData pet = master.pet;
+        final int petId = -Math.abs(master.playerId);
+        boolean hadBlind = pet.clientStunLocked || pet.blindUntilMs > 0L;
+        boolean hadSleep = pet.sleepUntilMs > 0L, hadBind = pet.bindUntilMs > 0L;
+        pet.blindUntilMs = 0L; pet.sleepUntilMs = 0L; pet.bindUntilMs = 0L;
+        pet.socolaUntilMs = 0L; pet.socolaBonusPct = 0; pet.clientStunLocked = false;
+        if (z != null) {
+            GameWorld.releaseTroiOnTarget(z, (byte) 1, petId);
+            if (notifyPackets) {
+                if (hadBlind) z.broadcast(79, out -> { out.writeByte(12); out.writeInt(petId); out.writeBoolean(false); });
+                if (hadSleep) z.broadcast(80, out -> { out.writeByte(5); out.writeByte(0); out.writeInt(petId); out.writeInt(0); });
+                if (hadBind) z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(petId); out.writeInt(0); });
+            }
+        }
+    }
+
+    static void wakeSleepingPetOnHit(GameWorld.ZoneInstance z, PlayerAccount master, long now) {
+        if (master == null || master.pet == null || now >= master.pet.sleepUntilMs) return;
+        master.pet.sleepUntilMs = 0L;
+        if (z != null) {
+            final int petId = -Math.abs(master.playerId);
+            z.broadcast(80, out -> { out.writeByte(5); out.writeByte(0); out.writeInt(petId); out.writeInt(0); });
+            z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(42); out.writeByte(2); out.writeByte(1); out.writeInt(petId); });
+        }
+    }
+
+    private static void interruptPetTtnlLocked(GameWorld.ZoneInstance z, PlayerAccount.PetData pet, int petId) {
+        if (pet.ttnlUntilMs > 0L) {
+            pet.ttnlUntilMs = 0L;
+            z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(21); out.writeByte(1); });
+        }
+    }
+
+    static boolean applyPvpCcToPet(GameWorld.ZoneInstance z, PlayerAccount caster, PlayerAccount master,
+                                   int skillId, int durMs, int bonusPct, long now) {
+        if (z == null || caster == null || master == null || !CombatDamageEngine.canPlayerAttackPlayer(caster, master, now)) return false;
+        final int petId = -Math.abs(master.playerId);
+        synchronized (master) {
+            PlayerAccount.PetData pet = master.pet;
+            if (!PetZoneSyncService.isPetVisibleInWorld(master) || pet == null || pet.hp <= 0L) return false;
+            if (now < pet.shieldUntilMs) {
+                if (caster.conn != null) PacketWriter.sendToast(caster.conn, "Mục tiêu đang bật Khiên năng lượng!");
+                return false;
+            }
+            if (skillId == 42) {
+                pet.sleepUntilMs = now + durMs;
+                interruptPetTtnlLocked(z, pet, petId);
+                z.broadcast(80, out -> { out.writeByte(5); out.writeByte(0); out.writeInt(petId); out.writeInt(durMs); });
+                z.broadcast(18, out -> { out.writeInt(caster.playerId); out.writeByte(42); out.writeByte(0); out.writeByte(1); out.writeInt(petId); out.writeInt(durMs); });
+                onMasterAttackedByActor(z, master, caster.playerId, caster.name, now);
+                return true;
+            }
+            if (skillId == 45) {
+                z.broadcast(18, out -> { out.writeInt(caster.playerId); out.writeByte(45); out.writeByte(0); out.writeByte(1); out.writeInt(petId); out.writeInt(durMs); });
+                onMasterAttackedByActor(z, master, caster.playerId, caster.name, now);
+                GameWorld.schedule(() -> {
+                    synchronized (master) {
+                        long tNow = System.currentTimeMillis();
+                        if (GameWorld.getZone(master.mapId, master.zoneId) != z || !PetZoneSyncService.isPetVisibleInWorld(master)
+                                || master.pet == null || master.pet.hp <= 0L || tNow < master.pet.shieldUntilMs) return;
+                        master.pet.socolaUntilMs = tNow + durMs;
+                        master.pet.socolaBonusPct = bonusPct;
+                        interruptPetTtnlLocked(z, master.pet, petId);
+                    }
+                }, 320);
+                return true;
+            }
+            if (skillId == 47) {
+                GameWorld.releaseTroiOnTarget(z, (byte) 1, petId);
+                caster.holdingTroiUntilMs = now + durMs; caster.holdingTroiStartedAtMs = now;
+                caster.holdingTroiTargetType = 1; caster.holdingTroiTargetId = petId;
+                caster.holdingTroiStartX = caster.x; caster.holdingTroiStartY = caster.y;
+                pet.bindUntilMs = now + durMs;
+                interruptPetTtnlLocked(z, pet, petId);
+                z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(petId); out.writeInt(durMs); });
+                z.broadcast(18, out -> { out.writeInt(caster.playerId); out.writeByte(47); out.writeByte(0); out.writeByte(1); out.writeInt(petId); out.writeInt(durMs); });
+                PacketWriter.sendHudBuffTimers(caster);
+                onMasterAttackedByActor(z, master, caster.playerId, caster.name, now);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static void onTroiReleasedOnPet(GameWorld.ZoneInstance z, int petId) {
+        if (z == null || petId >= 0) return;
+        PlayerAccount master = GameWorld.findPlayerInZone(z, -petId);
+        if (master != null && master.pet != null) master.pet.bindUntilMs = 0L;
     }
 }

@@ -13,6 +13,7 @@ public final class PetManager {
     public static final int[] PET_STORAGE_SLOTS = PetZoneSyncService.PET_STORAGE_SLOTS;
 
     public static final long FIXED_PET_BEAM_CD_MS   = 1000L;
+    public static final long PET_REVIVE_DELAY_MS    = 60_000L;
     public static final long LUONG_LONG_DURATION_MS = 10L * 60_000L;
     public static final int  REROLL_SKILL_GEM_COST  = 50;
 

@@ -73,7 +73,7 @@ final class PetZoneSyncService {
         v.maxStamina = Math.max(100, pet.maxStamina);
         v.moveSpeed = master.moveSpeed;
         v.flySpeed = master.flySpeed;
-        v.x = pet.x != 0f ? pet.x : (master.x - 54f);
+        v.x = pet.x != 0f ? pet.x : (master.x - PetAiLoopService.FOLLOW_STAND_GAP_X);
         v.y = pet.y != 0f ? pet.y : master.y;
         v.isFlying = pet.isFlying;
         v.isMonkey = pet.isMonkey;
@@ -164,14 +164,13 @@ final class PetZoneSyncService {
         }
         despawnPetFromZone(z, master, (byte) 0);
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
-        float px = Math.max(80f, Math.min((md != null ? md.pixelW : 2000) - 80f, master.x - 54f));
+        float px = PetMovementHelper.resolveSafeFollowX(md, master, -1, PetAiLoopService.FOLLOW_STAND_GAP_X);
         float gy = md != null ? (md.findSurfaceBelow(px, master.y + 60f) + 68f) : master.y;
         float[] safeXY = PetMovementHelper.clampPetPos(md, px, gy);
         pet.x = safeXY[0];
         pet.y = safeXY[1];
         pet.isFlying = false;
-        pet.blindUntilMs = 0L;
-        pet.clientStunLocked = false;
+        PetCombatDamageHandler.clearAllPetCc(z, master, false);
         pet.meleeContactTargetKey = 0;
         pet.lastTargetMobId = 0;
         pet.revengeTargetActorId = 0;
@@ -200,6 +199,7 @@ final class PetZoneSyncService {
         if (master.pet != null) {
             ++master.pet.pendingFusionSeq;
             master.pet.pendingFusion = false;
+            PetCombatDamageHandler.clearAllPetCc(z, master, false);
         }
         final int petActorId = -Math.abs(master.playerId);
         z.broadcast(51, out -> {

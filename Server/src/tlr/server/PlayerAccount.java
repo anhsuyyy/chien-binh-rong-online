@@ -98,6 +98,7 @@ public class PlayerAccount {
         public transient long mobMeUntilMs = 0L;
         public transient long ttnlUntilMs = 0L;
         public transient long blindUntilMs = 0L;
+        public transient long sleepUntilMs = 0L, bindUntilMs = 0L, socolaUntilMs = 0L; public transient int socolaBonusPct = 0;
         public transient long huytSaoUntilMs = 0L; public transient int huytSaoHpBonusPct = 0;
         public transient boolean clientStunLocked = false;
         public transient long lastTtnlTickMs = 0L;
