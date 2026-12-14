@@ -376,6 +376,19 @@ public final class CharmShopSmokeTest {
         } finally { z.players.remove(master); z.mobs.remove(mob); }
         String srvMain = Files.readString(root.resolve("Server/src/tlr/server/TlrServerMain.java"), StandardCharsets.UTF_8);
         int idx61 = srvMain.indexOf("case 61:");
-        check(idx61 > 0 && srvMain.substring(idx61, Math.min(srvMain.length(), idx61 + 700)).contains("CharmShopManager.isCharmShopId(shopId)"), "TlrServerMain cmd=61 thiếu CharmShopManager");
+        String s61 = idx61 > 0 ? srvMain.substring(idx61, Math.min(srvMain.length(), idx61 + 700)) : "";
+        check(s61.contains("itemSlotIdx = in.readInt()") && s61.contains("tabIdx = in.readInt()") && s61.contains("shopId = in.readInt()")
+            && s61.contains("CharmShopManager.isCharmShopId(shopId)"), "TlrServerMain cmd=61 thiếu thứ tự wire/CharmShopManager");
+        Path patchDir = root.resolve("Client/patch_src");
+        String clientHelper = Files.readString(patchDir.resolve("CharmShopClientHelper.java"), StandardCharsets.UTF_8);
+        String clientAqw = Files.readString(patchDir.resolve("aqw.java"), StandardCharsets.UTF_8);
+        String tooltipHelper = Files.readString(patchDir.resolve("ExtendedEquipTooltipHelper.java"), StandardCharsets.UTF_8);
+        String patchPy = Files.readString(root.resolve("scripts/patch_ady_v2.py"), StandardCharsets.UTF_8);
+        check(clientHelper.contains("shouldKeepShopOpenOnRefresh") && clientHelper.contains("buildShopPopupButtons")
+            && clientHelper.contains("appendCharmTooltipLine"), "CharmShopClientHelper thiếu hook bắt buộc");
+        check(clientAqw.contains("isCharmShopId"), "aqw.java thiếu logic giữ tab Shop Bùa");
+        check(tooltipHelper.contains("appendCharmTooltipLine"), "ExtendedEquipTooltipHelper thiếu gọi appendCharmTooltipLine");
+        check(patchPy.contains("CharmShopClientHelper") && patchPy.contains("patch_ye_shop_refresh")
+            && patchPy.contains("patch_aqv_shop_buttons"), "patch_ady_v2.py thiếu hook ye.r()/aqv$a$1");
     }
 }
