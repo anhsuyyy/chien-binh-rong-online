@@ -3,10 +3,7 @@ package tlr.server;
 import com.esotericsoftware.kryonet.Connection;
 import java.io.*;
 import java.lang.reflect.Method;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
-import java.time.LocalDate;
-import java.util.*;
+import java.nio.charset.StandardCharsets; import java.nio.file.*; import java.time.LocalDate; import java.util.*;
 
 import static tlr.server.CharmShopManager.*;
 
@@ -19,35 +16,26 @@ public final class CharmShopSmokeTest {
     private static void check(boolean cond, String msg) { if (!cond) throw new IllegalStateException("CHARM_SHOP_SMOKE_FAIL: " + msg); checks++; }
 
     private static final class SentPkt { final int cmd; final byte[] data; SentPkt(int cmd, byte[] data) { this.cmd = cmd; this.data = data; } }
-
     private static final class RecordingConn extends Connection {
-        final List<SentPkt> sent = new ArrayList<>();
-        private Method mCmd, mData;
+        final List<SentPkt> sent = new ArrayList<>(); private Method mCmd, mData;
         @Override public boolean isConnected() { return true; }
         @Override public int sendTCP(Object obj) {
             try {
                 if (mCmd == null) { Class<?> b = Class.forName("NetBridge"); mCmd = b.getMethod("getCmd", Object.class); mData = b.getMethod("getData", Object.class); }
-                byte[] d = (byte[]) mData.invoke(null, obj);
-                sent.add(new SentPkt(((Byte) mCmd.invoke(null, obj)) & 0xFF, d != null ? d : new byte[0]));
-            } catch (Exception e) { throw new RuntimeException(e); }
-            return 1;
+                sent.add(new SentPkt(((Byte) mCmd.invoke(null, obj)) & 0xFF, Optional.ofNullable((byte[]) mData.invoke(null, obj)).orElse(new byte[0])));
+            } catch (Exception e) { throw new RuntimeException(e); } return 1;
         }
         SentPkt lastCmd(int cmd) { for (int i = sent.size() - 1; i >= 0; i--) if (sent.get(i).cmd == cmd) return sent.get(i); return null; }
         boolean hasCmdSub(int cmd, int sub) { for (SentPkt p : sent) if (p.cmd == cmd && p.data.length > 0 && (p.data[0] & 0xFF) == sub) return true; return false; }
     }
-
     private static PlayerAccount mkPlayer(int pid, String name, int cls, int mapId) {
-        PlayerAccount p = new PlayerAccount();
-        p.username = "__smoke_charm_" + pid + "__";
+        PlayerAccount p = new PlayerAccount(); p.username = "__smoke_charm_" + pid + "__";
         p.initCharacter(name, cls); p.playerId = pid; p.mapId = mapId; p.zoneId = 9; p.level = 30; p.hasCharacter = true;
-        p.recalcStats(true); p.hp = p.maxHp; p.mp = p.maxMp;
-        return p;
+        p.recalcStats(true); p.hp = p.maxHp; p.mp = p.maxMp; return p;
     }
-
     private static GameWorld.LiveMob mkMob(int id, int tpl, int lv, long hp, float x, float y) {
         GameWorld.LiveMob m = new GameWorld.LiveMob();
-        m.mobId = id; m.templateId = tpl; m.level = lv; m.baseMaxHp = hp; m.maxHp = hp; m.hp = hp; m.x = x; m.y = y;
-        return m;
+        m.mobId = id; m.templateId = tpl; m.level = lv; m.baseMaxHp = hp; m.maxHp = hp; m.hp = hp; m.x = x; m.y = y; return m;
     }
 
     public static int verifyAll(Path root) throws Exception {
@@ -64,19 +52,16 @@ public final class CharmShopSmokeTest {
             check(lines <= 400, fn + " vượt trần 400 dòng: " + lines);
         }
         check(Files.readAllLines(srv.resolve("PlayerAccount.java"), StandardCharsets.UTF_8).size() <= 1800, "PlayerAccount <= 1800");
-
         Path iconDir = root.resolve("Assets_Game/04_Vat_Pham/19_Item_time");
         for (int id = 506; id <= 515; id++) {
             DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(id);
             check(tpl != null && tpl.type == 19 && tpl.maxStack == 1 && !tpl.isUpToUp && tpl.iconId == 419000 + id, "Sai template Bùa #" + id);
-            Path png = iconDir.resolve((419000 + id) + ".png");
-            check(Files.isRegularFile(png), "Thiếu icon PNG: " + png);
+            Path png = iconDir.resolve((419000 + id) + ".png"); check(Files.isRegularFile(png), "Thiếu icon PNG: " + png);
             byte[] b = Files.readAllBytes(png);
             int w = ((b[16] & 0xFF) << 24) | ((b[17] & 0xFF) << 16) | ((b[18] & 0xFF) << 8) | (b[19] & 0xFF);
             int h = ((b[20] & 0xFF) << 24) | ((b[21] & 0xFF) << 16) | ((b[22] & 0xFF) << 8) | (b[23] & 0xFF);
             check(b.length >= 24 && b[0] == (byte) 0x89 && b[1] == 'P' && w == 64 && h == 64, "Icon #" + id + " phải là PNG 64x64");
         }
-
         for (int m : new int[]{28, 79, 8, 3, 13}) {
             check(isBabaCharmMap(m), "isBabaCharmMap phải true ở map #" + m);
             List<WorldConfig.NpcSpawnSpec> npcs = WorldConfig.MAP_NPCS.get(m);
@@ -84,15 +69,24 @@ public final class CharmShopSmokeTest {
             check(baba != null, "Thiếu NPC Bà Hạt Mít (#10) ở map #" + m);
             List<WorldConfig.MobSpawnSpec> mobs = WorldConfig.MAP_MOBS.get(m);
             if (m == 28 || m == 79) check(mobs == null || mobs.isEmpty(), "Hub #" + m + " phải 0 quái");
-            else if (mobs != null) {
-                for (WorldConfig.MobSpawnSpec mb : mobs) {
-                    if (mb.mobTemplateId != 20 && mb.mobTemplateId != 95) check(Math.abs(mb.x - baba.x) >= 500f, "SafeZone < 500px quanh #10 ở #" + m);
-                }
-            }
+            else if (mobs != null) for (WorldConfig.MobSpawnSpec mb : mobs)
+                if (mb.mobTemplateId != 20 && mb.mobTemplateId != 95) check(Math.abs(mb.x - baba.x) >= 500f, "SafeZone < 500px quanh #10 ở #" + m);
         }
         check(!isBabaCharmMap(1) && !isBabaCharmMap(7) && !isBabaCharmMap(54), "Map không có #10 phải false");
         check(WorldConfig.MAP_NPCS.get(79).size() == 10, "#79 Siêu Thị phải đủ 10 NPC gồm #10");
-
+        for (int m : new int[]{3, 8, 13, 28, 79}) {
+            for (WorldConfig.NpcSpawnSpec n : WorldConfig.MAP_NPCS.getOrDefault(m, List.of())) {
+                for (WorldConfig.WaypointSpec w : WorldConfig.MAP_WAYPOINTS.getOrDefault(m, List.of())) {
+                    check(!(Math.abs(n.x - w.x) < (n.w + w.w) * 0.5f && Math.abs(n.y - w.y) < (n.h + w.h) * 0.5f),
+                        "Chồng hitbox NPC #" + n.npcTemplateId + " & WP #" + w.toMapId + " ở map #" + m);
+                    if (m == 79) check(Math.abs(n.x - w.x) >= 100f, "#79 Siêu Thị: NPC #" + n.npcTemplateId + " quá gần WP #" + w.toMapId);
+                }
+                if (m == 8 && (n.npcTemplateId == 4 || n.npcTemplateId == 41 || n.npcTemplateId == 10))
+                    check(Math.abs((n.y - n.h * 0.5f) - 285f) <= 0.5f, "#8 NPC #" + n.npcTemplateId + " phải đứng nền y=285");
+            }
+        }
+        check(WorldConfig.MAP_WAYPOINTS.get(3).stream().anyMatch(w -> w.toMapId == 77 && Math.abs(w.x - 840f) <= 1f)
+            && WorldConfig.MAP_WAYPOINTS.get(77).stream().anyMatch(w -> w.toMapId == 3 && Math.abs(w.destX - 840f) <= 1f), "WP #3<->#77 phải ở 840f");
         PlayerAccount np = mkPlayer(9701, "BabaMenu", 1, 8); NpcDialogueManager.handleNpcTalk(np, 10);
         List<String> m1 = Arrays.asList(np.lastNpcMenuOpts);
         check(m1.contains("Thưởng Bùa 1h miễn phí") && m1.contains("Cửa hàng bùa"), "Menu #10 trước khi nhận phải có Thưởng & Cửa hàng bùa");
@@ -111,6 +105,12 @@ public final class CharmShopSmokeTest {
             check(isCharmShopId(shopId) && useGem && tabs == 3, "Sai header cmd=61 Shop Bùa");
             check("Bùa 1 giờ".equals(in.readUTF()) && in.readByte() == 10, "Tab 0 phải là Bùa 1 giờ gồm 10 lá");
             in.readInt(); in.readInt(); in.readBoolean(); check(in.readInt() == 174, "Tiền tệ Shop Bùa phải là Ngọc #174");
+            in.readInt(); in.readInt(); check(in.readLong() == -1L, "Bùa chưa kích hoạt phải gửi expireMs=-1L");
+        }
+        for (Runnable op : new Runnable[]{ () -> ShopManager.openClassShop(p), () -> ShopManager.openJingleColdShop(p),
+                () -> ShopManager.openSatanShop(p), () -> ShopManager.openBabaForgeShop(p), () -> ShopManager.openUronSupportShop(p) }) {
+            op.run(); int sid = readFirstInt(rc.lastCmd(61));
+            check(sid >= 1100 && sid != ClanSkillChestService.CLAN_SHOP_ID, "ShopManager shopSeqId >= 1100 (actual=" + sid + ")");
         }
 
         handleCharmShopBuy(p, 0, CHARM_WISDOM_X2, 1);
@@ -145,14 +145,8 @@ public final class CharmShopSmokeTest {
             PlayerTradeManager.handleCmd91(peer, pktTrade((byte) 1, p.playerId));
             handleCharmShopBuy(p, 0, 508, 1);
             check(p.gem == 500L && !hasCharm(p, 508, System.currentTimeMillis()), "Đang giao dịch phải chặn mua Bùa");
-        } finally {
-            PlayerTradeManager.handleCmd91(p, pktTrade((byte) 2, peer.playerId));
-            z28.players.remove(p); z28.players.remove(peer);
-        }
-
-        for (int id = 506; id <= 515; id++) {
-            check(ItemTradePolicy.isNonTradable(id) && !ShopManager.isPurchasableInShop(p, id), "Bùa #" + id + " phải khóa GD & cấm Shop thường");
-        }
+        } finally { PlayerTradeManager.handleCmd91(p, pktTrade((byte) 2, peer.playerId)); z28.players.remove(p); z28.players.remove(peer); }
+        for (int id = 506; id <= 515; id++) check(ItemTradePolicy.isNonTradable(id) && !ShopManager.isPurchasableInShop(p, id), "Bùa #" + id + " phải khóa GD & cấm Shop thường");
         PlayerAccount fp = mkPlayer(9704, "FreeCharm", 1, 7);
         check(handleClaimDailyFreeCharm(fp) == -1 && fp.lastFreeCharmDate.isEmpty(), "Ngoài map #10 phải chặn nhận thưởng Bùa 1h");
         fp.mapId = 8; int granted = handleClaimDailyFreeCharm(fp);
@@ -161,11 +155,13 @@ public final class CharmShopSmokeTest {
         check(handleClaimDailyFreeCharm(fp) == -1 && fp.charmExpireMs.get(granted) == expAfter1, "Nhận thưởng lần 2 cùng ngày phải từ chối");
         fp.lastFreeCharmDate = LocalDate.now(VN_ZONE).minusDays(1).toString(); int granted2 = handleClaimDailyFreeCharm(fp);
         check(granted2 >= 506 && granted2 <= 512 && fp.charmExpireMs.get(granted2) >= System.currentTimeMillis() + DUR_1H_MS - 1_000L, "Sang ngày mới phải nhận lại được");
-
+        RecordingConn frc = new RecordingConn(); fp.conn = frc; int tries = 0;
+        while (tries++ < 200) { fp.lastFreeCharmDate = ""; fp.stamina = 0; frc.sent.clear(); if (handleClaimDailyFreeCharm(fp) == CHARM_STAMINA) break; }
+        check(tries <= 200 && fp.stamina == 1 && frc.hasCmdSub(52, 11), "Thưởng #511 lúc 0 thể lực phải hồi stamina=1 & gửi 52/11");
+        fp.conn = null;
         Path prevDir = PlayerAccount.saveDir, tmpDir = Files.createTempDirectory("charm_json_smoke_");
         try {
-            PlayerAccount.saveDir = tmpDir;
-            long activeExp = System.currentTimeMillis() + 3_600_000L;
+            PlayerAccount.saveDir = tmpDir; long activeExp = System.currentTimeMillis() + 3_600_000L;
             fp.charmExpireMs.clear(); fp.charmExpireMs.put(506, activeExp); fp.charmExpireMs.put(507, System.currentTimeMillis() - 1_000L);
             fp.lastFreeCharmDate = "2026-12-14"; check(fp.saveImmediate(), "saveImmediate thất bại");
             PlayerAccount loaded = PlayerAccount.loadFromJson(tmpDir.resolve(fp.username + ".json"));
@@ -178,10 +174,9 @@ public final class CharmShopSmokeTest {
         check(formatRemainDuration(2 * 86_400_000L + 3 * 3_600_000L).contains("ngày")
             && formatRemainDuration(90 * 60_000L).contains("giờ") && formatRemainDuration(15 * 60_000L).contains("phút"), "formatRemainDuration sai định dạng");
     }
-
+    private static int readFirstInt(SentPkt pkt) throws IOException { try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(pkt.data))) { return in.readInt(); } }
     private static DataInputStream pktTrade(byte sub, int id) throws IOException {
-        ByteArrayOutputStream baos = new ByteArrayOutputStream(8);
-        try (DataOutputStream dos = new DataOutputStream(baos)) { dos.writeByte(sub); dos.writeInt(id); }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(8); try (DataOutputStream dos = new DataOutputStream(baos)) { dos.writeByte(sub); dos.writeInt(id); }
         return new DataInputStream(new ByteArrayInputStream(baos.toByteArray()));
     }
 
@@ -202,7 +197,6 @@ public final class CharmShopSmokeTest {
             master.charmExpireMs.put(506, fut); master.charmExpireMs.put(514, fut); master.charmExpireMs.put(515, fut);
             PlayerExpLevelManager.addPlayerExp(master, 100L);
             check(master.exp == 100L, "EXP ngoài chiến đấu quái (Quest/Clear) không được nhân Trí Tuệ");
-
             GameWorld.ZoneInstance z = GameWorld.getZone(8, (byte) 9);
             PlayerAccount ally = mkPlayer(9712, "AfkAlly", 1, 8); ally.level = 1; ally.exp = 0L;
             ally.charmExpireMs.put(506, fut); ally.charmExpireMs.put(514, fut); ally.charmExpireMs.put(515, fut);
@@ -231,7 +225,6 @@ public final class CharmShopSmokeTest {
             } finally { z.players.remove(master); z.players.remove(ally); }
         } finally { DataMain.studioExpMultiplier = prevMult; }
     }
-
     private static void verifyCombatAndMagnetCharms() {
         long now = System.currentTimeMillis(), fut = now + 600_000L;
         GameWorld.ZoneInstance z = GameWorld.getZone(8, (byte) 9);
@@ -245,28 +238,24 @@ public final class CharmShopSmokeTest {
             long powerHit = CombatDamageEngine.applyMobDamage(z, p, mob, 100, false, 0);
             check(baseHit >= 950L && baseHit <= 1050L && powerHit >= 2375L && powerHit <= 2625L, "Bùa Mạnh Mẽ phải tăng +150% dame quái");
             check(CombatDamageEngine.applyFixedEquipMobDamage(z, p, mob, 1000L, 0) == 1000L, "Bùa Mạnh Mẽ không nhân applyFixedEquipMobDamage");
-
             PlayerAccount pvpVictim = mkPlayer(9721, "PvpTarget", 1, 8);
             pvpVictim.defense = 0L; pvpVictim.maxHp = 100_000L; pvpVictim.hp = 100_000L; pvpVictim.pkType = 3; p.pkType = 3; pvpVictim.x = 2010f; pvpVictim.y = 300f;
             z.players.add(pvpVictim);
             BasicAttackBeamSkills.tryExecute(z, p, 1, 7, 7, DataMain.SKILLS.get(1).getLevel(7), 160, 0L, 1, pvpVictim.playerId, now);
             check(100_000L - pvpVictim.hp < 2000L, "Bùa Mạnh Mẽ không được nhân lên PvP");
             z.players.remove(pvpVictim); p.charmExpireMs.remove(CHARM_POWER);
-
             mob.variantId = 2; mob.level = 10; mob.lastAttackMs = 0L; p.charmExpireMs.put(CHARM_MAJESTIC, fut);
             long hpBefore = p.hp; MobZoneAiLoop.tickWorld();
             check(hpBefore - p.hp == 120L, "Bùa Oai Hùng phải ép Thủ Lĩnh đánh 120 dame (actual=" + (hpBefore - p.hp) + ")");
             mob.lastAttackMs = 0L; p.charmExpireMs.put(CHARM_TOUGH_SKIN, fut);
             hpBefore = p.hp; MobZoneAiLoop.tickWorld();
             check(hpBefore - p.hp == 60L, "Bùa Da Trâu phải giảm 50% còn 60 dame");
-
             p.charmExpireMs.put(CHARM_IMMORTAL, fut);
             check(CombatDamageEngine.applyActorHitToPlayer(z, pvpVictim.playerId, pvpVictim.name, p, 100L, false, 0, now, false, false) == 100L, "Da Trâu không giảm PvP");
             p.hp = 50L; mob.lastAttackMs = 0L; rc.sent.clear(); MobZoneAiLoop.tickWorld();
             check(p.hp == 1L && rc.hasCmdSub(52, 2) && !rc.hasCmdSub(30, 1), "Bùa Bất Tử phải giữ 1 HP, gửi sync HP và không hiện popup chết");
             long mobHp1 = mob.hp, exp1 = p.exp;
-            check(CombatDamageEngine.applyMobDamage(z, p, mob, 100, false, 0) == 0L
-                && CombatDamageEngine.applyFixedEquipMobDamage(z, p, mob, 1000L, 0) == 0L
+            check(CombatDamageEngine.applyMobDamage(z, p, mob, 100, false, 0) == 0L && CombatDamageEngine.applyFixedEquipMobDamage(z, p, mob, 1000L, 0) == 0L
                 && mob.hp == mobHp1 && p.exp == exp1, "Ở 1 HP với Bùa Bất Tử phải đánh quái 0 dame & 0 EXP");
             p.hp = 500L; check(CombatDamageEngine.applyMobDamage(z, p, mob, 100, false, 0) > 0L, "Hồi máu > 1 HP phải đánh bình thường");
             p.hp = 100L; CombatDamageEngine.applyActorHitToPlayer(z, pvpVictim.playerId, pvpVictim.name, p, 500L, false, 0, now, false, false);
@@ -274,14 +263,16 @@ public final class CharmShopSmokeTest {
             p.hp = 100L; CombatDamageEngine.applyActorHitToPlayer(z, BossRuntime.BOSS_PLAYER_ID_BASE + 1, "Boss", p, 500L, false, 0, now, false, false);
             check(p.hp == 0L, "Bùa Bất Tử không chống Boss");
             p.charmExpireMs.clear();
-
             p.hp = p.maxHp; p.mp = p.maxMp; p.stamina = 100; p.staminaHitCounter = 0; p.charmExpireMs.put(CHARM_STAMINA, fut);
             for (int i = 0; i < 6; i++) { p.lastSkillUseMs.clear(); SkillCastDispatcher.handleUseSkill(p, 0, 1, 0, mob.mobId); }
             check(p.stamina == 100, "Bùa Dẻo Dai phải giữ nguyên 100 thể lực sau 6 đòn");
-            p.charmExpireMs.remove(CHARM_STAMINA);
+            p.stamina = 0; long hpSt1 = mob.hp; p.lastSkillUseMs.clear(); SkillCastDispatcher.handleUseSkill(p, 0, 1, 0, mob.mobId);
+            check(mob.hp < hpSt1 && p.stamina == 0, "Có #511 với 0 thể lực vẫn phải xuất chiêu được");
+            p.charmExpireMs.remove(CHARM_STAMINA); long hpSt0 = mob.hp; p.lastSkillUseMs.clear(); SkillCastDispatcher.handleUseSkill(p, 0, 1, 0, mob.mobId);
+            check(mob.hp == hpSt0, "Hết #511 với 0 thể lực phải bị chặn xuất chiêu");
+            p.stamina = 100; p.staminaHitCounter = 0;
             for (int i = 0; i < 5; i++) { p.lastSkillUseMs.clear(); SkillCastDispatcher.handleUseSkill(p, 0, 1, 0, mob.mobId); }
             check(p.stamina == 99, "Không có Bùa Dẻo Dai 5 đòn phải trừ 1 thể lực");
-
             p.autoPickItem = false; p.charmExpireMs.put(CHARM_MAGNET, fut);
             long tPick = now + 10_000L;
             GameWorld.GroundDrop farOwn = MobDropPickupManager.addDrop(z, new ArrayList<>(), 193, 1, 0L, 4500f, 300f, p.playerId, tPick - 1000L);
@@ -291,7 +282,6 @@ public final class CharmShopSmokeTest {
             check(p.countItemInBag(193) == 1 && !z.drops.containsKey(farOwn.dropId), "Bùa Thu Hút phải tự nhặt đồ mình xa 2500px");
             MobZoneAiLoop.tryAutoPickInZone(z, p, tPick + 500L); MobZoneAiLoop.tryAutoPickInZone(z, p, tPick + 1000L);
             check(z.drops.containsKey(foreign.dropId) && z.drops.containsKey(blackBall.dropId) && p.countItemInBag(289) == 0, "Thu Hút không nhặt đồ ngoài chủ & Sao đen #289");
-
             z.drops.clear();
             GameWorld.LiveMob petKillMob = mkMob(77002, 17, 10, 10L, 4200f, 300f); petKillMob.variantId = 2;
             GameWorld.applyDirectPetDamageToMob(z, p, petKillMob, 100L, tPick, 0);
@@ -301,11 +291,7 @@ public final class CharmShopSmokeTest {
             check(z.drops.isEmpty() || countTotalItems(p) > bag0 || p.gold > 0L, "Bùa Thu Hút phải hút đồ do Đệ tử rơi");
         } finally { z.players.remove(p); z.mobs.remove(mob); z.drops.clear(); }
     }
-
-    private static int countTotalItems(PlayerAccount p) {
-        int c = 0; for (PlayerAccount.ItemInst it : p.bagItems) if (it != null) c += it.quantity; return c;
-    }
-
+    private static int countTotalItems(PlayerAccount p) { int c = 0; for (PlayerAccount.ItemInst it : p.bagItems) if (it != null) c += it.quantity; return c; }
     private static void verifyDiscipleCharmAndServerWiring(Path root) throws Exception {
         long now = System.currentTimeMillis(), fut = now + 600_000L;
         GameWorld.ZoneInstance z = GameWorld.getZone(11, (byte) 9);
@@ -334,6 +320,17 @@ public final class CharmShopSmokeTest {
             long hp1 = mob.hp, exp1 = master.pet.exp;
             PetSkillCastExecutor.executePetSkillCast(z, master, 1, null, null, mob, now + 11_000L);
             check((hp1 - mob.hp) == dmgNo * 2L && (master.pet.exp - exp1) >= expNo * 2L - 2L, "Bùa Đệ Tử phải x2 sát thương & x2 TNSM quái");
+
+            GameWorld.LiveMob dummy95 = mkMob(77102, 95, 1, 5_000_000L, 540f, surfY);
+            RecordingConn mrc = new RecordingConn(); master.conn = mrc;
+            master.charmExpireMs.remove(CHARM_DISCIPLE); long pExp0 = master.pet.exp;
+            PetSkillCastExecutor.executePetSkillCast(z, master, 1, null, null, dummy95, now + 14_000L);
+            long dDmg0 = readMobSkillDealt(mrc.lastCmd(18)), dExp0 = master.pet.exp - pExp0;
+            master.charmExpireMs.put(CHARM_DISCIPLE, fut); long pExp1 = master.pet.exp;
+            PetSkillCastExecutor.executePetSkillCast(z, master, 1, null, null, dummy95, now + 15_000L);
+            long dDmg1 = readMobSkillDealt(mrc.lastCmd(18)), dExp1 = master.pet.exp - pExp1;
+            check(dDmg0 > 0L && dDmg1 == dDmg0 && dExp1 == dExp0, "Bùa Đệ Tử không được x2 dame/TNSM lên #95 Máy đo lực đấm");
+            master.conn = null;
 
             WorldConfig.WorldBossSpec bSpec = new WorldConfig.WorldBossSpec(9901, 1, 0, "BossTest", 11, 560f, 10, 1000L, 1_000_000L, 15, null);
             PlayerAccount bActor = BossRuntime.createBossPlayerAccount(bSpec);
@@ -380,15 +377,17 @@ public final class CharmShopSmokeTest {
         check(s61.contains("itemSlotIdx = in.readInt()") && s61.contains("tabIdx = in.readInt()") && s61.contains("shopId = in.readInt()")
             && s61.contains("CharmShopManager.isCharmShopId(shopId)"), "TlrServerMain cmd=61 thiếu thứ tự wire/CharmShopManager");
         Path patchDir = root.resolve("Client/patch_src");
-        String clientHelper = Files.readString(patchDir.resolve("CharmShopClientHelper.java"), StandardCharsets.UTF_8);
-        String clientAqw = Files.readString(patchDir.resolve("aqw.java"), StandardCharsets.UTF_8);
-        String tooltipHelper = Files.readString(patchDir.resolve("ExtendedEquipTooltipHelper.java"), StandardCharsets.UTF_8);
-        String patchPy = Files.readString(root.resolve("scripts/patch_ady_v2.py"), StandardCharsets.UTF_8);
-        check(clientHelper.contains("shouldKeepShopOpenOnRefresh") && clientHelper.contains("buildShopPopupButtons")
-            && clientHelper.contains("appendCharmTooltipLine"), "CharmShopClientHelper thiếu hook bắt buộc");
-        check(clientAqw.contains("isCharmShopId"), "aqw.java thiếu logic giữ tab Shop Bùa");
-        check(tooltipHelper.contains("appendCharmTooltipLine"), "ExtendedEquipTooltipHelper thiếu gọi appendCharmTooltipLine");
-        check(patchPy.contains("CharmShopClientHelper") && patchPy.contains("patch_ye_shop_refresh")
-            && patchPy.contains("patch_aqv_shop_buttons"), "patch_ady_v2.py thiếu hook ye.r()/aqv$a$1");
+        String ch = Files.readString(patchDir.resolve("CharmShopClientHelper.java"), StandardCharsets.UTF_8);
+        String ca = Files.readString(patchDir.resolve("aqw.java"), StandardCharsets.UTF_8);
+        String th = Files.readString(patchDir.resolve("ExtendedEquipTooltipHelper.java"), StandardCharsets.UTF_8);
+        String py = Files.readString(root.resolve("scripts/patch_ady_v2.py"), StandardCharsets.UTF_8);
+        check(ch.contains("shouldKeepShopOpenOnRefresh") && ch.contains("buildShopPopupButtons") && ch.contains("appendCharmTooltipLine"), "CharmShopClientHelper thiếu hook");
+        check(ca.contains("isCharmShopId") && th.contains("appendCharmTooltipLine"), "aqw/Tooltip thiếu hook Charm");
+        check(py.contains("CharmShopClientHelper") && py.contains("patch_ye_shop_refresh") && py.contains("patch_aqv_shop_buttons"), "patch_ady_v2.py thiếu hook");
+    }
+    private static long readMobSkillDealt(SentPkt pkt) throws IOException {
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(pkt.data))) {
+            in.readInt(); in.readByte(); in.readByte(); in.readInt(); in.readByte(); in.readInt(); return in.readLong();
+        }
     }
 }

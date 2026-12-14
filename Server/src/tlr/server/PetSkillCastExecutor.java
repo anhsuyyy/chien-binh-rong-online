@@ -110,14 +110,14 @@ final class PetSkillCastExecutor {
                 pet.revengeUntilMs = 0L;
             }
         } else {
-            if (hasDiscipleCharm && targetMob != null && !targetMob.isWorldBoss) rawDmg *= 2L;
+            final boolean fromFieldMob = CharmShopManager.isFieldMobForWisdom(targetMob);
+            if (hasDiscipleCharm && fromFieldMob) rawDmg *= 2L;
             dealt = GameWorld.applyDirectPetDamageToMob(z, master, targetMob, rawDmg, now, isBeamCast ? 520 : 0);
             if (targetMob.hp <= 0L && pet.lastTargetMobId == targetMob.mobId) {
                 pet.lastTargetMobId = 0;
             }
             long tn = GameWorld.computeNroHitTiemNangPublic(master, targetMob, dealt);
-            if (hasDiscipleCharm && targetMob != null && !targetMob.isWorldBoss) tn = Math.max(1L, tn * 2L);
-            final boolean fromFieldMob = CharmShopManager.isFieldMobForWisdom(targetMob);
+            if (hasDiscipleCharm && fromFieldMob) tn = Math.max(1L, tn * 2L);
             final long finalTn = tn;
             final long mobDealt = dealt;
             if (isBeamCast) {

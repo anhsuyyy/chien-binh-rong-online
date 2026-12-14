@@ -61,7 +61,7 @@ public final class HubWorldManager {
 
         // 1. Cổng từ đầu 3 Làng (#8, #3, #13) vào 3 Trạm Tàu Vũ Trụ (#76, #77, #78)
         WorldConfig.linkCustomPortal(8, 1100f, 285f, MAP_SPACEPORT_EARTH, 220f, SPACEPORT_FLOOR_Y, true);
-        WorldConfig.linkCustomPortal(3,  720f, 329f, MAP_SPACEPORT_NAMEK, 220f, SPACEPORT_FLOOR_Y, true);
+        WorldConfig.linkCustomPortal(3,  840f, 329f, MAP_SPACEPORT_NAMEK, 220f, SPACEPORT_FLOOR_Y, true);
         WorldConfig.linkCustomPortal(13, 1080f, 356f, MAP_SPACEPORT_XAYDA, 220f, SPACEPORT_FLOOR_Y, true);
 
         // 2. Cổng 2 Hub cốt truyện: Căn Cứ Tương Lai (#80 -> #20) & Doanh Trại Ma Giới (#81 -> #72)

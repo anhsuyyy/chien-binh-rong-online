@@ -536,8 +536,8 @@ public final class WorldConfig {
         addNpcOnSurface(1, 23, 1050f, 508.1f);   // Rương đồ
 
         // 2) 3 Làng Trung Tâm — gom cụm đầu map bên trái Safe Zone >= 500px (Kỹ sư Trạm tàu chuyển vào #76/#77/#78)
-        addNpcOnGround(8, 4, 500f);              // Bulma (Shop Trái Đất — đầu Làng Aru)
-        addNpcOnGround(8, 41, 700f);             // Trunks Tương Lai (Vận chuyển & NV Tương Lai)
+        addNpcOnGround(8, 4, 580f);              // Bulma (Shop Trái Đất — đầu Làng Aru)
+        addNpcOnGround(8, 41, 740f);             // Trunks Tương Lai (Vận chuyển & NV Tương Lai)
         addNpcOnGround(8, 10, 900f);             // Bà Hạt Mít (Cửa hàng Bùa & Đập đồ — cách quái 1420f = 520px >= 500px)
 
         addNpcOnGround(3, 5, 420f);              // Dende (Shop Namếc — đầu Làng Neiru)

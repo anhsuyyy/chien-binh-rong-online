@@ -1,6 +1,5 @@
 package tlr.server;
 
-import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 
 import java.io.DataOutputStream;
@@ -144,7 +143,8 @@ public final class CharmShopManager {
             out.writeBoolean(false);
             out.writeInt(174);
             PlayerAccount.ItemInst inst = new PlayerAccount.ItemInst(def.templateId, 1);
-            inst.expireMs = getCharmExpireMs(p, def.templateId, now);
+            long exp = getCharmExpireMs(p, def.templateId, now);
+            inst.expireMs = (exp > 0L) ? exp : -1L;
             PacketWriter.writeItem(out, inst);
         }
     }
@@ -177,9 +177,6 @@ public final class CharmShopManager {
         int price = def.prices[tabIdx];
         long durationMs = TAB_DURATIONS_MS[tabIdx];
         String rejectMsg = null;
-        boolean restoredStamina = false;
-        int staminaSnap = 0;
-        int maxStaminaSnap = 0;
         long remainMs = 0L;
 
         synchronized (p) {
@@ -194,12 +191,6 @@ public final class CharmShopManager {
                 long next = Math.min(maxExpire, Math.max(now, cur) + durationMs);
                 p.gem -= price;
                 p.charmExpireMs.put(itemTplId, next);
-                if (itemTplId == CHARM_STAMINA && p.stamina <= 0) {
-                    p.stamina = 1;
-                    restoredStamina = true;
-                    staminaSnap = p.stamina;
-                    maxStaminaSnap = p.maxStamina;
-                }
                 remainMs = Math.max(0L, next - now);
             }
         }
@@ -208,15 +199,7 @@ public final class CharmShopManager {
             PacketWriter.sendToast(p.conn, rejectMsg);
             return;
         }
-        if (restoredStamina) {
-            final int st = staminaSnap;
-            final int maxSt = maxStaminaSnap;
-            PacketWriter.send(p.conn, 52, out -> {
-                out.writeByte(11);
-                out.writeInt(st);
-                out.writeInt(maxSt);
-            });
-        }
+        if (itemTplId == CHARM_STAMINA) restoreMinStaminaIfNeeded(p);
         QuestManager.incrementDaily(p, 3, 1);
         p.save();
         PacketWriter.sendCurrencies(p.conn, p);
@@ -259,10 +242,35 @@ public final class CharmShopManager {
             PacketWriter.sendToast(p.conn, "Hôm nay bạn đã nhận Bùa 1 giờ miễn phí rồi!");
             return -1;
         }
+        if (granted.templateId == CHARM_STAMINA) restoreMinStaminaIfNeeded(p);
         p.save();
         PacketWriter.sendToast(p.conn, "Chúc mừng! Bạn nhận được 1 giờ " + granted.name
             + " miễn phí! Tổng còn lại: " + formatRemainDuration(remainMs));
         return granted.templateId;
+    }
+
+    private static void restoreMinStaminaIfNeeded(PlayerAccount p) {
+        if (p == null) return;
+        int staminaSnap = 0;
+        int maxStaminaSnap = 0;
+        boolean restored = false;
+        synchronized (p) {
+            if (p.stamina <= 0) {
+                p.stamina = 1;
+                staminaSnap = p.stamina;
+                maxStaminaSnap = p.maxStamina;
+                restored = true;
+            }
+        }
+        if (restored) {
+            final int st = staminaSnap;
+            final int maxSt = maxStaminaSnap;
+            PacketWriter.send(p.conn, 52, out -> {
+                out.writeByte(11);
+                out.writeInt(st);
+                out.writeInt(maxSt);
+            });
+        }
     }
 
     public static void appendJsonFields(StringBuilder sb, PlayerAccount p, long now) {
@@ -283,11 +291,6 @@ public final class CharmShopManager {
         sb.append("},\n");
         String dateStr = (p != null && p.lastFreeCharmDate != null) ? p.lastFreeCharmDate : "";
         sb.append("  \"lastFreeCharmDate\": ").append(PlayerAccount.q(dateStr)).append(",\n");
-    }
-
-    public static void loadJsonFields(PlayerAccount p, String json, long now) {
-        if (p == null || json == null || json.trim().isEmpty()) return;
-        loadJsonFields(p, new JsonReader().parse(json), now);
     }
 
     public static void loadJsonFields(PlayerAccount p, JsonValue r, long now) {
