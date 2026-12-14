@@ -48,6 +48,8 @@ public final class TitleWingEquipSmokeTest {
             "PlayerAccount.java vượt 1800 dòng");
         check(Files.readAllLines(cli.resolve("aog.java"), StandardCharsets.UTF_8).size() <= 400,
             "aog.java vượt 400 dòng");
+        check(Files.readAllLines(cli.resolve("abz.java"), StandardCharsets.UTF_8).size() <= 140,
+            "abz.java vượt 140 dòng");
         check(Files.readAllLines(cli.resolve("BossEngine.java"), StandardCharsets.UTF_8).size() <= 400,
             "BossEngine.java vượt 400 dòng");
 
@@ -122,6 +124,14 @@ public final class TitleWingEquipSmokeTest {
         int s2 = p.addItemToBag(b);
         check(s1 >= 0 && s2 >= 0 && s1 != s2 && p.bagItems[s1].quantity == 1 && p.bagItems[s2].quantity == 1,
             "Pet bay/Danh hiệu không được phép cộng dồn stack trong hành trang (s1=" + s1 + ", s2=" + s2 + ")");
+        for (int id : TitleWingEquipManager.ALL_ITEM_IDS) {
+            check(!PlayerTradeExecutor.isStackableItem(id), "Item #" + id + " không được phép stack");
+        }
+        check(!PlayerTradeExecutor.isStackableItem(201), "Item #201 không được phép stack");
+        java.util.Arrays.fill(p.bagItems, PlayerAccount.createStandardEquipItem(1));
+        p.bagItems[0] = PlayerAccount.createStandardEquipItem(265);
+        check(!MailboxManager.canFitAllInBag(p, List.of(PlayerAccount.createStandardEquipItem(265))),
+            "Túi đầy 40/40 có sẵn #265 không được coi là còn chỗ nhận thư #265");
 
         PlayerAccount.ItemInst[] arr = {
             new PlayerAccount.ItemInst(265, 1), new PlayerAccount.ItemInst(267, 1),
@@ -333,11 +343,18 @@ public final class TitleWingEquipSmokeTest {
         Path cli = root.resolve("Client/patch_src");
         String aogSrc = Files.readString(cli.resolve("aog.java"), StandardCharsets.UTF_8);
         String amcSrc = Files.readString(cli.resolve("amc.java"), StandardCharsets.UTF_8);
+        String abzSrc = Files.readString(cli.resolve("abz.java"), StandardCharsets.UTF_8);
         String bossSrc = Files.readString(cli.resolve("BossEngine.java"), StandardCharsets.UTF_8);
+        String twMgrSrc = Files.readString(root.resolve("Server/src/tlr/server/TitleWingEquipManager.java"), StandardCharsets.UTF_8);
 
         check(aogSrc.contains("MASTER_12_SLOT_INDICES") && aogSrc.contains("9, 10, 12, 13")
-            && aogSrc.contains("avb.d(this.e, true)"),
-            "aog.java thiếu cấu trúc 12 ô ScrollPane");
+            && aogSrc.contains("avb.d(this.e, true)")
+            && aogSrc.contains("sp.setScrollingDisabled(true, false)") && aogSrc.contains("width(282.0f)"),
+            "aog.java thiếu cấu trúc 12 ô ScrollPane 2x6 cuộn dọc");
+        check(abzSrc.contains("this.j = 0;") && abzSrc.contains("this.i.b.length"),
+            "abz.java thiếu reset this.j = 0 hoặc kiểm tra biên this.i.b.length");
+        check(!twMgrSrc.contains("sendOrBroadcast(z, p, 107"),
+            "TitleWingEquipManager.java không được gửi gói cmd=107 trùng");
         check(amcSrc.contains("tplId != 201") && amcSrc.contains("cat.c == 9")
             && amcSrc.contains("cat.c == 10") && amcSrc.contains("cat.c == 12") && amcSrc.contains("cat.c == 13"),
             "amc.java thiếu điều kiện mở 4 ô 9/10/12/13 và chặn #201");
@@ -350,8 +367,10 @@ public final class TitleWingEquipSmokeTest {
             try (ZipFile zf = new ZipFile(gameJar.toFile())) {
                 ZipEntry eAog = zf.getEntry("aog.class");
                 ZipEntry eAmc = zf.getEntry("amc.class");
+                ZipEntry eAbz = zf.getEntry("abz.class");
                 ZipEntry eBoss = zf.getEntry("BossEngine.class");
-                check(eAog != null && eAmc != null && eBoss != null, "Client/game.jar thiếu aog/amc/BossEngine");
+                check(eAog != null && eAmc != null && eAbz != null && eBoss != null,
+                    "Client/game.jar thiếu aog/amc/abz/BossEngine");
                 String bossCp = new String(zf.getInputStream(eBoss).readAllBytes(), StandardCharsets.ISO_8859_1);
                 check(bossCp.contains("handleCmd92"), "BossEngine.class thiếu handleCmd92");
             }

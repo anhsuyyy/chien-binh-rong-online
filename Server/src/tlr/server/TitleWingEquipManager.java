@@ -201,26 +201,12 @@ public final class TitleWingEquipManager {
                 out.writeInt(p.playerId);
                 out.writeInt(renderId);
             });
-        } else if (rawSlot == SLOT_TITLE) {
-            int renderId = getTitleRenderId(p);
+        } else if (rawSlot == SLOT_TITLE || rawSlot == SLOT_GHOST_PET) {
+            int renderId = getSlotRenderId(p, rawSlot);
             sendOrBroadcast(z, p, 92, out -> {
                 out.writeByte(CMD92_SUB_TITLE_GHOST_SYNC);
                 out.writeInt(p.playerId);
-                out.writeByte(SLOT_TITLE);
-                out.writeInt(renderId);
-            });
-        } else if (rawSlot == SLOT_GHOST_PET) {
-            int renderId = getGhostPetRenderId(p);
-            sendOrBroadcast(z, p, 107, out -> {
-                out.writeByte(0);
-                out.writeInt(p.playerId);
-                out.writeInt(renderId);
-                out.writeBoolean(false);
-            });
-            sendOrBroadcast(z, p, 92, out -> {
-                out.writeByte(CMD92_SUB_TITLE_GHOST_SYNC);
-                out.writeInt(p.playerId);
-                out.writeByte(SLOT_GHOST_PET);
+                out.writeByte(rawSlot);
                 out.writeInt(renderId);
             });
         }

@@ -276,9 +276,7 @@ public final class DragonBallFusionManager {
 
     private static boolean canFitResult(PlayerAccount p, int outId, int qty, boolean locked, int freedSlots) {
         if (freedSlots > 0) return true;
-        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(outId);
-        boolean isEquip = tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27 || tpl.type == 34);
-        boolean stackable = tpl != null && !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19 || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
+        boolean stackable = PlayerTradeExecutor.isStackableItem(outId);
         if (stackable) for (PlayerAccount.ItemInst cur : p.bagItems)
             if (cur != null && cur.templateId == outId && cur.locked == locked && (long) cur.quantity + qty <= Integer.MAX_VALUE) return true;
         for (PlayerAccount.ItemInst cur : p.bagItems) if (cur == null) return true;

@@ -233,8 +233,11 @@ final class PlayerTradeExecutor {
 
     static boolean isStackableItem(int templateId) {
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(templateId);
-        boolean isEquip = tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27 || tpl.type == 34);
-        return tpl != null && !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19
+        if (tpl == null) return false;
+        boolean isEquip = StudioDataExportService.isEquipItemType(tpl.type)
+            || TitleWingEquipManager.isAllowedTemplateId(templateId)
+            || TitleWingEquipManager.isBlockedJunkItem(templateId);
+        return !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19
             || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7
             || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39
             || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);

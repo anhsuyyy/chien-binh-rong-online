@@ -92,7 +92,8 @@ public class aog extends amg {
         this.a.add(this.d).grow();
         this.e = new Table().top().left();
         ScrollPane sp = avb.d(this.e, true);
-        this.a.add(sp).width(276.0f).expandY().fill().padLeft(10.0f);
+        sp.setScrollingDisabled(true, false);
+        this.a.add(sp).width(282.0f).expandY().fill().padLeft(10.0f);
         this.d();
     }
 
