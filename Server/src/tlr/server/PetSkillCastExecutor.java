@@ -235,7 +235,8 @@ final class PetSkillCastExecutor {
                     && !targetBoss.spec.immuneCc && Math.hypot(targetBoss.actor.x - pet.x, targetBoss.actor.y - pet.y) <= 240.0) {
                 boolean stunned = false;
                 synchronized (BossAiManager.BOSS_LOCK) {
-                    if (!BossRuntime.isBossShieldActive(targetBoss, now)) {
+                    if (BossAiManager.isBossAttackableInZone(targetBoss, z)
+                            && !BossRuntime.isBossShieldActive(targetBoss, now)) {
                         targetBoss.actor.blindUntilMs = Math.max(targetBoss.actor.blindUntilMs, now + blindMs);
                         stunned = true;
                     }

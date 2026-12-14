@@ -84,8 +84,7 @@ final class BossTickRoamAi {
                             }
                         }
                         if (rt.state == BossRuntime.STATE_SQUAD_STANDBY) {
-                            rt.roamActive = false;
-                            rt.actor.isFlying = false;
+                            BossMovementAi.groundWhitePkBossLocked(z, rt, now);
                             continue;
                         }
                         if (tickBuffsAndChannelsLocked(z, rt, now)) continue;
@@ -173,12 +172,12 @@ final class BossTickRoamAi {
             rt.roamActive = false;
         }
         if (rt.state == BossRuntime.STATE_TRANSFORMING) {
-            rt.actor.isFlying = false;
+            BossMovementAi.groundWhitePkBossLocked(z, rt, now);
             if (now >= rt.stateUntilMs) BossPhaseDeathManager.completeNextPhaseEvolutionLocked(z, rt, now);
             return;
         }
         if (rt.state == BossRuntime.STATE_PHASE_TALK) {
-            rt.actor.isFlying = false;
+            BossMovementAi.groundWhitePkBossLocked(z, rt, now);
             if (now >= rt.stateUntilMs) {
                 int nextPid = (rt.transformTriggerAttacker != null && rt.transformTriggerAttacker.hp > 0L)
                     ? rt.transformTriggerAttacker.playerId : 0;
@@ -191,7 +190,7 @@ final class BossTickRoamAi {
             return;
         }
         if (rt.state == BossRuntime.STATE_CELL_WAIT_JR) {
-            rt.actor.isFlying = false;
+            BossMovementAi.groundWhitePkBossLocked(z, rt, now);
             if (BossPhaseDeathManager.countAliveCellJrMinionsLocked(rt.actor.playerId) <= 0) {
                 BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, "Cái gì?! 7 đứa Xên Con đều bị hạ hết rồi sao?! Đích thân ta sẽ kết liễu ngươi!!");
                 PlayerAccount chal = BossMovementAi.pickNearestLivingPlayer(z, rt.actor.x, rt.actor.y, 1200f);
@@ -201,7 +200,7 @@ final class BossTickRoamAi {
         }
         if (z.players.isEmpty()) return;
         if (rt.state == BossRuntime.STATE_JOIN_ARRIVE) {
-            rt.actor.isFlying = false;
+            BossMovementAi.groundWhitePkBossLocked(z, rt, now);
             if (now >= rt.stateUntilMs) {
                 rt.state = BossRuntime.STATE_TALK_BEFORE;
                 rt.talkStep = 0;
@@ -219,12 +218,7 @@ final class BossTickRoamAi {
     }
 
     private static void tickTalkBeforeLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
-        if (rt.roamActive || rt.actor.isFlying) {
-            rt.roamActive = false;
-            DataMain.MapDef md = DataMain.MAPS.get(rt.actor.mapId);
-            float gY = md != null ? (md.findSurfaceBelow(rt.actor.x, rt.actor.y + 85f) + 68f) : rt.actor.y;
-            BossPacketBroadcaster.broadcastBossMove(z, rt, rt.actor.x, gY, false, false, now);
-        }
+        BossMovementAi.groundWhitePkBossLocked(z, rt, now);
         PlayerAccount challenger = rt.isArenaBoss
             ? MartialArtsArenaManager.pickArenaTargetLocked(z, rt, now)
             : (rt.isPrivateDuel()

@@ -75,6 +75,7 @@ final class BossPhaseDeathManager {
         clearAllBossStatusDebuffsLocked(z, rt);
         rt.transformTriggerAttacker = attacker;
         BossPacketBroadcaster.setBossPkType(z, rt, (byte) 0);
+        BossMovementAi.groundWhitePkBossLocked(z, rt, now);
 
         String roar = rt.talkAfter.length > 0 ? rt.talkAfter[0] : "Ác quỷ biến hình, hêy aaa.......";
         BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, roar);
@@ -187,9 +188,8 @@ final class BossPhaseDeathManager {
     ) {
         clearCellJrMinionsForParentLocked(cellRt.actor.playerId);
         cellRt.state = BossRuntime.STATE_CELL_WAIT_JR;
-        cellRt.roamActive = false;
-        cellRt.actor.isFlying = false;
         BossPacketBroadcaster.setBossPkType(z, cellRt, (byte) 0);
+        BossMovementAi.groundWhitePkBossLocked(z, cellRt, now);
         BossPacketBroadcaster.broadcastBossChat(z, cellRt.actor.playerId, "Hahaha!! Ra đây chơi đùa với đối thủ đi, 7 đứa con Xên Con của ta!!");
 
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);

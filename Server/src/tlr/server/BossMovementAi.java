@@ -44,14 +44,27 @@ final class BossMovementAi {
             }
             if (found) break;
         }
+        boolean destFlying = plInAir;
         if (!found) {
             float fbGap = Math.max(BossRuntime.BOSS_TELE_MIN_GAP, absGap * 0.5f);
             float c1 = clampX(md, pl.x + dir * fbGap), c2 = clampX(md, pl.x - dir * fbGap);
             destX = (Math.abs(c1 - pl.x) >= Math.abs(c2 - pl.x)) ? c1 : c2;
-            destY = plInAir ? Math.max(plFloorY, Math.min(md.pixelH - 95f, pl.y)) : (md.findSurfaceBelow(destX, pl.y + 45f) + 68f);
+            destFlying = plInAir || !BossSkillTierConfig.hasGroundBoundAt(md, destX);
+            destY = destFlying
+                ? Math.max(plFloorY, Math.min(md.pixelH - 95f, pl.y))
+                : (md.findSurfaceBelow(destX, pl.y + 45f) + 68f);
         }
         rt.lastTeleportMs = now;
-        BossPacketBroadcaster.broadcastBossTeleport(z, rt, destX, destY, plInAir, now);
+        BossPacketBroadcaster.broadcastBossTeleport(z, rt, destX, destY, destFlying, now);
+    }
+
+    static void groundWhitePkBossLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
+        DataMain.MapDef md = DataMain.MAPS.get(rt.actor.mapId);
+        float gY = md != null ? (md.findSurfaceBelow(rt.actor.x, rt.actor.y + 85f) + 68f) : rt.actor.y;
+        if (rt.roamActive || rt.actor.isFlying || Math.abs(rt.actor.y - gY) > 6f) {
+            rt.roamActive = false;
+            BossPacketBroadcaster.broadcastBossMove(z, rt, rt.actor.x, gY, false, false, now);
+        }
     }
 
     static void stopInPlaceAndScheduleMapRoamLocked(
@@ -152,8 +165,12 @@ final class BossMovementAi {
             float maxFlightY = Math.min(md.pixelH - 120f, Math.max(a.y, pl.y) + 140f);
             float goalY = pl.y;
             if (solidWallBetween && Math.abs(dx) > 48f) {
-                float clearTop = BossSkillTierConfig.findSolidObstacleClearTop(md, a.x, stepX, a.y, pl.y);
-                if (clearTop > 0f) goalY = Math.min(maxFlightY, Math.max(goalY, clearTop));
+                float lookX = clampX(md, a.x + Math.signum(dx) * Math.min(Math.abs(dx), 150f));
+                float clearTop = BossSkillTierConfig.findSolidObstacleClearTop(md, a.x, lookX, a.y, pl.y);
+                if (clearTop > 0f) {
+                    goalY = Math.min(maxFlightY, Math.max(goalY, clearTop));
+                    if (a.y < clearTop - 52f && md.hasSolidObstacleBetween(a.x, a.y, stepX, a.y)) stepX = a.x;
+                }
             }
             float dy = goalY - a.y;
             destY = Math.abs(dy) <= 40f ? goalY : (a.y + Math.signum(dy) * 40f);

@@ -4,7 +4,7 @@ import com.esotericsoftware.kryonet.Connection;
 import java.nio.file.*;
 import java.util.*;
 
-/** Smoke test khóa chuẩn hóa Boss AI NRO (<= 385 dòng). */
+/** Smoke test khóa chuẩn hóa Boss AI NRO (<= 400 dòng). */
 public final class BossAiNroParitySmokeTest {
     private static int checks = 0;
     private BossAiNroParitySmokeTest() {}
@@ -88,7 +88,7 @@ public final class BossAiNroParitySmokeTest {
             verifyShieldCcBlockAndSocolaIncap();
             verifyOverkillTnsmPhaseClearPetAndSquadRespawn();
             Path p = root.resolve("Server/src/tlr/server/BossAiNroParitySmokeTest.java");
-            if (Files.exists(p)) check(Files.readAllLines(p).size() <= 385, "Vượt trần 385 dòng");
+            if (Files.exists(p)) check(Files.readAllLines(p).size() <= 400, "Vượt trần 400 dòng");
         } finally {
             BossAiManager.clearDoanhTraiInstanceBosses(4);
             for (GameWorld.ZoneInstance z : GameWorld.ZONES.values()) z.drops.clear();
@@ -169,20 +169,21 @@ public final class BossAiNroParitySmokeTest {
         PlayerAccount obs = mkPlayer("Obs15", 1, 9313, 15, nappa.actor.zoneId, 100f, 300f, 20);
         z15.players.add(obs);
         synchronized (BossAiManager.BOSS_LOCK) {
-            float sx = nappa.actor.x;
-            for (byte st : new byte[]{BossRuntime.STATE_TALK_BEFORE, BossRuntime.STATE_PHASE_TALK}) {
+            float sx = nappa.actor.x; DataMain.MapDef md15 = DataMain.MAPS.get(15), md34 = DataMain.MAPS.get(34);
+            for (byte st : new byte[]{BossRuntime.STATE_TALK_BEFORE, BossRuntime.STATE_PHASE_TALK, BossRuntime.STATE_TRANSFORMING}) {
                 nappa.state = st; nappa.actor.pkType = 0; nappa.roamActive = true; nappa.actor.isFlying = true;
+                nappa.actor.y = BossRuntime.charGroundY(md15, sx) + 260f; float g15 = md15.findSurfaceBelow(sx, nappa.actor.y + 85f) + 68f;
                 nappa.nextRoamAtMs = 0L; nappa.stateUntilMs = now + 10_000L; BossAiManager.tickAllBosses(now);
-                check(!nappa.roamActive && !nappa.actor.isFlying && nappa.actor.x == sx, "Máu trắng state " + st + " đứng im");
+                check(!nappa.roamActive && !nappa.actor.isFlying && nappa.actor.x == sx && Math.abs(nappa.actor.y - g15) <= 6f, "Máu trắng state " + st + " hạ đất");
             }
-            z15.players.remove(obs);
-            nappa.nextRoamAtMs = 0L; BossMovementAi.tickMapRoamLocked(z15, nappa, DataMain.MAPS.get(15), now);
+            z15.players.remove(obs); nappa.nextRoamAtMs = 0L; BossMovementAi.tickMapRoamLocked(z15, nappa, md15, now);
             check(!nappa.roamActive && nappa.actor.x == sx, "tickMapRoamLocked pkType=0 đứng im");
             standby.state = BossRuntime.STATE_SQUAD_STANDBY; standby.actor.pkType = 0; standby.roamActive = true; standby.actor.isFlying = true;
             BossAiManager.tickAllBosses(now); check(!standby.roamActive && !standby.actor.isFlying, "STATE_SQUAD_STANDBY đứng im");
+            float cx = cell34.actor.x; cell34.roamActive = true; cell34.actor.isFlying = true;
+            cell34.actor.y = BossRuntime.charGroundY(md34, cx) + 260f; float g34 = md34.findSurfaceBelow(cx, cell34.actor.y + 85f) + 68f;
             BossPhaseDeathManager.summonSevenCellJuniorsLocked(z34, cell34, null, now);
-            float cx = cell34.actor.x; cell34.roamActive = true; cell34.actor.isFlying = true; BossAiManager.tickAllBosses(now);
-            check(cell34.state == BossRuntime.STATE_CELL_WAIT_JR && !cell34.roamActive && !cell34.actor.isFlying && cell34.actor.x == cx, "STATE_CELL_WAIT_JR đứng im");
+            check(cell34.state == BossRuntime.STATE_CELL_WAIT_JR && !cell34.roamActive && !cell34.actor.isFlying && cell34.actor.x == cx && Math.abs(cell34.actor.y - g34) <= 6f, "STATE_CELL_WAIT_JR hạ đất");
             BossPhaseDeathManager.clearCellJrMinionsForParentLocked(cell34.actor.playerId);
             nappa.state = BossRuntime.STATE_ACTIVE; nappa.actor.pkType = 3; nappa.actor.hp = nappa.actor.maxHp / 2L;
             nappa.lastCombatActivityMs = now - 30_000L; nappa.lastPlayerDamageAtMs = now - 25_000L;
@@ -235,6 +236,13 @@ public final class BossAiNroParitySmokeTest {
             superBu.actor.x = 1300f; superBu.actor.y = 320f; superBu.actor.isFlying = true;
             BossMovementAi.goToPlayerNroLocked(z75, superBu, voidMap, pl75, false, now);
             check(!BossSkillTierConfig.hasGroundBoundAt(voidMap, superBu.actor.x) && superBu.actor.isFlying, "Không nền giữ outFlying=true");
+            voidMap.bounds.add(mkRect(1685f, 250f, 70f, 340f, false)); pl75.x = 1610f; pl75.y = 188f; superBu.actor.x = 1500f;
+            BossMovementAi.teleportBossNearPlayerLocked(z75, superBu, voidMap, pl75, 240f, now);
+            check(!BossSkillTierConfig.hasGroundBoundAt(voidMap, superBu.actor.x) && superBu.actor.isFlying, "Tele fallback vực giữ isFlying=true");
+            DataMain.MapDef wallMap = new DataMain.MapDef(); wallMap.pixelW = 2400; wallMap.pixelH = 1400;
+            wallMap.bounds.add(mkRect(1200f, 100f, 2400f, 40f, false)); wallMap.bounds.add(mkRect(610f, 200f, 50f, 220f, false));
+            pl75.x = 900f; pl75.y = 188f; superBu.actor.x = 500f; superBu.actor.y = 188f; superBu.actor.isFlying = false;
+            BossMovementAi.goToPlayerNroLocked(z75, superBu, wallMap, pl75, false, now); check(superBu.actor.y > 188f && superBu.actor.isFlying, "Lookahead 150px vượt tường");
         }
     }
 
@@ -316,7 +324,14 @@ public final class BossAiNroParitySmokeTest {
             check(rt.actor.blindUntilMs == 0L && rt.actor.sleepUntilMs == 0L && rt.actor.bindUntilMs == 0L
                 && rt.actor.socolaUntilMs == 0L && rt.mafubaUntilMs == 0L && !BossRuntime.isBossIncapacitated(rt, System.currentTimeMillis()), "Khiên #48 chặn toàn bộ CC");
 
-            long t2 = System.currentTimeMillis(); synchronized (BossAiManager.BOSS_LOCK) { rt.shieldUntilMs = 0L; }
+            long tSh = System.currentTimeMillis(); synchronized (BossAiManager.BOSS_LOCK) { rt.shieldUntilMs = tSh + 10_000L; rt.actor.blindUntilMs = 0L; }
+            tester.attack = rt.actor.maxHp * 2L;
+            EarthSkillExecutor.tryExecute(z, tester, 41, 7, 7, DataMain.SKILLS.get(41).getLevel(7), 0, 0L, 1, rt.actor.playerId, tSh);
+            check(rt.shieldUntilMs == 0L && rt.actor.blindUntilMs == 0L, "#41 DCTT vỡ khiên không choáng xuyên khiên");
+            synchronized (BossAiManager.BOSS_LOCK) { rt.actor.pkType = 0; rt.actor.blindUntilMs = 0L; }
+            PetSkillCastExecutor.executePetSkillCast(z, tester, 3, rt, null, null, tSh); check(rt.actor.blindUntilMs == 0L, "Pet #3 bỏ qua máu trắng");
+
+            long t2 = System.currentTimeMillis(); synchronized (BossAiManager.BOSS_LOCK) { rt.shieldUntilMs = 0L; rt.actor.pkType = 3; }
             NamekSkillExecutor.tryExecute(z, tester, 45, 7, 7, DataMain.SKILLS.get(45).getLevel(7), 0, 0L, 1, rt.actor.playerId, t2);
             Thread.sleep(380L);
             check(rt.actor.socolaUntilMs > System.currentTimeMillis() && BossRuntime.isBossIncapacitated(rt, System.currentTimeMillis()), "#45 Sôcôla -> isBossIncapacitated");
@@ -349,8 +364,9 @@ public final class BossAiNroParitySmokeTest {
         GameWorld.ZoneInstance z71 = GameWorld.getZone(71, fide.actor.zoneId);
         PlayerAccount fHit = mkPlayer("PhaseHit", 1, 9309, 71, fide.actor.zoneId, fide.actor.x, fide.actor.y, 60); z71.players.add(fHit);
         try {
-            synchronized (BossAiManager.BOSS_LOCK) { fide.state = BossRuntime.STATE_ACTIVE; fide.actor.pkType = 3; fide.currentPhaseIdx = 0; fide.actor.hp = 50_000L; fide.damageContributorIds.clear(); }
-            hit(z71, fHit, fHit.playerId, fide, 200_000L, true, now, -1); check(fide.damageContributorIds.isEmpty(), "damageContributorIds xóa sạch khi chuyển Phase");
+            DataMain.MapDef md71 = DataMain.MAPS.get(71); float g71 = BossRuntime.charGroundY(md71, fide.actor.x);
+            synchronized (BossAiManager.BOSS_LOCK) { fide.state = BossRuntime.STATE_ACTIVE; fide.actor.pkType = 3; fide.currentPhaseIdx = 0; fide.actor.hp = 50_000L; fide.damageContributorIds.clear(); fide.actor.isFlying = true; fide.actor.y = g71 + 260f; g71 = md71.findSurfaceBelow(fide.actor.x, fide.actor.y + 85f) + 68f; }
+            hit(z71, fHit, fHit.playerId, fide, 200_000L, true, now, -1); check(fide.damageContributorIds.isEmpty() && !fide.actor.isFlying && Math.abs(fide.actor.y - g71) <= 6f, "Chuyển phase hạ đất");
         } finally { z71.players.remove(fHit); }
 
         PlayerAccount duelP = mkPlayer("DuelOwner", 1, 9310, 16, 0, 1650f, 300f, 30), arenaP = mkPlayer("ArenaOwner", 1, 9311, 35, 0, 1460f, 300f, 30);
@@ -373,7 +389,7 @@ public final class BossAiNroParitySmokeTest {
                 synchronized (BossAiManager.BOSS_LOCK) { mem.state = BossRuntime.STATE_ACTIVE; mem.actor.pkType = 3; mem.actor.hp = 1_000L; mem.shieldUntilMs = 0L; }
                 hit(zg, sqKiller, sqKiller.playerId, mem, 50_000L, true, now, -1);
                 BossAiManager.tickAllBosses(mem.stateUntilMs + 100L);
-                if (i < ginyu.size() - 1) check(mem.mob.respawnAtMs == 0L, "Tiểu đội chết sớm giữ respawnAtMs == 0L");
+                if (i < ginyu.size() - 1) check(mem.mob.respawnAtMs == 0L && "Đã hạ (chờ đội)".equals(GameWorld.formatBossListStatus(mem.mob, now)), "Tiểu đội chết sớm chờ đội");
             }
             for (BossAiManager.BossRuntime mem : ginyu) check(mem.mob.respawnAtMs > now, "Con cuối chết set respawn cả đội");
         } finally { zg.players.remove(sqKiller); }

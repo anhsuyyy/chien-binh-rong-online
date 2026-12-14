@@ -240,6 +240,12 @@ public final class GameWorld {
         }
     }
 
+    static String formatBossListStatus(LiveMob b, long now) {
+        if (b.hp > 0) return "Khu " + b.bossZoneId;
+        if (b.respawnAtMs <= 0L) return "Đã hạ (chờ đội)";
+        return "Hồi sinh " + Math.max(1L, (b.respawnAtMs - now + 59_999L) / 60_000L) + "p";
+    }
+
     public static void sendBossList(Connection conn) {
         long now = System.currentTimeMillis();
         PacketWriter.send(conn, 110, out -> {
@@ -248,16 +254,9 @@ public final class GameWorld {
                 DataMain.MapDef md = DataMain.MAPS.get(b.bossMapId);
                 String mapName = md != null ? md.name : ("Map " + b.bossMapId);
                 boolean alive = b.hp > 0;
-                String status;
-                if (alive) {
-                    status = "Khu " + b.bossZoneId;
-                } else {
-                    long remMin = Math.max(1L, (b.respawnAtMs - now + 59_999L) / 60_000L);
-                    status = "Hồi sinh " + remMin + "p";
-                }
                 out.writeUTF(b.bossDisplayName != null ? b.bossDisplayName : "Boss");
                 out.writeUTF(mapName);
-                out.writeUTF(status);
+                out.writeUTF(formatBossListStatus(b, now));
                 out.writeBoolean(alive);
             }
         });

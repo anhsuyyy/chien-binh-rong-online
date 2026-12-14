@@ -366,7 +366,7 @@ public final class EarthSkillExecutor {
                 int appliedStunMs = stunMs;
 
                 if (hitBoss) {
-                    final boolean bossHadShield = BossRuntime.isBossShieldActive(bossTarget, now);
+                    final boolean bossHadShield = BossAiManager.isBossShieldActiveLocked(bossTarget, now);
                     boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, bossTarget.actor.bindUntilMs, now);
                     long raw = computeRawPlayerSkillDamage(p, strikePct, isCrit);
                     long dealt = BossAiManager.applyPlayerHitToBoss(z, p, bossTarget, raw, false, 180, now, 41, false);
