@@ -15,7 +15,7 @@ public final class StudioDataExportService {
     private StudioDataExportService() {}
 
     static boolean isEquipItemType(int type) {
-        return (type >= 1 && type <= 6) || type == 17 || type == 27 || type == 34 || TitleWingEquipManager.isAllowedType(type);
+        return (type >= 1 && type <= 6) || type == 17 || type == 27 || type == 34 || type == 48 || TitleWingEquipManager.isAllowedType(type);
     }
 
     static String q(String s) {
@@ -125,6 +125,9 @@ public final class StudioDataExportService {
         List<int[]> out = new ArrayList<>();
         if (isEquip) {
             PlayerAccount.ItemInst inst = PlayerAccount.createStandardEquipItem(tpl.id);
+            if (TitleWingEquipManager.isAllowedTemplateId(tpl.id)) {
+                TitleWingEquipManager.populatePreviewOptions(inst);
+            }
             for (PlayerAccount.ItemOpt op : inst.options) {
                 if (op != null && op.id > 0) out.add(new int[]{op.id, op.param});
             }

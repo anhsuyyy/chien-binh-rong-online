@@ -974,6 +974,7 @@ public class PlayerAccount {
                 case 15: rawItemDef += op.param; break;
                 case 16: rawItemCritPct += op.param; break;
                 case 17: rawItemDodge += op.param; break;
+                case 18: eb.critDmgTenths += op.param * 10; break;
                 case 20: rawItemHpRegen += op.param; break;
                 case 21: rawItemMpRegen += op.param; break;
                 case 41: if (isCostume) costumePctHp += op.param; else eb.pctHp += op.param; break;

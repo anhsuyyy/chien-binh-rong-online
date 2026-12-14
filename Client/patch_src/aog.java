@@ -24,10 +24,10 @@ public class aog extends amg {
     private static final String[] PET_6_SLOT_LABELS = {
         "Áo", "Quần", "Găng", "Giày", "Cải trang", "Linh hồn CT"
     };
-    private static final int[] MASTER_12_SLOT_INDICES = { 0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 13 };
-    private static final String[] MASTER_12_SLOT_LABELS = {
+    private static final int[] MASTER_11_SLOT_INDICES = { 0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 12 };
+    private static final String[] MASTER_11_SLOT_LABELS = {
         "Áo", "Quần", "Găng", "Giày", "Cải trang", "Phụ kiện",
-        "Thú cưỡi", "Giáp LT", "Pet bay", "Đeo lưng", "Danh hiệu", "Hồn ma"
+        "Thú cưỡi", "Giáp LT", "Pet bay", "Đeo lưng", "Danh hiệu"
     };
     private static final atq.e ATQ_MODE_C = aod.resolveObfEnum("atq$e", "c");
 
@@ -154,8 +154,8 @@ public class aog extends amg {
             this.d();
         }
         boolean isPetMode = isPetMode();
-        int[] activeIndices = isPetMode ? PET_6_SLOT_INDICES : MASTER_12_SLOT_INDICES;
-        String[] activeLabels = isPetMode ? PET_6_SLOT_LABELS : MASTER_12_SLOT_LABELS;
+        int[] activeIndices = isPetMode ? PET_6_SLOT_INDICES : MASTER_11_SLOT_INDICES;
+        String[] activeLabels = isPetMode ? PET_6_SLOT_LABELS : MASTER_11_SLOT_LABELS;
         int slotCount = activeIndices.length;
         if (this.e.getChildren().size != slotCount) {
             this.clearSlotsToPool();

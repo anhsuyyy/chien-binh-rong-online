@@ -1,14 +1,14 @@
 package tlr.server;
 
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Quản lý 4 ô trang bị mở rộng mới khi bật FeatureFlags.ENABLE_TITLES_WINGS:
- *  - Ô 9:  Pet bay (type=36, 7 mẫu flyingPetId 1..7)
+ * Quản lý 3 ô trang bị mở rộng mới khi bật FeatureFlags.ENABLE_TITLES_WINGS:
+ *  - Ô 9:  Pet bay (type=36, 7 mẫu flyingPetId 1..7; 3 Pet Săn Boss #462/#463/#464 roll random [min, max])
  *  - Ô 10: Đeo lưng (type=37, #267 Gậy như ý backEquipId=1; chặn vĩnh viễn #201 test)
  *  - Ô 12: Danh hiệu (type=46, #383 Thống lĩnh & #385 Đại gia titleId 1..2)
- *  - Ô 13: Hồn ma đặc biệt (type=48, #412 Hồn ma Gotenks ghostPetId=1)
- * Giữ khóa tuyệt đối Ô 8 (Linh hồn CT đệ tử) và Ô 11 (Pet đồng hành).
+ * Giữ khóa tuyệt đối Ô 8 (Linh hồn CT đệ tử), Ô 11 (Pet đồng hành) và Ô 13 (#412 Hồn ma Gotenks tách đợt sau).
  */
 public final class TitleWingEquipManager {
     public static final int SLOT_FLYING_PET = 9;
@@ -19,14 +19,13 @@ public final class TitleWingEquipManager {
     public static final int CMD92_SUB_TITLE_GHOST_SYNC = 93;
 
     public static final int[] EXTRA_SLOTS = {
-        SLOT_FLYING_PET, SLOT_BACK_EQUIP, SLOT_TITLE, SLOT_GHOST_PET
+        SLOT_FLYING_PET, SLOT_BACK_EQUIP, SLOT_TITLE
     };
 
     public static final int[] ALL_ITEM_IDS = {
         265, 271, 305, 410, 464, 462, 463,
         267,
-        383, 385,
-        412
+        383, 385
     };
 
     public static final class EquipSpec {
@@ -35,51 +34,56 @@ public final class TitleWingEquipManager {
         public final int itemType;
         public final int renderId;
         public final int gemPrice;
-        final int[][] opts;
+        final int[][] optRanges; // {optId, minVal, maxVal}
 
-        EquipSpec(int templateId, int slot, int itemType, int renderId, int gemPrice, int[][] opts) {
+        EquipSpec(int templateId, int slot, int itemType, int renderId, int gemPrice, int[][] optRanges) {
             this.templateId = templateId;
             this.slot = slot;
             this.itemType = itemType;
             this.renderId = renderId;
             this.gemPrice = gemPrice;
-            this.opts = opts;
+            this.optRanges = optRanges;
+        }
+
+        public boolean isRandomRollSpec() {
+            for (int[] r : optRanges) {
+                if (r.length >= 3 && r[2] > r[1]) return true;
+            }
+            return false;
         }
     }
 
     private static final Map<Integer, EquipSpec> SPECS = new LinkedHashMap<>();
 
     static {
-        // Ô 9 — Pet bay (type=36, flyingPetId 1..7 khớp version_resources aic & mo_ta_vat_pham.json)
-        // Gộp chung TNSM & Vàng qua opt 28; bỏ Xuyên giáp (119/120); mỗi Pet 1 vai trò riêng (Up TNSM+Vàng, Hồi phục, Hút HP+KI, Né+Phản, Chuyên Namếc +%KI, SĐ+CM, Tanker HP+Giáp+Hút HP)
-        reg(265, SLOT_FLYING_PET, 36, 1, 180, new int[][]{{28, 15}, {41, 6}, {42, 6}});
-        reg(271, SLOT_FLYING_PET, 36, 2, 180, new int[][]{{121, 6}, {122, 6}, {41, 8}, {42, 8}});
-        reg(305, SLOT_FLYING_PET, 36, 3, 220, new int[][]{{89, 8}, {41, 10}, {42, 10}});
-        reg(410, SLOT_FLYING_PET, 36, 4, 320, new int[][]{{88, 10}, {23, 10}, {41, 10}, {42, 10}});
-        reg(464, SLOT_FLYING_PET, 36, 7, 480, new int[][]{{42, 20}, {41, 10}, {25, 6}, {122, 6}});
-        reg(462, SLOT_FLYING_PET, 36, 5, 550, new int[][]{{41, 14}, {42, 14}, {43, 8}, {83, 6}});
-        reg(463, SLOT_FLYING_PET, 36, 6, 550, new int[][]{{41, 18}, {42, 12}, {123, 15}, {24, 8}});
+        // Ô 9 — 4 Pet bay đầu (cố định)
+        reg(265, SLOT_FLYING_PET, 36, 1, 180, new int[][]{{28, 10, 10}, {89, 5, 5}});
+        reg(271, SLOT_FLYING_PET, 36, 2, 180, new int[][]{{42, 10, 10}, {122, 5, 5}});
+        reg(305, SLOT_FLYING_PET, 36, 3, 220, new int[][]{{41, 10, 10}, {23, 10, 10}});
+        reg(410, SLOT_FLYING_PET, 36, 4, 320, new int[][]{{43, 8, 8}, {89, 5, 5}});
 
-        // Ô 10 — Đeo lưng (type=37, backEquipId=1): Võ thuật SĐ & Chí mạng
-        reg(267, SLOT_BACK_EQUIP, 37, 1, 400, new int[][]{{41, 14}, {42, 14}, {43, 8}, {83, 4}});
+        // Ô 9 — 3 Pet bay Săn Boss (roll RANDOM trong khoảng [min, max] khi mua/tạo vật phẩm)
+        reg(464, SLOT_FLYING_PET, 36, 7, 550, new int[][]{{42, 15, 20}, {122, 5, 10}, {88, 5, 10}});
+        reg(462, SLOT_FLYING_PET, 36, 5, 550, new int[][]{{43, 10, 15}, {89, 10, 15}, {18, 5, 10}});
+        reg(463, SLOT_FLYING_PET, 36, 6, 550, new int[][]{{41, 15, 20}, {23, 15, 20}});
 
-        // Ô 12 — Danh hiệu (type=46, titleId 1..2 khớp version_resources ajp): Chiến Thần vs Up TNSM & Vàng
-        reg(383, SLOT_TITLE, 46, 1, 650, new int[][]{{41, 16}, {42, 16}, {43, 10}, {88, 5}});
-        reg(385, SLOT_TITLE, 46, 2, 650, new int[][]{{28, 25}, {41, 10}, {42, 10}});
+        // Ô 10 — Đeo lưng (type=37, backEquipId=1)
+        reg(267, SLOT_BACK_EQUIP, 37, 1, 400, new int[][]{{41, 10, 10}, {42, 10, 10}, {43, 7, 7}});
 
-        // Ô 13 — Hồn ma đặc biệt (type=48, ghostPetId=1 khớp version_resources aib): Chí mạng & Hút HP/KI
-        reg(412, SLOT_GHOST_PET, 48, 1, 550, new int[][]{{83, 6}, {89, 6}, {41, 12}, {42, 12}, {43, 6}});
+        // Ô 12 — Danh hiệu (type=46, titleId 1..2)
+        reg(383, SLOT_TITLE, 46, 1, 650, new int[][]{{41, 16, 16}, {42, 16, 16}, {43, 10, 10}});
+        reg(385, SLOT_TITLE, 46, 2, 650, new int[][]{{28, 20, 20}, {89, 10, 10}});
     }
 
-    private static void reg(int templateId, int slot, int itemType, int renderId, int gemPrice, int[][] opts) {
-        SPECS.put(templateId, new EquipSpec(templateId, slot, itemType, renderId, gemPrice, opts));
+    private static void reg(int templateId, int slot, int itemType, int renderId, int gemPrice, int[][] optRanges) {
+        SPECS.put(templateId, new EquipSpec(templateId, slot, itemType, renderId, gemPrice, optRanges));
     }
 
     private TitleWingEquipManager() {}
 
     public static boolean isSupportedSlot(int slot) {
         return FeatureFlags.ENABLE_TITLES_WINGS
-            && (slot == SLOT_FLYING_PET || slot == SLOT_BACK_EQUIP || slot == SLOT_TITLE || slot == SLOT_GHOST_PET);
+            && (slot == SLOT_FLYING_PET || slot == SLOT_BACK_EQUIP || slot == SLOT_TITLE);
     }
 
     public static boolean isBodySlotExposed(int slot) {
@@ -87,7 +91,7 @@ public final class TitleWingEquipManager {
     }
 
     public static boolean isAllowedType(int itemType) {
-        return itemType == 36 || itemType == 37 || itemType == 46 || itemType == 48;
+        return itemType == 36 || itemType == 37 || itemType == 46;
     }
 
     public static boolean isAllowedTemplateId(int templateId) {
@@ -116,8 +120,32 @@ public final class TitleWingEquipManager {
         EquipSpec sp = SPECS.get(inst.templateId);
         if (sp == null) return;
         inst.options.clear();
-        for (int[] op : sp.opts) {
-            inst.options.add(new PlayerAccount.ItemOpt(op[0], op[1]));
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        for (int[] r : sp.optRanges) {
+            int minV = r[1];
+            int maxV = (r.length >= 3) ? Math.max(minV, r[2]) : minV;
+            int val = (maxV > minV) ? rng.nextInt(minV, maxV + 1) : minV;
+            inst.options.add(new PlayerAccount.ItemOpt(r[0], val));
+        }
+    }
+
+    public static void populatePreviewOptions(PlayerAccount.ItemInst inst) {
+        if (inst == null) return;
+        EquipSpec sp = SPECS.get(inst.templateId);
+        if (sp == null) return;
+        inst.options.clear();
+        List<int[]> custom = DataMain.studioItemOptionConfigs.get(inst.templateId);
+        if (custom != null && !custom.isEmpty()) {
+            for (int[] pair : custom) {
+                if (pair != null && pair.length >= 2) {
+                    inst.options.add(new PlayerAccount.ItemOpt(pair[0], pair[1]));
+                }
+            }
+            return;
+        }
+        for (int[] r : sp.optRanges) {
+            int maxV = (r.length >= 3) ? Math.max(r[1], r[2]) : r[1];
+            inst.options.add(new PlayerAccount.ItemOpt(r[0], maxV));
         }
     }
 
@@ -169,7 +197,7 @@ public final class TitleWingEquipManager {
     }
 
     public static int getGhostPetRenderId(PlayerAccount p) {
-        return getSlotRenderId(p, SLOT_GHOST_PET);
+        return -1;
     }
 
     public static List<PlayerAccount.ItemInst> buildShopItems() {
@@ -179,7 +207,9 @@ public final class TitleWingEquipManager {
         List<PlayerAccount.ItemInst> out = new ArrayList<>(ALL_ITEM_IDS.length);
         for (int id : ALL_ITEM_IDS) {
             if (DataMain.ITEMS.containsKey(id)) {
-                out.add(PlayerAccount.createStandardEquipItem(id));
+                PlayerAccount.ItemInst it = new PlayerAccount.ItemInst(id, 1);
+                populatePreviewOptions(it);
+                out.add(it);
             }
         }
         return out;
@@ -202,8 +232,8 @@ public final class TitleWingEquipManager {
                 out.writeInt(p.playerId);
                 out.writeInt(renderId);
             });
-        } else if (rawSlot == SLOT_TITLE || rawSlot == SLOT_GHOST_PET) {
-            int renderId = getSlotRenderId(p, rawSlot);
+        } else if (rawSlot == SLOT_TITLE) {
+            int renderId = getTitleRenderId(p);
             sendOrBroadcast(z, p, 92, out -> {
                 out.writeByte(CMD92_SUB_TITLE_GHOST_SYNC);
                 out.writeInt(p.playerId);
