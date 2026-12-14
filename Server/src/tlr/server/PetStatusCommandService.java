@@ -95,6 +95,14 @@ final class PetStatusCommandService {
                 return;
             }
             pet.ttnlUntilMs = 0L;
+            if (pet.mobMeUntilMs > 0L) {
+                pet.mobMeUntilMs = 0L;
+                pet.mobMeLevel = 0;
+                if (wasInWorld && z != null) {
+                    final int petId = -Math.abs(p.playerId);
+                    z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(43); out.writeByte(2); });
+                }
+            }
             if (wasInWorld && pet.hp > 0L && z != null) {
                 PetZoneSyncService.broadcastPetChat(z, p, nroStatusText);
                 DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
@@ -163,7 +171,7 @@ final class PetStatusCommandService {
         }
     }
 
-    /** Handles cmd=100: sub=0 (status), sub=1 (open/reroll skill 50 Ngọc), sub=2 (upgrade skill #207), sub=3 (add free stat points). */
+    /** Handles cmd=100: sub=0 (status), sub=1 (disabled - use Shenron wish), sub=2 (upgrade skill #207), sub=3 (add free stat points). */
     static void handlePetCommand(PlayerAccount p, byte sub, java.io.DataInputStream in) throws Exception {
         if (p == null) return;
         synchronized (p) {
@@ -184,43 +192,8 @@ final class PetStatusCommandService {
         }
 
         if (sub == 1) {
-            if (p.gem < PetManager.REROLL_SKILL_GEM_COST) {
-                PacketWriter.sendToast(p.conn, "Cần " + PetManager.REROLL_SKILL_GEM_COST + " Ngọc để mở / đổi ngẫu nhiên kỹ năng Đệ tử!");
-                return;
-            }
-            int targetSlot = -1;
-            for (int i = 1; i < pet.skillSlots.length; i++) {
-                if (pet.skillSlots[i][0] <= 0) {
-                    targetSlot = i;
-                    break;
-                }
-            }
-            boolean isNewOpen = (targetSlot >= 1);
-            if (!isNewOpen) {
-                for (int i = pet.skillSlots.length - 1; i >= 0; i--) {
-                    if (pet.skillSlots[i][0] > 0) {
-                        targetSlot = i;
-                        break;
-                    }
-                }
-            }
-            if (targetSlot < 0) targetSlot = 0;
-            int[] pool = targetSlot == 0 ? PetProfileGrowthService.SLOT0_MELEE_POOL
-                : (targetSlot == 1 ? PetProfileGrowthService.SLOT1_BEAM_POOL
-                    : (targetSlot == 2 ? PetProfileGrowthService.SLOT2_SPEC_POOL : PetProfileGrowthService.SLOT3_ULT_POOL));
-            int prevSid = pet.skillSlots[targetSlot][0];
-            int nextSid = PetProfileGrowthService.rollSkillFromPool(pool, prevSid);
-
-            p.gem -= PetManager.REROLL_SKILL_GEM_COST;
-            pet.skillSlots[targetSlot][0] = nextSid;
-            pet.skillSlots[targetSlot][1] = 1;
-            p.save();
-
-            DataMain.SkillTemplateDef skTpl = DataMain.SKILLS.get(nextSid);
-            String skName = skTpl != null ? skTpl.name : ("Kỹ năng #" + nextSid);
-            PacketWriter.sendCurrencies(p.conn, p);
+            PacketWriter.sendToast(p.conn, "Kỹ năng Đệ tử tự mở ở Lv.10 / Lv.25 / Lv.40; chỉ có thể đổi chiêu bằng Điều ước Rồng Thần!");
             PetZoneSyncService.sendPetFullInfo(p.conn, p);
-            PacketWriter.sendToast(p.conn, (isNewOpen ? "Đã mở Ô Kỹ Năng " + (targetSlot + 1) + ": " : "Đổi kỹ năng Đệ tử thành công: ") + skName + "!");
             return;
         }
 

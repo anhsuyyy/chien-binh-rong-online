@@ -239,6 +239,7 @@ public final class DoanhTraiDungeon {
             float dropY = resolveDropY(curMd, dropX, bossMob != null ? bossMob.y : 300f);
             GameWorld.spawnDrop(z, spawned, ClanManager.ITEM_CLAN_FLAG, 1, 0L, dropX + 22f, dropY, killer != null ? killer.playerId : -1, now);
         }
+        if (FeatureFlags.ENABLE_PETS) PetGearTierManager.tryDropDungeonBossPetLoot(z, spawned, killer, bossMob, roomIdx == WorldRegions.DOANH_TRAI_ROOMS.length - 1, now);
         handleRoomEnemyCleared(z, roomIdx, killer, bossMob, spawned, now);
         if (!spawned.isEmpty()) MobDropPickupManager.broadcastSpawnedDrops(z, bossMob != null ? bossMob : new GameWorld.LiveMob(), spawned, now);
     }

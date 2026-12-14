@@ -190,6 +190,7 @@ public final class ForgeSystem {
         if (eq.socketStones != null && !eq.socketStones.isEmpty()) {
             for (PlayerAccount.ItemInst st : eq.socketStones) if (st != null) applyStoneOptionTooltip(eq, st.templateId, true);
         }
+        PetGearTierManager.ensurePetTierOptions(eq);
     }
 
     public static boolean sanitizeAllPlayerForgeItems(PlayerAccount p) {

@@ -40,10 +40,14 @@ final class BossDamagePassiveHandler {
     }
 
     private static long computeEffectiveBossDmg(
-        PlayerAccount attacker, BossRuntime rt, long rawDmg, boolean isPiercing, int skillId
+        PlayerAccount attacker, int attackerActorId, BossRuntime rt, long rawDmg, boolean isPiercing, int skillId
     ) {
         long dmg = rawDmg;
-        int piercePct = !isPiercing ? CombatDamageEngine.getSkillPiercePct(attacker, skillId) : 0;
+        int piercePct = !isPiercing
+            ? ((attackerActorId < 0 && attacker != null && attacker.pet != null)
+                ? PetNroParityHelper.getPetSkillPiercePct(attacker.pet, skillId)
+                : CombatDamageEngine.getSkillPiercePct(attacker, skillId))
+            : 0;
         if (!isPiercing) {
             if (rt.isFutureBossTier) dmg = (dmg * 80L) / 100L;
             long bossDef = Math.max(0L, rt.spec.level * 50L);
@@ -101,7 +105,7 @@ final class BossDamagePassiveHandler {
             // Trait #1 & #2: Absorb Beam (post-armor effectiveDmg) / Broly P1 Immune Beam
             if (BossRuntime.isBeamPlayerSkill(skillId)) {
                 if (rt.spec.absorbBeamPct > 0) {
-                    long effectiveDmg = computeEffectiveBossDmg(attacker, rt, rawPlayerDmg, isPiercing, skillId);
+                    long effectiveDmg = computeEffectiveBossDmg(attacker, attackerActorId, rt, rawPlayerDmg, isPiercing, skillId);
                     long healAmt = Math.max(1L, (effectiveDmg * rt.spec.absorbBeamPct) / 100L);
                     rt.actor.hp = Math.min(rt.actor.maxHp, rt.actor.hp + healAmt);
                     BossRuntime.syncMetadataMirror(rt);
@@ -152,7 +156,7 @@ final class BossDamagePassiveHandler {
                 return 0L;
             }
 
-            long dmg = computeEffectiveBossDmg(attacker, rt, rawPlayerDmg, isPiercing, skillId);
+            long dmg = computeEffectiveBossDmg(attacker, attackerActorId, rt, rawPlayerDmg, isPiercing, skillId);
 
             boolean brolySurgeAfterHit = false;
             // Broly Phase 1 (15M HP): non-piercing hits < maxHp/80 deal 1 dmg + surge counter
@@ -253,7 +257,8 @@ final class BossDamagePassiveHandler {
             }
         }
         if (attacker != null && leechDealt > 0L) {
-            GameWorld.applyPlayerLeechOnHit(attacker, leechDealt);
+            if (attackerActorId < 0) PetNroParityHelper.applyPetLeechOnHit(z, attacker, leechDealt);
+            else GameWorld.applyPlayerLeechOnHit(attacker, leechDealt);
         }
         if (reflectToAttacker > 0L && attacker != null && attacker.hp > 1L) {
             attacker.hp = Math.max(1L, attacker.hp - reflectToAttacker);

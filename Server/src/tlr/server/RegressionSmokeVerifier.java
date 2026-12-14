@@ -190,7 +190,7 @@ public final class RegressionSmokeVerifier {
         // 9. Kiểm chứng kiến trúc 19 lớp hiển thị chuẩn hóa Client (Z0 -> Z18, mỗi file điều phối <= 300 dòng)
         verifyClientLayerPipelines(root);
         verifyMonkeyDeathAndClientPatches(root);
-        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + PrivateDuelBossSmokeTest.verifyAll(root) + MysteryCapsuleSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root) + PetFusionSmokeTest.verifyAll(root) + WebStudioSmokeTest.runAll() + PlayerTradeSmokeTest.verifyAll(root) + ClanSmokeTest.verifyAll(root) + DoanhTraiSmokeTest.verifyAll(root) + FunctionTabsSmokeTest.verifyAll(root) + ShenronBlackStarSmokeTest.verifyAll(root) + PvpArenaPartySmokeTest.verifyAll(root) + ConsignmentWheelPass2SmokeTest.verifyAll(root) + HubMapsSmokeTest.verifyAll(root) + MobRebalanceSmokeTest.verifyAll(root) + MobAiNroParitySmokeTest.verifyAll(root) + TitleWingEquipSmokeTest.verifyAll(root) + RankingTitleRewardSmokeTest.verifyAll(root) + CharmShopSmokeTest.verifyAll(root);
+        passed += FpsThermalPerfSmokeTest.verifyAll(root) + NroCombatTargetingSmokeTest.verifyAll(root) + NroEightSkillsSmokeTest.verifyAll(root) + WorldBossSmokeTest.verifyAll(root) + PrivateDuelBossSmokeTest.verifyAll(root) + MysteryCapsuleSmokeTest.verifyAll(root) + ExtendedEquipSmokeTest.verifyAll(root) + ItemBalanceTradeLockSmokeTest.runAll() + ServerAntiSpamSmokeTest.runAll(root) + TerrainAntiUndergroundSmokeTest.runAll(root) + StatsDropGlowSmokeTest.runAll(root) + PetFusionSmokeTest.verifyAll(root) + PetGearTierSmokeTest.runAll(root) + WebStudioSmokeTest.runAll() + PlayerTradeSmokeTest.verifyAll(root) + ClanSmokeTest.verifyAll(root) + DoanhTraiSmokeTest.verifyAll(root) + FunctionTabsSmokeTest.verifyAll(root) + ShenronBlackStarSmokeTest.verifyAll(root) + PvpArenaPartySmokeTest.verifyAll(root) + ConsignmentWheelPass2SmokeTest.verifyAll(root) + HubMapsSmokeTest.verifyAll(root) + MobRebalanceSmokeTest.verifyAll(root) + MobAiNroParitySmokeTest.verifyAll(root) + TitleWingEquipSmokeTest.verifyAll(root) + RankingTitleRewardSmokeTest.verifyAll(root) + CharmShopSmokeTest.verifyAll(root);
         System.out.println("REGRESSION_SMOKE_ALL_PASSED=" + passed);
     }
 
@@ -390,15 +390,15 @@ public final class RegressionSmokeVerifier {
         if (FeatureFlags.ENABLE_SHENRON) expBaba.add("Ghép Ngọc Rồng"); if (FeatureFlags.ENABLE_CHARM_SHOP) expBaba.add("Cửa hàng bùa");
         java.util.Collections.addAll(expBaba, "Cửa hàng", "Đóng"); check(java.util.Arrays.equals(np.lastNpcMenuOpts, expBaba.toArray(new String[0])), "Sai nhãn nút Bà Hạt Mít (#10)");
         NpcDialogueManager.handleNpcTalk(np, 8);
-        check(java.util.Arrays.equals(np.lastNpcMenuOpts, new String[]{"Mở giới hạn", "Linh hồn hóa", "Linh hồn rồng", "Đóng"}), "Sai nhãn nút Quốc Vương Namek (#8)");
+        String[] expGuru = FeatureFlags.ENABLE_PETS ? new String[]{"Mở giới hạn", "Linh hồn hóa", "Linh hồn rồng", "Nâng bậc đồ Đệ tử", "Đóng"} : new String[]{"Mở giới hạn", "Linh hồn hóa", "Linh hồn rồng", "Đóng"};
+        check(java.util.Arrays.equals(np.lastNpcMenuOpts, expGuru), "Sai nhãn nút Quốc Vương Namek (#8)");
         NpcDialogueManager.handleNpcTalk(np, 25);
         java.util.List<String> expSatan = new java.util.ArrayList<>(java.util.List.of("Cửa hàng"));
         if (!FeatureFlags.ENABLE_HUB_MAPS) {
             if (FeatureFlags.ENABLE_CONSIGNMENT) java.util.Collections.addAll(expSatan, "Ký gửi đồ", "Ký gửi cải trang");
             if (FeatureFlags.ENABLE_LUCKY_WHEEL) expSatan.add("Vòng quay may mắn");
         }
-        expSatan.add("Đóng");
-        check(java.util.Arrays.equals(np.lastNpcMenuOpts, expSatan.toArray(new String[0])), "Sai nhãn nút Mr. Satan (#25)");
+        expSatan.add("Đóng"); check(java.util.Arrays.equals(np.lastNpcMenuOpts, expSatan.toArray(new String[0])), "Sai nhãn nút Mr. Satan (#25)");
 
         QuestManager.QuestView qv = QuestManager.buildMainQuestView(np);
         check(qv.qId == 1 && "Một Khởi Đầu Mới".equals(qv.title) && qv.steps != null && qv.steps.length == 5,

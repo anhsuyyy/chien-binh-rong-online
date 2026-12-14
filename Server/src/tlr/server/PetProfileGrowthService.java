@@ -119,7 +119,7 @@ final class PetProfileGrowthService {
         }
         return "[#ffd166]" + (pet.isElite ? "Đệ tử Ưu Tú " : "Đệ tử ") + getPetSpeciesName(pet) + " (" + planetName(pet.classId) + ")[reset]\n"
             + nextMilestone + "\n"
-            + "- Bấm [#85ff4d]Đổi kỹ năng[reset] (" + PetManager.REROLL_SKILL_GEM_COST + " Ngọc) để mở sớm ô tiếp theo hoặc quay đổi tỉ lệ đều ở ô cao nhất đang mở!";
+            + "- Tự mở ô kỹ năng ở Lv.10 / Lv.25 / Lv.40; đổi chiêu qua Điều ước Rồng Thần";
     }
 
     static long computePetTotalPower(PlayerAccount.PetData pet) {
@@ -221,6 +221,7 @@ final class PetProfileGrowthService {
         if (hasUnreturnedLegacy && p.conn != null) {
             PacketWriter.sendToast(p.conn, "Hành trang và Rương đều đã đầy! Hãy dọn 1 ô trống rồi đăng nhập lại để nhận đồ Đệ tử cũ.");
         }
+        PetGearTierManager.migrateLegacyGearOnLoad(p);
     }
 
     static void sanitizeAndReconcileLoadedPet(PlayerAccount.PetData pet) {
@@ -297,6 +298,14 @@ final class PetProfileGrowthService {
         if (leveled) {
             pet.hp = pet.maxHp;
             pet.mp = pet.maxMp;
+            if (pet.status == 4) {
+                long oldMasterMaxHp = master.maxHp, oldMasterMaxMp = master.maxMp;
+                master.recalcStats(false);
+                if (master.hp > 0L && master.maxHp > oldMasterMaxHp) master.hp = Math.min(master.maxHp, master.hp + (master.maxHp - oldMasterMaxHp));
+                if (master.maxMp > oldMasterMaxMp) master.mp = Math.min(master.maxMp, master.mp + (master.maxMp - oldMasterMaxMp));
+                PacketWriter.sendFullMyPlayerRefresh(master.conn, master);
+                PacketWriter.sendHpMpUpdate(master.conn, master);
+            }
             if (z != null && PetZoneSyncService.isPetVisibleInWorld(master)) {
                 PetZoneSyncService.broadcastPetChat(z, master, "Yay! Con đã lên Cấp " + pet.level + " rồi sư phụ ơi!");
                 PetZoneSyncService.syncPetHpMpToZone(z, master);

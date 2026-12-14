@@ -6,7 +6,11 @@
  */
 public final class ExtendedEquipTooltipHelper {
     private static final int OPT_QUALITY = 124;
+    private static final int OPT_PET_GEAR_TIER = 125;
+    private static final int OPT_PET_GEAR_REQ_LV = 126;
+    private static final int OPT_QUALITY_PCT = 127;
     private static final String QUALITY_MARKER_PREFIX = "__TLR_Q__";
+    private static final String QUALITY_PCT_PREFIX = "Hệ số phẩm chất gốc:";
     private static final String COLD_RESIST_LINE =
         "\n" + UiPalette.DESC_SCALE_TAG + UiPalette.TAG_ICE + "Không bị lạnh ở Hành tinh Cold" + UiPalette.RESET_SCALE_TAG;
     private static final String FREE_FLIGHT_LINE =
@@ -71,36 +75,92 @@ public final class ExtendedEquipTooltipHelper {
         CharmShopClientHelper.appendCharmTooltipLine(item, sb);
     }
 
-    private static int resolveQualityTier(agh item) {
-        if (item == null || item.d == null) return 0;
+    private static int resolveOptParam(agh item, int optId, int fallback) {
+        if (item == null || item.d == null) return fallback;
         for (int i = 0; i < item.d.size; i++) {
             agi op = item.d.get(i);
-            if (op != null && op.a != null && op.a.a == OPT_QUALITY) {
+            if (op != null && op.a != null && op.a.a == optId) {
                 return op.b;
             }
+        }
+        return fallback;
+    }
+
+    private static int resolveQualityTier(agh item) {
+        return resolveOptParam(item, OPT_QUALITY, 0);
+    }
+
+    private static int resolveOwnPetLevel() {
+        if (afz.d != null && afz.d.f < 0 && afz.d.t > 0) {
+            return afz.d.t;
+        }
+        abh petActor = abh.ab();
+        if (petActor != null && petActor.a < 0 && petActor.t != null && petActor.t.g > 0) {
+            return petActor.t.g;
         }
         return 0;
     }
 
-    private static void stripHiddenQualityMarkers(StringBuilder sb) {
+    private static void stripLinesContaining(StringBuilder sb, int minIdx, String needle) {
+        int from = Math.max(0, minIdx);
         int idx;
-        while ((idx = sb.indexOf(QUALITY_MARKER_PREFIX)) >= 0) {
-            int start = idx;
+        while ((idx = sb.indexOf(needle, from)) >= 0) {
+            int lineStart = idx;
+            while (lineStart > from && sb.charAt(lineStart - 1) != '\n') {
+                lineStart--;
+            }
+            int deleteStart = lineStart;
             boolean hadLeadingNl = false;
-            if (start > 0 && sb.charAt(start - 1) == '\n') {
-                start--;
+            if (deleteStart > 0 && sb.charAt(deleteStart - 1) == '\n') {
+                deleteStart--;
                 hadLeadingNl = true;
             }
-            int end = idx + QUALITY_MARKER_PREFIX.length();
-            while (end < sb.length()) {
-                char ch = sb.charAt(end);
-                if (ch == '\n' || ch == '\r') break;
+            int end = idx + needle.length();
+            while (end < sb.length() && sb.charAt(end) != '\n' && sb.charAt(end) != '\r') {
                 end++;
             }
             if (!hadLeadingNl && end < sb.length() && sb.charAt(end) == '\n') {
                 end++;
             }
-            sb.delete(start, end);
+            sb.delete(deleteStart, end);
+        }
+    }
+
+    private static void replaceLineContaining(StringBuilder sb, int minIdx, String needle, String replacement) {
+        int from = Math.max(0, minIdx);
+        int idx = sb.indexOf(needle, from);
+        if (idx < 0) return;
+        int lineStart = idx;
+        while (lineStart > from && sb.charAt(lineStart - 1) != '\n') {
+            lineStart--;
+        }
+        int lineEnd = idx + needle.length();
+        while (lineEnd < sb.length() && sb.charAt(lineEnd) != '\n' && sb.charAt(lineEnd) != '\r') {
+            lineEnd++;
+        }
+        sb.replace(lineStart, lineEnd, replacement);
+    }
+
+    private static void formatPetGearOptions(agh item, StringBuilder sb, int bodyOffset) {
+        int petTier = resolveOptParam(item, OPT_PET_GEAR_TIER, -1);
+        int petReqLv = resolveOptParam(item, OPT_PET_GEAR_REQ_LV, -1);
+        boolean isPetGearTemplate = item != null && item.c != null
+            && item.c.b >= 1 && item.c.b <= 4 && item.c.c >= 6 && item.c.c <= 11;
+        if (petReqLv > 0 || isPetGearTemplate) {
+            stripLinesContaining(sb, bodyOffset, "Cấp độ yêu cầu:");
+            stripLinesContaining(sb, bodyOffset, "Yêu cầu cấp độ:");
+        }
+        if (petTier >= 0) {
+            String tierText = UiPalette.TAG_WHITE + "Bậc trang bị Đệ tử: " + UiPalette.TAG_GOLD + petTier + "/5"
+                + (petTier >= 5 ? (" " + UiPalette.TAG_GREEN + "(Tối đa)") : "") + "[reset]";
+            replaceLineContaining(sb, bodyOffset, "Bậc trang bị Đệ tử:", tierText);
+        }
+        if (petReqLv > 0) {
+            boolean met = resolveOwnPetLevel() >= petReqLv;
+            String reqText = met
+                ? (UiPalette.TAG_WHITE + "Yêu cầu Đệ tử: " + UiPalette.TAG_GOLD + "Lv." + petReqLv + "[reset]")
+                : (UiPalette.TAG_RED + "Yêu cầu Đệ tử: Lv." + petReqLv + "[reset]");
+            replaceLineContaining(sb, bodyOffset, "Yêu cầu Đệ tử:", reqText);
         }
     }
 
@@ -289,8 +349,10 @@ public final class ExtendedEquipTooltipHelper {
     public static String buildTooltipBody(agh item, StringBuilder sb) {
         if (sb == null) return "\n";
         normalizeNewlines(sb);
-        stripHiddenQualityMarkers(sb);
         int bodyOffset = formatDescSection(item, sb);
+        stripLinesContaining(sb, bodyOffset, QUALITY_MARKER_PREFIX);
+        stripLinesContaining(sb, bodyOffset, QUALITY_PCT_PREFIX);
+        formatPetGearOptions(item, sb, bodyOffset);
         normalizeBodyTags(sb, bodyOffset);
         boolean hasNotes = isColdResistEquip(item) || isFreeFlightMount(item)
             || CharmShopClientHelper.isCharmItem(item) || (item != null && item.h);

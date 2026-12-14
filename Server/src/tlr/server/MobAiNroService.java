@@ -194,7 +194,7 @@ public final class MobAiNroService {
                     PlayerAccount cand = findPlayer(z, m.aggroPlayerId, true);
                     if (cand != null && isValidTargetPos(z.mapId, m, cand.x, cand.y, isFlying)) target = cand;
                 } else {
-                    PlayerAccount owner = findPetMaster(z, m.aggroPlayerId);
+                    PlayerAccount owner = findPetMaster(z, m.aggroPlayerId, now);
                     if (owner != null && isValidTargetPos(z.mapId, m, owner.pet.x, owner.pet.y, isFlying)) targetPetMaster = owner;
                 }
                 if (target == null && targetPetMaster == null) { m.aggroPlayerId = -1; m.aggroUntilMs = 0L; }
@@ -208,7 +208,7 @@ public final class MobAiNroService {
                             bestD = d; target = p; targetPetMaster = null;
                         }
                     }
-                    if (PetManager.isPetVisibleInWorld(p) && p.pet.hp > 0L && isValidTargetPos(z.mapId, m, p.pet.x, p.pet.y, isFlying)) {
+                    if (PetManager.isPetVisibleInWorld(p) && p.pet.hp > 0L && !PetNroParityHelper.isMasterInSoloMode(z, p, now) && isValidTargetPos(z.mapId, m, p.pet.x, p.pet.y, isFlying)) {
                         double dPet = Math.hypot(p.pet.x - m.x, p.pet.y - m.y);
                         if ((dPet <= MOB_AGGRO_SCAN_RANGE || (m.chaseMode == 2 && m.chaseTargetId == PetZoneSyncService.petActorId(p.playerId))) && dPet < bestD) {
                             bestD = dPet; target = null; targetPetMaster = p;
@@ -385,8 +385,8 @@ public final class MobAiNroService {
         for (PlayerAccount p : z.players) if (p.playerId == pid && (!mustBeAlive || p.hp > 0L)) return p; return null;
     }
 
-    private static PlayerAccount findPetMaster(ZoneInstance z, int petActorId) {
+    private static PlayerAccount findPetMaster(ZoneInstance z, int petActorId, long now) {
         int wanted = Math.abs(petActorId);
-        for (PlayerAccount p : z.players) if (p.playerId == wanted && PetManager.isPetVisibleInWorld(p) && p.pet.hp > 0L) return p; return null;
+        for (PlayerAccount p : z.players) if (p.playerId == wanted && PetManager.isPetVisibleInWorld(p) && p.pet.hp > 0L && !PetNroParityHelper.isMasterInSoloMode(z, p, now)) return p; return null;
     }
 }

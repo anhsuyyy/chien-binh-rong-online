@@ -16,12 +16,6 @@ public final class NpcDialogueManager {
     private NpcDialogueManager() {}
 
     // === NPC INTERACTION, HD PORTRAITS & DIALOGUE (cmd=54, 61, 89) ===
-    // 100% Authentic Tinh Linh Rồng (75 maps, 5 planets + Phó bản Doanh Trại Độc Nhãn):
-    //  - 3 starter spaceports (#8/#20 Brief, #3 Neiru, #13 Ginger): ONLY travel between Trái Đất / Namếc / Xayda (+ Về nhà).
-    //  - Bardock (#31 at #13 Làng Kakarot): gateway to Hành tinh Kanassa (#49..#51).
-    //  - Vua Vegeta (#9 at #13 Làng Kakarot): gateway to Hành tinh Vampa (#60..#65).
-    //  - Lính canh tháp (#35 at #19 Rừng Karin): opens Phó bản Doanh Trại Độc Nhãn (7 rooms, 30 min, room-clear lock!).
-
     static String[] withOptionalQuest(boolean isQuestTarget, String... baseOpts) {
         if (!isQuestTarget) return baseOpts;
         String[] out = new String[baseOpts.length + 1];
@@ -36,24 +30,16 @@ public final class NpcDialogueManager {
         String npcName = npc != null ? npc.name : "NPC";
         String portraitStr = npc != null && npc.portraitFrame > 0 ? String.valueOf(npc.portraitFrame) : "10456";
 
-        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarMapNpcHelper.tryHandleNpcTalk(p, npcTemplateId)) {
-            return;
-        }
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarMapNpcHelper.tryHandleNpcTalk(p, npcTemplateId)) return;
         if (FeatureFlags.ENABLE_HUB_MAPS && HubWorldManager.tryHandleHubNpcTalk(p, npcTemplateId, portraitStr, npcName,
-                FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId))) {
-            return;
-        }
-        if (npcTemplateId == ForgeSystem.NPC_BABA) { // Bà Hạt Mít (#10 tại #28 Đảo Kame, #79 Siêu Thị, #8, #3, #13)
+                FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId))) return;
+        if (npcTemplateId == ForgeSystem.NPC_BABA) {
             if (!FeatureFlags.ENABLE_FORGE && !FeatureFlags.ENABLE_CHARM_SHOP) {
-                openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít",
-                    "Chào " + p.name + ", lò rèn nâng cấp vẫn chưa khai mở.",
-                    new String[]{"Đóng"});
+                openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít", "Chào " + p.name + ", lò rèn nâng cấp vẫn chưa khai mở.", new String[]{"Đóng"});
                 return;
             }
             List<String> babaOpts = new ArrayList<>();
-            if (FeatureFlags.ENABLE_CHARM_SHOP && !CharmShopManager.hasClaimedDailyFreeCharm(p)) {
-                babaOpts.add("Thưởng Bùa 1h miễn phí");
-            }
+            if (FeatureFlags.ENABLE_CHARM_SHOP && !CharmShopManager.hasClaimedDailyFreeCharm(p)) babaOpts.add("Thưởng Bùa 1h miễn phí");
             if (FeatureFlags.ENABLE_FORGE) {
                 Collections.addAll(babaOpts, "Cường hóa", "Khảm tháo đá", "Ghép đá", "Ghép cực quang");
                 if (FeatureFlags.ENABLE_SHENRON) babaOpts.add("Ghép Ngọc Rồng");
@@ -62,32 +48,27 @@ public final class NpcDialogueManager {
             if (FeatureFlags.ENABLE_FORGE) babaOpts.add("Cửa hàng");
             babaOpts.add("Đóng");
             openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít",
-                "Chào " + p.name + ", ta giúp cường hóa, khảm đá nâng cấp trang bị và bán Bùa phép.",
-                babaOpts.toArray(new String[0]));
+                "Chào " + p.name + ", ta giúp cường hóa, khảm đá nâng cấp trang bị và bán Bùa phép.", babaOpts.toArray(new String[0]));
             return;
         }
-        if (npcTemplateId == 8) { // Quốc Vương Namek (#8 tại #4 Đảo Guru): Mở giới hạn Level (+ Linh Hồn khi mở Forge)
+        if (npcTemplateId == 8) {
             boolean isQuest8 = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
-            int curCap = p.getEffectiveLevelCap();
-            int nextCap = p.getNextLevelCap();
+            int curCap = p.getEffectiveLevelCap(), nextCap = p.getNextLevelCap();
             long nowMs = System.currentTimeMillis();
-            String capNote = curCap >= 80
-                ? "Con đã đạt giới hạn tối đa Lv.80."
+            String capNote = curCap >= 80 ? "Con đã đạt giới hạn tối đa Lv.80."
                 : (p.levelCapUnlockUntilMs > nowMs
                     ? ("Đang mở Lv." + nextCap + " (còn " + LevelCapManager.formatRemainDuration(p.levelCapUnlockUntilMs - nowMs) + ").")
                     : ("Giới hạn hiện tại: Lv." + curCap + "/80."));
-            if (!FeatureFlags.ENABLE_FORGE) {
-                openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                    "Ta giữ bí thuật khai phá giới hạn sức mạnh. " + capNote,
-                    withOptionalQuest(isQuest8, "Mở giới hạn", "Đóng"));
-            } else {
-                openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                    "Ta giữ bí thuật khai phá giới hạn và linh hồn trang bị. " + capNote,
-                    withOptionalQuest(isQuest8, "Mở giới hạn", "Linh hồn hóa", "Linh hồn rồng", "Đóng"));
-            }
+            List<String> opts8 = new ArrayList<>();
+            opts8.add("Mở giới hạn");
+            if (FeatureFlags.ENABLE_FORGE) Collections.addAll(opts8, "Linh hồn hóa", "Linh hồn rồng");
+            if (FeatureFlags.ENABLE_PETS) opts8.add("Nâng bậc đồ Đệ tử");
+            opts8.add("Đóng");
+            String msg8 = (FeatureFlags.ENABLE_FORGE ? "Ta giữ bí thuật khai phá giới hạn và linh hồn trang bị. " : "Ta giữ bí thuật khai phá giới hạn sức mạnh. ") + capNote;
+            openNpcMenu(p, npcTemplateId, portraitStr, npcName, msg8, withOptionalQuest(isQuest8, opts8.toArray(new String[0])));
             return;
         }
-        if (npcTemplateId == 25) { // Mr. Satan (#25 tại #28 Đảo Kame & #79 Siêu Thị)
+        if (npcTemplateId == 25) {
             boolean isQuest25 = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
             List<String> opts = new ArrayList<>();
             opts.add("Cửa hàng");
@@ -99,142 +80,80 @@ public final class NpcDialogueManager {
             String msg = FeatureFlags.ENABLE_HUB_MAPS
                 ? "Haha! Ta là nhà vô địch Mr. Satan — xem Shop Cải trang, Phụ kiện & Giáp Luyện Tập nhé! (Chợ Ký Gửi & Vòng Quay có quầy riêng tại Siêu Thị!)"
                 : "Haha! Ta là nhà vô địch Mr. Satan, hãy xem cửa hàng hoặc thử vận may nào!";
-            openNpcMenu(p, npcTemplateId, portraitStr, npcName, msg,
-                withOptionalQuest(isQuest25, opts.toArray(new String[0])));
+            openNpcMenu(p, npcTemplateId, portraitStr, npcName, msg, withOptionalQuest(isQuest25, opts.toArray(new String[0])));
             return;
         }
-        if (npcTemplateId == 16 && !FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) { // Thần mèo Karin (#16 tại #17 Tháp Karin)
+        if (npcTemplateId == 16 && !FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) {
             boolean isQuest16 = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
-            openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Meow! Leo được lên Tháp Karin là khá lắm, cứ chăm chỉ luyện tập nhé.",
-                withOptionalQuest(isQuest16, "Đóng"));
+            openNpcMenu(p, npcTemplateId, portraitStr, npcName, "Meow! Leo được lên Tháp Karin là khá lắm, cứ chăm chỉ luyện tập nhé.", withOptionalQuest(isQuest16, "Đóng"));
             return;
         }
-        if (npcTemplateId == 23) { // Rương đồ
+        if (npcTemplateId == 23) {
             if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3 && p.mainQuestStep == 1) {
-                p.mainQuestStep = 2;
-                p.mainQuestProgress = 0;
-                PacketWriter.sendMainQuest(p.conn, p);
-                p.save();
+                p.mainQuestStep = 2; p.mainQuestProgress = 0; PacketWriter.sendMainQuest(p.conn, p); p.save();
             }
             PacketWriter.send(p.conn, 45, null);
             return;
         }
-        if (npcTemplateId == 20 || npcTemplateId == 21 || npcIdEquals(npcTemplateId, 22)) { // Cây Đậu thần
-            openNpcMenu(p, npcTemplateId, portraitStr, "Đậu thần",
-                "Cây đậu thần xanh tốt, sẵn sàng tiếp thêm sinh lực cho con.",
-                new String[]{"Thu hoạch", "Nâng cấp", "Đóng"});
+        if (npcTemplateId == 20 || npcTemplateId == 21 || npcIdEquals(npcTemplateId, 22)) {
+            openNpcMenu(p, npcTemplateId, portraitStr, "Đậu thần", "Cây đậu thần xanh tốt, sẵn sàng tiếp thêm sinh lực cho con.", new String[]{"Thu hoạch", "Nâng cấp", "Đóng"});
             return;
         }
-
         boolean isQuestTarget = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
-
         if (npcTemplateId == 1 || npcTemplateId == 2 || npcTemplateId == 3) {
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
                 FeatureFlags.ENABLE_STORY_QUESTS ? buildElderGreeting(p) : ("Chào con " + p.name + ", hãy kiên trì rèn luyện nhé."),
-                FeatureFlags.ENABLE_STORY_QUESTS
-                    ? new String[]{"Nói chuyện", "Hồi phục", "Đóng"}
-                    : new String[]{"Hồi phục", "Đóng"});
+                FeatureFlags.ENABLE_STORY_QUESTS ? new String[]{"Nói chuyện", "Hồi phục", "Đóng"} : new String[]{"Hồi phục", "Đóng"});
             return;
         }
-
-        // 1. Phó bản Doanh Trại Độc Nhãn — Cổng vào tại #19 Rừng Karin (Lính canh tháp #35)
         if (npcTemplateId == 35 && p.mapId == DoanhTraiDungeon.ENTRY_NPC_MAP_ID) {
             if (!FeatureFlags.ENABLE_DOANH_TRAI) {
-                openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                    "Khu vực Trại Độc Nhãn phía trước đang được phong tỏa.",
-                    withOptionalQuest(isQuestTarget, "Đóng"));
-                return;
+                openNpcMenu(p, npcTemplateId, portraitStr, npcName, "Khu vực Trại Độc Nhãn phía trước đang được phong tỏa.", withOptionalQuest(isQuestTarget, "Đóng"));
+            } else {
+                openNpcMenu(p, npcTemplateId, portraitStr, npcName, DoanhTraiDungeon.describeStatusForPlayer(p), withOptionalQuest(isQuestTarget, "Vào Phó bản", "Đóng"));
             }
-            openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                DoanhTraiDungeon.describeStatusForPlayer(p),
-                withOptionalQuest(isQuestTarget, "Vào Phó bản", "Đóng"));
             return;
         }
-        // Bên trong Phó bản Doanh Trại Độc Nhãn (#38 Độc nhãn #29 / Lính canh tháp #35, #70 Lính canh tháp #35)
         if ((npcTemplateId == 29 || npcTemplateId == 35) && WorldRegions.isDoanhTraiMap(p.mapId)) {
-            openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                DoanhTraiDungeon.describeStatusForPlayer(p),
-                withOptionalQuest(isQuestTarget, "Rời Phó bản", "Đóng"));
+            openNpcMenu(p, npcTemplateId, portraitStr, npcName, DoanhTraiDungeon.describeStatusForPlayer(p), withOptionalQuest(isQuestTarget, "Rời Phó bản", "Đóng"));
             return;
         }
-
-        // 1b. Return from Hành tinh Cold (#82 Trạm Đáp Cold / #54 Làng Jingle) -> 3 Trạm Tàu (#76 / #77 / #78)
         if (npcTemplateId == 13 && (p.mapId == 54 || p.mapId == HubExpansionManager.MAP_COLD_HUB)) {
-            openNpcMenu(p, npcTemplateId, portraitStr, "NPC Vận chuyển",
-                "Hành tinh Cold lạnh thấu xương, chiến binh muốn bay về đâu?",
+            openNpcMenu(p, npcTemplateId, portraitStr, "NPC Vận chuyển", "Hành tinh Cold lạnh thấu xương, chiến binh muốn bay về đâu?",
                 withOptionalQuest(isQuestTarget, "Về Trái Đất", "Về Namếc", "Về Xayda", "Đóng"));
             return;
         }
-
-        // 2. 3 Trạm tàu sơ cấp (#8/#20 Brief, #3 Neiru, #13 Ginger): đi lại giữa 3 hành tinh + Hành tinh Cold (#54)
         if (npcTemplateId == 11 || npcTemplateId == 12 || npcTemplateId == 13) {
-            if (isQuestTarget) {
-                openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                    "Phi thuyền trạm trung chuyển luôn sẵn sàng đưa chiến binh khởi hành!",
-                    new String[]{"Báo cáo nhiệm vụ", "Tàu vũ trụ", "Đóng"});
-            } else {
-                SpaceportCapsuleManager.openStarterSpaceportMenu(p);
-            }
+            if (isQuestTarget) openNpcMenu(p, npcTemplateId, portraitStr, npcName, "Phi thuyền trạm trung chuyển luôn sẵn sàng đưa chiến binh khởi hành!", new String[]{"Báo cáo nhiệm vụ", "Tàu vũ trụ", "Đóng"});
+            else SpaceportCapsuleManager.openStarterSpaceportMenu(p);
             return;
         }
-
-        // 3-4. Boss Khiêu chiến 1v1 (#14/#18/#16) & NPC Vận chuyển vùng (Trunks #41, Shin #42, Trọng tài #26, Bardock #31, Vua Vegeta #9)
-        if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS
-                && PrivateDuelBossManager.tryHandleDuelNpcTalk(p, npcTemplateId, portraitStr, npcName, isQuestTarget)) {
-            return;
-        }
-        if (SpaceportCapsuleManager.tryHandleRegionNpcTalk(p, npcTemplateId, portraitStr, npcName, isQuestTarget)) {
-            return;
-        }
-
-        // 5. Return NPCs tại Hành tinh Kanassa (#49) & Hành tinh Vampa (#60, #63) -> Về Làng Kakarot (#13, Xayda)
+        if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS && PrivateDuelBossManager.tryHandleDuelNpcTalk(p, npcTemplateId, portraitStr, npcName, isQuestTarget)) return;
+        if (SpaceportCapsuleManager.tryHandleRegionNpcTalk(p, npcTemplateId, portraitStr, npcName, isQuestTarget)) return;
         if ((npcTemplateId == 33 || npcTemplateId == 34) && (p.mapId == 49 || p.mapId == 60 || p.mapId == 63)) {
-            openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Tàu thoát hiểm luôn sẵn sàng, cậu muốn bay về Làng Kakarot không?",
-                withOptionalQuest(isQuestTarget, "Về Kakarot", "Cửa hàng", "Đóng"));
+            openNpcMenu(p, npcTemplateId, portraitStr, npcName, "Tàu thoát hiểm luôn sẵn sàng, cậu muốn bay về Làng Kakarot không?", withOptionalQuest(isQuestTarget, "Về Kakarot", "Cửa hàng", "Đóng"));
             return;
         }
-
-        // 6. Regular Shop NPCs (Bulma #4, Dende #5, Appule #6, Launch #19)
         if (npcTemplateId == 4 || npcTemplateId == 5 || npcTemplateId == 6 || npcTemplateId == 19) {
-            openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-                "Xin chào " + p.name + ", hãy chọn võ phục và vật phẩm phù hợp nhé.",
-                withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
+            openNpcMenu(p, npcTemplateId, portraitStr, npcName, "Xin chào " + p.name + ", hãy chọn võ phục và vật phẩm phù hợp nhé.", withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
             return;
         }
-
-        // 6b. NPC Suno (#36) tại Trạm Đáp Cold (#82) / Làng Jingle (#54): giới thiệu Áo khoác mùa đông chống lạnh
         if (npcTemplateId == 36 && (p.mapId == 54 || p.mapId == HubExpansionManager.MAP_COLD_HUB)) {
             openNpcMenu(p, npcTemplateId, portraitStr, npcName,
                 "Hành tinh Cold tuyết phủ quanh năm! Trong trạm tuy ấm áp nhưng bước ra Làng Jingle sẽ bị đóng băng — hãy mua Áo khoác mùa đông (500,000 Vàng) nhé!",
                 withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
             return;
         }
-
-        // 7. Default NPCs (Quy lão Kame, Bora, Thượng đế, Dr. Flappe...)
-        openNpcMenu(p, npcTemplateId, portraitStr, npcName,
-            "Chào chiến binh " + p.name + ", hãy chăm chỉ luyện tập mỗi ngày nhé.",
-            withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
+        openNpcMenu(p, npcTemplateId, portraitStr, npcName, "Chào chiến binh " + p.name + ", hãy chăm chỉ luyện tập mỗi ngày nhé.", withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
     }
 
-    private static boolean npcIdEquals(int a, int b) {
-        return a == b;
-    }
+    private static boolean npcIdEquals(int a, int b) { return a == b; }
 
     private static String buildElderGreeting(PlayerAccount p) {
-        if (p.mainQuestId == 1 && p.mainQuestStep == 1) {
-            return "\"Ồ! Chào con... Ta đã không nghĩ rằng lại có khách đến chơi nơi hẻo lánh này.\"";
-        }
-        if (p.mainQuestId == 1 && p.mainQuestStep == 5) {
-            return "\"Tốt lắm! Con đã biết cách sử dụng đậu thần Senzu rồi đó.\"";
-        }
-        if (p.mainQuestId == 2 && p.mainQuestStep == 2) {
-            return "\"Đòn đánh rất dứt khoát! Ta đã chuẩn bị sẵn một bộ võ phục cho con trong Rương đồ.\"";
-        }
-        if (p.mainQuestId == 3 && p.mainQuestStep == 6) {
-            return "\"Tuyệt vời! Bây giờ con đã sẵn sàng bước ra thế giới rộng lớn rồi!\"";
-        }
+        if (p.mainQuestId == 1 && p.mainQuestStep == 1) return "\"Ồ! Chào con... Ta đã không nghĩ rằng lại có khách đến chơi nơi hẻo lánh này.\"";
+        if (p.mainQuestId == 1 && p.mainQuestStep == 5) return "\"Tốt lắm! Con đã biết cách sử dụng đậu thần Senzu rồi đó.\"";
+        if (p.mainQuestId == 2 && p.mainQuestStep == 2) return "\"Đòn đánh rất dứt khoát! Ta đã chuẩn bị sẵn một bộ võ phục cho con trong Rương đồ.\"";
+        if (p.mainQuestId == 3 && p.mainQuestStep == 6) return "\"Tuyệt vời! Bây giờ con đã sẵn sàng bước ra thế giới rộng lớn rồi!\"";
         return "\"Chào con " + p.name + "! Hãy kiên trì rèn luyện để trở thành chiến binh mạnh nhất nhé!\"";
     }
 
@@ -279,32 +198,19 @@ public final class NpcDialogueManager {
         }
         if (npcId == 8) {
             if ("Báo cáo nhiệm vụ".equals(chosen)) {
-                if (!FeatureFlags.ENABLE_STORY_QUESTS) return;
-                String reply = QuestManager.handleQuestStepOrTurnIn(p, npcId);
-                if (reply != null) openNpcMenu(p, npcId, portraitStr, npcName, reply, new String[]{"Đóng"});
+                if (FeatureFlags.ENABLE_STORY_QUESTS) {
+                    String reply = QuestManager.handleQuestStepOrTurnIn(p, npcId);
+                    if (reply != null) openNpcMenu(p, npcId, portraitStr, npcName, reply, new String[]{"Đóng"});
+                }
                 return;
             }
-            if (chosen.startsWith("Mở giới hạn")) {
-                LevelCapManager.openGuruLevelCapMenu(p, portraitStr, npcName);
-                return;
-            }
-            if (chosen.startsWith("Mở thường")) {
-                LevelCapManager.handleGuruNormalUnlock(p, portraitStr, npcName);
-                return;
-            }
-            if (chosen.startsWith("Mở nhanh")) {
-                LevelCapManager.handleGuruInstantUnlock(p, portraitStr, npcName);
-                return;
-            }
+            if (FeatureFlags.ENABLE_PETS && PetGearTierManager.tryHandleGuruMenuSelect(p, chosen)) return;
+            if (chosen.startsWith("Mở giới hạn")) { LevelCapManager.openGuruLevelCapMenu(p, portraitStr, npcName); return; }
+            if (chosen.startsWith("Mở thường")) { LevelCapManager.handleGuruNormalUnlock(p, portraitStr, npcName); return; }
+            if (chosen.startsWith("Mở nhanh")) { LevelCapManager.handleGuruInstantUnlock(p, portraitStr, npcName); return; }
             if (!FeatureFlags.ENABLE_FORGE) return;
-            if (chosen.equalsIgnoreCase("Linh hồn hóa") || chosen.startsWith("Linh Hồn Hóa")) {
-                ForgeSystem.openSoulAwakenUi(p);
-                return;
-            }
-            if (chosen.equalsIgnoreCase("Linh hồn rồng") || chosen.startsWith("Ép Linh Hồn") || chosen.startsWith("Khảm Linh Hồn")) {
-                ForgeSystem.openSocketSoulUi(p);
-                return;
-            }
+            if (chosen.equalsIgnoreCase("Linh hồn hóa") || chosen.startsWith("Linh Hồn Hóa")) ForgeSystem.openSoulAwakenUi(p);
+            else if (chosen.equalsIgnoreCase("Linh hồn rồng") || chosen.startsWith("Ép Linh Hồn") || chosen.startsWith("Khảm Linh Hồn")) ForgeSystem.openSocketSoulUi(p);
             return;
         }
         if (npcId == 20 || npcId == 21 || npcId == 22) {

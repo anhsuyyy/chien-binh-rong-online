@@ -59,8 +59,8 @@ final class PetZoneSyncService {
         v.defense = Math.max(0L, pet.defense);
         v.crit = pet.crit;
         v.critDmgPct = pet.critDmgPct;
-        v.hpRegen = Math.max(20L, v.maxHp / 40L);
-        v.mpRegen = Math.max(20L, v.maxMp / 30L);
+        v.hpRegen = Math.max(20L, v.maxHp / 40L) + Math.max(0L, pet.hpRegen);
+        v.mpRegen = Math.max(20L, v.maxMp / 30L) + Math.max(0L, pet.mpRegen);
         v.bonusExpPct = pet.bonusExpPct;
         v.bonusGoldPct = pet.bonusGoldPct;
         v.bonusExpGoldPct = pet.bonusExpGoldPct;
@@ -195,6 +195,14 @@ final class PetZoneSyncService {
         }
         z.broadcastExcept(master.playerId, 25, out -> PacketWriter.writePlayerDataDivery(out, actorView, false, (byte) 0));
         syncPetHpMpToZone(z, master);
+        long nowSync = System.currentTimeMillis();
+        if (pet.mobMeUntilMs > nowSync && pet.mobMeLevel > 0) {
+            final int remMs = (int) Math.max(1000L, pet.mobMeUntilMs - nowSync);
+            final byte mLv = (byte) Math.max(1, Math.min(7, pet.mobMeLevel));
+            z.broadcast(18, out -> {
+                out.writeInt(actorView.playerId); out.writeByte(43); out.writeByte(1); out.writeByte(mLv); out.writeInt(remMs);
+            });
+        }
         sendPetStatsOnly(master.conn, master);
     }
 
@@ -214,6 +222,7 @@ final class PetZoneSyncService {
 
     static void sendExistingPetsToJoiningPlayer(Connection conn, GameWorld.ZoneInstance z, PlayerAccount joiner) {
         if (conn == null || z == null) return;
+        long nowSync = System.currentTimeMillis();
         for (PlayerAccount other : z.players) {
             if (joiner != null && other.playerId == joiner.playerId) continue;
             if (isPetVisibleInWorld(other)) {
@@ -227,6 +236,13 @@ final class PetZoneSyncService {
                     out.writeLong(Math.max(0L, actorView.mp));
                     out.writeLong(Math.max(1L, actorView.maxMp));
                 });
+                if (other.pet.mobMeUntilMs > nowSync && other.pet.mobMeLevel > 0) {
+                    final int remMs = (int) Math.max(1000L, other.pet.mobMeUntilMs - nowSync);
+                    final byte mLv = (byte) Math.max(1, Math.min(7, other.pet.mobMeLevel));
+                    PacketWriter.send(conn, 18, out -> {
+                        out.writeInt(actorView.playerId); out.writeByte(43); out.writeByte(1); out.writeByte(mLv); out.writeInt(remMs);
+                    });
+                }
             }
         }
     }

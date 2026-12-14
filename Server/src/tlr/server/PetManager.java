@@ -15,7 +15,6 @@ public final class PetManager {
     public static final long FIXED_PET_BEAM_CD_MS   = 1000L;
     public static final long PET_REVIVE_DELAY_MS    = 60_000L;
     public static final long LUONG_LONG_DURATION_MS = 10L * 60_000L;
-    public static final int  REROLL_SKILL_GEM_COST  = 50;
 
     private PetManager() {}
 
@@ -136,7 +135,7 @@ public final class PetManager {
 
     public static boolean rejectIfLastPotaraInFusion(PlayerAccount p, PlayerAccount.ItemInst item) {
         if (!PetItemGearFusionService.isProtectedLastPotara(p, item)) return false;
-        PacketWriter.sendToast(p.conn, "Đang hợp thể Potara! Hãy tách hợp thể trước khi bán/vứt Bông tai Potara cuối cùng.");
+        PacketWriter.sendToast(p.conn, "Đang hợp thể Potara! Hãy tách hợp thể trước khi bán/vứt/cất Bông tai Potara cuối cùng.");
         return true;
     }
 

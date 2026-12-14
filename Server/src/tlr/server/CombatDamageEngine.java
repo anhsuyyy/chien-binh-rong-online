@@ -166,14 +166,18 @@ public final class CombatDamageEngine {
             clearMonkeyAndMobMeOnDeath(z, victim);
         }
         PacketWriter.syncPlayerHpMpToZone(victim);
-        if (dealt > 1L && victim.reflectPct > 0 && attackerActorId > 0 && attackerActorId < 100_000 && attackerActorId != victim.playerId) {
-            PlayerAccount attacker = findPvpAttacker(z, attackerActorId);
-            if (attacker != null && attacker.hp > 1L && !attacker.isBoss) {
-                int reflPct = Math.min(60, victim.reflectPct);
-                long refl = Math.max(1L, (dealt * reflPct) / 100L);
-                attacker.hp = Math.max(1L, attacker.hp - refl);
-                if (attacker.conn != null && attacker.conn.isConnected()) PacketWriter.sendHpMpUpdate(attacker.conn, attacker);
-                else PacketWriter.syncPlayerHpMpToZone(attacker);
+        if (dealt > 1L && victim.reflectPct > 0 && attackerActorId != 0 && attackerActorId != victim.playerId) {
+            if (attackerActorId > 0 && attackerActorId < 100_000) {
+                PlayerAccount attacker = findPvpAttacker(z, attackerActorId);
+                if (attacker != null && attacker.hp > 1L && !attacker.isBoss) {
+                    int reflPct = Math.min(60, victim.reflectPct);
+                    long refl = Math.max(1L, (dealt * reflPct) / 100L);
+                    attacker.hp = Math.max(1L, attacker.hp - refl);
+                    if (attacker.conn != null && attacker.conn.isConnected()) PacketWriter.sendHpMpUpdate(attacker.conn, attacker);
+                    else PacketWriter.syncPlayerHpMpToZone(attacker);
+                }
+            } else if (attackerActorId < 0 && FeatureFlags.ENABLE_PETS) {
+                PetNroParityHelper.applyPvpReflectToPet(z, attackerActorId, victim, dealt);
             }
         }
         schedule(() -> {

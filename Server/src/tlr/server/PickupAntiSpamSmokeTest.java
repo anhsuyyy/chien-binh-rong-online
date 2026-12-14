@@ -151,42 +151,48 @@ public final class PickupAntiSpamSmokeTest {
     }
 
     private static void verifyNoDeprecatedStones364To371(Path root) throws Exception {
-        for (int id = 364; id <= 371; id++) {
-            check(ForgeConfig.isDeprecatedJunkForgeItem(id), "ID #" + id + " phải là deprecated junk");
-            check(ForgeConfig.getStoneColor(id) == -1 && ForgeConfig.getStoneLevel(id) == 0,
-                "ID #" + id + " không được nhận diện là Đá Ngũ Sắc trực tiếp");
-        }
-        int[][] mapPairs = { {368, 148}, {366, 127}, {365, 134}, {371, 141}, {370, 120} };
-        for (int[] pair : mapPairs) {
+        int[][] legacyPairs = { {364, 134}, {367, 120}, {369, 141} };
+        for (int[] pair : legacyPairs) {
+            check(ForgeConfig.isDeprecatedJunkForgeItem(pair[0]), "ID cũ #" + pair[0] + " phải là deprecated junk");
             check(ForgeConfig.convertDeprecatedForgeItemId(pair[0]) == pair[1],
                 "Sai mapping quy đổi #" + pair[0] + " -> #" + pair[1]);
+        }
+        int[] petStoneIds = { 365, 366, 368, 370, 371 };
+        for (int id : petStoneIds) {
+            check(!ForgeConfig.isDeprecatedJunkForgeItem(id) && ForgeConfig.convertDeprecatedForgeItemId(id) == id,
+                "Đá Đệ tử #" + id + " không được là deprecated junk hoặc tự quy đổi");
+            check(PetGearTierManager.isPetUpgradeStone(id), "Thiếu nhận diện Đá Đệ tử #" + id);
+            check(ForgeConfig.getStoneColor(id) == -1 && ForgeConfig.getStoneLevel(id) == 0,
+                "Đá Đệ tử #" + id + " không được nhận diện là Đá Ngũ Sắc trực tiếp");
         }
 
         PlayerAccount acc = new PlayerAccount();
         acc.initCharacter("CleanStone364", 1);
-        acc.bagItems[0] = new PlayerAccount.ItemInst(368, 1);
-        acc.bagItems[1] = new PlayerAccount.ItemInst(366, 1);
-        acc.bagItems[2] = new PlayerAccount.ItemInst(365, 1);
-        acc.bagItems[3] = new PlayerAccount.ItemInst(371, 1);
-        acc.bagItems[4] = new PlayerAccount.ItemInst(370, 1);
+        for (int i = 0; i < legacyPairs.length; i++) acc.bagItems[i] = new PlayerAccount.ItemInst(legacyPairs[i][0], 1);
+        for (int i = 0; i < petStoneIds.length; i++) acc.bagItems[5 + i] = new PlayerAccount.ItemInst(petStoneIds[i], 2);
         PlayerAccount.ItemInst armor = PlayerAccount.createStandardEquipItem(1);
-        for (int[] pair : mapPairs) armor.socketStones.add(new PlayerAccount.ItemInst(pair[0], 1));
-        acc.bagItems[5] = armor;
-        check(ForgeSystem.sanitizeAllPlayerForgeItems(acc), "Có đá cũ phải trả true để lưu");
+        for (int[] pair : legacyPairs) armor.socketStones.add(new PlayerAccount.ItemInst(pair[0], 1));
+        acc.bagItems[10] = armor;
+        check(ForgeSystem.sanitizeAllPlayerForgeItems(acc), "Có đá cũ #364/#367/#369 phải trả true để lưu");
         check(!ForgeSystem.sanitizeAllPlayerForgeItems(acc), "Lần 2 đã sạch phải trả false");
-        for (int i = 0; i < mapPairs.length; i++) {
-            check(acc.bagItems[i] != null && acc.bagItems[i].templateId == mapPairs[i][1],
-                "sanitizeAllPlayerForgeItems bag[" + i + "] phải về #" + mapPairs[i][1]);
-            check(armor.socketStones.get(i).templateId == mapPairs[i][1],
-                "sanitizeAllPlayerForgeItems socketStones[" + i + "] phải về #" + mapPairs[i][1]);
+        for (int i = 0; i < legacyPairs.length; i++) {
+            check(acc.bagItems[i] != null && acc.bagItems[i].templateId == legacyPairs[i][1],
+                "sanitizeAllPlayerForgeItems bag[" + i + "] phải về #" + legacyPairs[i][1]);
+            check(armor.socketStones.get(i).templateId == legacyPairs[i][1],
+                "sanitizeAllPlayerForgeItems socketStones[" + i + "] phải về #" + legacyPairs[i][1]);
+        }
+        for (int i = 0; i < petStoneIds.length; i++) {
+            check(acc.bagItems[5 + i] != null && acc.bagItems[5 + i].templateId == petStoneIds[i]
+                    && acc.bagItems[5 + i].quantity == 2,
+                "sanitizeAllPlayerForgeItems phải giữ nguyên Đá Đệ tử #" + petStoneIds[i]);
         }
 
         PlayerAccount.ItemInst dupArmor = PlayerAccount.createStandardEquipItem(1);
-        dupArmor.socketStones.add(new PlayerAccount.ItemInst(368, 1));
-        dupArmor.socketStones.add(new PlayerAccount.ItemInst(151, 1));
+        dupArmor.socketStones.add(new PlayerAccount.ItemInst(364, 1));
+        dupArmor.socketStones.add(new PlayerAccount.ItemInst(137, 1));
         ForgeSystem.repairLegacyForgedOptions(dupArmor);
-        check(dupArmor.socketStones.size() == 1 && dupArmor.socketStones.get(0).templateId == 151,
-            "Trùng màu [#368 Lv4, #151 Lv7] phải giữ viên cấp cao hơn #151");
+        check(dupArmor.socketStones.size() == 1 && dupArmor.socketStones.get(0).templateId == 137,
+            "Trùng màu [#364->#134 Lv4, #137 Lv7] phải giữ viên cấp cao hơn #137");
 
         boolean foundBroly = false;
         for (WorldConfig.WorldBossSpec bs : WorldConfig.WORLD_BOSSES) {
