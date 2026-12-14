@@ -280,8 +280,12 @@ final class PetAiLoopService {
         if (hasBeamSkill && canPayBeamKi) {
             pet.meleeContactTargetKey = 0; resetStuckTracker(pet);
             if (PetSkillCastExecutor.isPetSkillCooldownReady(pet, beamSid, now)) {
-                if (dy <= NRO_SKILL2_MAX_DY) PetMovementHelper.ensurePetGroundedBeforeCast(z, master, md);
-                else PetMovementHelper.preparePetStanceBeforeCast(z, master, md, t.airborne);
+                float petSurfY = md != null ? (md.findSurfaceBelow(pet.x, pet.y + 75f) + 68f) : pet.y;
+                if (Math.abs(t.ty - petSurfY) <= NRO_SKILL2_MAX_DY) {
+                    PetMovementHelper.ensurePetGroundedBeforeCast(z, master, md);
+                } else {
+                    PetMovementHelper.preparePetStanceBeforeCast(z, master, md, true);
+                }
                 PetSkillCastExecutor.executePetSkillCast(z, master, beamSid, t.boss, t.player, t.mob, now);
             }
             return;
@@ -327,9 +331,9 @@ final class PetAiLoopService {
         }
         boolean heightMismatch = dy > NRO_SKILL2_MAX_DY;
         float goalX = wantBeamStandoff
-            ? (dx > 620.0 ? t.tx + (pet.x <= t.tx ? -560f : 560f) : (heightMismatch ? t.tx : pet.x))
+            ? (wallBlocked ? t.tx : (dx > 620.0 ? t.tx + (pet.x <= t.tx ? -560f : 560f) : (heightMismatch ? t.tx : pet.x)))
             : (t.tx + (pet.x <= t.tx ? -32f : 32f));
-        boolean allowAir = wantBeamStandoff ? heightMismatch : (t.airborne || heightMismatch);
+        boolean allowAir = wantBeamStandoff ? (heightMismatch || wallBlocked) : (t.airborne || heightMismatch);
         PetMovementHelper.movePetSmoothly(z, master, md, goalX, t.ty, allowAir, now);
         return false;
     }

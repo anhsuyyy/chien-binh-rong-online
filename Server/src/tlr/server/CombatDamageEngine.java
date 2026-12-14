@@ -18,10 +18,12 @@ public final class CombatDamageEngine {
     static boolean hasValidCombatTargetInRange(ZoneInstance z, PlayerAccount p, int skillId, int learnedLv, int targetType, int targetId) {
         long now = System.currentTimeMillis();
         if (targetType == 1) {
+            if (targetId < 0) {
+                return (skillId == 42 || skillId == 45 || skillId == 47)
+                    && NroSkillPvpHelper.resolveTargetPvpPetMasterInRange(z, p, skillId, learnedLv, targetType, targetId, now) != null;
+            }
             if (resolveTargetBossInRange(z, p, skillId, learnedLv, targetType, targetId) != null) return true;
-            if (resolveTargetPvpPlayerInRange(z, p, skillId, learnedLv, targetType, targetId, now) != null) return true;
-            return (skillId == 42 || skillId == 45 || skillId == 47)
-                && NroSkillPvpHelper.resolveTargetPvpPetMasterInRange(z, p, skillId, learnedLv, targetType, targetId, now) != null;
+            return resolveTargetPvpPlayerInRange(z, p, skillId, learnedLv, targetType, targetId, now) != null;
         }
         if (resolveTargetMobInRange(z, p, skillId, learnedLv, targetType, targetId, true) != null) {
             return true;
@@ -235,6 +237,7 @@ public final class CombatDamageEngine {
     }
 
     static BossAiManager.BossRuntime resolveTargetBossInRange(ZoneInstance z, PlayerAccount p, int skillId, int learnedLv, int targetType, int targetId) {
+        if (targetType == 1 && targetId < 0) return null;
         float maxRx = computeMaxSkillRangeX(p, skillId, learnedLv);
         float maxRy = computeMaxSkillRangeY(p, skillId, learnedLv);
         if (targetType == 1 && targetId > 0) {

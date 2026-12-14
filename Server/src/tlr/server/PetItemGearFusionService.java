@@ -148,6 +148,11 @@ final class PetItemGearFusionService {
             PacketWriter.sendToast(master.conn, "Đệ tử đang bay về hợp thể...");
             return;
         }
+        if (pet.status != 4 && PetCombatDamageHandler.isPetCrowdControlled(pet, System.currentTimeMillis())) {
+            PacketWriter.sendToast(master.conn, "Đệ tử đang bị khống chế, không thể hợp thể!");
+            PetZoneSyncService.sendPetFullInfo(master.conn, master);
+            return;
+        }
         GameWorld.ZoneInstance z = GameWorld.getZone(master.mapId, master.zoneId);
         boolean inLiveZone = z != null && z.players.contains(master) && (pet.x != 0f || pet.y != 0f);
         if (PetZoneSyncService.isPetVisibleInWorld(master) && inLiveZone

@@ -89,6 +89,11 @@ final class PetStatusCommandService {
 
         boolean wasInWorld = PetZoneSyncService.isPetVisibleInWorld(p);
         if (newStatus == 3) {
+            if (PetCombatDamageHandler.isPetCrowdControlled(pet, now)) {
+                PacketWriter.sendToast(p.conn, "Đệ tử đang bị khống chế, không thể về nhà!");
+                PetZoneSyncService.sendPetFullInfo(p.conn, p);
+                return;
+            }
             pet.ttnlUntilMs = 0L;
             if (wasInWorld && pet.hp > 0L && z != null) {
                 PetZoneSyncService.broadcastPetChat(z, p, nroStatusText);

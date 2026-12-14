@@ -78,7 +78,7 @@ final class PetZoneSyncService {
         v.isFlying = pet.isFlying;
         v.isMonkey = pet.isMonkey;
         v.ssjLevel = 0;
-        v.pkType = 0;
+        v.pkType = master.pkType;
 
         v.skills.clear();
         int firstSkill = 1;

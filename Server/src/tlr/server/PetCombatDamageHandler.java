@@ -134,8 +134,6 @@ final class PetCombatDamageHandler {
         c.blindUntilMs = pet.blindUntilMs;
         c.sleepUntilMs = pet.sleepUntilMs;
         c.bindUntilMs = pet.bindUntilMs;
-        c.socolaUntilMs = pet.socolaUntilMs;
-        c.socolaBonusPct = pet.socolaBonusPct;
         return c;
     }
 
@@ -267,6 +265,7 @@ final class PetCombatDamageHandler {
         final int petId = -Math.abs(master.playerId);
         boolean hadBlind = pet.clientStunLocked || pet.blindUntilMs > 0L;
         boolean hadSleep = pet.sleepUntilMs > 0L, hadBind = pet.bindUntilMs > 0L;
+        boolean hadAnyCc = hadBlind || hadSleep || hadBind || pet.socolaUntilMs > 0L || pet.socolaBonusPct > 0;
         pet.blindUntilMs = 0L; pet.sleepUntilMs = 0L; pet.bindUntilMs = 0L;
         pet.socolaUntilMs = 0L; pet.socolaBonusPct = 0; pet.clientStunLocked = false;
         if (z != null) {
@@ -275,6 +274,7 @@ final class PetCombatDamageHandler {
                 if (hadBlind) z.broadcast(79, out -> { out.writeByte(12); out.writeInt(petId); out.writeBoolean(false); });
                 if (hadSleep) z.broadcast(80, out -> { out.writeByte(5); out.writeByte(0); out.writeInt(petId); out.writeInt(0); });
                 if (hadBind) z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(petId); out.writeInt(0); });
+                if (hadAnyCc) z.broadcast(92, out -> { out.writeByte(94); out.writeInt(petId); });
             }
         }
     }
@@ -350,6 +350,10 @@ final class PetCombatDamageHandler {
     static void onTroiReleasedOnPet(GameWorld.ZoneInstance z, int petId) {
         if (z == null || petId >= 0) return;
         PlayerAccount master = GameWorld.findPlayerInZone(z, -petId);
-        if (master != null && master.pet != null) master.pet.bindUntilMs = 0L;
+        if (master != null) {
+            synchronized (master) {
+                if (master.pet != null) master.pet.bindUntilMs = 0L;
+            }
+        }
     }
 }

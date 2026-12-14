@@ -429,24 +429,28 @@ public final class XaydaSkillExecutor {
                 PacketWriter.sendFullMyPlayerRefresh(target.conn, target);
                 PacketWriter.syncPlayerHpMpToZone(target);
             }
-            if (FeatureFlags.ENABLE_PETS && target.pet != null && target.pet.exists
-                    && PetZoneSyncService.isPetVisibleInWorld(target) && target.pet.hp > 0L
-                    && Math.hypot(target.pet.x - originX, target.pet.y - originY) <= radPx) {
-                PlayerAccount.PetData pet = target.pet;
-                if (pet.bindUntilMs > now) {
-                    pet.bindUntilMs = 0L;
-                    final int petActorId = -Math.abs(target.playerId);
-                    releaseTroiOnTarget(z, (byte) 1, petActorId);
-                    z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(petActorId); out.writeInt(0); });
+            if (FeatureFlags.ENABLE_PETS) {
+                synchronized (target) {
+                    if (target.pet != null && target.pet.exists
+                            && PetZoneSyncService.isPetVisibleInWorld(target) && target.pet.hp > 0L
+                            && Math.hypot(target.pet.x - originX, target.pet.y - originY) <= radPx) {
+                        PlayerAccount.PetData pet = target.pet;
+                        if (pet.bindUntilMs > now) {
+                            pet.bindUntilMs = 0L;
+                            final int petActorId = -Math.abs(target.playerId);
+                            releaseTroiOnTarget(z, (byte) 1, petActorId);
+                            z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(petActorId); out.writeInt(0); });
+                        }
+                        long oldPetMax = pet.maxHp;
+                        pet.huytSaoUntilMs = now + durMs;
+                        pet.huytSaoHpBonusPct = Math.max(pet.huytSaoHpBonusPct, hpBonusPct);
+                        PlayerAccount.recalcInlinePetStats(pet);
+                        pet.hp = Math.min(pet.maxHp, pet.hp + Math.max(0L, pet.maxHp - oldPetMax));
+                        buffedIds.add(-Math.abs(target.playerId));
+                        PetZoneSyncService.syncPetHpMpToZone(z, target);
+                        PetZoneSyncService.sendPetStatsOnly(target.conn, target);
+                    }
                 }
-                long oldPetMax = pet.maxHp;
-                pet.huytSaoUntilMs = now + durMs;
-                pet.huytSaoHpBonusPct = Math.max(pet.huytSaoHpBonusPct, hpBonusPct);
-                PlayerAccount.recalcInlinePetStats(pet);
-                pet.hp = Math.min(pet.maxHp, pet.hp + Math.max(0L, pet.maxHp - oldPetMax));
-                buffedIds.add(-Math.abs(target.playerId));
-                PetZoneSyncService.syncPetHpMpToZone(z, target);
-                PetZoneSyncService.sendPetStatsOnly(target.conn, target);
             }
         }
         return buffedIds;
