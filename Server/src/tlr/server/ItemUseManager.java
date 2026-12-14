@@ -36,7 +36,14 @@ public final class ItemUseManager {
         }
 
         if (tpl.type == 14) { // Đậu thần (#193..200)
-            boolean wasDead = (p.hp <= 0);
+            if (p.hp <= 0L) {
+                PacketWriter.sendToast(p.conn, "Bạn đang kiệt sức! Hãy chọn Hồi sinh hoặc nhờ đồng đội Trị thương.");
+                return;
+            }
+            if (p.isCrowdControlled(System.currentTimeMillis())) {
+                PacketWriter.sendToast(p.conn, "Đang bị khống chế, không thể ăn Đậu thần!");
+                return;
+            }
             it.quantity -= 1;
             if (it.quantity <= 0) p.bagItems[bagIdx] = null;
             p.hp = p.maxHp;
@@ -49,20 +56,10 @@ public final class ItemUseManager {
             PacketWriter.sendBagItems(p.conn, p);
             PacketWriter.sendItemShortcuts(p.conn, p);
             ZoneInstance zBean = getZone(p.mapId, p.zoneId);
-            if (wasDead) {
-                ensureHumanFormOnRevive(zBean, p);
-                PacketWriter.send(p.conn, 30, out -> out.writeByte(0));
-                zBean.broadcast(17, out -> {
-                    out.writeByte(1);
-                    out.writeInt(p.playerId);
-                });
-                PacketWriter.sendToast(p.conn, "Đã dùng Đậu thần hồi sinh đầy HP và KI!");
-            } else {
-                zBean.broadcast(17, out -> {
-                    out.writeByte(0);
-                    out.writeInt(p.playerId);
-                });
-            }
+            zBean.broadcast(17, out -> {
+                out.writeByte(0);
+                out.writeInt(p.playerId);
+            });
             QuestManager.incrementDaily(p, 2, 1);
 
             if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 1 && (p.mainQuestStep == 3 || p.mainQuestStep == 4)) {

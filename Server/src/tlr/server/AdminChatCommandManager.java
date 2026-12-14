@@ -101,6 +101,7 @@ public final class AdminChatCommandManager {
                     }
                     p.lastSkillUseMs.clear();
                     p.skillLockUntilMs = 0L;
+                    p.chargingBigSkillUntilMs = 0L;
                     boolean hasBean = false;
                     for (PlayerAccount.ItemInst bi : p.bagItems) {
                         if (bi != null && bi.templateId >= 193 && bi.templateId <= 200) { hasBean = true; break; }
@@ -119,6 +120,7 @@ public final class AdminChatCommandManager {
                 case "cd": {
                     p.lastSkillUseMs.clear();
                     p.skillLockUntilMs = 0L;
+                    p.chargingBigSkillUntilMs = 0L;
                     p.hp = p.maxHp;
                     p.mp = p.maxMp;
                     PacketWriter.sendForceSkillListRebuild(p.conn, p);

@@ -68,9 +68,19 @@ public final class ann extends akz {
         return false;
     }
 
+    static void dismissTroiIfReady(abh me, aje sk) {
+        if (me == null || sk == null || !sk.a()) {
+            return;
+        }
+        abj atk = me.b(abj.class);
+        if (atk == null || atk.a(sk)) {
+            V2SkillEngine.dismissLocalTroi(me);
+        }
+    }
+
     private void d() {
         abh me = abh.aa();
-        if (me == null || me.u == null || me.q() || V2SkillEngine.isPlayerStunned(me)) {
+        if (me == null || me.u == null || me.q() || V2SkillEngine.isPlayerStunned(me) || V2SkillEngine.isChargingBigSkillPose(me)) {
             return;
         }
         boolean canAct = false;
@@ -82,7 +92,6 @@ public final class ann extends akz {
             case dc:
             case dd:
             case m:
-            case at:
             case cl:
             case cm:
             case ah:
@@ -91,8 +100,6 @@ public final class ann extends akz {
             case ak:
             case aw:
             case ax:
-            case be:
-            case bf:
             case cv:
             case cw:
             case cg:
@@ -118,17 +125,14 @@ public final class ann extends akz {
                 case 4:
                 case 6:
                 case 9: {
-                    // #3 Thái Dương Hạ San, #12 Tự phát nổ, #20 Giải phóng NL are offensive AoE -> break local Trói!
-                    // #37 Tái tạo NL, #46 Huýt sáo, #16 Khiên NL, #7 Hóa khỉ, #28..32 Biến hình, #43 Đẻ trứng do NOT break Trói!
-                    if (sid == 3 || sid == 12 || sid == 20) {
-                        V2SkillEngine.dismissLocalTroi(me);
-                    }
+                    // NRO rule: casting any ready skill while holding #47 Trói breaks the rope immediately!
+                    dismissTroiIfReady(me, this.g);
                     // Self-buff / Non-target AoE: cast right in place without moving to NPC or Boss!
                     adz.a().a(this.g.at.c, sid, -1, -1);
                     break;
                 }
                 case 3: {
-                    V2SkillEngine.dismissLocalTroi(me);
+                    dismissTroiIfReady(me, this.g);
                     // Heal (#18 Trị Thương): only walk to heal a real friendly human player; otherwise heal self in place!
                     if (screen != null && cur != null && cur.f() && !cur.q() && cur.k == xq.a && cur instanceof abh && ((abh) cur).a < 100_000) {
                         screen.b();
@@ -152,7 +156,7 @@ public final class ann extends akz {
                     // Offensive target skills: NEVER auto-focus or run to NPCs, white-HP Bosses, portals, or drops!
                     if (screen != null && canUseOffensiveSkillOnTarget(me, cur)) {
                         NroTargetingHelper.markCombatAction();
-                        V2SkillEngine.dismissLocalTroi(me);
+                        dismissTroiIfReady(me, this.g);
                         if (cur.k == xq.a && cur instanceof abh) {
                             screen.b();
                             if (!MoveThenAttackAbh.isTrackingTarget((abh) cur)) {

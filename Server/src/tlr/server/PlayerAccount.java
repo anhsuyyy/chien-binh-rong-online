@@ -290,7 +290,7 @@ public class PlayerAccount {
         this.mobMeUntilMs = 0L;
         this.mobMeLevel = 0;
         this.dcttNextHitCrit = false;
-        this.skillLockUntilMs = 0L;
+        this.skillLockUntilMs = 0L; this.chargingBigSkillUntilMs = 0L;
         this.holdingTroiUntilMs = 0L;
         this.holdingTroiTargetType = -1;
         this.holdingTroiTargetId = -1;
@@ -400,6 +400,8 @@ public class PlayerAccount {
     public transient long socolaUntilMs = 0L;
     public transient int socolaBonusPct = 0;
 
+    public transient long chargingBigSkillUntilMs = 0L;
+    public boolean isChargingBigSkill(long now) { return now < chargingBigSkillUntilMs; }
     public boolean isCrowdControlled(long now) {
         return now < blindUntilMs || now < sleepUntilMs || now < bindUntilMs;
     }

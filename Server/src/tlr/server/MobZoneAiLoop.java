@@ -298,7 +298,7 @@ public final class MobZoneAiLoop {
                         || (p.petBeanHpPct > 0 && (p.pet.hp * 100L) < (p.pet.maxHp * p.petBeanHpPct))
                         || (p.petBeanMpPct > 0 && (p.pet.mp * 100L) < (p.pet.maxMp * p.petBeanMpPct))
                     );
-                    if ((needMasterBean || needPetBean) && now - p.lastServerAutoBeanMs >= 5000L) {
+                    if (!p.isCrowdControlled(now) && (needMasterBean || needPetBean) && now - p.lastServerAutoBeanMs >= 5000L) {
                         for (int bi = 0; bi < p.bagItems.length; bi++) {
                             if (p.bagItems[bi] != null) {
                                 DataMain.ItemTemplateDef bt = DataMain.ITEMS.get(p.bagItems[bi].templateId);

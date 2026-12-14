@@ -65,7 +65,7 @@ final class BossSkillEffectsHelper {
         List<PlayerAccount> stunnedActors = new ArrayList<>();
         for (PlayerAccount pl : BossMovementAi.collectCombatantsForBoss(z, rt)) {
             if (Math.hypot(pl.x - bossX, pl.y - bossY) > radPx) continue;
-            if (pl.shieldUntilMs > now) continue;
+            if (pl.shieldUntilMs > now || pl.isChargingBigSkill(now)) continue;
             if (pl.petOwnerMaster != null) {
                 PlayerAccount master = pl.petOwnerMaster;
                 synchronized (master) {

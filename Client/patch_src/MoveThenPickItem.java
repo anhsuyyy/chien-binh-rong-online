@@ -40,7 +40,7 @@ public class MoveThenPickItem extends ym {
         ajx screen = xk.a != null ? xk.a.a() : null;
         abh me = abh.aa();
         if (!ye.n || screen == null || me == null || me.q() || item == null) return;
-        if (me.v != null && me.v.c()) return;
+        if (V2SkillEngine.isPlayerStunned(me) || (me.v != null && me.v.c()) || V2SkillEngine.isChargingBigSkillPose(me)) return;
         if (inPickupRange(me, item)) {
             stopHorizontal(me);
             if (sendPickupOnce(item.a) != 0) {
@@ -91,7 +91,8 @@ public class MoveThenPickItem extends ym {
         if (activeTask != this) return true;
         ajx screen = xk.a != null ? xk.a.a() : null;
         abh me = abh.aa();
-        if (!ye.n || screen == null || me == null || me.q() || (me.v != null && me.v.c())) {
+        if (!ye.n || screen == null || me == null || me.q()
+                || V2SkillEngine.isPlayerStunned(me) || (me.v != null && me.v.c()) || V2SkillEngine.isChargingBigSkillPose(me)) {
             if (me != null) stopHorizontal(me);
             return true;
         }

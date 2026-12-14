@@ -271,7 +271,11 @@ public class yk extends ym {
     @Override
     public boolean a() {
         abh me = abh.aa();
-        if (me == null || me.u == null || this.a == null || !this.a.f() || this.a.q() || this.a.j()) {
+        if (me == null || me.q() || me.u == null || this.a == null || !this.a.f() || this.a.q() || this.a.j()
+                || V2SkillEngine.isPlayerStunned(me) || V2SkillEngine.isChargingBigSkillPose(me)) {
+            if (me != null && me.ad() != null && (V2SkillEngine.isPlayerStunned(me) || V2SkillEngine.isChargingBigSkillPose(me))) {
+                me.ad().a(-1.0f, -1.0f, false);
+            }
             return true;
         }
         abj atk = me.b(abj.class);

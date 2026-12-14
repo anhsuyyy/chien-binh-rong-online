@@ -26,6 +26,10 @@ public final class SkillCastDispatcher {
                 : "Kỹ năng này không khả dụng!");
             return;
         }
+        long now = System.currentTimeMillis();
+        if (now < p.skillLockUntilMs || p.isCrowdControlled(now)) {
+            return;
+        }
         boolean isRecovSkill = (skillId == 21 || skillId == 37);
         boolean isHuytSao = (skillId == 17 || skillId == 46);
         if (p.energyRecovUntilMs > 0 && !isRecovSkill && !isHuytSao) {
@@ -42,12 +46,6 @@ public final class SkillCastDispatcher {
         DataMain.SkillTemplateDef st = DataMain.SKILLS.get(skillId);
         if (st == null) return;
         DataMain.SkillLevelDef lvDef = st.getLevel(learnedLv);
-
-        long now = System.currentTimeMillis();
-        boolean selfBreakTroi = (skillId == 46 && now < p.bindUntilMs && now >= p.blindUntilMs && now >= p.sleepUntilMs);
-        if (now < p.skillLockUntilMs || (p.isCrowdControlled(now) && !selfBreakTroi)) {
-            return;
-        }
         int cdMs = DataMain.getEffectiveCooldownMs(skillId, learnedLv);
         if (cdMs <= 0 && (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 40 || skillId == 44)) {
             cdMs = (skillId == 38 || skillId == 44) ? 400 : 500;
@@ -89,6 +87,9 @@ public final class SkillCastDispatcher {
             if (!hasValidCombatTargetInRange(z, p, skillId, learnedLv, targetType, targetId)) {
                 return;
             }
+        }
+        if (skillId == 47 && NroSkillPvpHelper.rejectTroiOnChargingTarget(z, p, learnedLv, targetType, targetId, now)) {
+            return;
         }
         // Authentic NRO Stamina (Thể lực) check & gradual consumption on combat skills!
         boolean consumesStamina = (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 2 || skillId == 4 || skillId == 5 || skillId == 6 || skillId == 40
@@ -150,13 +151,8 @@ public final class SkillCastDispatcher {
             PacketWriter.sendToast(p.conn, "Không đủ KI để sử dụng!");
             return;
         }
-        // Target-selection / offensive skills break Trói (#47), while non-target self-buffs
-        // (#37 Tái tạo năng lượng, #46 Huýt sáo, #16 Khiên NL, #7 Hóa khỉ, #43 Đẻ trứng, #28..32 Biến hình)
-        // co-exist simultaneously WITHOUT breaking Trói!
-        boolean keepsTroiActive = (skillId == 21 || skillId == 37 || skillId == 17 || skillId == 46
-            || skillId == 16 || skillId == 7 || skillId == 43 || skillId == 24
-            || (skillId >= 28 && skillId <= 32));
-        if (p.holdingTroiUntilMs > 0L && !keepsTroiActive) {
+        // Chuẩn NRO: đang giữ #47 Trói mà thi triển BẤT KỲ kỹ năng nào khác đều cắt dây Trói ngay!
+        if (p.holdingTroiUntilMs > 0L) {
             releaseCasterTroi(p);
         }
         if (consumesStamina && !hasStaminaCharm) {
@@ -171,7 +167,7 @@ public final class SkillCastDispatcher {
                 });
             }
         }
-        // In NRO, Skills #9 (QCKK), #12 (Tự phát nổ), and #22 (Makankosappo) consume KI & start CD when the 2.0s charge completes!
+        // In NRO, Skills #9 (QCKK 4s), #12 (Tự phát nổ 2s), and #22 (Makankosappo 3s) consume KI & start CD when charge completes!
         if (skillId != 9 && skillId != 12 && skillId != 22) {
             if (mpCost > 0) {
                 p.mp = Math.max(0L, p.mp - mpCost);

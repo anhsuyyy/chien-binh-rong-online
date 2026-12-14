@@ -803,12 +803,14 @@ public final class TlrServerMain {
                 }
                 DataMain.MapDef curMd = DataMain.MAPS.get(p.mapId);
                 if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.isValidMapCoord(px, py, curMd)) break;
+                long nowMove = System.currentTimeMillis();
+                if (NroSkillPvpHelper.rejectMoveWhileCc(p, px, py, nowMove)) break;
                 float[] safeXY = new float[2];
                 if (curMd != null && TerrainAntiUndergroundGuard.sanitizePlayerPosition(curMd, px, py, safeXY)) {
                     p.x = safeXY[0];
                     p.y = safeXY[1];
                     p.isFlying = false;
-                    if (TerrainAntiUndergroundGuard.allowRescueBroadcast(p.playerId, System.currentTimeMillis())) {
+                    if (TerrainAntiUndergroundGuard.allowRescueBroadcast(p.playerId, nowMove)) {
                         GameWorld.getZone(p.mapId, p.zoneId).broadcast(16, out -> {
                             out.writeInt(p.playerId);
                             out.writeFloat(safeXY[0]);
@@ -821,7 +823,6 @@ public final class TlrServerMain {
                 p.x = px;
                 p.y = py;
                 p.isFlying = flying;
-                long nowMove = System.currentTimeMillis();
                 if (p.energyRecovUntilMs > 0 && Math.hypot(px - p.energyRecovStartX, py - p.energyRecovStartY) > 14.0) {
                     GameWorld.cancelEnergyRecovery(p);
                 }
@@ -858,6 +859,7 @@ public final class TlrServerMain {
             }
             case 47: {
                 byte act = in.readByte();
+                if (p.hp <= 0L || p.isCrowdControlled(System.currentTimeMillis())) break;
                 if (p.energyRecovUntilMs > 0) {
                     GameWorld.cancelEnergyRecovery(p);
                 }
@@ -875,13 +877,14 @@ public final class TlrServerMain {
                 byte sub = in.readByte();
                 GameWorld.ZoneInstance z = GameWorld.getZone(p.mapId, p.zoneId);
                 if (sub == 0) {
+                    boolean wantFly = in.readByte() == 1;
+                    if (p.hp <= 0L || p.isCrowdControlled(System.currentTimeMillis())) break;
                     if (p.energyRecovUntilMs > 0) {
                         GameWorld.cancelEnergyRecovery(p);
                     }
                     if (p.holdingTroiUntilMs > 0) {
                         GameWorld.releaseCasterTroi(p);
                     }
-                    boolean wantFly = in.readByte() == 1;
                     boolean wasFlying = p.isFlying;
                     boolean fly = wantFly;
                     boolean freeFlight = ExtendedEquipManager.isFreeFlightMount(p);

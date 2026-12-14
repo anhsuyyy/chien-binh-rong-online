@@ -27,7 +27,11 @@ public class MoveThenAttackAbh extends ym {
     @Override
     public boolean a() {
         abh me = abh.aa();
-        if (me == null || me.u == null || me.u.a == null || me.u.a.at == null) {
+        if (me == null || me.q() || me.u == null || me.u.a == null || me.u.a.at == null
+                || V2SkillEngine.isPlayerStunned(me) || V2SkillEngine.isChargingBigSkillPose(me)) {
+            if (me != null && me.ad() != null && (V2SkillEngine.isPlayerStunned(me) || V2SkillEngine.isChargingBigSkillPose(me))) {
+                me.ad().a(-1.0f, -1.0f, false);
+            }
             return true;
         }
         if (this.target == null || !this.target.f() || this.target.q() || this.target.j()
