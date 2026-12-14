@@ -3,8 +3,8 @@
  * 1-click ground item pickup: walks/flies cleanly into range, stops without spinning, and sends adz.a().h(itemId).
  */
 public class MoveThenPickItem extends ym {
-    private static final float PICK_RANGE_X = 0.72f;
-    private static final float PICK_RANGE_Y = 0.85f;
+    private static final float PICK_RANGE_X = 1.20f;
+    private static final float PICK_RANGE_Y = 1.20f;
     private static final long GLOBAL_SEND_COOLDOWN_MS = 220L;
     private static final long SAME_ITEM_COOLDOWN_MS = 800L;
 

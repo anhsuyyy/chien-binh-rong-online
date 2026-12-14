@@ -22,6 +22,8 @@ public final class GameWorld {
         public int templateId;
         public byte variantId;
         public float x, y;
+        public float spawnX, spawnY, lastSyncX, lastSyncY;
+        public byte chaseMode; public int chaseTargetId;
         public int level;
         public long baseMaxHp;
         public long hp, maxHp;
@@ -86,20 +88,11 @@ public final class GameWorld {
                 LiveMob m = new LiveMob();
                 m.mobId = idx++;
                 m.templateId = sp.mobTemplateId;
-                m.x = sp.x;
-                m.y = sp.y;
+                m.x = m.spawnX = m.lastSyncX = sp.x;
+                m.y = m.spawnY = m.lastSyncY = sp.y;
                 m.level = sp.level;
                 m.baseMaxHp = sp.maxHp;
-
-                DataMain.MobTemplateDef tpl = DataMain.MOBS.get(sp.mobTemplateId);
-                byte vId = sp.variantId;
-                // Roll 1.5% Tinh Anh / 0.4% Thủ Lĩnh on Lv.5+ field mobs if not explicitly forced by Studio
-                if (vId == 0 && sp.level >= 5 && tpl != null && tpl.hasVariant(1)) {
-                    int roll = ThreadLocalRandom.current().nextInt(1000);
-                    if (roll < 4 && tpl.hasVariant(2)) vId = 2;
-                    else if (roll >= 4 && roll < 19) vId = 1;
-                }
-                applyMobVariantStats(m, vId);
+                applyMobVariantStats(m, MobAiNroService.rollInitialVariant(this, sp));
                 mobs.add(m);
             }
         }
@@ -148,6 +141,8 @@ public final class GameWorld {
         m.mafubaUntilMs = 0L;
         m.mafubaCasterId = -1;
         m.mafubaTrueDmgPerSec = 0L;
+        if (m.spawnX > 0f || m.spawnY > 0f) { m.x = m.spawnX; m.y = m.spawnY; }
+        m.lastSyncX = m.x; m.lastSyncY = m.y; m.chaseMode = 0; m.chaseTargetId = 0;
     }
 
     public static final Map<Long, ZoneInstance> ZONES = new ConcurrentHashMap<>();

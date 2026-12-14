@@ -12,6 +12,10 @@ final class PetZoneSyncService {
 
     private PetZoneSyncService() {}
 
+    static int petActorId(int masterPlayerId) {
+        return -Math.abs(masterPlayerId);
+    }
+
     static PlayerAccount buildPetAccountView(PlayerAccount master, boolean forWorldActor) {
         PlayerAccount.PetData pet = master.pet;
         PlayerAccount.recalcInlinePetStats(pet);

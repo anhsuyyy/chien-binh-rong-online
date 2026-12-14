@@ -231,8 +231,9 @@ public final class CharmShopSmokeTest {
         PlayerAccount p = mkPlayer(9720, "CombatHero", 1, 8); RecordingConn rc = new RecordingConn(); p.conn = rc;
         p.attack = 1000L; p.defense = 0L; p.crit = 0L; p.x = 2000f; p.y = 300f; p.dodgePct = 0; p.reflectPct = 0; p.skills.put(1, 7);
         GameWorld.LiveMob mob = mkMob(77001, 17, 10, 5_000_000L, 2000f, 300f);
+        List<GameWorld.LiveMob> savedMobs = new ArrayList<>(z.mobs);
         try {
-            z.players.add(p); z.mobs.add(mob);
+            z.mobs.clear(); z.players.add(p); z.mobs.add(mob);
             long baseHit = CombatDamageEngine.applyMobDamage(z, p, mob, 100, false, 0);
             p.charmExpireMs.put(CHARM_POWER, fut);
             long powerHit = CombatDamageEngine.applyMobDamage(z, p, mob, 100, false, 0);
@@ -289,7 +290,7 @@ public final class CharmShopSmokeTest {
             check(!z.drops.isEmpty() && z.drops.values().iterator().next().ownerPlayerId == p.playerId, "Đệ tử giết quái gán owner=master");
             int bag0 = countTotalItems(p); MobZoneAiLoop.tryAutoPickInZone(z, p, tPick + 2000L);
             check(z.drops.isEmpty() || countTotalItems(p) > bag0 || p.gold > 0L, "Bùa Thu Hút phải hút đồ do Đệ tử rơi");
-        } finally { z.players.remove(p); z.mobs.remove(mob); z.drops.clear(); }
+        } finally { z.players.remove(p); z.mobs.clear(); z.mobs.addAll(savedMobs); z.drops.clear(); }
     }
     private static int countTotalItems(PlayerAccount p) { int c = 0; for (PlayerAccount.ItemInst it : p.bagItems) if (it != null) c += it.quantity; return c; }
     private static void verifyDiscipleCharmAndServerWiring(Path root) throws Exception {
@@ -323,10 +324,10 @@ public final class CharmShopSmokeTest {
 
             GameWorld.LiveMob dummy95 = mkMob(77102, 95, 1, 5_000_000L, 540f, surfY);
             RecordingConn mrc = new RecordingConn(); master.conn = mrc;
-            master.charmExpireMs.remove(CHARM_DISCIPLE); long pExp0 = master.pet.exp;
+            master.charmExpireMs.remove(CHARM_DISCIPLE); master.pet.crit = 0L; long pExp0 = master.pet.exp;
             PetSkillCastExecutor.executePetSkillCast(z, master, 1, null, null, dummy95, now + 14_000L);
             long dDmg0 = readMobSkillDealt(mrc.lastCmd(18)), dExp0 = master.pet.exp - pExp0;
-            master.charmExpireMs.put(CHARM_DISCIPLE, fut); long pExp1 = master.pet.exp;
+            master.charmExpireMs.put(CHARM_DISCIPLE, fut); master.pet.crit = 0L; long pExp1 = master.pet.exp;
             PetSkillCastExecutor.executePetSkillCast(z, master, 1, null, null, dummy95, now + 15_000L);
             long dDmg1 = readMobSkillDealt(mrc.lastCmd(18)), dExp1 = master.pet.exp - pExp1;
             check(dDmg0 > 0L && dDmg1 == dDmg0 && dExp1 == dExp0, "Bùa Đệ Tử không được x2 dame/TNSM lên #95 Máy đo lực đấm");

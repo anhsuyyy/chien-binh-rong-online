@@ -86,10 +86,16 @@ public final class LegacyAuxSkillExecutor {
                     z.broadcast(92, out -> {
                         out.writeByte(2);
                         out.writeInt(m.mobId);
-                        out.writeByte((byte) 10); // Phong Ấn Mafuba (Bình Ma Phong Ba 11183.png)!
+                        out.writeByte(m.variantId >= 0 && m.variantId <= 2 ? m.variantId : 0);
                         out.writeByte(m.level);
                         out.writeLong(m.hp);
                         out.writeLong(m.maxHp);
+                    });
+                    z.broadcast(80, out -> {
+                        out.writeByte(6);
+                        out.writeByte(1);
+                        out.writeInt(m.mobId);
+                        out.writeInt(sealMs);
                     });
                 }, 420);
                 break;

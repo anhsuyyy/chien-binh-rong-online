@@ -305,9 +305,10 @@ public final class CombatDamageEngine {
      */
     static float getMobPatrolAllowanceX(LiveMob m) {
         if (m == null || m.isWorldBoss) return 0f;
+        if (m.chaseMode == 1 || m.chaseMode == 2) return 160f;
         DataMain.MobTemplateDef tpl = DataMain.MOBS.get(m.templateId);
         int wr = (tpl != null) ? Math.max(0, tpl.wanderRange) : 160;
-        return Math.min(380f, wr + 75f);
+        return Math.min(360f, wr);
     }
 
     static LiveMob resolveTargetMobInRange(ZoneInstance z, PlayerAccount p, int skillId, int learnedLv, int targetType, int targetId, boolean notifyOutOfRange) {
@@ -464,6 +465,8 @@ public final class CombatDamageEngine {
             m.aggroPlayerId = -1;
             m.aggroUntilMs = 0L;
             m.bindUntilMs = 0L;
+            m.chaseMode = 0;
+            m.chaseTargetId = 0;
             releaseTroiOnTarget(z, (byte) 0, m.mobId);
             long extraWait = Math.max(0, impactDropDelayMs);
             m.respawnAtMs = now + extraWait + (m.templateId == 20 ? 3000L : 5000L);
@@ -524,6 +527,8 @@ public final class CombatDamageEngine {
             m.aggroPlayerId = -1;
             m.aggroUntilMs = 0L;
             m.bindUntilMs = 0L;
+            m.chaseMode = 0;
+            m.chaseTargetId = 0;
             releaseTroiOnTarget(z, (byte) 0, m.mobId);
             long extraWait = Math.max(0, impactDropDelayMs);
             m.respawnAtMs = now + extraWait + (m.templateId == 20 ? 3000L : 5000L);
