@@ -40,7 +40,13 @@ public final class FpsThermalPerfSmokeTest {
 
         String ajySrc = Files.readString(cli.resolve("ajy.java"), StandardCharsets.UTF_8);
         check(ajySrc.contains("0.033333335f") && !ajySrc.contains("0.013333334f"), "ajy.java phải nâng trần dt lên 0.033333335f");
-        checks++;
+        check(ajySrc.contains("computeAndroidWorldUnitsPerPixel")
+            && ajySrc.contains("PC_REF_WORLD_W = 1280.0f")
+            && ajySrc.contains("PC_REF_WORLD_H = 720.0f")
+            && ajySrc.contains("ANDROID_MIN_WORLD_H = 560.0f")
+            && ajySrc.contains("Application.ApplicationType.Android"),
+            "ajy.java phải chuẩn hóa tỉ lệ zoom camera Android khớp khung PC 1280x720 (sàn cao 560px)");
+        checks += 2;
 
         String patchPy = Files.readString(rootDir.resolve("scripts").resolve("patch_ady_v2.py"), StandardCharsets.UTF_8);
         check(patchPy.contains("0.033333335") && patchPy.contains("avc") && patchPy.contains("0xB8"),

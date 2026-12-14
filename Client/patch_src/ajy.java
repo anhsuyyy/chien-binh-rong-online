@@ -1,3 +1,4 @@
+import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Camera;
@@ -59,9 +60,42 @@ public abstract class ajy implements Screen {
         this.a();
     }
 
+    private static final float PC_REF_WORLD_W = 1280.0f;
+    private static final float PC_REF_WORLD_H = 720.0f;
+    private static final float ANDROID_MIN_WORLD_H = 560.0f;
+
+    /**
+     * Tính unitsPerPixel của World ScreenViewport trên Android để tỉ lệ zoom khớp bản PC (1280x720):
+     *  - Màn 16:9 (1920x1080, 2560x1440): hiển thị đúng 1280x720 world px như PC.
+     *  - Màn rộng 19.5:9 / 20:9 (2340x1080, 2400x1080, 2712x1220, 3088x1440, 1600x720):
+     *    khớp bề ngang 1280 world px như PC (zoom gần hơn 22%..69%, bỏ hẳn bậc rơi avc.b() 1/2/3).
+     *  - Giữ sàn chiều cao 560 world px để màn siêu rộng 21:9/Fold không bị cắt trần khi bay/đánh Boss.
+     *  - Tablet 16:10 / 4:3 (2560x1600): giữ đúng chiều cao 720 world px như PC.
+     */
+    public static float computeAndroidWorldUnitsPerPixel(int width, int height, float ppm) {
+        float safePpm = (ppm > 0.0f) ? ppm : 100.0f;
+        if (width <= 0 || height <= 0) {
+            return 2.0f / (safePpm * 3.0f);
+        }
+        float worldPxPerScreenPx = Math.max(
+            ANDROID_MIN_WORLD_H / (float) height,
+            Math.min(PC_REF_WORLD_W / (float) width, PC_REF_WORLD_H / (float) height)
+        );
+        return worldPxPerScreenPx / safePpm;
+    }
+
+    private static float computeWorldUnitsPerPixel(int width, int height) {
+        float ppm = (xk.f > 0.0f) ? xk.f : 100.0f;
+        if (Gdx.app != null && Gdx.app.getType() == Application.ApplicationType.Android
+                && width > 0 && height > 0) {
+            return computeAndroidWorldUnitsPerPixel(width, height, ppm);
+        }
+        return 2.0f / (ppm * (float) avc.b());
+    }
+
     @Override
     public void resize(int width, int height) {
-        ((com.badlogic.gdx.utils.viewport.ScreenViewport) this.h).setUnitsPerPixel(2.0f / (xk.f * (float) avc.b()));
+        ((com.badlogic.gdx.utils.viewport.ScreenViewport) this.h).setUnitsPerPixel(computeWorldUnitsPerPixel(width, height));
         this.h.update(width, height, false);
         this.j.update(width, height, false);
         this.k.getViewport().update(width, height, false);
