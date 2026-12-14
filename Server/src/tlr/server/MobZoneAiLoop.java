@@ -29,253 +29,8 @@ public final class MobZoneAiLoop {
         for (ZoneInstance z : ZONES.values()) {
             if (z.players.isEmpty()) continue;
 
-            // 1. Respawn dead mobs (rolling 1.5% Tinh Anh / 0.4% Thủ Lĩnh) & Passive/Aggressive AI (cmd=92 sub=4)
-            for (LiveMob m : z.mobs) {
-                if (m.isWorldBoss) continue; // Handled by BossAiManager!
-                if (!m.noRespawn && m.hp <= 0 && m.respawnAtMs > 0 && now >= m.respawnAtMs) {
-                    m.respawnAtMs = 0L;
-                    DataMain.MobTemplateDef tpl = DataMain.MOBS.get(m.templateId);
-                    byte nextVar = tpl != null ? tpl.defaultVariantId() : 0;
-                    if (nextVar == 0 && m.level >= 5 && tpl != null && tpl.hasVariant(1)) {
-                        int roll = ThreadLocalRandom.current().nextInt(1000);
-                        if (roll < 4 && tpl.hasVariant(2)) nextVar = 2;
-                        else if (roll >= 4 && roll < 19) nextVar = 1;
-                    }
-                    applyMobVariantStats(m, nextVar);
-                    z.broadcast(92, out -> {
-                        out.writeByte(2);
-                        out.writeInt(m.mobId);
-                        out.writeByte(m.variantId); // byte #1 = variantId!
-                        out.writeByte(m.level);     // byte #2 = mobLevel!
-                        out.writeLong(m.hp);
-                        out.writeLong(m.maxHp);
-                    });
-                } else if (m.hp > 0) {
-                    // Expire Sôcôla polymorph -> restore original monster sprite!
-                    if (m.socolaUntilMs > 0 && now >= m.socolaUntilMs) {
-                        m.socolaUntilMs = 0L;
-                        m.socolaBonusPct = 0;
-                        if (m.mafubaUntilMs <= now) {
-                            z.broadcast(92, out -> {
-                                out.writeByte(2);
-                                out.writeInt(m.mobId);
-                                out.writeByte(m.variantId);
-                                out.writeByte(m.level);
-                                out.writeLong(m.hp);
-                                out.writeLong(m.maxHp);
-                            });
-                        }
-                    }
-                    // Ma phong ba (Bình Mafuba) true-damage per second & unseal on expiry!
-                    if (m.mafubaUntilMs > 0) {
-                        if (now >= m.mafubaUntilMs) {
-                            m.mafubaUntilMs = 0L;
-                            m.mafubaTrueDmgPerSec = 0L;
-                            byte restoreVar = (m.socolaUntilMs > now) ? (byte) 9 : m.variantId;
-                            z.broadcast(92, out -> {
-                                out.writeByte(2);
-                                out.writeInt(m.mobId);
-                                out.writeByte(restoreVar);
-                                out.writeByte(m.level);
-                                out.writeLong(m.hp);
-                                out.writeLong(m.maxHp);
-                            });
-                        } else if (tickCounter % 4 == 0 && m.mafubaTrueDmgPerSec > 0 && m.templateId != 95) {
-                            PlayerAccount caster = null;
-                            for (PlayerAccount pl : z.players) if (pl.playerId == m.mafubaCasterId) { caster = pl; break; }
-                            long dot = m.templateId == 20 ? 1L : m.mafubaTrueDmgPerSec;
-                            m.hp = Math.max(0L, m.hp - dot);
-                            if (m.hp <= 0L) {
-                                m.mafubaUntilMs = 0L;
-                                m.socolaUntilMs = 0L;
-                                m.respawnAtMs = now + (m.templateId == 20 ? 3000L : 5000L);
-                                z.broadcast(92, out -> { out.writeByte(1); out.writeInt(m.mobId); });
-                                if (caster != null) {
-                                    PlayerExpLevelManager.addPlayerExp(caster, Math.max(50L, m.level * 60L), CharmShopManager.isFieldMobForWisdom(m));
-                                    MobDropPickupManager.onMobKilled(z, caster, m);
-                                }
-                                continue;
-                            } else {
-                                z.broadcast(92, out -> {
-                                    out.writeByte(2);
-                                    out.writeInt(m.mobId);
-                                    out.writeByte((byte) 10);
-                                    out.writeByte(m.level);
-                                    out.writeLong(m.hp);
-                                    out.writeLong(m.maxHp);
-                                });
-                            }
-                        }
-                    }
-
-                    boolean incapacitated = (now < m.blindUntilMs) || (now < m.bindUntilMs) || (now < m.sleepUntilMs) || (now < m.socolaUntilMs) || (now < m.mafubaUntilMs);
-                    if (!incapacitated && m.templateId != 20 && m.templateId != 95 && now - m.lastAttackMs >= 2500L) {
-                        boolean aggressive = (m.variantId >= 1 && m.variantId <= 8);
-                        double atkRange = aggressive ? 240.0 : 210.0;
-                        DataMain.MobTemplateDef mobTpl = DataMain.MOBS.get(m.templateId);
-                        double patrolSpan = (mobTpl != null) ? Math.min(110.0, mobTpl.wanderRange * 0.70) : 0.0;
-
-                        PlayerAccount target = null;
-                        PlayerAccount targetPetMaster = null;
-                        if (!aggressive) {
-                            // Normal mob (variantId=0) is 100% PASSIVE: counter-attacks whichever Player (>0) or Disciple (<0) provoked it!
-                            if (m.aggroPlayerId > 0 && now < m.aggroUntilMs) {
-                                for (PlayerAccount p : z.players) {
-                                    if (p.playerId == m.aggroPlayerId && p.hp > 0) {
-                                        double dx = Math.max(0.0, Math.abs(p.x - m.x) - patrolSpan);
-                                        if (Math.hypot(dx, p.y - m.y) <= atkRange) {
-                                            target = p;
-                                            break;
-                                        }
-                                    }
-                                }
-                            } else if (m.aggroPlayerId < 0 && now < m.aggroUntilMs) {
-                                int wantedMasterId = -m.aggroPlayerId;
-                                for (PlayerAccount p : z.players) {
-                                    if (p.playerId == wantedMasterId && PetManager.isPetVisibleInWorld(p) && p.pet.hp > 0L) {
-                                        double dx = Math.max(0.0, Math.abs(p.pet.x - m.x) - patrolSpan);
-                                        if (Math.hypot(dx, p.pet.y - m.y) <= atkRange) {
-                                            targetPetMaster = p;
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            double bestD = atkRange;
-                            for (PlayerAccount p : z.players) {
-                                if (p.hp > 0) {
-                                    double dx = Math.max(0.0, Math.abs(p.x - m.x) - patrolSpan);
-                                    double d = Math.hypot(dx, p.y - m.y);
-                                    if (d <= bestD) {
-                                        bestD = d;
-                                        target = p;
-                                        targetPetMaster = null;
-                                    }
-                                }
-                                if (PetManager.isPetVisibleInWorld(p) && p.pet.hp > 0L) {
-                                    double dxPet = Math.max(0.0, Math.abs(p.pet.x - m.x) - patrolSpan);
-                                    double dPet = Math.hypot(dxPet, p.pet.y - m.y);
-                                    if (dPet <= bestD) {
-                                        bestD = dPet;
-                                        target = null;
-                                        targetPetMaster = p;
-                                    }
-                                }
-                            }
-                        }
-
-                        if (targetPetMaster != null) {
-                            m.lastAttackMs = now;
-                            long baseAtk = m.variantId == 2 ? Math.round(m.level * 34.0)
-                                : (m.variantId == 1 ? (m.level * 24L) : (m.level * 12L));
-                            PetManager.applyMobHitToPet(z, targetPetMaster, m, baseAtk, now);
-                        } else if (target != null) {
-                            final PlayerAccount victim = target;
-                            m.lastAttackMs = now;
-                            // #107 Linh hồn nhanh nhẹn (+2% Né đòn mỗi viên): né đòn quái hoàn toàn!
-                            if (victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
-                                z.broadcast(92, out -> {
-                                    out.writeByte(4);
-                                    out.writeInt(m.mobId);
-                                    out.writeInt(victim.playerId);
-                                    out.writeLong(0L);
-                                });
-                                continue;
-                            }
-                            long baseAtk = m.variantId == 2 ? Math.round(m.level * 34.0)
-                                : (m.variantId == 1 ? (m.level * 24L) : (m.level * 12L));
-                            if (m.variantId > 0 && FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(victim, CharmShopManager.CHARM_MAJESTIC, now)) {
-                                baseAtk = m.level * 12L;
-                            }
-                            long rawDmg = Math.max(5L, baseAtk - victim.defense);
-                            if (m.level - victim.level > 5) {
-                                rawDmg *= 2L; // GDD: Quái cao hơn > 5 cấp gây sát thương gấp đôi!
-                            }
-                            if (FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(victim, CharmShopManager.CHARM_TOUGH_SKIN, now)) {
-                                rawDmg = Math.max(1L, rawDmg / 2L);
-                            }
-                            int itemDrPct = victim.getItemDamageReductionPct(now);
-                            if (itemDrPct > 0) {
-                                rawDmg = Math.max(1L, Math.round(rawDmg * (100 - itemDrPct) / 100.0));
-                            }
-                            boolean shieldHeld = false;
-                            if (now < victim.shieldUntilMs) {
-                                if (rawDmg > victim.maxHp) {
-                                    victim.shieldUntilMs = 0L;
-                                    final int vid = victim.playerId;
-                                    z.broadcast(18, out -> {
-                                        out.writeInt(vid);
-                                        out.writeByte(16);
-                                        out.writeByte(1);
-                                    });
-                                    PacketWriter.sendHudBuffTimers(victim);
-                                    if (victim.conn != null) {
-                                        PacketWriter.sendToast(victim.conn, "Khiên năng lượng đã vỡ vì sát thương vượt quá 100% HP tối đa!");
-                                    }
-                                }
-                                rawDmg = 1L; // Khiên năng lượng: đòn giữ hoặc làm vỡ khiên đều chỉ mất 1 HP!
-                                shieldHeld = true;
-                            }
-                            boolean immortalSaved = false;
-                            if (!shieldHeld && FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(victim, CharmShopManager.CHARM_IMMORTAL, now)
-                                    && victim.hp > 0L && rawDmg >= victim.hp) {
-                                rawDmg = Math.max(0L, victim.hp - 1L);
-                                immortalSaved = true;
-                            }
-                            final long dealt = rawDmg;
-                            boolean wasAlive = victim.hp > 0;
-                            if (shieldHeld) {
-                                victim.hp = Math.max(1L, victim.hp - 1L);
-                            } else if (immortalSaved) {
-                                victim.hp = 1L;
-                            } else {
-                                victim.hp = Math.max(0L, victim.hp - dealt);
-                            }
-                            // #108 Linh hồn phản kích (+5% Phản sát thương mỗi viên)
-                            if (victim.reflectPct > 0 && dealt > 1L && m.hp > 1L && m.templateId != 20 && m.templateId != 95) {
-                                long refl = Math.max(1L, (dealt * victim.reflectPct) / 100L);
-                                m.hp = Math.max(1L, m.hp - refl);
-                            }
-                            z.broadcast(92, out -> {
-                                out.writeByte(4);
-                                out.writeInt(m.mobId);
-                                out.writeInt(victim.playerId);
-                                out.writeLong(dealt);
-                            });
-                            if (immortalSaved && victim.conn != null) {
-                                PacketWriter.sendHpMpUpdate(victim.conn, victim);
-                            }
-                            if (wasAlive && victim.hp == 0) {
-                                m.aggroPlayerId = -1;
-                                m.aggroUntilMs = 0L;
-                                boolean hadSsj = victim.ssjLevel > 0;
-                                victim.ssjLevel = 0;
-                                victim.hp = 0L;
-                                XaydaSkillExecutor.clearMonkeyOnDeathIfActive(victim);
-                                clearMonkeyAndMobMeOnDeath(z, victim);
-                                victim.recalcStats(false);
-                                victim.hp = 0L;
-                                if (hadSsj) {
-                                    z.broadcast(79, out -> {
-                                        out.writeByte(2);
-                                        out.writeInt(victim.playerId);
-                                        out.writeByte((byte) 0);
-                                    });
-                                    broadcastAppearance(z, victim);
-                                }
-                                if (victim.conn != null) {
-                                    PacketWriter.sendHpMpUpdate(victim.conn, victim);
-                                    PacketWriter.send(victim.conn, 30, out -> {
-                                        out.writeByte(1);
-                                        out.writeUTF("Bạn đã kiệt sức! Chọn hồi sinh hoặc quay về!");
-                                    });
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            // 1. Respawn, Mafuba/Sôcôla, Chase, Safe Zone & Combat AI (cmd=92 sub=4/91)
+            MobAiNroService.tickZoneMobs(z, now, tickCounter);
 
             // 2. Expire old ground drops
             expireZoneDrops(z, now);
@@ -505,6 +260,35 @@ public final class MobZoneAiLoop {
                     PacketWriter.sendHudBuffTimers(p);
                 }
             }
+        }
+    }
+
+    static void onMobKilledPlayer(ZoneInstance z, LiveMob m, PlayerAccount victim) {
+        m.aggroPlayerId = -1;
+        m.aggroUntilMs = 0L;
+        m.chaseMode = 0;
+        m.chaseTargetId = 0;
+        boolean hadSsj = victim.ssjLevel > 0;
+        victim.ssjLevel = 0;
+        victim.hp = 0L;
+        XaydaSkillExecutor.clearMonkeyOnDeathIfActive(victim);
+        clearMonkeyAndMobMeOnDeath(z, victim);
+        victim.recalcStats(false);
+        victim.hp = 0L;
+        if (hadSsj) {
+            z.broadcast(79, out -> {
+                out.writeByte(2);
+                out.writeInt(victim.playerId);
+                out.writeByte((byte) 0);
+            });
+            broadcastAppearance(z, victim);
+        }
+        if (victim.conn != null) {
+            PacketWriter.sendHpMpUpdate(victim.conn, victim);
+            PacketWriter.send(victim.conn, 30, out -> {
+                out.writeByte(1);
+                out.writeUTF("Bạn đã kiệt sức! Chọn hồi sinh hoặc quay về!");
+            });
         }
     }
 

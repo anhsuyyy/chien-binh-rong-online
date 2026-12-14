@@ -14,15 +14,15 @@ public final class MobDropPickupManager {
     private static final int[] ELITE_PCTS = { 20, 35, 45 };
     private static final int[] LEADER_DBS  = { ForgeConfig.DRAGON_BALL_7, ForgeConfig.DRAGON_BALL_6, ForgeConfig.DRAGON_BALL_5, ForgeConfig.DRAGON_BALL_4 };
     private static final int[] LEADER_PCTS = { 80, 140, 170, 200 };
+    private static final ThreadLocal<float[]> ACTIVE_DROP_ANCHOR = new ThreadLocal<>();
 
     private MobDropPickupManager() {}
 
-    /** Cấp nhấp nháy đồ rớt: 0=Trắng (mặc định & đồ thường), 1=Vàng (+6..+15%), 2=Đỏ (+16..+30%). */
+    /** Cấp nhấp nháy đồ rớt: 0=Trắng, 1=Vàng (+6..+15%), 2=Đỏ (+16..+30%). */
     public static int resolveDropGlowTier(GroundDrop d) {
         if (d == null) return 0;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(d.templateId);
-        return (tpl != null && tpl.type >= 1 && tpl.type <= 4 && (d.equipQuality == 1 || d.equipQuality == 2))
-            ? d.equipQuality : 0;
+        return (tpl != null && tpl.type >= 1 && tpl.type <= 4 && (d.equipQuality == 1 || d.equipQuality == 2)) ? d.equipQuality : 0;
     }
 
     /** Đóng gói thời gian tồn tại (ms) kèm chữ số cuối là cấp nhấp nháy (0/1/2). */
@@ -64,17 +64,11 @@ public final class MobDropPickupManager {
     static boolean isBrolyVampaP3Drop(LiveMob m) {
         if (m == null || !m.isWorldBoss) return false;
         if (m.bossDisplayName != null && (m.bossDisplayName.contains("Super Broly Vampa") || m.bossDisplayName.contains("Broly Huyền Thoại Vampa"))) return true;
-        if (m.bossSpecialDrops != null) {
-            for (int id : m.bossSpecialDrops) {
-                if (id == 337) return true;
-            }
-        }
+        if (m.bossSpecialDrops != null) for (int id : m.bossSpecialDrops) if (id == 337) return true;
         return false;
     }
 
-    static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) {
-        onMobKilled(z, killer, m, null);
-    }
+    static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) { onMobKilled(z, killer, m, null); }
 
     static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m, Set<Integer> bossDamagers) {
         if (m.isWorldBoss) {
@@ -87,35 +81,38 @@ public final class MobDropPickupManager {
         if (m.templateId == 20 || m.templateId == 95) return;
 
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
-        float dropX = m.x;
-        float dropY = (md != null ? md.findSurfaceBelow(dropX, m.y) : m.y) + 22f;
+        float[] basePos = MobAiNroService.clampDropPosition(md, m.x, 0f, m.y);
+        float dropX = basePos[0], dropY = basePos[1];
         long now = System.currentTimeMillis();
         List<GroundDrop> spawned = new ArrayList<>();
-        if (m.worldBossId <= -100_000) {
-            PrivateDuelBossManager.tryDropDuelBonus(z, spawned, killer, m, dropX, dropY, now);
-        } else {
-            double dMult = DataMain.studioDropMultiplier;
-            ThreadLocalRandom rng = ThreadLocalRandom.current();
-            boolean weakZone = !m.isWorldBoss && (killer.level - m.level > 10);
-            double dropScale = dMult * (weakZone ? (1.0 / 3.0) : 1.0);
-            long goldMult = m.isWorldBoss ? 25L : (m.variantId == 2 ? 8L : (m.variantId == 1 ? 4L : 1L));
-            long baseGold = (120L + (long) m.level * 150L + rng.nextInt(100)) * goldMult;
-            int partyGoldPct = FeatureFlags.ENABLE_CLAN_SYSTEM ? ClanPartyFarmService.getPartyGoldDropBonusPct(z, killer) : 0;
-            double goldBonusMult = 1.0 + (Math.max(0, killer.bonusGoldPct) + partyGoldPct) / 100.0;
-            if (weakZone) baseGold = Math.max(10L, baseGold / 2L);
-            long finalGold = Math.max(1L, Math.round(baseGold * dMult * goldBonusMult));
-            if (FeatureFlags.ENABLE_STORY_QUESTS) { // Vật phẩm NV giữ 100% ở mọi bãi
-                int questItem = QuestManager.rollQuestItemDrop(killer, m);
-                if (questItem > 0 && DataMain.ITEMS.containsKey(questItem)) {
-                    spawnDrop(z, spawned, questItem, 1, 0L, dropX - 30f, dropY, killer.playerId, now);
+        ACTIVE_DROP_ANCHOR.set(new float[]{m.x, m.y});
+        try {
+            if (m.worldBossId <= -100_000) {
+                PrivateDuelBossManager.tryDropDuelBonus(z, spawned, killer, m, dropX, dropY, now);
+            } else {
+                double dMult = DataMain.studioDropMultiplier;
+                ThreadLocalRandom rng = ThreadLocalRandom.current();
+                boolean weakZone = !m.isWorldBoss && (killer.level - m.level > 10);
+                double dropScale = dMult * (weakZone ? (1.0 / 3.0) : 1.0);
+                long goldMult = m.isWorldBoss ? 25L : (m.variantId == 2 ? 8L : (m.variantId == 1 ? 4L : 1L));
+                long baseGold = (120L + (long) m.level * 150L + rng.nextInt(100)) * goldMult;
+                int partyGoldPct = FeatureFlags.ENABLE_CLAN_SYSTEM ? ClanPartyFarmService.getPartyGoldDropBonusPct(z, killer) : 0;
+                double goldBonusMult = 1.0 + (Math.max(0, killer.bonusGoldPct) + partyGoldPct) / 100.0;
+                if (weakZone) baseGold = Math.max(10L, baseGold / 2L);
+                long finalGold = Math.max(1L, Math.round(baseGold * dMult * goldBonusMult));
+                if (FeatureFlags.ENABLE_STORY_QUESTS) {
+                    int questItem = QuestManager.rollQuestItemDrop(killer, m);
+                    if (questItem > 0 && DataMain.ITEMS.containsKey(questItem)) spawnDrop(z, spawned, questItem, 1, 0L, dropX - 30f, dropY, killer.playerId, now);
                 }
+                if (m.isWorldBoss) dropWorldBossLoot(z, spawned, killer, m, finalGold, dMult, dropX, dropY, now, rng);
+                else if (m.variantId == 2) dropLeaderLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
+                else if (m.variantId == 1) dropEliteLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
+                else dropRegularLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
+                MysteryCapsuleManager.tryDropMysteryCapsule(z, spawned, killer, m, dropX, dropY, now);
+                if (FeatureFlags.ENABLE_DOANH_TRAI) DoanhTraiDungeon.onDungeonMobKilled(z, killer, m, spawned, now);
             }
-            if (m.isWorldBoss) dropWorldBossLoot(z, spawned, killer, m, finalGold, dMult, dropX, dropY, now, rng);
-            else if (m.variantId == 2) dropLeaderLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
-            else if (m.variantId == 1) dropEliteLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
-            else dropRegularLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
-            MysteryCapsuleManager.tryDropMysteryCapsule(z, spawned, killer, m, dropX, dropY, now);
-            if (FeatureFlags.ENABLE_DOANH_TRAI) DoanhTraiDungeon.onDungeonMobKilled(z, killer, m, spawned, now);
+        } finally {
+            ACTIVE_DROP_ANCHOR.remove();
         }
         broadcastSpawnedDrops(z, m, spawned, now);
     }
@@ -262,24 +259,10 @@ public final class MobDropPickupManager {
         return rng.nextInt(1000) < Math.min(1000L, Math.round(threshold));
     }
 
-    private static void spawnGoldDrop(ZoneInstance z, List<GroundDrop> spawned, long gold, float x, float y, int ownerId, long now) {
-        spawnDrop(z, spawned, gold >= 5000 ? 172 : 170, 1, gold, x, y, ownerId, now);
-    }
-
-    private static void spawnBeanDrop(ZoneInstance z, List<GroundDrop> spawned, int mobLv, float x, float y, int ownerId, long now) {
-        int beanId = mobLv >= 60 ? 196 : (mobLv >= 30 ? 195 : 193);
-        spawnDrop(z, spawned, beanId, 1, 0L, x, y, ownerId, now);
-    }
-
-    private static void spawnRandomSoul(ZoneInstance z, List<GroundDrop> spawned, float x, float y, int ownerId, long now, ThreadLocalRandom rng) {
-        int soulId = ForgeConfig.ALL_DRAGON_SOULS[rng.nextInt(ForgeConfig.ALL_DRAGON_SOULS.length)];
-        spawnDrop(z, spawned, soulId, 1, 0L, x, y, ownerId, now);
-    }
-
-    private static void spawnColorStone(ZoneInstance z, List<GroundDrop> spawned, float x, float y, int ownerId, long now, ThreadLocalRandom rng) {
-        int stoneId = ForgeConfig.getStoneTemplateId(rng.nextInt(5), rollDroppedStoneLevel(rng.nextInt(100)));
-        spawnDrop(z, spawned, stoneId, 1, 0L, x, y, ownerId, now);
-    }
+    private static void spawnGoldDrop(ZoneInstance z, List<GroundDrop> spawned, long gold, float x, float y, int ownerId, long now) { spawnDrop(z, spawned, gold >= 5000 ? 172 : 170, 1, gold, x, y, ownerId, now); }
+    private static void spawnBeanDrop(ZoneInstance z, List<GroundDrop> spawned, int mobLv, float x, float y, int ownerId, long now) { spawnDrop(z, spawned, mobLv >= 60 ? 196 : (mobLv >= 30 ? 195 : 193), 1, 0L, x, y, ownerId, now); }
+    private static void spawnRandomSoul(ZoneInstance z, List<GroundDrop> spawned, float x, float y, int ownerId, long now, ThreadLocalRandom rng) { spawnDrop(z, spawned, ForgeConfig.ALL_DRAGON_SOULS[rng.nextInt(ForgeConfig.ALL_DRAGON_SOULS.length)], 1, 0L, x, y, ownerId, now); }
+    private static void spawnColorStone(ZoneInstance z, List<GroundDrop> spawned, float x, float y, int ownerId, long now, ThreadLocalRandom rng) { spawnDrop(z, spawned, ForgeConfig.getStoneTemplateId(rng.nextInt(5), rollDroppedStoneLevel(rng.nextInt(100))), 1, 0L, x, y, ownerId, now); }
 
     private static void spawnDroppedClassEquip(ZoneInstance z, List<GroundDrop> spawned, PlayerAccount killer, LiveMob m,
                                                float x, float y, long now, ThreadLocalRandom rng) {
@@ -295,21 +278,19 @@ public final class MobDropPickupManager {
     }
 
     static GroundDrop addDrop(ZoneInstance z, List<GroundDrop> list, int tplId, int qty, long goldAmt, float x, float y, int ownerId, long now) {
-        GroundDrop d = new GroundDrop();
-        d.dropId = NEXT_DROP_ID.getAndIncrement();
-        d.templateId = tplId;
-        d.quantity = Math.max(1, qty);
-        d.goldAmount = goldAmt;
-        d.x = x;
-        d.y = y;
-        d.ownerPlayerId = ownerId;
-        d.createdAtMs = now;
-        d.expireAtMs = now + 60_000L;
-        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) {
-            PickupAntiSpamGuard.enforceZoneDropCap(z, now);
+        float[] anchor = ACTIVE_DROP_ANCHOR.get();
+        if (anchor != null && z != null) {
+            DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
+            if (md != null) {
+                float[] safe = MobAiNroService.clampDropPosition(md, anchor[0], x - anchor[0], anchor[1]);
+                x = safe[0]; y = safe[1];
+            }
         }
-        z.drops.put(d.dropId, d);
-        list.add(d);
+        GroundDrop d = new GroundDrop();
+        d.dropId = NEXT_DROP_ID.getAndIncrement(); d.templateId = tplId; d.quantity = Math.max(1, qty);
+        d.goldAmount = goldAmt; d.x = x; d.y = y; d.ownerPlayerId = ownerId; d.createdAtMs = now; d.expireAtMs = now + 60_000L;
+        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) PickupAntiSpamGuard.enforceZoneDropCap(z, now);
+        z.drops.put(d.dropId, d); list.add(d);
         return d;
     }
 

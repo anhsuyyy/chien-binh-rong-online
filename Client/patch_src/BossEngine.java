@@ -6,6 +6,7 @@ import com.badlogic.gdx.utils.Array;
 
 /**
  * Handles custom cmd=92 sub-opcodes:
+ *  - sub=91: Server-authoritative Mob AI chase / return / spawn sync (aay.onServerAiSync)
  *  - sub=95: Native TLR Fusion VFX (zo Lưỡng Long 15637..15646 / zp Potara 15647..15656) on Master!
  *  - sub=96: Auxiliary MobMe bolt shot (keeps cmd=18 & caster.u.c untouched so Namek melee/beam never locks up!)
  *  - sub=97: Persistent Auto-Settings sync
@@ -14,6 +15,7 @@ import com.badlogic.gdx.utils.Array;
  */
 public final class BossEngine {
     public static final int SUB_BLACK_STAR_HOLDER = 62;
+    public static final int SUB_MOB_AI_SYNC = 91;
     public static final int SUB_TITLE_GHOST_SYNC = 93;
     public static final int SUB_CLEAR_ALL_DEBUFFS = 94;
     public static final int SUB_FUSION_VFX = 95;
@@ -139,6 +141,18 @@ public final class BossEngine {
     }
 
     public static void handleCmd92(ajx screen, int sub, aee in) {
+        if (sub == SUB_MOB_AI_SYNC && in != null) {
+            try {
+                int mobId = in.e();
+                int mode = in.c() & 0xFF;
+                int targetActorId = in.e();
+                float x = in.g();
+                float y = in.g();
+                aay.onServerAiSync(screen, mobId, mode, targetActorId, x, y);
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
         if (sub == SUB_BLACK_STAR_HOLDER && in != null) {
             BlackStarClientState.handlePacket(in);
             return;

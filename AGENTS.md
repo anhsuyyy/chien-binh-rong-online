@@ -35,7 +35,7 @@
 | **Hội thoại Menu NPC & Cây Đậu thần** | `tlr-map-quest` | `NpcDialogueManager.java` | `ant.java` *(ẩn HUD đỉnh NPC)* | `verify_game.py` |
 | **Tàu vũ trụ liên hành tinh & Capsule** | `tlr-map-quest` | `SpaceportCapsuleManager.java` | — | `verify_game.py` |
 | **Vào game, Cổng Waypoint & Đổi Khu (`75` bản đồ)** | `tlr-map-quest` | `MapTransferManager.java`, `WorldConfig.java`, `WorldRegions.java` | — | `verify_game.py` |
-| **Vòng lặp AI Quái & Hồi phục khu vực** | `tlr-map-quest` | `MobZoneAiLoop.java`, `GameWorld.java` | `aav.java`, `aqt.java` | `verify_game.py` |
+| **Vòng lặp AI Quái & Hồi phục khu vực** | `tlr-map-quest` | `MobZoneAiLoop.java`, `MobAiNroService.java`, `MobAiNroParitySmokeTest.java`, `GameWorld.java` | `aav.java`, `aay.java`, `aqt.java` | `build_client.py` + `verify_game.py` |
 | **Lệnh Chat hỗ trợ/kiểm thử (`/hs, /lv, /nv...`)** | — | `AdminChatCommandManager.java` | — | `verify_game.py` |
 | **BXH Sức mạnh nhân vật (Website)** | — | `PlayerPowerRankingManager.java`, hook `TlrServerMain.java` (`ENABLE_PLAYER_POWER_RANKING`) | `WebPortal/index.html` | `verify_game.py` |
 | **42 Nhiệm vụ chính tuyến (`1..42`), Boss 1v1, CSKB (`#316/#505`), Vật phẩm NV & NV Ngày (`cmd=48`)** | `tlr-map-quest`, `tlr-client-ui-build` | `QuestManager.java`, `StoryQuestDefinitions.java`, `StoryQuestLateDefinitions.java`, `StoryQuestProgressHandler.java`, `PrivateDuelBossManager.java`, `MysteryCapsuleManager.java`, `DailyQuestManager.java`, `ItemUseManager.java`, `StoryQuestSmokeTest.java`, `QuestItemsRamSmokeTest.java`, `PrivateDuelBossSmokeTest.java`, `MysteryCapsuleSmokeTest.java`, `NpcDialogueManager.java` | `arr.java`, `ars.java`, `aoa.java`, `amc.java`, `aod.java` | `build_client.py` + `verify_game.py` |

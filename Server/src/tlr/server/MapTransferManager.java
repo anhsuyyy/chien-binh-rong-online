@@ -217,6 +217,8 @@ public final class MapTransferManager {
         }
 
         ZoneInstance z = getZone(p.mapId, p.zoneId);
+        long mapJoinNow = System.currentTimeMillis();
+        MobAiNroService.refreshZoneOnPlayerEnter(z, mapJoinNow);
         List<WorldConfig.WaypointSpec> wps = WorldConfig.MAP_WAYPOINTS.getOrDefault(p.mapId, Collections.emptyList());
         List<WorldConfig.NpcSpawnSpec> npcs = WorldConfig.MAP_NPCS.getOrDefault(p.mapId, Collections.emptyList());
 
@@ -257,22 +259,23 @@ public final class MapTransferManager {
 
             out.writeByte(z.mobs.size());
             for (LiveMob m : z.mobs) {
+                float sx = (m.spawnX > 0f || m.spawnY > 0f) ? m.spawnX : m.x;
+                float sy = (m.spawnX > 0f || m.spawnY > 0f) ? m.spawnY : m.y;
                 out.writeInt(m.mobId);
                 out.writeInt(m.templateId);
-                out.writeFloat(m.x);
-                out.writeFloat(m.y);
+                out.writeFloat(sx);
+                out.writeFloat(sy);
                 out.writeByte(m.variantId); // CRITICAL: byte #1 = variantId (0), NEVER level!
                 out.writeByte(m.level);     // CRITICAL: byte #2 = mobLevel (Lv1..)!
                 out.writeLong(m.hp);
                 out.writeLong(m.maxHp);
             }
 
-            long mapJoinNow = System.currentTimeMillis();
             Collection<GroundDrop> drops = z.drops.values();
-            out.writeByte(Math.min(100, drops.size()));
+            out.writeByte(Math.min(120, drops.size()));
             int dc = 0;
             for (GroundDrop d : drops) {
-                if (dc++ >= 100) break;
+                if (dc++ >= 120) break;
                 out.writeInt(d.dropId);
                 out.writeInt(d.templateId);
                 out.writeFloat(d.x);
@@ -317,6 +320,7 @@ public final class MapTransferManager {
             PetManager.sendExistingPetsToJoiningPlayer(conn, z, p);
         }
         z.players.add(p);
+        MobAiNroService.sendActiveChaseStatesToPlayer(z, p);
         z.broadcastExcept(p.playerId, 25, out -> PacketWriter.writePlayerDataDivery(out, p, false, (byte) (capsuleLanding ? 1 : 0)));
         if (FeatureFlags.ENABLE_CLAN_SYSTEM) {
             ClanManager.syncZoneClanBadgesOnJoin(p, z);

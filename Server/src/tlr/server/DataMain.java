@@ -347,6 +347,7 @@ public final class DataMain {
         public String name;
         public int animId;
         public int moveSpeed;
+        public int effectLayerId;
     }
 
     public static class MobTemplateDef {
@@ -642,7 +643,7 @@ public final class DataMain {
                     v.name = in.readUTF();
                     v.animId = in.readInt();
                     v.moveSpeed = in.readInt();
-                    in.readInt();
+                    v.effectLayerId = in.readInt();
                     in.readByte();
                     mb.variants.add(v);
                 }

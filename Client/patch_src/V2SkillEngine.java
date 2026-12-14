@@ -452,6 +452,22 @@ public final class V2SkillEngine {
         return ov != null && (ov.isBlindStunActive(now) || ov.isSleepActive(now) || ov.isTroiBoundActive(now));
     }
 
+    public static boolean isEntityCcActive(xy ent) {
+        if (ent == null || ent.q()) return false;
+        Array<xv> ch = ent.d();
+        if (ch == null) return false;
+        long now = System.currentTimeMillis();
+        for (int i = 0, n = ch.size; i < n; i++) {
+            xv c = ch.get(i);
+            if (c instanceof V2StatusOverlayComponent) {
+                V2StatusOverlayComponent ov = (V2StatusOverlayComponent) c;
+                return ov.isBlindStunActive(now) || ov.isSleepActive(now)
+                    || ov.isSocolaActive(now) || ov.isTroiBoundActive(now);
+            }
+        }
+        return false;
+    }
+
     public static void handleMobMeShot(ajx screen, int casterId, byte tType, int tId) {
         if (screen == null) return;
         abh caster = (abh.aa() != null && abh.aa().a == casterId) ? abh.aa() : screen.a(casterId);
@@ -2144,6 +2160,10 @@ public final class V2SkillEngine {
 
         public boolean isSleepActive(long now) {
             return now < sleepUntilMs;
+        }
+
+        public boolean isSocolaActive(long now) {
+            return now < socolaUntilMs;
         }
 
         public boolean isTroiBoundActive(long now) {
