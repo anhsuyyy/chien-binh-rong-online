@@ -221,7 +221,7 @@ public final class EarthSkillExecutor {
                 if (!useBossPrimary && !usePvpPrimary && mobPrimary == null) break;
 
                 final int qckkLv = clampedLv;
-                final int chargeMs = 2450;
+                final int chargeMs = 4000;
                 final int flightImpactMs = 380;
                 final float aoeRadius = DataMain.getSkillExtraRadiusPx(9, qckkLv, 350f + qckkLv * 30f);
                 final int qckkPct = (lvDef != null && lvDef.damagePercent > 0) ? lvDef.damagePercent : (400 + qckkLv * 100);
@@ -231,7 +231,9 @@ public final class EarthSkillExecutor {
                 final float initTx = useBossPrimary ? bossPrimary.actor.x : (usePvpPrimary ? pvpPrimary.x : mobPrimary.x);
                 final float initTy = useBossPrimary ? bossPrimary.actor.y : (usePvpPrimary ? pvpPrimary.y : mobPrimary.y);
 
-                p.skillLockUntilMs = now + chargeMs;
+                final long expectedChargeUntil = now + chargeMs;
+                p.skillLockUntilMs = expectedChargeUntil;
+                p.chargingBigSkillUntilMs = expectedChargeUntil;
                 z.broadcast(18, out -> {
                     out.writeInt(p.playerId);
                     out.writeByte(9);
@@ -241,7 +243,14 @@ public final class EarthSkillExecutor {
                     out.writeInt(primId);
                 });
                 schedule(() -> {
+                    if (p.chargingBigSkillUntilMs != expectedChargeUntil) {
+                        if (p.chargingBigSkillUntilMs == 0L) {
+                            z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(9); out.writeByte(3); });
+                        }
+                        return;
+                    }
                     p.skillLockUntilMs = 0L;
+                    p.chargingBigSkillUntilMs = 0L;
                     if (p.hp <= 0 || getZone(p.mapId, p.zoneId) != z) {
                         z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(9); out.writeByte(3); });
                         return;

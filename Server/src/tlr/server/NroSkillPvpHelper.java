@@ -44,6 +44,41 @@ public final class NroSkillPvpHelper {
         return b.lastPvpAttackerId == a.playerId && now < b.lastPvpAttackedUntilMs;
     }
 
+    /** Chặn di chuyển cmd=82 khi dính CC; gửi snap authoritative (chống flood 250ms) nếu lệch > 48px. */
+    public static boolean rejectMoveWhileCc(PlayerAccount p, float px, float py, long now) {
+        if (p == null || !p.isCrowdControlled(now)) return false;
+        if (p.conn != null && Math.hypot(px - p.x, py - p.y) > 48.0
+                && TerrainAntiUndergroundGuard.allowRescueBroadcast(p.playerId, now)) {
+            PacketWriter.send(p.conn, 16, out -> {
+                out.writeInt(p.playerId);
+                out.writeFloat(p.x);
+                out.writeFloat(p.y);
+            });
+            PacketWriter.send(p.conn, 82, out -> {
+                out.writeInt(p.playerId);
+                out.writeFloat(p.x);
+                out.writeFloat(p.y);
+                out.writeBoolean(p.isFlying);
+                out.writeBoolean(false);
+            });
+        }
+        return true;
+    }
+
+    /** Kiểm tra trước khi trừ KI/CD: từ chối #47 Trói nếu mục tiêu PvP đang tụ QCKK / Makankosappo / Tự phát nổ. */
+    public static boolean rejectTroiOnChargingTarget(ZoneInstance z, PlayerAccount caster, int learnedLv,
+                                                     int targetType, int targetId, long now) {
+        if (z == null || caster == null || targetType != 1) return false;
+        BossAiManager.BossRuntime bossTarget = resolveTargetBossInRange(z, caster, 47, learnedLv, targetType, targetId);
+        if (bossTarget != null) return false;
+        PlayerAccount pvpTarget = resolveTargetPvpPlayerInRange(z, caster, 47, learnedLv, targetType, targetId, now);
+        if (pvpTarget != null && pvpTarget.isChargingBigSkill(now)) {
+            if (caster.conn != null) PacketWriter.sendToast(caster.conn, "Không thể trói mục tiêu đang tụ năng lượng!");
+            return true;
+        }
+        return false;
+    }
+
     /** Ngắt kênh hồi phục (#37) và dây Trói (#47) khi người chơi trúng khống chế PvP. */
     public static void applyPvpCcCleanup(ZoneInstance z, PlayerAccount victim) {
         if (victim == null) return;
@@ -63,7 +98,7 @@ public final class NroSkillPvpHelper {
         for (PlayerAccount pl : z.players) {
             if (!CombatDamageEngine.canPlayerAttackPlayer(caster, pl, now)) continue;
             if (Math.hypot(pl.x - caster.x, pl.y - caster.y) > radius) continue;
-            if (now < pl.shieldUntilMs) continue;
+            if (now < pl.shieldUntilMs || pl.isChargingBigSkill(now)) continue;
             pl.blindUntilMs = Math.max(pl.blindUntilMs, now + blindMs);
             pl.clientStunLocked = true;
             applyPvpCcCleanup(z, pl);
@@ -159,6 +194,10 @@ public final class NroSkillPvpHelper {
     public static boolean applySingleTargetPvpCc(ZoneInstance z, PlayerAccount caster, PlayerAccount victim,
                                                  int skillId, int durMs, int bonusPct, long now) {
         if (z == null || caster == null || !CombatDamageEngine.canPlayerAttackPlayer(caster, victim, now)) return false;
+        if (skillId == 47 && victim.isChargingBigSkill(now)) {
+            if (caster.conn != null) PacketWriter.sendToast(caster.conn, "Không thể trói mục tiêu đang tụ năng lượng!");
+            return false;
+        }
         if (now < victim.shieldUntilMs) {
             if (caster.conn != null) {
                 PacketWriter.sendToast(caster.conn, "Mục tiêu đang bật Khiên năng lượng!");

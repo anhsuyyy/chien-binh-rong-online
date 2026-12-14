@@ -99,7 +99,7 @@ public final class NamekSkillExecutor {
                 break;
             }
             case 22: {
-                // NRO Makankosappo: 2.0s tụ lực -> rút 100% KI, gây 70%..130% KI hành trang xuyên giáp (950x550px, hỗ trợ PvP!)
+                // NRO Makankosappo: 3.0s tụ lực -> rút 100% KI, gây 70%..130% KI hành trang xuyên giáp (950x550px, hỗ trợ PvP!)
                 BossAiManager.BossRuntime bossTarget = resolveTargetBossInRange(z, p, 22, clampedLv, targetType, targetId);
                 PlayerAccount pvpTarget = (bossTarget == null && targetType == 1)
                     ? resolveTargetPvpPlayerInRange(z, p, 22, clampedLv, targetType, targetId, now) : null;
@@ -111,7 +111,9 @@ public final class NamekSkillExecutor {
                 final int makanPct = (lvDef != null && lvDef.damagePercent > 0) ? lvDef.damagePercent : (60 + makanLv * 10);
                 final byte primType = (byte) ((hitBoss || hitPvp) ? 1 : 0);
                 final int primId = hitBoss ? bossTarget.actor.playerId : (hitPvp ? pvpTarget.playerId : mobTarget.mobId);
-                p.skillLockUntilMs = now + 2000L;
+                final long expectedChargeUntil = now + 3000L;
+                p.skillLockUntilMs = expectedChargeUntil;
+                p.chargingBigSkillUntilMs = expectedChargeUntil;
                 z.broadcast(18, out -> {
                     out.writeInt(p.playerId);
                     out.writeByte(22);
@@ -120,7 +122,14 @@ public final class NamekSkillExecutor {
                     out.writeInt(primId);
                 });
                 schedule(() -> {
+                    if (p.chargingBigSkillUntilMs != expectedChargeUntil) {
+                        if (p.chargingBigSkillUntilMs == 0L) {
+                            z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(22); out.writeByte(2); });
+                        }
+                        return;
+                    }
                     p.skillLockUntilMs = 0L;
+                    p.chargingBigSkillUntilMs = 0L;
                     if (p.hp <= 0 || getZone(p.mapId, p.zoneId) != z) {
                         z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(22); out.writeByte(2); });
                         return;
@@ -155,7 +164,7 @@ public final class NamekSkillExecutor {
                         BasicAttackBeamSkills.broadcastMobMeVisualShot(z, p.playerId, primType, primId);
                     }
                     schedule(() -> z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(22); out.writeByte(2); }), 450);
-                }, 2000);
+                }, 3000);
                 break;
             }
             case 43: {

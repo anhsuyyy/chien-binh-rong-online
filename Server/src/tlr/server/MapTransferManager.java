@@ -437,6 +437,8 @@ public final class MapTransferManager {
                 p.socolaUntilMs = 0L;
                 p.socolaBonusPct = 0;
                 p.clientStunLocked = false;
+                p.chargingBigSkillUntilMs = 0L;
+                p.skillLockUntilMs = 0L;
                 if (FeatureFlags.ENABLE_PETS) {
                     if (p.pet != null) {
                         ++p.pet.pendingFusionSeq;

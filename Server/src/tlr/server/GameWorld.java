@@ -381,7 +381,7 @@ public final class GameWorld {
         if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) MartialArtsArenaManager.onPlayerDied(p);
         if (FeatureFlags.ENABLE_SHENRON) DragonShenronManager.onPlayerLeaveMapOrDisconnect(p);
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.onPlayerDeath(z, p);
-        p.skillLockUntilMs = 0L;
+        p.skillLockUntilMs = 0L; p.chargingBigSkillUntilMs = 0L;
         p.dcttNextHitCrit = false;
         if (p.energyRecovUntilMs > 0L) {
             cancelEnergyRecovery(p);
@@ -498,7 +498,7 @@ public final class GameWorld {
 
     public static void ensureHumanFormOnRevive(ZoneInstance z, PlayerAccount p) {
         if (p == null) return;
-        p.skillLockUntilMs = 0L;
+        p.skillLockUntilMs = 0L; p.chargingBigSkillUntilMs = 0L;
         if (p.isMonkey) {
             p.isMonkey = false;
             p.monkeyUntilMs = 0L;

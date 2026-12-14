@@ -138,7 +138,9 @@ public final class XaydaSkillExecutor {
                     rawBoomDmg = Math.max(100L, Math.round(p.equipMaxHp * (boomPct / 100.0)));
                 }
                 final long bomMpCost = mpCost;
-                p.skillLockUntilMs = now + 2000L;
+                final long expectedChargeUntil = now + 2000L;
+                p.skillLockUntilMs = expectedChargeUntil;
+                p.chargingBigSkillUntilMs = expectedChargeUntil;
                 z.broadcast(18, out -> {
                     out.writeInt(p.playerId);
                     out.writeByte(12);
@@ -146,7 +148,14 @@ public final class XaydaSkillExecutor {
                     out.writeInt(chargeMs);
                 });
                 schedule(() -> {
+                    if (p.chargingBigSkillUntilMs != expectedChargeUntil) {
+                        if (p.chargingBigSkillUntilMs == 0L) {
+                            z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(12); out.writeByte(1); out.writeByte(0); out.writeByte(0); });
+                        }
+                        return;
+                    }
                     p.skillLockUntilMs = 0L;
+                    p.chargingBigSkillUntilMs = 0L;
                     if (p.hp <= 0 || getZone(p.mapId, p.zoneId) != z) {
                         z.broadcast(18, out -> {
                             out.writeInt(p.playerId);
@@ -308,10 +317,6 @@ public final class XaydaSkillExecutor {
                 final float radPx = DataMain.getSkillExtraRadiusPx(46, clampedLv, 450f);
 
                 List<Integer> buffedIds = applyHuytSaoAoE(z, p.x, p.y, radPx, hpBonusPct, durMs, now);
-                if (p.bindUntilMs > 0L) {
-                    p.bindUntilMs = 0L;
-                    releaseTroiOnTarget(z, (byte) 1, p.playerId);
-                }
                 final int vfxMs = 3000; // 3s overhead musical notes right on cast (HUD icon counts down full 30s)
                 final int count = Math.min(127, buffedIds.size());
                 z.broadcast(18, out -> {
@@ -412,6 +417,9 @@ public final class XaydaSkillExecutor {
         for (PlayerAccount target : z.players) {
             if (target == null || target.isBoss) continue;
             if (target.hp > 0L && Math.hypot(target.x - originX, target.y - originY) <= radPx) {
+                if (target.holdingTroiUntilMs > 0L) {
+                    releaseCasterTroi(target);
+                }
                 if (target.bindUntilMs > 0L) {
                     target.bindUntilMs = 0L;
                     releaseTroiOnTarget(z, (byte) 1, target.playerId);
