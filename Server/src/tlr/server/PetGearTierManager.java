@@ -162,7 +162,7 @@ public final class PetGearTierManager {
 
     public static int resolveQualityPct(PlayerAccount.ItemInst item, int equipType) {
         int stored = getRawOptParam(item, ForgeConfig.OPT_QUALITY_PCT, -1);
-        if (stored > 0) return Math.max(95, Math.min(130, stored));
+        if (stored > 0) return Math.max(1, Math.min(130, stored));
         int tier = getTier(item);
         int primaryId = equipType == 1 ? 15 : (equipType == 2 ? 11 : (equipType == 3 ? 13 : 12));
         int refBase = tierPrimaryBase(equipType, tier);
@@ -170,7 +170,15 @@ public final class PetGearTierManager {
         if (curVal <= 0 && item != null) curVal = findOptInList(item.options, primaryId);
         if (curVal <= 0 || refBase <= 0) return 100;
         int inferred = (int) Math.round(curVal * 100.0 / refBase);
-        return Math.max(95, Math.min(130, inferred));
+        return Math.max(1, Math.min(130, inferred));
+    }
+
+    static void applyForgeFailPenaltyToQualityPct(PlayerAccount.ItemInst eq) {
+        if (eq == null) return;
+        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(eq.templateId);
+        if (tpl == null) return;
+        int curQ = resolveQualityPct(eq, tpl.type);
+        setOptAllowZero(eq, ForgeConfig.OPT_QUALITY_PCT, Math.max(1, ForgeConfig.minus10PctHalfUp(curQ)));
     }
 
     private static int findOptInList(List<PlayerAccount.ItemOpt> list, int optId) {
@@ -192,7 +200,7 @@ public final class PetGearTierManager {
 
     public static List<PlayerAccount.ItemOpt> computeTierBaseOpts(int equipType, int tier, int qualityPct) {
         int t = Math.max(0, Math.min(MAX_TIER, tier));
-        int q = Math.max(95, Math.min(130, qualityPct));
+        int q = Math.max(1, Math.min(130, qualityPct));
         List<PlayerAccount.ItemOpt> out = new ArrayList<>(2);
         switch (equipType) {
             case 1: out.add(new PlayerAccount.ItemOpt(15, scaleByQuality(BASE_AO_DEF[t], q))); break;
@@ -263,31 +271,43 @@ public final class PetGearTierManager {
     }
 
     static boolean executeUpgrade(PlayerAccount p, int bagSlot, int roll0To99) {
-        if (p == null) return false;
-        if (PlayerTradeManager.rejectIfTrading(p) || Password2Manager.rejectIfLocked(p, "nâng bậc trang bị Đệ tử")) return false;
+        return executeUpgradeWithCode(p, bagSlot, null, -1, roll0To99) == 1;
+    }
+
+    static int executeUpgradeWithCode(PlayerAccount p, int bagSlot, PlayerAccount.ItemInst expectedRef,
+            int expectedTier, int roll0To99) {
+        if (p == null) return -1;
+        if (p.mapId != 4) {
+            PacketWriter.sendToast(p.conn, "Hãy đến Đảo Guru gặp Quốc Vương Namek để nâng bậc trang bị Đệ tử!");
+            return -1;
+        }
+        if (PlayerTradeManager.rejectIfTrading(p) || Password2Manager.rejectIfLocked(p, "nâng bậc trang bị Đệ tử")) return -1;
         synchronized (p) {
             if (bagSlot < 0 || bagSlot >= p.bagItems.length || p.bagItems[bagSlot] == null) {
-                PacketWriter.sendToast(p.conn, "Không tìm thấy trang bị trong hành trang!"); return false;
+                PacketWriter.sendToast(p.conn, "Không tìm thấy trang bị trong hành trang!"); return -1;
             }
             PlayerAccount.ItemInst item = p.bagItems[bagSlot];
+            if (expectedRef != null && (item != expectedRef || getTier(item) != expectedTier)) {
+                PacketWriter.sendToast(p.conn, "Vật phẩm trong hành trang đã thay đổi, vui lòng chọn lại!"); return -1;
+            }
             DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(item.templateId);
             if (tpl == null || !isPetDedicatedEquip(item.templateId)) {
-                PacketWriter.sendToast(p.conn, "Chỉ nâng bậc trang bị Đệ tử!"); return false;
+                PacketWriter.sendToast(p.conn, "Chỉ nâng bậc trang bị Đệ tử!"); return -1;
             }
             ensurePetTierOptions(item);
             int curTier = getTier(item);
-            if (curTier >= MAX_TIER) { PacketWriter.sendToast(p.conn, "Trang bị đã đạt Bậc tối đa 5/5!"); return false; }
+            if (curTier >= MAX_TIER) { PacketWriter.sendToast(p.conn, "Trang bị đã đạt Bậc tối đa 5/5!"); return -1; }
             int stoneId = STONE_IDS[curTier];
             long goldCost = GOLD_COSTS[curTier];
             DataMain.ItemTemplateDef stTpl = DataMain.ITEMS.get(stoneId);
             String stoneName = stTpl != null ? stTpl.name : ("Đá #" + stoneId);
             if (ForgeConfig.countItem(p, stoneId) < 1) {
-                PacketWriter.sendToast(p.conn, "Cần 1 viên " + stoneName + " để nâng lên Bậc " + (curTier + 1) + "!"); return false;
+                PacketWriter.sendToast(p.conn, "Cần 1 viên " + stoneName + " để nâng lên Bậc " + (curTier + 1) + "!"); return -1;
             }
             if (p.gold < goldCost) {
-                PacketWriter.sendToast(p.conn, "Không đủ " + String.format("%,d", goldCost) + " Vàng!"); return false;
+                PacketWriter.sendToast(p.conn, "Không đủ " + String.format("%,d", goldCost) + " Vàng!"); return -1;
             }
-            if (!ForgeConfig.consumeItem(p, stoneId, 1)) return false;
+            if (!ForgeConfig.consumeItem(p, stoneId, 1)) return -1;
             p.gold -= goldCost;
 
             int roll = Math.max(0, Math.min(99, roll0To99));
@@ -309,7 +329,7 @@ public final class PetGearTierManager {
             PacketWriter.sendBagItems(p.conn, p);
             PacketWriter.sendCurrencies(p.conn, p);
             PacketWriter.sendItemShortcuts(p.conn, p);
-            return success;
+            return success ? 1 : 0;
         }
     }
 

@@ -178,6 +178,9 @@ public final class ForgeConfig {
     /** Áp hình phạt giảm -10% vào toàn bộ dòng chỉ số gốc hiện tại của trang bị (giữ nguyên cấp cường hóa). */
     public static void applyFailBasePenalty10Pct(PlayerAccount.ItemInst eq) {
         if (eq == null || !isMain4ForgeEquip(eq.templateId)) return;
+        if (PetGearTierManager.isPetDedicatedEquip(eq.templateId)) {
+            PetGearTierManager.ensurePetTierOptions(eq);
+        }
         List<PlayerAccount.ItemOpt> curBases = getEffectiveBaseOptions(eq);
         List<PlayerAccount.ItemOpt> penalized = new java.util.concurrent.CopyOnWriteArrayList<>();
         for (PlayerAccount.ItemOpt op : curBases) {
@@ -185,6 +188,9 @@ public final class ForgeConfig {
             penalized.add(new PlayerAccount.ItemOpt(op.id, nextVal));
         }
         eq.baseOpts = penalized;
+        if (PetGearTierManager.isPetDedicatedEquip(eq.templateId)) {
+            PetGearTierManager.applyForgeFailPenaltyToQualityPct(eq);
+        }
     }
 
     // ==================== 5 MÀU ĐÁ NGŨ SẮC & BỘ LỌC RÁC ====================

@@ -9,28 +9,90 @@ import java.util.concurrent.*;
 final class PetGearDropShopHelper {
     private PetGearDropShopHelper() {}
 
+    private static final int PAGE_SIZE = 8;
+
+    private static final class PendingSelection {
+        final int slot;
+        final PlayerAccount.ItemInst ref;
+        final int templateId;
+        final int expectedTier;
+        PendingSelection(int slot, PlayerAccount.ItemInst ref, int templateId, int expectedTier) {
+            this.slot = slot;
+            this.ref = ref;
+            this.templateId = templateId;
+            this.expectedTier = expectedTier;
+        }
+    }
+
     private static final ConcurrentHashMap<Integer, int[]> MENU_SLOTS_BY_PID = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<Integer, Integer> SELECTED_SLOT_BY_PID = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Integer, PendingSelection> SELECTED_SLOT_BY_PID = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Integer, Integer> MENU_PAGE_BY_PID = new ConcurrentHashMap<>();
+
+    static void clearMenuSession(int playerId) {
+        MENU_SLOTS_BY_PID.remove(playerId);
+        SELECTED_SLOT_BY_PID.remove(playerId);
+        MENU_PAGE_BY_PID.remove(playerId);
+    }
+
+    private static boolean isGuruPetMenuAction(String chosen) {
+        return "Nâng bậc đồ Đệ tử".equals(chosen) || "Quay lại".equals(chosen) || "Chọn món khác".equals(chosen)
+            || "Trang sau".equals(chosen) || "Trang trước".equals(chosen)
+            || "Nâng tiếp".equals(chosen) || "Xác nhận nâng bậc".equals(chosen) || chosen.startsWith("[Ô ");
+    }
 
     static boolean tryHandleGuruMenuSelect(PlayerAccount p, String chosen) {
-        if (p == null || chosen == null) return false;
-        if ("Nâng bậc đồ Đệ tử".equals(chosen) || "Quay lại".equals(chosen) || "Chọn món khác".equals(chosen)) {
+        if (p == null || chosen == null || !isGuruPetMenuAction(chosen)) return false;
+        if (p.mapId != 4) {
+            clearMenuSession(p.playerId);
+            PacketWriter.sendToast(p.conn, "Hãy đến Đảo Guru gặp Quốc Vương Namek để nâng bậc trang bị Đệ tử!");
+            return true;
+        }
+        if ("Nâng bậc đồ Đệ tử".equals(chosen) || "Chọn món khác".equals(chosen)) {
+            MENU_PAGE_BY_PID.remove(p.playerId);
+            SELECTED_SLOT_BY_PID.remove(p.playerId);
+            openUpgradeMenu(p);
+            return true;
+        }
+        if ("Quay lại".equals(chosen)) {
+            SELECTED_SLOT_BY_PID.remove(p.playerId);
+            openUpgradeMenu(p);
+            return true;
+        }
+        if ("Trang sau".equals(chosen) || "Trang trước".equals(chosen)) {
+            int cur = MENU_PAGE_BY_PID.getOrDefault(p.playerId, 0);
+            MENU_PAGE_BY_PID.put(p.playerId, "Trang sau".equals(chosen) ? cur + 1 : Math.max(0, cur - 1));
             openUpgradeMenu(p);
             return true;
         }
         if ("Nâng tiếp".equals(chosen)) {
-            Integer slot = SELECTED_SLOT_BY_PID.get(p.playerId);
-            if (slot != null) openConfirmMenu(p, slot);
-            else openUpgradeMenu(p);
+            PendingSelection sel = SELECTED_SLOT_BY_PID.get(p.playerId);
+            if (sel != null && sel.slot >= 0 && sel.slot < p.bagItems.length
+                    && p.bagItems[sel.slot] == sel.ref
+                    && PetGearTierManager.getTier(sel.ref) == sel.expectedTier) {
+                openConfirmMenu(p, sel.slot);
+            } else {
+                SELECTED_SLOT_BY_PID.remove(p.playerId);
+                openUpgradeMenu(p);
+            }
             return true;
         }
         if ("Xác nhận nâng bậc".equals(chosen)) {
-            Integer slot = SELECTED_SLOT_BY_PID.get(p.playerId);
-            boolean ok = PetGearTierManager.executeUpgrade(p, slot != null ? slot : -1);
-            if (p.conn != null && p.conn.isConnected() && slot != null && slot >= 0 && slot < p.bagItems.length
-                    && p.bagItems[slot] != null && PetGearTierManager.isPetDedicatedEquip(p.bagItems[slot].templateId)) {
-                int newTier = PetGearTierManager.getTier(p.bagItems[slot]);
-                String msg = ok
+            PendingSelection sel = SELECTED_SLOT_BY_PID.get(p.playerId);
+            if (sel == null) { openUpgradeMenu(p); return true; }
+            int code = PetGearTierManager.executeUpgradeWithCode(
+                p, sel.slot, sel.ref, sel.expectedTier, ThreadLocalRandom.current().nextInt(100));
+            if (code == -1) {
+                SELECTED_SLOT_BY_PID.remove(p.playerId);
+                return true;
+            }
+            int newTier = PetGearTierManager.getTier(sel.ref);
+            if (newTier < PetGearTierManager.MAX_TIER) {
+                SELECTED_SLOT_BY_PID.put(p.playerId, new PendingSelection(sel.slot, sel.ref, sel.templateId, newTier));
+            } else {
+                SELECTED_SLOT_BY_PID.remove(p.playerId);
+            }
+            if (p.conn != null && p.conn.isConnected()) {
+                String msg = (code == 1)
                     ? ("Nâng bậc thành công lên Bậc " + newTier + "/5 (Lv." + PetGearTierManager.TIER_REQ_LEVELS[newTier] + ")!")
                     : ("Nâng bậc thất bại! Đã mất 1 Đá & Vàng, trang bị vẫn giữ nguyên Bậc " + newTier + "/5.");
                 String[] opts = newTier < PetGearTierManager.MAX_TIER
@@ -48,10 +110,10 @@ final class PetGearDropShopHelper {
                     if (allowed != null) {
                         for (int s : allowed) if (s == slot) { openConfirmMenu(p, slot); return true; }
                     }
-                    openConfirmMenu(p, slot);
-                    return true;
                 } catch (NumberFormatException ignored) {}
             }
+            openUpgradeMenu(p);
+            return true;
         }
         return false;
     }
@@ -65,8 +127,13 @@ final class PetGearDropShopHelper {
 
     static void openUpgradeMenu(PlayerAccount p) {
         if (p == null) return;
+        if (p.mapId != 4) {
+            clearMenuSession(p.playerId);
+            PacketWriter.sendToast(p.conn, "Hãy đến Đảo Guru gặp Quốc Vương Namek để nâng bậc trang bị Đệ tử!");
+            return;
+        }
         List<Integer> slots = new ArrayList<>();
-        List<String> opts = new ArrayList<>();
+        List<String> allOpts = new ArrayList<>();
         for (int i = 0; i < p.bagItems.length; i++) {
             PlayerAccount.ItemInst it = p.bagItems[i];
             if (it == null || !PetGearTierManager.isPetDedicatedEquip(it.templateId)) continue;
@@ -77,23 +144,45 @@ final class PetGearDropShopHelper {
             String name = tpl != null ? tpl.name : ("Trang bị #" + it.templateId);
             int upLv = ForgeSystem.getUpgradeLevel(it);
             slots.add(i);
-            opts.add("[Ô " + (i + 1) + "] " + name + (upLv > 0 ? " +" + upLv : "") + " (B" + tier + "→" + (tier + 1) + ")");
+            allOpts.add("[Ô " + (i + 1) + "] " + name + (upLv > 0 ? " +" + upLv : "") + " (B" + tier + "→" + (tier + 1) + ")");
         }
         if (slots.isEmpty()) {
             MENU_SLOTS_BY_PID.remove(p.playerId);
+            MENU_PAGE_BY_PID.remove(p.playerId);
             openGuruDialog(p, "Hành trang chưa có trang bị Đệ tử nào chưa đạt Bậc 5.\n"
                 + "Hãy mua Set Trắng Lv.1 tại Shop Bunma (#4), Dende (#5), Appule (#6) hoặc săn Quái/Boss để nhặt đồ Vàng/Đỏ!", new String[]{"Đóng"});
             return;
         }
-        int[] slotArr = new int[slots.size()];
-        for (int i = 0; i < slots.size(); i++) slotArr[i] = slots.get(i);
+        int total = slots.size();
+        int totalPages = (total + PAGE_SIZE - 1) / PAGE_SIZE;
+        int page = Math.max(0, Math.min(totalPages - 1, MENU_PAGE_BY_PID.getOrDefault(p.playerId, 0)));
+        MENU_PAGE_BY_PID.put(p.playerId, page);
+        int from = page * PAGE_SIZE;
+        int to = Math.min(total, from + PAGE_SIZE);
+        int[] slotArr = new int[to - from];
+        List<String> pageOpts = new ArrayList<>((to - from) + 3);
+        for (int idx = from; idx < to; idx++) {
+            slotArr[idx - from] = slots.get(idx);
+            pageOpts.add(allOpts.get(idx));
+        }
         MENU_SLOTS_BY_PID.put(p.playerId, slotArr);
-        opts.add("Đóng");
-        openGuruDialog(p, "Chọn trang bị Đệ tử trong hành trang để nâng bậc (Bậc 0 Lv.1 → Bậc 5 Lv.50):", opts.toArray(new String[0]));
+        if (page > 0) pageOpts.add("Trang trước");
+        if (page + 1 < totalPages) pageOpts.add("Trang sau");
+        pageOpts.add("Đóng");
+        String title = totalPages > 1
+            ? ("Chọn trang bị Đệ tử trong hành trang để nâng bậc (Bậc 0 Lv.1 → Bậc 5 Lv.50, Trang " + (page + 1) + "/" + totalPages + "):")
+            : "Chọn trang bị Đệ tử trong hành trang để nâng bậc (Bậc 0 Lv.1 → Bậc 5 Lv.50):";
+        openGuruDialog(p, title, pageOpts.toArray(new String[0]));
     }
 
     static void openConfirmMenu(PlayerAccount p, int bagSlot) {
-        if (p == null || bagSlot < 0 || bagSlot >= p.bagItems.length) { openUpgradeMenu(p); return; }
+        if (p == null) return;
+        if (p.mapId != 4) {
+            clearMenuSession(p.playerId);
+            PacketWriter.sendToast(p.conn, "Hãy đến Đảo Guru gặp Quốc Vương Namek để nâng bậc trang bị Đệ tử!");
+            return;
+        }
+        if (bagSlot < 0 || bagSlot >= p.bagItems.length) { openUpgradeMenu(p); return; }
         PlayerAccount.ItemInst item = p.bagItems[bagSlot];
         if (item == null || !PetGearTierManager.isPetDedicatedEquip(item.templateId)) { openUpgradeMenu(p); return; }
         PetGearTierManager.ensurePetTierOptions(item);
@@ -119,7 +208,7 @@ final class PetGearDropShopHelper {
             String label = bo.id == 15 ? "Giáp" : (bo.id == 11 ? "HP" : (bo.id == 20 ? "Hồi HP/5s" : (bo.id == 13 ? "Sức đánh" : (bo.id == 12 ? "KI" : "Hồi KI/5s"))));
             preview.append("+").append(String.format("%,d", val)).append(" ").append(label);
         }
-        SELECTED_SLOT_BY_PID.put(p.playerId, bagSlot);
+        SELECTED_SLOT_BY_PID.put(p.playerId, new PendingSelection(bagSlot, item, item.templateId, curTier));
         String text = tpl.name + (upLv > 0 ? " +" + upLv : "") + " [" + qualLabel + " · " + qualPct + "%]\n"
             + "• Bậc: " + curTier + " → " + nextTier + " (Yêu cầu Đệ: Lv." + curLv + " → Lv." + nextLv + ")\n"
             + "• Nguyên liệu: 1x " + stoneName + " (đang có " + ownedStone + ") + " + String.format("%,d", PetGearTierManager.GOLD_COSTS[curTier]) + " Vàng\n"
