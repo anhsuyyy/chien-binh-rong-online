@@ -157,7 +157,7 @@ public final class SkillCastDispatcher {
         if (p.holdingTroiUntilMs > 0L && !keepsTroiActive) {
             releaseCasterTroi(p);
         }
-        if (consumesStamina) {
+        if (consumesStamina && !(FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(p, CharmShopManager.CHARM_STAMINA, now))) {
             p.staminaHitCounter++;
             if (p.staminaHitCounter >= 5) {
                 p.staminaHitCounter = 0;

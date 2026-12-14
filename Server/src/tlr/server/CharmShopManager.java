@@ -107,7 +107,8 @@ public final class CharmShopManager {
     }
 
     public static boolean isFieldMobForWisdom(GameWorld.LiveMob m) {
-        return m != null && !m.isWorldBoss && m.worldBossId == 0 && m.templateId != 20 && m.templateId != 95;
+        return m != null && !m.isWorldBoss && m.worldBossId <= 0 && m.worldBossId > -100_000
+            && m.bossDisplayName == null && m.templateId != 20 && m.templateId != 95;
     }
 
     public static boolean hasClaimedDailyFreeCharm(PlayerAccount p) {

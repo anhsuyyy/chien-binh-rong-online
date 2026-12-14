@@ -110,7 +110,7 @@ public final class ClanPartyFarmService {
             return;
         }
         long leaderGain = computeLeaderPartyBonusExp(z, attacker, leaderBaseExp);
-        PlayerExpLevelManager.addPlayerExp(attacker, leaderGain);
+        PlayerExpLevelManager.addPlayerExp(attacker, leaderGain, CharmShopManager.isFieldMobForWisdom(m));
         shareHitExpToClanAllies(z, attacker, m, dealt, leaderBaseExp);
     }
 

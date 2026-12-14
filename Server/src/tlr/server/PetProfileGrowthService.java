@@ -271,6 +271,10 @@ final class PetProfileGrowthService {
 
     /** Grants EXP to Disciple up to Max Lv.80; preserves +10 free points/level without auto-spending. */
     static void addPetExp(GameWorld.ZoneInstance z, PlayerAccount master, long rawGain) {
+        addPetExp(z, master, rawGain, false);
+    }
+
+    static void addPetExp(GameWorld.ZoneInstance z, PlayerAccount master, long rawGain, boolean fromFieldMob) {
         if (master == null || master.pet == null || !master.pet.exists) return;
         PlayerAccount.PetData pet = master.pet;
         long gain = Math.max(1L, Math.round(rawGain * DataMain.studioExpMultiplier));
@@ -304,8 +308,10 @@ final class PetProfileGrowthService {
                 }
             }
         }
-        long masterShare = ClanPartyFarmService.computeLeaderPartyBonusExp(z, master, Math.max(1L, gain * 30L / 100L));
-        GameWorld.addPlayerExp(master, masterShare);
+        if (master.hp > 0L) {
+            long masterShare = ClanPartyFarmService.computeLeaderPartyBonusExp(z, master, Math.max(1L, gain * 30L / 100L));
+            PlayerExpLevelManager.addPlayerExp(master, masterShare, fromFieldMob);
+        }
         if (leveled || unlockedMilestone) {
             PetZoneSyncService.sendPetFullInfo(master.conn, master);
         } else if (System.currentTimeMillis() - pet.lastInfoSyncMs >= 1000L) {

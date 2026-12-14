@@ -434,6 +434,10 @@ public final class CombatDamageEngine {
     static long applyFixedEquipMobDamage(ZoneInstance z, PlayerAccount p, LiveMob m, long fixedDmg, int impactDropDelayMs) {
         if (m.hp <= 0) return 0L;
         long now = System.currentTimeMillis();
+        if (FeatureFlags.ENABLE_CHARM_SHOP && p != null && p.hp <= 1L
+                && CharmShopManager.hasCharm(p, CharmShopManager.CHARM_IMMORTAL, now)) {
+            return 0L;
+        }
         long dmg = (m.templateId == 20) ? 1L : Math.max(1L, fixedDmg);
         wakeSleepingMobOnHit(z, p, m, now);
 
@@ -470,6 +474,10 @@ public final class CombatDamageEngine {
     static long applyMobDamage(ZoneInstance z, PlayerAccount p, LiveMob m, int dmgPct, boolean isCrit, int impactDropDelayMs) {
         if (m.hp <= 0) return 0L;
         long now = System.currentTimeMillis();
+        if (FeatureFlags.ENABLE_CHARM_SHOP && p != null && p.hp <= 1L
+                && CharmShopManager.hasCharm(p, CharmShopManager.CHARM_IMMORTAL, now)) {
+            return 0L;
+        }
         long dmg;
         if (m.templateId == 20) {
             // Exact live setup102 behavior: Người rơm (10/10 HP) always takes 1 damage per hit!
@@ -479,6 +487,9 @@ public final class CombatDamageEngine {
             if (isCrit) raw *= (1.0 + p.critDmgPct / 1000.0);
             if (now < m.socolaUntilMs && m.socolaBonusPct > 0) {
                 raw *= (1.0 + m.socolaBonusPct / 100.0); // Biến Sôcôla bonus damage!
+            }
+            if (FeatureFlags.ENABLE_CHARM_SHOP && !m.isWorldBoss && CharmShopManager.hasCharm(p, CharmShopManager.CHARM_POWER, now)) {
+                raw *= 2.5;
             }
             wakeSleepingMobOnHit(z, p, m, now);
             raw *= (0.95 + ThreadLocalRandom.current().nextDouble() * 0.10);
