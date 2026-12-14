@@ -234,7 +234,8 @@ public final class ShopManager {
     }
 
     public static boolean isPurchasableInShop(PlayerAccount p, int itemTemplateId) {
-        if (p == null || TitleWingEquipManager.isBlockedJunkItem(itemTemplateId)) return false;
+        if (p == null || TitleWingEquipManager.isBlockedJunkItem(itemTemplateId)
+                || CharmShopManager.isCharmItemId(itemTemplateId)) return false;
         if ((itemTemplateId == 373 || itemTemplateId == 374) && !FeatureFlags.ENABLE_PETS) return false;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(itemTemplateId);
         if (tpl == null) return false;
@@ -284,6 +285,10 @@ public final class ShopManager {
         if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(itemTemplateId);
         if (tpl == null) return;
+        if (CharmShopManager.isCharmItemId(itemTemplateId)) {
+            PacketWriter.sendToast(p.conn, "Bùa chỉ bán trong Cửa hàng bùa tại Bà Hạt Mít!");
+            return;
+        }
         // Cấm mua bán các loại Đá rớt từ quái (#101, #102, Đá Ngũ Sắc), Linh Hồn Rồng (#103..#109) và đá rác cũ!
         if (TitleWingEquipManager.isBlockedJunkItem(itemTemplateId)
                 || ForgeConfig.isDeprecatedJunkForgeItem(itemTemplateId)

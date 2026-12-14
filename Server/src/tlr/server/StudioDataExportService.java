@@ -207,6 +207,7 @@ public final class StudioDataExportService {
         addCatalogGroup(orderedIds, categories, "accessory", 248, 249, 274, 309);
         addCatalogGroup(orderedIds, categories, "mount", 213, 179, 217, 272, 446, 451, 266, 452, 453);
         addCatalogGroup(orderedIds, categories, "title_wing", TitleWingEquipManager.ALL_ITEM_IDS);
+        addCatalogGroup(orderedIds, categories, "charm", CharmShopManager.ALL_CHARM_IDS);
         addCatalogGroup(orderedIds, categories, "privilege", 374, 373);
         addCatalogGroup(orderedIds, categories, "support", 189, 190, 191, 192, 193, 224, 207, 235);
         addCatalogGroup(orderedIds, categories, "forge", 239, 448);
@@ -217,12 +218,13 @@ public final class StudioDataExportService {
             if (tpl == null) continue;
             if (!first) sb.append(',');
             first = false;
-            boolean nonShopTitle = TitleWingEquipManager.isAllowedTemplateId(id) && !TitleWingEquipManager.isShopItemId(id);
-            boolean isGem = nonShopTitle || ShopManager.isBaseGemShopItem(id);
+            boolean nonRegularShop = (TitleWingEquipManager.isAllowedTemplateId(id) && !TitleWingEquipManager.isShopItemId(id))
+                || CharmShopManager.isCharmItemId(id);
+            boolean isGem = nonRegularShop || ShopManager.isBaseGemShopItem(id);
             int curId = isGem ? 174 : 170;
-            int price = nonShopTitle ? 0 : (int) Math.min(Integer.MAX_VALUE, ShopManager.getBaseItemShopPrice(id, curId));
+            int price = nonRegularShop ? 0 : (int) Math.min(Integer.MAX_VALUE, ShopManager.getBaseItemShopPrice(id, curId));
             long[] ov = DataMain.studioShopPriceOverrides.get(id);
-            boolean effGem = nonShopTitle || ShopManager.isGemShopItem(id);
+            boolean effGem = nonRegularShop || ShopManager.isGemShopItem(id);
             int goldPrice = (ov != null && ov.length >= 2 && ov[0] >= 0L) ? (int) Math.min(Integer.MAX_VALUE, ov[0]) : (effGem ? 0 : price);
             int gemPrice = (ov != null && ov.length >= 2 && ov[1] >= 0L) ? (int) Math.min(Integer.MAX_VALUE, ov[1]) : (effGem ? price : 0);
             sb.append("{\"id\":").append(id)

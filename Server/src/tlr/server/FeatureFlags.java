@@ -111,4 +111,7 @@ public final class FeatureFlags {
 
     /** 6 Map Hub An Toàn (#76..#81: 3 Trạm Tàu, Siêu Thị, Căn Cứ Tương Lai, Doanh Trại Ma Giới), Đảo Kame 0 quái & Safe Zone >= 500px quanh NPC. */
     public static final boolean ENABLE_HUB_MAPS = true;
+
+    /** Hệ thống Cửa Hàng Bùa chuẩn NRO (#506..#515: 1h / 8h / 1 tháng & Bùa 1h miễn phí hằng ngày tại Bà Hạt Mít #10). */
+    public static final boolean ENABLE_CHARM_SHOP = true;
 }

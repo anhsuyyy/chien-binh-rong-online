@@ -82,11 +82,11 @@ public final class HubMapsSmokeTest {
         SpaceportCapsuleManager.buildStarterSpaceportMenu(p, shipRows, shipLabels);
         check(shipRows.stream().anyMatch(r -> r[1] == 79), "Menu bay Trạm Tàu phải có tuyến sang #79 Siêu Thị");
 
-        // 4. #79 Siêu Thị đủ 9 NPC + đổi tên chuẩn trong version_map + menu hoạt động
+        // 4. #79 Siêu Thị đủ 10 NPC + đổi tên chuẩn trong version_map + menu hoạt động
         check("Uron".equals(DataMain.NPCS.get(37).name) && "Ký Gửi".equals(DataMain.NPCS.get(38).name)
             && "Vòng Quay".equals(DataMain.NPCS.get(28).name) && "Quản Lý Bang".equals(DataMain.NPCS.get(29).name),
             "Sai tên NPC Siêu Thị trong version_map");
-        for (int nid : new int[]{11, 4, 5, 6, 25, 37, 38, 28, 29}) {
+        for (int nid : new int[]{11, 4, 5, 6, 10, 25, 37, 38, 28, 29}) {
             check(hasNpc(79, nid), "#79 Siêu Thị thiếu NPC #" + nid);
         }
         p.mapId = 79;

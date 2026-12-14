@@ -536,14 +536,17 @@ public final class WorldConfig {
         addNpcOnSurface(1, 23, 1050f, 508.1f);   // Rương đồ
 
         // 2) 3 Làng Trung Tâm — gom cụm đầu map bên trái Safe Zone >= 500px (Kỹ sư Trạm tàu chuyển vào #76/#77/#78)
-        addNpcOnGround(8, 4, 660f);              // Bulma (Shop Trái Đất — đầu Làng Aru)
-        addNpcOnGround(8, 41, 880f);             // Trunks Tương Lai (Vận chuyển & NV Tương Lai)
+        addNpcOnGround(8, 4, 500f);              // Bulma (Shop Trái Đất — đầu Làng Aru)
+        addNpcOnGround(8, 41, 700f);             // Trunks Tương Lai (Vận chuyển & NV Tương Lai)
+        addNpcOnGround(8, 10, 900f);             // Bà Hạt Mít (Cửa hàng Bùa & Đập đồ — cách quái 1420f = 520px >= 500px)
 
-        addNpcOnGround(3, 5, 460f);              // Dende (Shop Namếc — đầu Làng Neiru)
+        addNpcOnGround(3, 5, 420f);              // Dende (Shop Namếc — đầu Làng Neiru)
+        addNpcOnGround(3, 10, 640f);             // Bà Hạt Mít (Cửa hàng Bùa & Đập đồ — cách quái 1160f = 520px >= 500px)
 
-        addNpcOnGround(13, 6, 420f);             // Appule (Shop Xayda — đầu Làng Kakarot)
-        addNpcOnGround(13, 9, 640f);             // Vua Vegeta (Đi Vampa #60)
-        addNpcOnGround(13, 31, 860f);            // Bardock (Đi Kanassa #49)
+        addNpcOnGround(13, 6, 340f);             // Appule (Shop Xayda — đầu Làng Kakarot)
+        addNpcOnGround(13, 9, 520f);             // Vua Vegeta (Đi Vampa #60)
+        addNpcOnGround(13, 31, 700f);            // Bardock (Đi Kanassa #49)
+        addNpcOnGround(13, 10, 880f);            // Bà Hạt Mít (Cửa hàng Bùa & Đập đồ — cách quái 1400f = 520px >= 500px)
 
         // 3) Hai Trung Tâm Nâng Cấp Trang Bị & Mở Giới Hạn Level
         // #28 Đảo Kame (Hub Biển An Toàn 0 quái): Bà Hạt Mít (#10) + Quy lão Kame (#7) + Turtle (#30) + Mr. Satan (#25)
@@ -596,7 +599,7 @@ public final class WorldConfig {
         placeRelayMapMobs(7,  1, 3,   17, 5,   0, 0,   240f, 4900f, true);   // Thung lũng Aru: Giran Lv3 -> Hổ răng kiếm Lv5
         placeRelayMapMobs(8,  17, 7,  15, 10,  18, 12, 1420f, 4920f, false); // Làng Aru: cách Bulma/Trunks >=540px
         placeRelayMapMobs(2,  5, 3,   19, 5,   0, 0,   240f, 4900f, true);   // Thị trấn Neiru: Frogu Lv3 -> Cá sấu Namek Lv5
-        placeRelayMapMobs(3,  19, 7,  58, 10,  21, 12, 1000f, 4920f, false); // Làng Neiru: cách Dende >=540px
+        placeRelayMapMobs(3,  19, 7,  58, 10,  21, 12, 1160f, 4920f, false); // Làng Neiru: cách Bà Hạt Mít (640f) 520px >= 500px
         placeRelayMapMobs(12, 14, 3,  25, 5,   0, 0,   240f, 4900f, true);   // Cao nguyên Savah: Khỉ Saiyan Lv3 -> Bọ cạp đất Lv5
         placeRelayMapMobs(13, 25, 7,  26, 10,  24, 12, 1400f, 4920f, false); // Làng Kakarot: cách Appule/Vegeta/Bardock >=540px
 

@@ -43,19 +43,27 @@ public final class NpcDialogueManager {
                 FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId))) {
             return;
         }
-        if (npcTemplateId == ForgeSystem.NPC_BABA) { // Bà Hạt Mít (#10 tại #28 Đảo Kame)
-            if (!FeatureFlags.ENABLE_FORGE) {
+        if (npcTemplateId == ForgeSystem.NPC_BABA) { // Bà Hạt Mít (#10 tại #28 Đảo Kame, #79 Siêu Thị, #8, #3, #13)
+            if (!FeatureFlags.ENABLE_FORGE && !FeatureFlags.ENABLE_CHARM_SHOP) {
                 openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít",
                     "Chào " + p.name + ", lò rèn nâng cấp vẫn chưa khai mở.",
                     new String[]{"Đóng"});
                 return;
             }
-            String[] babaOpts = FeatureFlags.ENABLE_SHENRON
-                ? new String[]{"Cường hóa", "Khảm tháo đá", "Ghép đá", "Ghép cực quang", "Ghép Ngọc Rồng", "Cửa hàng", "Đóng"}
-                : new String[]{"Cường hóa", "Khảm tháo đá", "Ghép đá", "Ghép cực quang", "Cửa hàng", "Đóng"};
+            List<String> babaOpts = new ArrayList<>();
+            if (FeatureFlags.ENABLE_CHARM_SHOP && !CharmShopManager.hasClaimedDailyFreeCharm(p)) {
+                babaOpts.add("Thưởng Bùa 1h miễn phí");
+            }
+            if (FeatureFlags.ENABLE_FORGE) {
+                Collections.addAll(babaOpts, "Cường hóa", "Khảm tháo đá", "Ghép đá", "Ghép cực quang");
+                if (FeatureFlags.ENABLE_SHENRON) babaOpts.add("Ghép Ngọc Rồng");
+            }
+            if (FeatureFlags.ENABLE_CHARM_SHOP) babaOpts.add("Cửa hàng bùa");
+            if (FeatureFlags.ENABLE_FORGE) babaOpts.add("Cửa hàng");
+            babaOpts.add("Đóng");
             openNpcMenu(p, npcTemplateId, portraitStr, "Bà Hạt Mít",
-                "Chào " + p.name + ", ta giúp cường hóa và khảm đá nâng cấp trang bị.",
-                babaOpts);
+                "Chào " + p.name + ", ta giúp cường hóa, khảm đá nâng cấp trang bị và bán Bùa phép.",
+                babaOpts.toArray(new String[0]));
             return;
         }
         if (npcTemplateId == 8) { // Quốc Vương Namek (#8 tại #4 Đảo Guru): Mở giới hạn Level (+ Linh Hồn khi mở Forge)
@@ -252,6 +260,14 @@ public final class NpcDialogueManager {
             return;
         }
         if (npcId == ForgeSystem.NPC_BABA) {
+            if (FeatureFlags.ENABLE_CHARM_SHOP && "Thưởng Bùa 1h miễn phí".equals(chosen)) {
+                CharmShopManager.handleClaimDailyFreeCharm(p);
+                return;
+            }
+            if (FeatureFlags.ENABLE_CHARM_SHOP && "Cửa hàng bùa".equals(chosen)) {
+                CharmShopManager.openCharmShop(p);
+                return;
+            }
             if (!FeatureFlags.ENABLE_FORGE) return;
             if (chosen.startsWith("Cường hóa")) ForgeSystem.openUpgradeUi(p);
             else if (chosen.startsWith("Khảm tháo đá") || chosen.startsWith("Khảm Đá") || chosen.startsWith("Tháo Đá")) ForgeSystem.openSocketStoneUi(p);
