@@ -50,6 +50,7 @@ public final class MobAiNroParitySmokeTest {
         verifyEliteCapsAndSafeZone();
         verifyPassiveVsDangerChaseAndSync();
         verifyCharmPetMafubaZoneEnterAndDropClamp(root);
+        verifyQaParityEdgeCases();
         return checks;
     }
 
@@ -287,8 +288,9 @@ public final class MobAiNroParitySmokeTest {
         check(bossSrc.contains("SUB_MOB_AI_SYNC = 91") && bossSrc.contains("aay.onServerAiSync("),
             "BossEngine phải xử lý cmd=92 sub=91 chuyển vào aay.onServerAiSync");
         check(aaySrc.contains("1.55f") && aaySrc.contains("mob.x.e") && aaySrc.contains("500.0f / scale")
-                && aaySrc.contains("isEntityCcActive") && aaySrc.contains("haltHorizontalMovement"),
-            "aay.java phải có tốc độ 1.55f, khóa CC (gồm mob.x.e & Sôcôla) và guard Safe Zone 500px");
+                && aaySrc.contains("isEntityCcActive") && aaySrc.contains("haltHorizontalMovement")
+                && aaySrc.contains("lastObservedHp < 0L") && aaySrc.contains("mob.aa().d <= 0"),
+            "aay.java phải có tốc độ 1.55f, khóa CC, guard Safe Zone 500px, giữ syncMode frame 1 và chặn dummy d<=0");
 
         // 7. Server edge-cases: 0 HP regen OOC, pet chase mode=2 + sync on zone join, flying 2D chase, Black Star elite=0
         GameWorld.ZoneInstance z111 = GameWorld.getZone(111, 4);
@@ -323,8 +325,70 @@ public final class MobAiNroParitySmokeTest {
             ClanSmokeTest.SentPkt jPkt = jMc.lastCmd(92);
             check(jPkt != null && jPkt.data[0] == MobAiNroService.SUB_MOB_AI_SYNC,
                 "sendActiveChaseStatesToPlayer phải gửi cmd=92 sub=91 cho người mới vào khu");
+
+            flyMob.aggroPlayerId = -petOwner.playerId; flyMob.aggroUntilMs = tStart + 20_000L;
+            petOwner.x = 1100f; petOwner.pet.x = 1800f; petOwner.pet.y = 550f + 650f;
+            MobAiNroService.tickZoneMobs(z44b, tStart + 1500L, 16L);
+            check(flyMob.aggroPlayerId == -1 && flyMob.chaseMode == 3,
+                "Quái bay #71 phải hủy đuổi & quay về spawn (mode=3) khi mục tiêu bay cao >600px theo trục Y");
         } finally {
             z44b.players.remove(petOwner); z44b.mobs.clear(); z44b.mobs.addAll(saved44b);
+        }
+    }
+
+    private static void verifyQaParityEdgeCases() throws Exception {
+        DataMain.MapDef md2 = DataMain.MAPS.get(2);
+        DataMain.BoundRect ow2 = null;
+        for (DataMain.BoundRect b : md2.bounds) if (b.oneWay && b.w >= 400f && b.cy > 500f && b.cy < 650f) { ow2 = b; break; }
+        check(ow2 != null, "Map #2 phải có bục oneWay kiểm thử");
+        float bL = ow2.cx - ow2.w * 0.5f, bR = ow2.cx + ow2.w * 0.5f, top = ow2.cy + ow2.h * 0.5f;
+        for (float bx : new float[]{bR - 4f, bR + 15f}) {
+            float[] d = MobAiNroService.clampDropPosition(md2, bx, 20f, top + 45f);
+            check(d[0] >= bL + 6f && d[0] <= bR - 6f && Math.abs(d[1] - (top + 22f)) < 1f,
+                "clampDropPosition sát mép bục thật phải kẹp trong [bL+6, bR-6] (x=" + d[0] + ", y=" + d[1] + ")");
+        }
+
+        GameWorld.ZoneInstance z2 = GameWorld.getZone(2, 4);
+        List<GameWorld.LiveMob> saved2 = new ArrayList<>(z2.mobs);
+        z2.mobs.clear();
+        PlayerAccount belowP = mkPlayer(98107, "BelowTarget", 2, bR + 140f, md2.findGroundY(bR + 140f) + 45f);
+        belowP.conn = new ClanSmokeTest.MockConn();
+        GameWorld.LiveMob ledgeMob = mkMob(860, 5, 5, (byte) 0, bR - 25f, top + 45f, 50_000L);
+        ledgeMob.aggroPlayerId = belowP.playerId; ledgeMob.aggroUntilMs = System.currentTimeMillis() + 20_000L;
+        z2.players.add(belowP); z2.mobs.add(ledgeMob);
+        try {
+            long t0 = System.currentTimeMillis();
+            for (int t = 0; t < 4; t++) MobAiNroService.tickZoneMobs(z2, t0 + t * 250L, 30L + t);
+            check(ledgeMob.x <= bR && ledgeMob.y >= top + 18f, "Quái đất trên bục oneWay không được bước tụt xuống tầng dưới");
+        } finally {
+            z2.players.remove(belowP); z2.mobs.clear(); z2.mobs.addAll(saved2);
+        }
+
+        GameWorld.ZoneInstance z7 = GameWorld.getZone(7, 4);
+        List<GameWorld.LiveMob> saved7 = new ArrayList<>(z7.mobs);
+        z7.mobs.clear();
+        float mobY7 = DataMain.MAPS.get(7).findSurfaceBelow(2000f, 500f) + 45f;
+        PlayerAccount vic = mkPlayer(98108, "KillVictim", 7, 2015f, mobY7);
+        ClanSmokeTest.MockConn vMc = new ClanSmokeTest.MockConn();
+        vic.conn = vMc; vic.hp = 10L;
+        GameWorld.LiveMob kMob = mkMob(861, 1, 5, (byte) 0, 2000f, mobY7, 50_000L);
+        long t0 = System.currentTimeMillis();
+        kMob.aggroPlayerId = vic.playerId; kMob.aggroUntilMs = t0 + 20_000L; kMob.chaseMode = 1; kMob.chaseTargetId = vic.playerId;
+        z7.players.add(vic); z7.mobs.add(kMob);
+        try {
+            MobAiNroService.tickZoneMobs(z7, t0, 40L);
+            check(vic.hp == 0L && kMob.aggroPlayerId == -1 && kMob.chaseMode != 0,
+                "onMobKilledPlayer sát spawn phải giữ chaseMode != 0 để tick sau phát mode=0");
+            vMc.sent.clear();
+            MobAiNroService.tickZoneMobs(z7, t0 + 250L, 41L);
+            ClanSmokeTest.SentPkt m0 = vMc.lastCmd(92);
+            check(kMob.chaseMode == 0 && m0 != null && m0.data[0] == MobAiNroService.SUB_MOB_AI_SYNC, "Tick sau giết người phải phát sub=91 mode=0");
+            try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(m0.data))) {
+                in.readByte();
+                check(in.readInt() == kMob.mobId && in.readByte() == 0, "Gói tin sub=91 sau giết người phải mang mode=0");
+            }
+        } finally {
+            z7.players.remove(vic); z7.mobs.clear(); z7.mobs.addAll(saved7);
         }
     }
 }

@@ -266,8 +266,6 @@ public final class MobZoneAiLoop {
     static void onMobKilledPlayer(ZoneInstance z, LiveMob m, PlayerAccount victim) {
         m.aggroPlayerId = -1;
         m.aggroUntilMs = 0L;
-        m.chaseMode = 0;
-        m.chaseTargetId = 0;
         boolean hadSsj = victim.ssjLevel > 0;
         victim.ssjLevel = 0;
         victim.hp = 0L;

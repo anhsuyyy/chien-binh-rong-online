@@ -29,10 +29,7 @@ public class aay extends aax {
     private final RayCastCallback solidHitCallback = new RayCastCallback() {
         @Override public float reportRayFixture(Fixture f, Vector2 pt, Vector2 n, float fr) {
             Object ud = f.getUserData();
-            if (ud instanceof xr && (!aay.this.ignoreOneWayRay || ud != xr.b)) {
-                aay.this.rayHitFlag = true;
-                return 0.0f;
-            }
+            if (ud instanceof xr && (!aay.this.ignoreOneWayRay || ud != xr.b)) { aay.this.rayHitFlag = true; return 0.0f; }
             return -1.0f;
         }
     };
@@ -49,8 +46,7 @@ public class aay extends aax {
         if (mob == null || mob.k() == null || mob.d() == null) return;
         Array<xv> ch = mob.d();
         for (int i = 0, n = ch.size; i < n; i++) {
-            xv c = ch.get(i);
-            if (c instanceof aay) { ((aay) c).applyServerSync(mob, mode, targetActorId, xPx, yPx); return; }
+            if (ch.get(i) instanceof aay) { ((aay) ch.get(i)).applyServerSync(mob, mode, targetActorId, xPx, yPx); return; }
         }
     }
 
@@ -65,9 +61,10 @@ public class aay extends aax {
         else if (prevMode != 0) this.j.set(-1.0f, -1.0f);
         Vector2 cur = mob.e();
         if (cur != null && sx > 0.2f && sy > 0.2f && !mob.q() && !isMobHardCc(mob)
-                && Math.hypot(sx - cur.x, sy - cur.y) > (260.0f / scale)) {
+                && (Math.hypot(sx - cur.x, sy - cur.y) > (260.0f / scale) || (mode == 0 && Math.abs(sy - cur.y) > (65.0f / scale)))) {
             this.tmpPos.set(sx, sy);
             mob.a(this.tmpPos, 0.0f);
+            if (mode == 0) haltHorizontalMovement(mob);
         }
     }
 
@@ -97,10 +94,14 @@ public class aay extends aax {
         return (mob.w != null && (mob.w.a == 9 || mob.w.a == 10)) || V2SkillEngine.isEntityCcActive(mob);
     }
 
+    private static boolean isStaticDummy(aat mob) {
+        return mob.aa() != null && (mob.aa().a == 20 || mob.aa().a == 95 || mob.aa().a == 147 || mob.aa().d <= 0);
+    }
+
     @Override
     protected float l() {
         aat mob = (aat) this.b;
-        if (this.i <= 0.0f || mob == null || mob.q() || isMobHardCc(mob)) return 0.0f;
+        if (this.i <= 0.0f || mob == null || mob.q() || isMobHardCc(mob) || isStaticDummy(mob)) return 0.0f;
         return (this.i <= 1.05f) ? 1.55f : this.i;
     }
 
@@ -116,11 +117,10 @@ public class aay extends aax {
     private abh resolveActor(ajx screen, int actorId) {
         if (actorId == 0) return null;
         abh me = abh.aa();
-        if (me != null && me.a == actorId) return me;
-        return (screen != null) ? screen.a(actorId) : null;
+        return (me != null && me.a == actorId) ? me : ((screen != null) ? screen.a(actorId) : null);
     }
 
-    private abh findNearestLivingPlayer(aat mob, float maxDistUnits) {
+    private abh findNearestLivingPlayer(aat mob, float maxDistUnits, boolean skipSafeZone, float safeRadius) {
         Vector2 mobPos = mob.e();
         float bestDist = maxDistUnits;
         abh best = null;
@@ -129,36 +129,42 @@ public class aay extends aax {
             Array<abh> players = screen.n();
             for (int i = 0, n = players.size; i < n; i++) {
                 abh pl = players.get(i);
-                if (pl == null || pl.q()) continue;
+                if (pl == null || pl.q() || pl.e() == null) continue;
+                if (skipSafeZone && hitsNpcSafeZone(screen, mobPos.x, pl.e().x, safeRadius, false)) continue;
                 float d = (float) Math.hypot(pl.e().x - mobPos.x, pl.e().y - mobPos.y);
                 if (d <= bestDist) { bestDist = d; best = pl; }
             }
         } else {
             abh me = abh.aa();
-            if (me != null && !me.q() && (float) Math.hypot(me.e().x - mobPos.x, me.e().y - mobPos.y) <= bestDist) best = me;
+            if (me != null && !me.q() && me.e() != null && (!skipSafeZone || !hitsNpcSafeZone(screen, mobPos.x, me.e().x, safeRadius, false))
+                    && (float) Math.hypot(me.e().x - mobPos.x, me.e().y - mobPos.y) <= bestDist) best = me;
         }
         return best;
     }
 
     private void updateProvocationState(aat mob, xp st) {
         if (mob.q() || mob.t <= 0L) { this.lastObservedHp = 0L; this.provokedBy = null; this.provokedUntilMs = 0L; return; }
-        if (this.lastObservedHp <= 0L || mob.t > this.lastObservedHp) {
-            this.lastObservedHp = mob.t;
-            if (mob.t >= mob.u) { this.provokedBy = null; this.provokedUntilMs = 0L; this.syncMode = 0; this.syncTargetId = 0; }
+        if (this.lastObservedHp < 0L) { this.lastObservedHp = mob.t; return; }
+        if ((this.lastObservedHp == 0L && mob.t > 0L) || (mob.t > this.lastObservedHp && mob.t >= mob.u)) {
+            this.lastObservedHp = mob.t; this.provokedBy = null; this.provokedUntilMs = 0L; this.syncMode = 0; this.syncTargetId = 0; return;
         }
+        if (mob.t > this.lastObservedHp) this.lastObservedHp = mob.t;
         if (mob.t < this.lastObservedHp || st == xp.cz || st == xp.da || st == xp.b || st == xp.c) {
             this.lastObservedHp = mob.t;
             float scale = (xk.f > 0.0f) ? xk.f : 100.0f;
-            abh attacker = findNearestLivingPlayer(mob, 900.0f / scale);
+            abh attacker = findNearestLivingPlayer(mob, 900.0f / scale, false, 0.0f);
             if (attacker != null) { this.provokedBy = attacker; this.provokedUntilMs = System.currentTimeMillis() + 20_000L; }
         }
     }
 
     private xy findEngagedTarget(aat mob, float scale) {
-        if (mob == null || mob.q() || mob.aa() == null || isMobHardCc(mob)) return null;
+        if (mob == null || mob.q() || mob.aa() == null || mob.e() == null || isMobHardCc(mob)) return null;
+        float safeRadius = 500.0f / scale;
+        ajx screen = mob.l();
         int varId = (mob.w != null) ? mob.w.a : 0;
-        if (varId >= 1 && varId <= 8) return findNearestLivingPlayer(mob, 240.0f / scale);
-        if (this.provokedBy != null && System.currentTimeMillis() < this.provokedUntilMs && !this.provokedBy.q()
+        if (varId >= 1 && varId <= 8) return findNearestLivingPlayer(mob, 240.0f / scale, true, safeRadius);
+        if (this.provokedBy != null && System.currentTimeMillis() < this.provokedUntilMs && !this.provokedBy.q() && this.provokedBy.e() != null
+                && !hitsNpcSafeZone(screen, mob.e().x, this.provokedBy.e().x, safeRadius, false)
                 && (float) Math.hypot(this.provokedBy.e().x - mob.e().x, this.provokedBy.e().y - mob.e().y) <= (210.0f / scale)) {
             return this.provokedBy;
         }
@@ -182,7 +188,7 @@ public class aay extends aax {
             if (!isMobHardCc(mob) && st != xp.m && this.provokedBy != null) mob.a(this.provokedBy);
             return;
         }
-        if (this.i <= 0.0f || mob.aa().a == 20 || mob.aa().a == 95) { haltHorizontalMovement(mob); return; }
+        if (this.i <= 0.0f || isStaticDummy(mob)) { haltHorizontalMovement(mob); return; }
 
         ajx screen = mob.l();
         float scale = (xk.f > 0.0f) ? xk.f : 100.0f, safeRadius = 500.0f / scale, leash = 600.0f / scale;
@@ -207,8 +213,10 @@ public class aay extends aax {
             return;
         }
         Vector2 mobPos = mob.e(), tPos = target.e();
-        if (hitsNpcSafeZone(screen, mobPos.x, tPos.x, safeRadius, false)
-                || Math.abs(tPos.x - mob.q.x) > leash || Math.abs(mobPos.x - mob.q.x) > leash + 0.30f) {
+        boolean outLeash = isFlying
+            ? (Math.hypot(tPos.x - mob.q.x, tPos.y - mob.q.y) > leash || Math.hypot(mobPos.x - mob.q.x, mobPos.y - mob.q.y) > leash + 0.30f)
+            : (Math.abs(tPos.x - mob.q.x) > leash || Math.abs(mobPos.x - mob.q.x) > leash + 0.30f);
+        if (hitsNpcSafeZone(screen, mobPos.x, tPos.x, safeRadius, false) || outLeash) {
             haltHorizontalMovement(mob); mob.a(target); return;
         }
         int varId = (mob.w != null) ? mob.w.a : 0;
@@ -228,7 +236,7 @@ public class aay extends aax {
         Vector2 mobPos = mob.e();
         float dist = isFlying ? (float) Math.hypot(mob.q.x - mobPos.x, mob.q.y - mobPos.y) : Math.abs(mob.q.x - mobPos.x);
         if (dist <= (35.0f / scale)) {
-            if (isFlying) mob.a(mob.q, 0.0f);
+            if (!mob.q() && !isMobHardCc(mob) && (isFlying || Math.abs(mob.q.y - mobPos.y) > (65.0f / scale))) mob.a(mob.q, 0.0f);
             haltHorizontalMovement(mob); this.syncMode = 0; this.syncTargetId = 0; return;
         }
         if (st != xp.db && st != xp.dc) { haltHorizontalMovement(mob); return; }
@@ -250,8 +258,14 @@ public class aay extends aax {
             if (d <= 0.05f) return false;
             float vx = (dx / d) * speed, vy = (dy / d) * speed;
             float cx = mobPos.x + vx * 0.05f, cy = mobPos.y + vy * 0.05f;
-            if (cx < 0.5f || cx > mapW - 0.5f || Math.abs(cx - mob.q.x) > leash
-                    || hitsNpcSafeZone(screen, mobPos.x, cx, safeRadius, true)
+            double lsx = cx - mob.q.x, lsy = cy - mob.q.y, lsd = Math.hypot(lsx, lsy);
+            if (lsd > leash) {
+                if (Math.hypot(mobPos.x - mob.q.x, mobPos.y - mob.q.y) >= leash - 0.02f && lsd > Math.hypot(mobPos.x - mob.q.x, mobPos.y - mob.q.y)) return false;
+                float s = (float) (leash / lsd);
+                cx = mob.q.x + (float) lsx * s; cy = mob.q.y + (float) lsy * s;
+                vx = (cx - mobPos.x) / 0.05f; vy = (cy - mobPos.y) / 0.05f;
+            }
+            if (cx < 0.5f || cx > mapW - 0.5f || hitsNpcSafeZone(screen, mobPos.x, cx, safeRadius, true)
                     || (Math.abs(vx) > 0.01f && hasWallRay(mob, vx > 0.0f ? 1.0f : -1.0f, 0.0f))) vx = 0.0f;
             if (cy < 0.6f || cy > mapH - 0.8f || (Math.abs(vy) > 0.01f && hasWallRay(mob, 0.0f, vy > 0.0f ? 1.0f : -1.0f))) vy = 0.0f;
             if (vx == 0.0f && vy == 0.0f) return false;
@@ -277,7 +291,8 @@ public class aay extends aax {
 
         float mapW = getMapDim(screen, scale, true), mapH = getMapDim(screen, scale, false);
         float minX = 0.5f, maxX = Math.max(1.2f, mapW - 0.5f);
-        float range = (mob.aa().d > 0) ? ((float) mob.aa().d / scale) : (360.0f / scale);
+        if (mob.aa().d <= 0) { haltHorizontalMovement(mob); return; }
+        float range = (float) mob.aa().d / scale;
 
         if (this.j.x == -1.0f || this.j.y == -1.0f) {
             float candL = Math.max(minX, mob.q.x - range), candR = Math.min(maxX, mob.q.x + range);
@@ -315,10 +330,7 @@ public class aay extends aax {
     }
 
     private static float getMapDim(ajx screen, float scale, boolean width) {
-        if (screen != null && screen.h() != null) {
-            int raw = width ? screen.h().m : screen.h().n;
-            if (raw > 0) return (float) raw / scale;
-        }
+        if (screen != null && screen.h() != null) { int raw = width ? screen.h().m : screen.h().n; if (raw > 0) return (float) raw / scale; }
         return width ? 200.0f : 100.0f;
     }
 
@@ -370,12 +382,7 @@ public class aay extends aax {
         return this.rayHitFlag;
     }
 
-    private boolean n() {
-        aat mob = (aat) this.b;
-        float dir = this.p ? 1.0f : -1.0f;
-        if (mob.k() != null && Math.abs(mob.k().getLinearVelocity().x) > 0.05f) dir = mob.k().getLinearVelocity().x < 0.0f ? -1.0f : 1.0f;
-        return hasWallRay(mob, dir, 0.0f);
-    }
+    private boolean n() { return hasWallRay((aat) this.b, this.p ? 1.0f : -1.0f, 0.0f); }
 
     public boolean m() {
         aat mob = (aat) this.b;
