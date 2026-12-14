@@ -310,8 +310,9 @@ public final class TitleWingEquipSmokeTest {
 
     private static void verifySatanShopPurchases() {
         List<PlayerAccount.ItemInst> shop = TitleWingEquipManager.buildShopItems();
-        check(shop.size() == 10 && shop.stream().noneMatch(i -> i.templateId == 201 || i.templateId == 412),
-            "Shop Pet & Danh hiệu phải có đúng 10 món (không #201/#412)");
+        check(TitleWingEquipManager.SHOP_ITEM_IDS.length == 8 && shop.size() == 8
+            && shop.stream().noneMatch(i -> i.templateId == 201 || i.templateId == 412 || i.templateId == 383 || i.templateId == 385),
+            "Shop Pet & Đeo lưng phải có đúng 8 món (không #201/#412/#383/#385)");
         for (PlayerAccount.ItemInst it : shop) {
             check(!it.options.isEmpty(), "Shop item #" + it.templateId + " thiếu options");
             if (it.templateId == 462) check(optVal(it, 43) == 15 && optVal(it, 89) == 15 && optVal(it, 18) == 10, "Preview #462 phải maxVal");
@@ -324,15 +325,19 @@ public final class TitleWingEquipSmokeTest {
         buyer.initCharacter("ShopTW", 1);
         buyer.mapId = 6;
         buyer.gem = 10_000L;
-        check(!ShopManager.isPurchasableInShop(buyer, 265) && !ShopManager.isPurchasableInShop(buyer, 412), "Chặn mua ngoài #28/#79 hoặc #412");
+        check(!ShopManager.isPurchasableInShop(buyer, 265) && !ShopManager.isPurchasableInShop(buyer, 412)
+            && !ShopManager.isPurchasableInShop(buyer, 383) && !ShopManager.isPurchasableInShop(buyer, 385),
+            "Chặn mua ngoài #28/#79, #412 và danh hiệu BXH #383/#385");
 
         for (int map : new int[]{28, 79}) {
             buyer.mapId = map;
             ShopManager.openSatanShop(buyer);
             Arrays.fill(buyer.bagItems, null);
             buyer.gem = 10_000L;
-            check(!ShopManager.isPurchasableInShop(buyer, 412), "Chặn #412 tại map #" + map);
-            for (int id : TitleWingEquipManager.ALL_ITEM_IDS) {
+            check(!ShopManager.isPurchasableInShop(buyer, 412)
+                && !ShopManager.isPurchasableInShop(buyer, 383) && !ShopManager.isPurchasableInShop(buyer, 385),
+                "Chặn #412/#383/#385 tại map #" + map);
+            for (int id : TitleWingEquipManager.SHOP_ITEM_IDS) {
                 long before = buyer.gem;
                 ShopManager.handleShopBuy(buyer, 0, id, 5);
                 check(before - buyer.gem == TitleWingEquipManager.getGemPrice(id) && buyer.countItemInBag(id) == 1,
@@ -341,7 +346,11 @@ public final class TitleWingEquipSmokeTest {
             long beforeBlocked = buyer.gem;
             ShopManager.handleShopBuy(buyer, 0, 201, 1);
             ShopManager.handleShopBuy(buyer, 0, 412, 1);
-            check(buyer.gem == beforeBlocked && buyer.countItemInBag(201) == 0 && buyer.countItemInBag(412) == 0, "Phải chặn mua #201/#412");
+            ShopManager.handleShopBuy(buyer, 0, 383, 1);
+            ShopManager.handleShopBuy(buyer, 0, 385, 1);
+            check(buyer.gem == beforeBlocked && buyer.countItemInBag(201) == 0 && buyer.countItemInBag(412) == 0
+                && buyer.countItemInBag(383) == 0 && buyer.countItemInBag(385) == 0,
+                "Phải chặn mua #201/#412/#383/#385");
         }
     }
 
@@ -364,6 +373,8 @@ public final class TitleWingEquipSmokeTest {
             "amc.java chỉ mở 3 ô 9/10/12 và chặn #201/#13");
         check(bossSrc.contains("SUB_TITLE_GHOST_SYNC = 93") && bossSrc.contains("pl.as.b(renderId)")
             && bossSrc.contains("pl.ai.a(renderId, false)"), "BossEngine thiếu sync live");
+        String shopSrc = Files.readString(root.resolve("Server/src/tlr/server/ShopManager.java"), StandardCharsets.UTF_8);
+        check(shopSrc.contains("\"Pet & Đeo lưng\"") && !shopSrc.contains("\"Pet & Danh hiệu\""), "ShopManager phải đổi tab sang Pet & Đeo lưng");
 
         Path gameJar = root.resolve("Client/game.jar");
         if (Files.isRegularFile(gameJar)) {

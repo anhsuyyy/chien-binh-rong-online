@@ -34,7 +34,7 @@ public final class ShopManager {
 
     static boolean isBaseGemShopItem(int templateId) {
         return ExtendedEquipManager.isGemEquipItem(templateId)
-            || TitleWingEquipManager.isAllowedTemplateId(templateId)
+            || TitleWingEquipManager.isShopItemId(templateId)
             || templateId == ForgeSystem.ITEM_PROTECT_STONE
             || templateId == ForgeSystem.ITEM_REMOVE_CHARM
             || templateId == 192
@@ -145,7 +145,7 @@ public final class ShopManager {
             }
             writeShopTab(out, "Phụ kiện", tabAccessories, 174);
             if (!tabTitlesWings.isEmpty()) {
-                writeShopTab(out, "Pet & Danh hiệu", tabTitlesWings, 174);
+                writeShopTab(out, "Pet & Đeo lưng", tabTitlesWings, 174);
             }
             writeShopTab(out, "Giáp LT", tabTrainingArmor, 170);
             if (!tabPrivilege.isEmpty()) {
@@ -183,7 +183,7 @@ public final class ShopManager {
 
     static long getBaseItemShopPrice(int templateId, int currencyTplId) {
         if (currencyTplId == 174) {
-            if (TitleWingEquipManager.isAllowedTemplateId(templateId)) {
+            if (TitleWingEquipManager.isShopItemId(templateId)) {
                 return TitleWingEquipManager.getGemPrice(templateId);
             }
             return ExtendedEquipManager.getShopGemPrice(templateId);
@@ -244,7 +244,7 @@ public final class ShopManager {
         if (itemTemplateId == 192 || itemTemplateId == 235) {
             return true;
         }
-        if (TitleWingEquipManager.isAllowedTemplateId(itemTemplateId)) {
+        if (TitleWingEquipManager.isShopItemId(itemTemplateId)) {
             return FeatureFlags.ENABLE_TITLES_WINGS && !FeatureFlags.STRICT_4_EQUIP_SLOTS
                 && TitleWingEquipManager.isSatanShopMap(p.mapId);
         }
@@ -306,13 +306,17 @@ public final class ShopManager {
             PacketWriter.sendToast(p.conn, "Cửa hàng Trang bị mở rộng hiện chưa mở!");
             return;
         }
+        if (TitleWingEquipManager.isAllowedTemplateId(itemTemplateId) && !TitleWingEquipManager.isShopItemId(itemTemplateId)) {
+            PacketWriter.sendToast(p.conn, "Danh hiệu này chỉ nhận qua thưởng Top BXH, không bán trong cửa hàng!");
+            return;
+        }
         if (!isPurchasableInShop(p, itemTemplateId)) {
             PacketWriter.sendToast(p.conn, "Vật phẩm này không bán trong cửa hàng!");
             return;
         }
-        boolean isTitleWing = TitleWingEquipManager.isAllowedTemplateId(itemTemplateId);
+        boolean isTitleWing = TitleWingEquipManager.isShopItemId(itemTemplateId);
         if (isTitleWing && !FeatureFlags.ENABLE_TITLES_WINGS) {
-            PacketWriter.sendToast(p.conn, "Cửa hàng Pet & Danh hiệu hiện chưa mở!");
+            PacketWriter.sendToast(p.conn, "Cửa hàng Pet & Đeo lưng hiện chưa mở!");
             return;
         }
         boolean isTrainingArmor = TrainingArmorManager.isTrainingArmorId(itemTemplateId);

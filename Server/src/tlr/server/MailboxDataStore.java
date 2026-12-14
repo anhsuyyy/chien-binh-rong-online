@@ -226,6 +226,21 @@ public final class MailboxDataStore {
         }
     }
 
+    static boolean extendUnclaimedMailItemExpiry(int receiverId, int templateId, long newExpireMs, long nowMs) {
+        synchronized (MAIL_LOCK) {
+            for (MailRecord m : MAILS_BY_ID.values()) {
+                if (m.receiverId != receiverId || m.deletedByReceiver || m.claimed) continue;
+                for (PlayerAccount.ItemInst it : m.items) {
+                    if (it != null && it.templateId == templateId && (it.expireMs <= 0L || nowMs < it.expireMs)) {
+                        it.expireMs = Math.max(it.expireMs, newExpireMs);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+    }
+
     private static String buildStoreJsonLocked() {
         StringBuilder sb = new StringBuilder(2048);
         sb.append("{\n  \"nextId\": ").append(NEXT_MAIL_ID.get()).append(",\n  \"mails\": [\n");

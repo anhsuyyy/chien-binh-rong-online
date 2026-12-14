@@ -64,6 +64,7 @@ public final class TlrServerMain {
         if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) MartialArtsArenaManager.load();
         if (FeatureFlags.ENABLE_CONSIGNMENT) ConsignmentDataStore.load();
         if (FeatureFlags.ENABLE_PASSWORD2) Password2Manager.load();
+        if (FeatureFlags.ENABLE_TITLES_WINGS) RankingTitleRewardManager.load();
         if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) PlayerSaveScheduler.start();
         GameWorld.init();
 

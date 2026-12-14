@@ -22,6 +22,11 @@ public final class TitleWingEquipManager {
         SLOT_FLYING_PET, SLOT_BACK_EQUIP, SLOT_TITLE
     };
 
+    public static final int[] SHOP_ITEM_IDS = {
+        265, 271, 305, 410, 464, 462, 463,
+        267
+    };
+
     public static final int[] ALL_ITEM_IDS = {
         265, 271, 305, 410, 464, 462, 463,
         267,
@@ -98,6 +103,13 @@ public final class TitleWingEquipManager {
         return SPECS.containsKey(templateId);
     }
 
+    public static boolean isShopItemId(int templateId) {
+        for (int id : SHOP_ITEM_IDS) {
+            if (id == templateId) return true;
+        }
+        return false;
+    }
+
     public static boolean isBlockedJunkItem(int templateId) {
         return templateId == BLOCKED_JUNK_ID;
     }
@@ -162,10 +174,11 @@ public final class TitleWingEquipManager {
         if (!FeatureFlags.ENABLE_TITLES_WINGS || p == null || p.isBoss || p.bodyItems == null || eb == null) {
             return;
         }
+        long nowMs = System.currentTimeMillis();
         for (int slot : EXTRA_SLOTS) {
             if (slot >= p.bodyItems.length) continue;
             PlayerAccount.ItemInst it = p.bodyItems[slot];
-            if (it == null) continue;
+            if (it == null || RankingTitleRewardManager.isExpired(it, nowMs)) continue;
             EquipSpec sp = SPECS.get(it.templateId);
             if (sp != null && sp.slot == slot) {
                 PlayerAccount.accumulateEquippedItem(it, eb);
@@ -179,7 +192,7 @@ public final class TitleWingEquipManager {
             return -1;
         }
         PlayerAccount.ItemInst it = p.bodyItems[slot];
-        if (it == null) return -1;
+        if (it == null || RankingTitleRewardManager.isExpired(it, System.currentTimeMillis())) return -1;
         EquipSpec sp = SPECS.get(it.templateId);
         return (sp != null && sp.slot == slot) ? sp.renderId : -1;
     }
@@ -204,8 +217,8 @@ public final class TitleWingEquipManager {
         if (!FeatureFlags.ENABLE_TITLES_WINGS) {
             return Collections.emptyList();
         }
-        List<PlayerAccount.ItemInst> out = new ArrayList<>(ALL_ITEM_IDS.length);
-        for (int id : ALL_ITEM_IDS) {
+        List<PlayerAccount.ItemInst> out = new ArrayList<>(SHOP_ITEM_IDS.length);
+        for (int id : SHOP_ITEM_IDS) {
             if (DataMain.ITEMS.containsKey(id)) {
                 PlayerAccount.ItemInst it = new PlayerAccount.ItemInst(id, 1);
                 populatePreviewOptions(it);

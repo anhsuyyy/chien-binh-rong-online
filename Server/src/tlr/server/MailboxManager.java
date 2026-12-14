@@ -85,9 +85,9 @@ public final class MailboxManager {
         switch (sub) {
             case 0: handleMarkRead(p, in.readInt()); break;
             case 1: handleSendMail(p, in, nowMs); break;
-            case 3: handleClaimSingle(p, in.readInt()); break;
+            case 3: handleClaimSingle(p, in.readInt(), nowMs); break;
             case 4: handleDelete(p, in); break;
-            case 5: handleClaimAll(p); break;
+            case 5: handleClaimAll(p, nowMs); break;
             default: break;
         }
     }
@@ -180,40 +180,46 @@ public final class MailboxManager {
         return null;
     }
 
-    private static void handleClaimSingle(PlayerAccount p, int mailId) {
+    private static void handleClaimSingle(PlayerAccount p, int mailId, long nowMs) {
         boolean claimed = false;
+        boolean[] hasExp = new boolean[1];
         String failToast = null;
         synchronized (MailboxDataStore.MAIL_LOCK) {
             MailboxDataStore.MailRecord m = MailboxDataStore.findByIdLocked(mailId);
             if (m == null || m.receiverId != p.playerId || m.deletedByReceiver) return;
             if (m.claimed) { toast(p, "Thư này đã được nhận trước đó!"); return; }
             synchronized (p) {
-                failToast = tryGrantMailItemsLocked(p, m);
+                failToast = tryGrantMailItemsLocked(p, m, nowMs, hasExp);
                 if (failToast == null) { m.read = true; m.claimed = true; claimed = true; }
             }
         }
         if (failToast != null) { toast(p, failToast); return; }
-        if (claimed) { syncAfterClaim(p); toast(p, "Đã nhận vật phẩm từ thư!"); }
+        if (claimed) {
+            syncAfterClaim(p);
+            toast(p, hasExp[0] ? "Một số vật phẩm trong thư đã hết hạn sử dụng!" : "Đã nhận vật phẩm từ thư!");
+        }
     }
 
-    private static void handleClaimAll(PlayerAccount p) {
+    private static void handleClaimAll(PlayerAccount p, long nowMs) {
         int claimedCount = 0;
         boolean stoppedFull = false;
+        boolean[] hasExp = new boolean[1];
         synchronized (MailboxDataStore.MAIL_LOCK) {
             List<MailboxDataStore.MailRecord> inbox = MailboxDataStore.getInbox(p.playerId);
             synchronized (p) {
                 for (MailboxDataStore.MailRecord m : inbox) {
                     if (m.claimed || m.items.isEmpty()) continue;
-                    if (tryGrantMailItemsLocked(p, m) != null) { stoppedFull = true; break; }
+                    if (tryGrantMailItemsLocked(p, m, nowMs, hasExp) != null) { stoppedFull = true; break; }
                     m.read = true; m.claimed = true; claimedCount++;
                 }
             }
         }
         if (claimedCount > 0) syncAfterClaim(p);
         if (claimedCount > 0 && stoppedFull) toast(p, "Đã nhận " + claimedCount + " thư, hành trang đã đầy!");
-        else if (claimedCount > 0) toast(p, "Đã nhận toàn bộ vật phẩm từ " + claimedCount + " thư!");
+        else if (claimedCount > 0 && !hasExp[0]) toast(p, "Đã nhận toàn bộ vật phẩm từ " + claimedCount + " thư!");
         else if (stoppedFull) toast(p, "Hành trang không đủ chỗ trống để nhận thư!");
-        else toast(p, "Không có thư nào có vật phẩm để nhận!");
+        else if (!hasExp[0]) toast(p, "Không có thư nào có vật phẩm để nhận!");
+        if (hasExp[0]) toast(p, "Một số vật phẩm trong thư đã hết hạn sử dụng!");
     }
 
     private static void syncAfterClaim(PlayerAccount p) {
@@ -287,11 +293,12 @@ public final class MailboxManager {
         return m;
     }
 
-    private static String tryGrantMailItemsLocked(PlayerAccount p, MailboxDataStore.MailRecord m) {
+    private static String tryGrantMailItemsLocked(PlayerAccount p, MailboxDataStore.MailRecord m, long nowMs, boolean[] hasExpired) {
         long goldAdd = 0L, gemAdd = 0L;
         List<PlayerAccount.ItemInst> bagItems = new ArrayList<>();
         for (PlayerAccount.ItemInst it : m.items) {
             if (it == null || it.templateId <= 0) continue;
+            if (RankingTitleRewardManager.isExpired(it, nowMs)) { if (hasExpired != null) hasExpired[0] = true; continue; }
             int qty = Math.max(1, it.quantity);
             if (it.templateId == ITEM_GOLD) goldAdd = safeAdd(goldAdd, qty);
             else if (it.templateId == ITEM_GEM) gemAdd = safeAdd(gemAdd, qty);

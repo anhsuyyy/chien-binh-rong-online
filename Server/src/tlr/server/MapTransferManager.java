@@ -19,6 +19,7 @@ public final class MapTransferManager {
         Connection conn = p.conn;
         if (conn == null) return;
         long loginNow = System.currentTimeMillis();
+        RankingTitleRewardManager.purgeExpiredItems(p, loginNow, false);
         // Ensure all temporary skill buffs are cleared on login, while resuming exact remaining ms of consumable item buffs!
         p.clearAllSkillBuffFieldsOnly();
         p.resumeItemBuffTimersOnLogin(loginNow);

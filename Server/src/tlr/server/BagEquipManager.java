@@ -24,6 +24,12 @@ public final class BagEquipManager {
             case 0: { // Equip from Bag[idx1]
                 if (idx1 < 0 || idx1 >= p.bagItems.length || p.bagItems[idx1] == null) return;
                 PlayerAccount.ItemInst item = p.bagItems[idx1];
+                long nowMs = System.currentTimeMillis();
+                if (RankingTitleRewardManager.isExpired(item, nowMs)) {
+                    RankingTitleRewardManager.purgeExpiredItems(p, nowMs, true);
+                    PacketWriter.sendToast(p.conn, "Vật phẩm đã hết hạn sử dụng!");
+                    return;
+                }
                 DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(item.templateId);
                 if (tpl == null) return;
                 if (tpl.classId > 0 && tpl.classId <= 5 && tpl.classId != p.classId) {

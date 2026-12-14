@@ -1565,6 +1565,7 @@ public class PlayerAccount {
             appendItemIdsJson(sb, "souls", it.socketSouls);
             if (it.activeTrainingArmor) sb.append(",\"taActive\":true");
             if (it.locked) sb.append(",\"locked\":true");
+            if (it.expireMs > 0L) sb.append(",\"exp\":").append(it.expireMs);
             sb.append("}");
         }
         return sb.append("]").toString();
@@ -1770,6 +1771,7 @@ public class PlayerAccount {
                 if (souls != null) for (JsonValue sl = souls.child; sl != null; sl = sl.next) if (sl.asInt() > 0) it.socketSouls.add(new ItemInst(sl.asInt(), 1));
                 it.activeTrainingArmor = v.getBoolean("taActive", false) && TrainingArmorManager.isTrainingArmorId(it.templateId);
                 it.locked = v.getBoolean("locked", false);
+                it.expireMs = v.getLong("exp", -1L);
                 ForgeSystem.repairLegacyForgedOptions(it);
                 ExtendedEquipManager.normalizeLegacyEquipStats(it); TitleWingEquipManager.normalizeLoadedItem(it);
                 if (it.templateId > 0) into[i] = it;
