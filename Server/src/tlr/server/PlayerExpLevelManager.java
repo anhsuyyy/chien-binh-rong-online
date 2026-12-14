@@ -44,8 +44,17 @@ public final class PlayerExpLevelManager {
 
 
     public static void addPlayerExp(PlayerAccount p, long gain) {
+        addPlayerExp(p, gain, false);
+    }
+
+    public static void addPlayerExp(PlayerAccount p, long gain, boolean isMobCombat) {
+        if (p == null) return;
         p.ensureNroStatsMigrated();
-        double itemExpMult = p.getItemExpMultiplier(System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        double itemExpMult = p.getItemExpMultiplier(now);
+        if (isMobCombat && FeatureFlags.ENABLE_CHARM_SHOP) {
+            itemExpMult += CharmShopManager.getWisdomExpBonus(p, now);
+        }
         long scaled = Math.max(1L, Math.round(gain * DataMain.studioExpMultiplier * itemExpMult));
         if (p.level >= 80) {
             p.exp = 0L;

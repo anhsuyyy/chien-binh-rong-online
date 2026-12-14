@@ -96,7 +96,9 @@ public final class SkillCastDispatcher {
             || skillId == 14 || skillId == 15 || skillId == 19 || skillId == 20 || skillId == 22 || skillId == 23 || skillId == 25
             || skillId == 33 || skillId == 34 || skillId == 35
             || skillId == 41 || skillId == 42 || skillId == 44 || skillId == 45 || skillId == 47);
-        if (consumesStamina) {
+        boolean hasStaminaCharm = FeatureFlags.ENABLE_CHARM_SHOP
+            && CharmShopManager.hasCharm(p, CharmShopManager.CHARM_STAMINA, now);
+        if (consumesStamina && !hasStaminaCharm) {
             if (p.stamina <= 0) {
                 PacketWriter.sendToast(p.conn, "Thể lực đã cạn! Hãy dùng Đậu thần, Thức ăn hoặc gặp Trưởng lão để hồi phục.");
                 return;
@@ -157,7 +159,7 @@ public final class SkillCastDispatcher {
         if (p.holdingTroiUntilMs > 0L && !keepsTroiActive) {
             releaseCasterTroi(p);
         }
-        if (consumesStamina) {
+        if (consumesStamina && !hasStaminaCharm) {
             p.staminaHitCounter++;
             if (p.staminaHitCounter >= 5) {
                 p.staminaHitCounter = 0;

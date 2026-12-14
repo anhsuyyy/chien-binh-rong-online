@@ -78,11 +78,15 @@ public final class ShopManager {
         return list;
     }
 
+    private static int nextShopSeqId(int base) {
+        return base + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
+    }
+
     /** Cửa hàng 3 Hành tinh (Bunma / Dende / Appule): 2 tab Trang bị (Vàng) & Vật phẩm (Vàng + Đặc quyền Ngọc). */
     public static void openClassShop(PlayerAccount p) {
         List<PlayerAccount.ItemInst> tabClassGear = buildClassGearTab(p.classId);
         List<PlayerAccount.ItemInst> tabBasicSupport = buildSupportTab(p.classId, false);
-        final int shopSeqId = 100 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
+        final int shopSeqId = nextShopSeqId(1100);
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
@@ -99,7 +103,7 @@ public final class ShopManager {
         List<PlayerAccount.ItemInst> tabColdCoats = Collections.singletonList(PlayerAccount.createStandardEquipItem(coatId));
         List<PlayerAccount.ItemInst> tabClassGear = buildClassGearTab(p.classId);
         List<PlayerAccount.ItemInst> tabBasicSupport = buildSupportTab(p.classId, false);
-        final int shopSeqId = 125 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
+        final int shopSeqId = nextShopSeqId(1125);
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
@@ -117,7 +121,7 @@ public final class ShopManager {
             TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER2_20PCT, 0), // #221 Mai rùa (20%)
             TrainingArmorManager.createNewTrainingArmor(TrainingArmorManager.ITEM_TIER3_30PCT, 0)  // #220 Giáp luyện tập (30%)
         );
-        final int shopSeqId = 150 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
+        final int shopSeqId = nextShopSeqId(1150);
         if (FeatureFlags.STRICT_4_EQUIP_SLOTS) {
             PacketWriter.send(p.conn, 61, out -> {
                 out.writeInt(shopSeqId);
@@ -160,7 +164,7 @@ public final class ShopManager {
             new PlayerAccount.ItemInst(ForgeSystem.ITEM_REMOVE_CHARM, 1),   // #448 Bùa gỡ đá khảm (15 Ngọc)
             new PlayerAccount.ItemInst(ForgeSystem.ITEM_PROTECT_STONE, 1)   // #239 Đá bảo vệ (25 Ngọc)
         );
-        final int shopSeqId = 200 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
+        final int shopSeqId = nextShopSeqId(1200);
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
@@ -172,7 +176,7 @@ public final class ShopManager {
     /** Cửa hàng Uron tại #79 Siêu Thị: Sách Kỹ Năng & Vật Phẩm Hỗ Trợ (Đợt 1; Đợt 2 nâng cấp full Sách NRO từng cấp). */
     public static void openUronSupportShop(PlayerAccount p) {
         List<PlayerAccount.ItemInst> tabSupport = buildSupportTab(p.classId, true);
-        final int shopSeqId = 210 + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
+        final int shopSeqId = nextShopSeqId(1210);
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
@@ -234,7 +238,8 @@ public final class ShopManager {
     }
 
     public static boolean isPurchasableInShop(PlayerAccount p, int itemTemplateId) {
-        if (p == null || TitleWingEquipManager.isBlockedJunkItem(itemTemplateId)) return false;
+        if (p == null || TitleWingEquipManager.isBlockedJunkItem(itemTemplateId)
+                || CharmShopManager.isCharmItemId(itemTemplateId)) return false;
         if ((itemTemplateId == 373 || itemTemplateId == 374) && !FeatureFlags.ENABLE_PETS) return false;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(itemTemplateId);
         if (tpl == null) return false;
@@ -284,6 +289,10 @@ public final class ShopManager {
         if (p == null || PlayerTradeManager.rejectIfTrading(p)) return;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(itemTemplateId);
         if (tpl == null) return;
+        if (CharmShopManager.isCharmItemId(itemTemplateId)) {
+            PacketWriter.sendToast(p.conn, "Bùa chỉ bán trong Cửa hàng bùa tại Bà Hạt Mít!");
+            return;
+        }
         // Cấm mua bán các loại Đá rớt từ quái (#101, #102, Đá Ngũ Sắc), Linh Hồn Rồng (#103..#109) và đá rác cũ!
         if (TitleWingEquipManager.isBlockedJunkItem(itemTemplateId)
                 || ForgeConfig.isDeprecatedJunkForgeItem(itemTemplateId)

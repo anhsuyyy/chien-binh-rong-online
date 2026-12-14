@@ -61,7 +61,7 @@ public final class HubWorldManager {
 
         // 1. Cổng từ đầu 3 Làng (#8, #3, #13) vào 3 Trạm Tàu Vũ Trụ (#76, #77, #78)
         WorldConfig.linkCustomPortal(8, 1100f, 285f, MAP_SPACEPORT_EARTH, 220f, SPACEPORT_FLOOR_Y, true);
-        WorldConfig.linkCustomPortal(3,  720f, 329f, MAP_SPACEPORT_NAMEK, 220f, SPACEPORT_FLOOR_Y, true);
+        WorldConfig.linkCustomPortal(3,  840f, 329f, MAP_SPACEPORT_NAMEK, 220f, SPACEPORT_FLOOR_Y, true);
         WorldConfig.linkCustomPortal(13, 1080f, 356f, MAP_SPACEPORT_XAYDA, 220f, SPACEPORT_FLOOR_Y, true);
 
         // 2. Cổng 2 Hub cốt truyện: Căn Cứ Tương Lai (#80 -> #20) & Doanh Trại Ma Giới (#81 -> #72)
@@ -73,17 +73,18 @@ public final class HubWorldManager {
         WorldConfig.addNpcOnSurface(MAP_SPACEPORT_NAMEK, 12, SPACEPORT_NPC_X, SPACEPORT_FLOOR_Y);
         WorldConfig.addNpcOnSurface(MAP_SPACEPORT_XAYDA, 13, SPACEPORT_NPC_X, SPACEPORT_FLOOR_Y);
 
-        // 4. NPC trong #79 Siêu Thị (3000x1520, sàn y=250 — Trung tâm Mua bán, Ký gửi, Vòng quay & Bang hội)
+        // 4. NPC trong #79 Siêu Thị (3000x1520, sàn y=250 — Trung tâm Mua bán, Bùa, Ký gửi, Vòng quay & Bang hội)
         float mY = 250f;
-        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, 11,  280f, mY);  // Tiến sĩ Brief (Phi thuyền về 3 Trạm Tàu)
-        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET,  4,  600f, mY);  // Bulma (Shop Trái Đất)
-        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET,  5,  900f, mY);  // Dende (Shop Namếc)
-        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET,  6, 1200f, mY);  // Appule (Shop Xayda)
-        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, 25, 1500f, mY);  // Mr. Satan (Cải trang, Phụ kiện, Giáp LT)
-        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, NPC_URON,        1800f, mY); // Uron (Sách Kỹ Năng & Hỗ trợ)
-        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, NPC_CONSIGNMENT, 2100f, mY); // Ký Gửi (Chợ Vàng cmd=33 & Ngọc cmd=111)
-        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, NPC_LUCKY_WHEEL, 2400f, mY); // Vòng Quay (cmd=19)
-        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, NPC_CLAN_ADMIN,  2700f, mY); // Quản Lý Bang (Bang Hội, BXH, Phúc Lợi, MK2)
+        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, 11,  240f, mY);  // Tiến sĩ Brief (Phi thuyền về 3 Trạm Tàu)
+        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET,  4,  520f, mY);  // Bulma (Shop Trái Đất)
+        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET,  5,  800f, mY);  // Dende (Shop Namếc)
+        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET,  6, 1080f, mY);  // Appule (Shop Xayda)
+        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, 10, 1360f, mY);  // Bà Hạt Mít (Cửa hàng Bùa & Đập đồ)
+        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, 25, 1640f, mY);  // Mr. Satan (Cải trang, Phụ kiện, Giáp LT)
+        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, NPC_URON,        1920f, mY); // Uron (Sách Kỹ Năng & Hỗ trợ)
+        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, NPC_CONSIGNMENT, 2200f, mY); // Ký Gửi (Chợ Vàng cmd=33 & Ngọc cmd=111)
+        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, NPC_LUCKY_WHEEL, 2480f, mY); // Vòng Quay (cmd=19)
+        WorldConfig.addNpcOnSurface(MAP_SUPERMARKET, NPC_CLAN_ADMIN,  2760f, mY); // Quản Lý Bang (Bang Hội, BXH, Phúc Lợi, MK2)
 
         // 5. NPC & Máy đo lực đấm trong #80 Căn Cứ Tương Lai (2560x1360, sàn y=250, 0 quái)
         WorldConfig.addNpcOnSurface(MAP_FUTURE_HUB, 41,  680f, 250f); // Trunks Tương Lai

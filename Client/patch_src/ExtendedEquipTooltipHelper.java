@@ -68,6 +68,7 @@ public final class ExtendedEquipTooltipHelper {
         if (isFreeFlightMount(item)) {
             sb.append(FREE_FLIGHT_LINE);
         }
+        CharmShopClientHelper.appendCharmTooltipLine(item, sb);
     }
 
     private static int resolveQualityTier(agh item) {
@@ -291,7 +292,8 @@ public final class ExtendedEquipTooltipHelper {
         stripHiddenQualityMarkers(sb);
         int bodyOffset = formatDescSection(item, sb);
         normalizeBodyTags(sb, bodyOffset);
-        boolean hasNotes = isColdResistEquip(item) || isFreeFlightMount(item) || (item != null && item.h);
+        boolean hasNotes = isColdResistEquip(item) || isFreeFlightMount(item)
+            || CharmShopClientHelper.isCharmItem(item) || (item != null && item.h);
         if (hasNotes) {
             int len = sb.length();
             if (len > 0) {

@@ -43,6 +43,7 @@ final class PetMovementHelper {
         BossAiManager.BossRuntime targetBoss = null;
         PlayerAccount targetPlayer = null;
         GameWorld.LiveMob targetMob = null;
+        final float actorScanRadius = Math.min(scanRadius, 900f);
 
         if (pet.revengeTargetActorId > 0) {
             if (now >= pet.revengeUntilMs) {
@@ -51,7 +52,7 @@ final class PetMovementHelper {
             } else if (pet.revengeTargetActorId >= 100_000) {
                 BossAiManager.BossRuntime revBoss = BossAiManager.findAttackableBossInZone(z, pet.revengeTargetActorId);
                 if (revBoss != null && PrivateDuelBossManager.canPlayerDamageBoss(revBoss, master, false)
-                        && Math.hypot(revBoss.actor.x - master.x, revBoss.actor.y - master.y) <= scanRadius) {
+                        && Math.hypot(revBoss.actor.x - master.x, revBoss.actor.y - master.y) <= actorScanRadius) {
                     targetBoss = revBoss;
                     pet.revengeUntilMs = Math.max(pet.revengeUntilMs, now + 15_000L);
                 }
@@ -61,7 +62,7 @@ final class PetMovementHelper {
                     pet.revengeTargetActorId = 0;
                     pet.revengeUntilMs = 0L;
                 } else if (GameWorld.canPlayerAttackPlayer(master, revPl, now)
-                        && Math.hypot(revPl.x - master.x, revPl.y - master.y) <= scanRadius) {
+                        && Math.hypot(revPl.x - master.x, revPl.y - master.y) <= actorScanRadius) {
                     targetPlayer = revPl;
                     pet.revengeUntilMs = Math.max(pet.revengeUntilMs, now + 15_000L);
                 }
@@ -98,14 +99,14 @@ final class PetMovementHelper {
                 if (master.lastHitBossId > 0 && now < master.lastHitBossUntilMs) {
                     BossAiManager.BossRuntime hitBr = BossAiManager.findAttackableBossInZone(z, master.lastHitBossId);
                     if (hitBr != null && PrivateDuelBossManager.canPlayerDamageBoss(hitBr, master, false)
-                            && Math.hypot(hitBr.actor.x - master.x, hitBr.actor.y - master.y) <= scanRadius) {
+                            && Math.hypot(hitBr.actor.x - master.x, hitBr.actor.y - master.y) <= actorScanRadius) {
                         targetBoss = hitBr;
                         targetMob = null;
                     }
                 }
                 if (targetBoss == null && targetMob == null) {
                     double bestBossDist = Double.MAX_VALUE;
-                    for (BossAiManager.BossRuntime br : BossAiManager.findAttackableBossesNear(z, master.x, master.y, scanRadius, master.playerId)) {
+                    for (BossAiManager.BossRuntime br : BossAiManager.findAttackableBossesNear(z, master.x, master.y, actorScanRadius, master.playerId)) {
                         double dPet = Math.hypot(br.actor.x - pet.x, br.actor.y - pet.y);
                         if (dPet < bestBossDist) { bestBossDist = dPet; targetBoss = br; }
                     }

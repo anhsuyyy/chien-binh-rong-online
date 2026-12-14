@@ -59,7 +59,8 @@ public final class ItemTradePolicy {
     }
 
     private static boolean isExplicitNonTradableId(int id) {
-        if ((id >= 289 && id <= 295) || (id >= 388 && id <= 394) || (id >= 432 && id <= 436)) {
+        if ((id >= 289 && id <= 295) || (id >= 388 && id <= 394) || (id >= 432 && id <= 436)
+                || CharmShopManager.isCharmItemId(id)) {
             return true;
         }
         switch (id) {

@@ -91,7 +91,7 @@ public final class MobZoneAiLoop {
                                 m.respawnAtMs = now + (m.templateId == 20 ? 3000L : 5000L);
                                 z.broadcast(92, out -> { out.writeByte(1); out.writeInt(m.mobId); });
                                 if (caster != null) {
-                                    addPlayerExp(caster, Math.max(50L, m.level * 60L));
+                                    PlayerExpLevelManager.addPlayerExp(caster, Math.max(50L, m.level * 60L), CharmShopManager.isFieldMobForWisdom(m));
                                     MobDropPickupManager.onMobKilled(z, caster, m);
                                 }
                                 continue;
@@ -185,9 +185,15 @@ public final class MobZoneAiLoop {
                             }
                             long baseAtk = m.variantId == 2 ? Math.round(m.level * 34.0)
                                 : (m.variantId == 1 ? (m.level * 24L) : (m.level * 12L));
+                            if (m.variantId > 0 && FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(victim, CharmShopManager.CHARM_MAJESTIC, now)) {
+                                baseAtk = m.level * 12L;
+                            }
                             long rawDmg = Math.max(5L, baseAtk - victim.defense);
                             if (m.level - victim.level > 5) {
                                 rawDmg *= 2L; // GDD: Quái cao hơn > 5 cấp gây sát thương gấp đôi!
+                            }
+                            if (FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(victim, CharmShopManager.CHARM_TOUGH_SKIN, now)) {
+                                rawDmg = Math.max(1L, rawDmg / 2L);
                             }
                             int itemDrPct = victim.getItemDamageReductionPct(now);
                             if (itemDrPct > 0) {
@@ -211,10 +217,18 @@ public final class MobZoneAiLoop {
                                 rawDmg = 1L; // Khiên năng lượng: đòn giữ hoặc làm vỡ khiên đều chỉ mất 1 HP!
                                 shieldHeld = true;
                             }
+                            boolean immortalSaved = false;
+                            if (!shieldHeld && FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(victim, CharmShopManager.CHARM_IMMORTAL, now)
+                                    && victim.hp > 0L && rawDmg >= victim.hp) {
+                                rawDmg = Math.max(0L, victim.hp - 1L);
+                                immortalSaved = true;
+                            }
                             final long dealt = rawDmg;
                             boolean wasAlive = victim.hp > 0;
                             if (shieldHeld) {
                                 victim.hp = Math.max(1L, victim.hp - 1L);
+                            } else if (immortalSaved) {
+                                victim.hp = 1L;
                             } else {
                                 victim.hp = Math.max(0L, victim.hp - dealt);
                             }
@@ -229,6 +243,9 @@ public final class MobZoneAiLoop {
                                 out.writeInt(victim.playerId);
                                 out.writeLong(dealt);
                             });
+                            if (immortalSaved && victim.conn != null) {
+                                PacketWriter.sendHpMpUpdate(victim.conn, victim);
+                            }
                             if (wasAlive && victim.hp == 0) {
                                 m.aggroPlayerId = -1;
                                 m.aggroUntilMs = 0L;
@@ -505,13 +522,16 @@ public final class MobZoneAiLoop {
     }
 
     static void tryAutoPickInZone(ZoneInstance z, PlayerAccount p, long now) {
-        if (!p.autoPickItem || p.hp <= 0L || z.drops.isEmpty()) return;
+        boolean hasMagnet = FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(p, CharmShopManager.CHARM_MAGNET, now);
+        if ((!p.autoPickItem && !hasMagnet) || p.hp <= 0L || z.drops.isEmpty()) return;
         if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !PickupAntiSpamGuard.allowAutoPickTick(p.playerId, now)) return;
         for (GroundDrop gd : z.drops.values()) {
             if (gd == null || now - gd.createdAtMs < 350L) continue;
             if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarEventManager.isEventBallDrop(z.mapId, z.zoneId, gd.dropId)) continue;
-            if (gd.ownerPlayerId > 0 && gd.ownerPlayerId != p.playerId && (now - gd.createdAtMs) < 30_000L) continue;
-            if (Math.hypot(gd.x - p.x, gd.y - p.y) <= 640.0) {
+            if (hasMagnet && gd.templateId >= 289 && gd.templateId <= 295) continue;
+            boolean isOwned = (gd.ownerPlayerId > 0 && gd.ownerPlayerId == p.playerId);
+            if (!isOwned && gd.ownerPlayerId > 0 && (now - gd.createdAtMs) < 30_000L) continue;
+            if ((hasMagnet && isOwned) || (p.autoPickItem && Math.hypot(gd.x - p.x, gd.y - p.y) <= 640.0)) {
                 if (gd.goldAmount > 0L || gd.templateId == 174 || p.canFitInBag(gd.templateId)) {
                     MobDropPickupManager.handleAutoPickItem(p, gd.dropId);
                     break;

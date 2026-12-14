@@ -1971,3 +1971,158 @@ def patch_function_tabs_ui():
 
 patch_function_tabs_ui()
 
+
+def _patch_single_class_method(cname, mname, mdesc, expected_len, handler):
+    """Generic CP+Code patcher for single-method hooks preserving StackMapTable."""
+    with zipfile.ZipFile(jar_path, "r") as zf:
+        raw = bytearray(zf.read(cname))
+    pos = 8
+    cp_cnt = struct.unpack_from(">H", raw, pos)[0]
+    pos += 2
+    cp = [None]
+    i = 1
+    while i < cp_cnt:
+        t = raw[pos]
+        pos += 1
+        if t == 1:
+            ln = struct.unpack_from(">H", raw, pos)[0]
+            pos += 2
+            cp.append((t, raw[pos : pos + ln].decode("utf-8", errors="surrogatepass")))
+            pos += ln
+        elif t in (3, 4):
+            cp.append((t, raw[pos : pos + 4]))
+            pos += 4
+        elif t in (5, 6):
+            cp.append((t, raw[pos : pos + 8]))
+            pos += 8
+            cp.append(None)
+            i += 1
+        elif t in (7, 8, 16, 19, 20):
+            cp.append((t, struct.unpack_from(">H", raw, pos)[0]))
+            pos += 2
+        elif t in (9, 10, 11, 12, 17, 18):
+            cp.append((t, struct.unpack_from(">HH", raw, pos)))
+            pos += 4
+        elif t == 15:
+            cp.append((t, struct.unpack_from(">BH", raw, pos)))
+            pos += 3
+        else:
+            raise RuntimeError(f"Unknown CP tag {t} in {cname}")
+        i += 1
+    cp_end = pos
+    ext_cp = bytearray()
+    ext_next = [cp_cnt]
+
+    def add_u8(v):
+        b = v.encode("utf-8")
+        ext_cp.append(1)
+        ext_cp.extend(struct.pack(">H", len(b)))
+        ext_cp.extend(b)
+        r = ext_next[0]
+        ext_next[0] += 1
+        return r
+
+    def add_cls(name):
+        u = add_u8(name)
+        ext_cp.append(7)
+        ext_cp.extend(struct.pack(">H", u))
+        r = ext_next[0]
+        ext_next[0] += 1
+        return r
+
+    def add_mref(cls_idx, name, desc):
+        nu, du = add_u8(name), add_u8(desc)
+        ext_cp.append(12)
+        ext_cp.extend(struct.pack(">HH", nu, du))
+        nati = ext_next[0]
+        ext_next[0] += 1
+        ext_cp.append(10)
+        ext_cp.extend(struct.pack(">HH", cls_idx, nati))
+        r = ext_next[0]
+        ext_next[0] += 1
+        return r
+
+    tp = cp_end + 6
+    tp += 2 + 2 * struct.unpack_from(">H", raw, tp)[0]
+    fcnt = struct.unpack_from(">H", raw, tp)[0]
+    tp += 2
+    for _ in range(fcnt):
+        tp += 6
+        ac = struct.unpack_from(">H", raw, tp)[0]
+        tp += 2
+        for _ in range(ac):
+            tp += 2
+            tp += 4 + struct.unpack_from(">I", raw, tp)[0]
+    mcnt = struct.unpack_from(">H", raw, tp)[0]
+    tp += 2
+    m_start = tp
+    out_m = bytearray()
+    patched = False
+    for _ in range(mcnt):
+        m0 = tp
+        _, ni, di, ac = struct.unpack_from(">HHHH", raw, tp)
+        tp += 8
+        if not (cp[ni][1] == mname and cp[di][1] == mdesc):
+            for _ in range(ac):
+                tp += 2
+                tp += 4 + struct.unpack_from(">I", raw, tp)[0]
+            out_m.extend(raw[m0:tp])
+            continue
+        out_m.extend(raw[m0:tp])
+        for _ in range(ac):
+            ani = struct.unpack_from(">H", raw, tp)[0]
+            tp += 2
+            alen = struct.unpack_from(">I", raw, tp)[0]
+            tp += 4
+            body = bytearray(raw[tp : tp + alen])
+            tp += alen
+            if cp[ani][1] != "Code":
+                out_m.extend(struct.pack(">HI", ani, alen))
+                out_m.extend(body)
+                continue
+            ms, ml, cl = struct.unpack_from(">HHI", body, 0)
+            assert cl == expected_len, f"Unexpected {cname}.{mname} len={cl}"
+            code = bytearray(body[8 : 8 + cl])
+            rest = bytearray(body[8 + cl :])
+            ns, nl, ncode, nrest = handler(ms, ml, code, rest, add_cls, add_mref)
+            new_body = struct.pack(">HHI", ns, nl, len(ncode)) + ncode + nrest
+            out_m.extend(struct.pack(">HI", ani, len(new_body)))
+            out_m.extend(new_body)
+            patched = True
+    assert patched, f"Failed to patch {cname}.{mname}"
+    final_bytes = bytearray(raw[:8]) + struct.pack(">H", ext_next[0]) + raw[10:cp_end] + ext_cp + raw[cp_end:m_start] + out_m + raw[tp:]
+    out_path = os.path.join(ROOT, "Client", "patch_classes", cname)
+    with open(out_path, "wb") as f:
+        f.write(final_bytes)
+    print(f"Patched {out_path} ({len(final_bytes)} bytes)")
+
+
+def patch_ye_shop_refresh():
+    """Hook ye.r(): keep ShopPanel open when receiving Charm Shop refresh."""
+    expected_tail = bytes.fromhex("2ab40076b600b2b1")
+
+    def handle(ms, ml, code, rest, add_cls, add_mref):
+        assert bytes(code[27:35]) == expected_tail, f"Unexpected ye.r() tail: {code[27:35].hex()}"
+        mref = add_mref(add_cls("CharmShopClientHelper"), "refreshOrToggleShop", "(Lalv;)V")
+        code[31:34] = bytearray([0xB8]) + struct.pack(">H", mref)
+        return (ms, ml, code, rest)
+
+    _patch_single_class_method("ye.class", "r", "()V", 35, handle)
+
+
+def patch_aqv_shop_buttons():
+    """Hook aqv$a$1.clicked(): hide 'Mua nhiều' for Charm Shop [700000..799999]."""
+    expected_head = bytes.fromhex("b8000f2ab4000a")
+
+    def handle(ms, ml, code, rest, add_cls, add_mref):
+        assert bytes(code[:7]) == expected_head, f"Unexpected aqv$a$1.clicked head: {code[:7].hex()}"
+        mref = add_mref(add_cls("CharmShopClientHelper"), "showShopItemPopup", "(Laqv$a;)V")
+        nc = bytearray([0x2A, 0xB4, 0x00, 0x0A, 0xB8]) + struct.pack(">H", mref) + bytearray([0xB1])
+        return (1, 4, nc, struct.pack(">HH", 0, 0))
+
+    _patch_single_class_method("aqv$a$1.class", "clicked", "(Lcom/badlogic/gdx/scenes/scene2d/InputEvent;FF)V", 60, handle)
+
+
+patch_ye_shop_refresh()
+patch_aqv_shop_buttons()
+

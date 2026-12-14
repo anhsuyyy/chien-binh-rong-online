@@ -245,11 +245,11 @@ public class PlayerAccount {
     public long mobMeUntilMs = 0L;
     public byte mobMeLevel = 0;
 
-    // Consumable Item Buffs (Cuồng nộ #320, Bổ huyết #317, Bổ khí #318, Giáp Xên #308, Cuồng huyết #306, Nộ khí #307, Phô mai #222, Mật ong #223...):
-    //  - Active epoch ms while online (NOT cleared on death!).
-    //  - Exact remaining ms frozen into savedItemBuffRemMs on logout and resumed on next login!
+    // Consumable Item Buffs: frozen into savedItemBuffRemMs on logout and resumed on login; Charms use real-time epoch ms!
     public transient final Map<Integer, Long> itemBuffUntilMs = new ConcurrentHashMap<>();
     public final Map<Integer, Long> savedItemBuffRemMs = new LinkedHashMap<>();
+    public final Map<Integer, Long> charmExpireMs = new ConcurrentHashMap<>();
+    public volatile String lastFreeCharmDate = "";
 
     public static final int[] PERSISTENT_BUFF_ITEM_ORDER = new int[]{
         320, 317, 306, 318, 307, 308, 319, 238, 254, 222, 223, 237, 273, 316, 418, 419, 420, 421, 422, 423
@@ -1419,6 +1419,7 @@ public class PlayerAccount {
                 sb.append(q(String.valueOf(e.getKey()))).append(": ").append(e.getValue());
             }
             sb.append("},\n");
+            CharmShopManager.appendJsonFields(sb, this, saveNow);
             long lvCapUnlockRemToSave = 0L;
             if (getEffectiveLevelCap() < 80) {
                 lvCapUnlockRemToSave = (this.conn != null && this.levelCapUnlockUntilMs > 0L)
@@ -1617,6 +1618,7 @@ public class PlayerAccount {
                     } catch (Exception ignored) {}
                 }
             }
+            CharmShopManager.loadJsonFields(a, r, System.currentTimeMillis());
             a.mainQuestId = r.getInt("mainQuestId", 1);
             a.mainQuestStep = r.getInt("mainQuestStep", 1);
             a.mainQuestProgress = r.getInt("mainQuestProgress", 0);

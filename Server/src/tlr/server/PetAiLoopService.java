@@ -191,8 +191,9 @@ final class PetAiLoopService {
     /** Returns true if combat AI handled this tick (leash, self-buff, or active target engagement). */
     private static boolean tickCombatAi(GameWorld.ZoneInstance z, PlayerAccount master, PlayerAccount.PetData pet,
                                         DataMain.MapDef md, double masterDist, long now) {
-        final float scanRadius = (pet.status == 1) ? ATTACK_SCAN_RADIUS : PROTECT_SCAN_RADIUS;
-        final float maxLeash = (pet.status == 1) ? ATTACK_LEASH : PROTECT_LEASH;
+        boolean hasCharm = FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(master, CharmShopManager.CHARM_DISCIPLE, now);
+        final float scanRadius = hasCharm ? 2200f : ((pet.status == 1) ? ATTACK_SCAN_RADIUS : PROTECT_SCAN_RADIUS);
+        final float maxLeash = hasCharm ? 2400f : ((pet.status == 1) ? ATTACK_LEASH : PROTECT_LEASH);
 
         if (masterDist > maxLeash) {
             pet.meleeContactTargetKey = 0;

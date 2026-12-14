@@ -48,6 +48,9 @@ final class PetCombatDamageHandler {
             if (m.level - pet.level > 5) {
                 rawDmg *= 2L;
             }
+            if (FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(master, CharmShopManager.CHARM_DISCIPLE, now)) {
+                rawDmg = Math.max(1L, rawDmg / 2L);
+            }
 
             final int petId = -Math.abs(master.playerId);
             boolean shieldHeld = false;

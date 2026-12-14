@@ -1014,12 +1014,14 @@ public final class TlrServerMain {
             case 61: {
                 byte sub = in.readByte();
                 if (sub == 0) {
-                    int shopId = in.readInt();
+                    int itemSlotIdx = in.readInt();
                     int tabIdx = in.readInt();
-                    in.readInt();
+                    int shopId = in.readInt();
                     int itemTplId = in.readInt();
                     int qty = in.readInt();
-                    if (FeatureFlags.ENABLE_CLAN_SYSTEM && shopId == ClanSkillChestService.CLAN_SHOP_ID) {
+                    if (FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.isCharmShopId(shopId)) {
+                        CharmShopManager.handleCharmShopBuy(p, tabIdx, itemTplId, qty);
+                    } else if (FeatureFlags.ENABLE_CLAN_SYSTEM && shopId == ClanSkillChestService.CLAN_SHOP_ID) {
                         ClanSkillChestService.handleClanShopBuy(p, tabIdx, itemTplId, qty);
                     } else {
                         GameWorld.handleShopBuy(p, tabIdx, itemTplId, qty);
