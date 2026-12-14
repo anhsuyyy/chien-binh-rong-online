@@ -52,7 +52,8 @@ final class PetAiLoopService {
         PlayerAccount.PetData pet = master.pet;
 
         if (pet.status == 4 && pet.fusionType == 1 && pet.fusionUntilMs > 0L && now >= pet.fusionUntilMs) {
-            PetItemGearFusionService.performUnfuse(master, (byte) 0, "Đã hết thời gian Lưỡng Long Nhất Thể (10 phút)!");
+            byte nextStatus = (master.hp <= 0L) ? (byte) 3 : (byte) 0;
+            PetItemGearFusionService.performUnfuse(master, nextStatus, "Đã hết thời gian Lưỡng Long Nhất Thể (10 phút)!");
             return;
         }
         if (pet.status == 3) {
@@ -68,8 +69,10 @@ final class PetAiLoopService {
             pet.x = PetMovementHelper.resolveSafeFollowX(md, master, -1, FOLLOW_STAND_GAP_X);
             pet.y = master.y;
         }
-        if (master.hp <= 0L) {
-            pet.meleeContactTargetKey = 0; pet.lastTargetMobId = 0; resetStuckTracker(pet);
+        if (master.hp <= 0L || PetNroParityHelper.isMasterInSoloMode(z, master, now)) {
+            pet.meleeContactTargetKey = 0; pet.lastTargetMobId = 0;
+            pet.revengeTargetActorId = 0; pet.revengeUntilMs = 0L;
+            resetStuckTracker(pet);
             return;
         }
         double masterDist = Math.hypot(master.x - pet.x, master.y - pet.y);
@@ -168,6 +171,7 @@ final class PetAiLoopService {
         }
         if (pet.mobMeUntilMs > 0L && now >= pet.mobMeUntilMs) {
             pet.mobMeUntilMs = 0L;
+            pet.mobMeLevel = 0;
             z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(43); out.writeByte(2); });
         }
         PetCombatDamageHandler.tickPetHuytSaoExpiry(z, master, now);
@@ -195,12 +199,7 @@ final class PetAiLoopService {
         if (pet.stamina <= 0 || pet.hp * 100L < pet.maxHp * 20L || pet.mp * 100L < pet.maxMp * 18L) {
             PetZoneSyncService.askPeaFromMaster(z, master, now);
         }
-        if (tickCounter % 50 == 0 && (pet.hp < pet.maxHp || pet.mp < pet.maxMp)) {
-            pet.hp = Math.min(pet.maxHp, pet.hp + Math.max(20L, pet.maxHp / 40L));
-            pet.mp = Math.min(pet.maxMp, pet.mp + Math.max(20L, pet.maxMp / 30L));
-            PetZoneSyncService.syncPetHpMpToZone(z, master);
-            PetZoneSyncService.sendPetStatsOnly(master.conn, master);
-        }
+        PetNroParityHelper.tickPetMapRegen(z, master, pet, now, tickCounter);
         return false;
     }
 

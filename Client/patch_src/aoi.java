@@ -1,7 +1,6 @@
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.scenes.scene2d.Actor;
-import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.ui.Button;
 import com.badlogic.gdx.scenes.scene2d.ui.ButtonGroup;
@@ -13,11 +12,15 @@ import com.github.tommyettinger.textra.TextraLabel;
 
 /**
  * Cleaned PetSkillTable (aoi):
- *  - Removes the unused empty top passive-skill brown container (this.c) completely!
- *  - Displays ONLY the clean 4-slot Disciple skill row + skill description & Open/Change Skill button.
+ *  - Removes legacy 50-gem skill reroll button and '+' early-unlock slot; slots 2/3/4 auto-unlock at Lv.10/25/40, reroll via Shenron.
+ *  - Keeps #207 skill upgrade button active for unlocked Disciple skills with UiPalette >= 24pt styling.
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class aoi extends aly {
+    private static final String PET_SKILL_MILESTONE_HINT =
+        UiPalette.TAG_WHITE + "Tự mở kỹ năng ở " + UiPalette.TAG_GOLD + "Lv.10 / Lv.25 / Lv.40"
+            + UiPalette.TAG_WHITE + " · Đổi chiêu qua " + UiPalette.TAG_GOLD + "Rồng Thần[reset]";
+
     private ButtonGroup<Button> a = new ButtonGroup<Button>();
     private Pool<a> b = new Pool<a>() {
         @Override
@@ -37,9 +40,7 @@ public class aoi extends aly {
     private Table e;
     private TextraLabel f;
     private a g;
-    private akz i;
     private TextraLabel j;
-    private alg k;
     private alg l;
 
     public aoi(acw graphics) {
@@ -69,35 +70,6 @@ public class aoi extends aly {
         this.d.left();
         box.add(scrollPane).expand().fill();
         this.add(box).height(114.0f).expandX().fill().padBottom(8.0f).row();
-
-        this.i = new akz(this.h) {
-            private acy selPatch = acy.a("mainimg/47", 12);
-            private acx plusIcon = acx.a(14307);
-
-            @Override
-            public void draw(Batch batch, float parentAlpha) {
-                if (this.isChecked()) {
-                    this.a.a(
-                        this.selPatch.a(),
-                        this.getX() + this.getWidth() / 2.0f,
-                        this.getY() + this.getHeight() / 2.0f,
-                        this.getWidth() + 10.0f,
-                        this.getHeight() + 10.0f,
-                        acv.e
-                    );
-                }
-                this.a.a(this.isPressed() ? akx.a.b : Color.WHITE);
-                this.a.b(this.plusIcon, this.getX(), this.getY(), this.getWidth(), this.getHeight(), 0.0f, acv.g);
-                this.a.d();
-            }
-        };
-        this.a.add(this.i);
-        this.i.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                aoi.this.f();
-            }
-        });
     }
 
     private void e() {
@@ -117,38 +89,22 @@ public class aoi extends aly {
         box.add(scrollPane).expand().fill().pad(8.0f).row();
         this.add(box).grow().row();
 
-        this.f = new TextraLabel("", aeh.a(aeh.g, 24, Color.WHITE, 2.7f));
+        this.f = new TextraLabel("", aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, Color.WHITE, 2.7f));
         this.f.setAlignment(10);
         this.f.setWrap(true);
         this.e.add(this.f).grow();
 
         Table bottomBar = new Table().right().pad(5.0f);
-        box.add(bottomBar).height(50.0f).growX();
-        this.j = new TextraLabel("", aeh.a(aeh.g, 24));
-        bottomBar.add(this.j).grow();
+        box.add(bottomBar).minHeight(54.0f).growX();
+        this.j = new TextraLabel(PET_SKILL_MILESTONE_HINT, aeh.a(aeh.g, (int) UiPalette.SIZE_DESC));
         this.j.setAlignment(10);
+        this.j.setWrap(true);
+        bottomBar.add(this.j).grow();
 
-        Group btnGroup = new Group();
-        bottomBar.add(btnGroup).size(160.0f, 50.0f).right();
-        this.k = new alg(this.h, aeh.g, 24, "Đổi kỹ năng");
-        btnGroup.addActor(this.k);
-        this.k.setFillParent(true);
-        this.k.setVisible(false);
-
-        this.l = new alg(this.h, aeh.g, 24, "");
-        btnGroup.addActor(this.l);
-        this.l.setFillParent(true);
+        this.l = new alg(this.h, aeh.g, (int) UiPalette.SIZE_BTN, "");
+        bottomBar.add(this.l).size(160.0f, 50.0f).right();
         this.l.setVisible(false);
 
-        this.k.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                if (!afz.g) {
-                    return;
-                }
-                adz.a().bm();
-            }
-        });
         this.l.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -175,16 +131,16 @@ public class aoi extends aly {
     }
 
     private void a(a slot) {
-        if (slot == null) {
+        if (slot == null || this.f == null || this.j == null || this.l == null) {
             return;
         }
         this.g = slot;
         if (this.g.f != null) {
             aez.a passive = this.g.f;
             this.f.setText(UiPalette.TAG_WHITE + passive.b + "[reset]");
-            this.j.setVisible(false);
+            this.j.setText(PET_SKILL_MILESTONE_HINT);
+            this.j.setVisible(true);
             this.l.setVisible(false);
-            this.k.setVisible(false);
         } else if (this.g.e != null && this.g.e.at != null) {
             aje sk = this.g.e;
             int sid = sk.at.a;
@@ -194,63 +150,73 @@ public class aoi extends aly {
             String lvBadge = (sk.au != null)
                 ? (" " + UiPalette.TAG_WHITE + "(" + UiPalette.TAG_GOLD + "Cấp " + sk.au.a + UiPalette.TAG_WHITE + ")[reset]")
                 : "";
-            this.f.setText(UiPalette.TAG_GOLD + sk.at.b + "[reset]" + lvBadge + "\n" + UiPalette.TAG_WHITE + sk.at.d + "\n" + body);
+            this.f.setText(
+                UiPalette.TAG_GOLD + sk.at.b + "[reset]" + lvBadge + "\n"
+                    + UiPalette.TAG_WHITE + sk.at.d + "\n" + body + "\n" + PET_SKILL_MILESTONE_HINT
+            );
             ajf.a nextLv = (sk.au == null) ? sk.at.f.first() : sk.au.o;
             if (nextLv != null) {
                 String countTag = (afz.bf >= nextLv.r) ? UiPalette.TAG_GREEN : UiPalette.TAG_RED;
                 this.j.setText(UiPalette.TAG_WHITE + "Sách kỹ năng: " + countTag + afz.bf + UiPalette.TAG_WHITE + "/" + UiPalette.TAG_GOLD + nextLv.r + "[reset]");
+                this.l.a(sk.au == null ? "Học kỹ năng" : "Nâng cấp");
+                this.j.setVisible(true);
+                this.l.setVisible(true);
+            } else {
+                this.j.setText(PET_SKILL_MILESTONE_HINT);
+                this.j.setVisible(true);
+                this.l.setVisible(false);
             }
-            this.l.a(sk.au == null ? "Học kỹ năng" : "Nâng cấp");
-            this.j.setVisible(nextLv != null);
-            this.l.setVisible(nextLv != null);
-            this.k.setVisible(false);
         } else {
-            this.k.setVisible(false);
+            this.f();
         }
     }
 
     private void f() {
         this.g = null;
-        String guide = (afz.h != null)
-            ? UiPalette.normalizeMarkupTags(afz.h.replace("[#ffd166]", UiPalette.TAG_GOLD).replace("[#85FF4D]", UiPalette.TAG_GREEN))
-            : "";
-        this.f.setText(guide);
-        this.k.setVisible(afz.g);
-        this.l.setVisible(false);
-        this.j.setVisible(false);
+        if (this.f != null) {
+            String guide = (afz.h != null && !afz.h.trim().isEmpty())
+                ? UiPalette.normalizeMarkupTags(afz.h.replace("[#ffd166]", UiPalette.TAG_GOLD))
+                : PET_SKILL_MILESTONE_HINT;
+            this.f.setText(guide);
+        }
+        if (this.j != null) {
+            this.j.setText(PET_SKILL_MILESTONE_HINT);
+            this.j.setVisible(true);
+        }
+        if (this.l != null) {
+            this.l.setVisible(false);
+        }
     }
 
     @Override
     public void a(float dt) {
-        if (afz.d == null || afz.d.bd == null) {
+        if (afz.d == null || afz.d.bd == null || this.d == null) {
             return;
         }
-        int wantChildren = afz.d.bd.length + (afz.g ? 1 : 0);
+        int wantChildren = afz.d.bd.length;
         if (wantChildren != this.d.getChildren().size) {
+            this.g = null;
             for (Actor actor : this.d.getChildren()) {
                 if (actor instanceof a) {
                     this.b.free((a) actor);
                 }
             }
             this.d.clear();
-            for (int idx = 0; idx < afz.d.bd.length; idx++) {
+            for (int idx = 0; idx < wantChildren; idx++) {
                 a cell = this.b.obtain();
                 this.d.add(cell).size(100.0f).pad(5.0f);
             }
-            if (afz.g) {
-                this.d.add(this.i).size(100.0f).pad(5.0f);
-            }
-            if (afz.d.bd.length > 0 && this.g == null) {
+            if (wantChildren > 0) {
                 Actor first = this.d.getChild(0);
                 if (first instanceof a) {
                     ((a) first).setChecked(true);
                     this.g = (a) first;
                 }
-            } else if (afz.d.bd.length == 0 && afz.g) {
+            } else {
                 this.f();
             }
         }
-        for (int idx = 0; idx < afz.d.bd.length; idx++) {
+        for (int idx = 0; idx < wantChildren; idx++) {
             int[] pair = afz.d.bd[idx];
             a cell = (a) this.d.getChild(idx);
             cell.a((aez.a) null);

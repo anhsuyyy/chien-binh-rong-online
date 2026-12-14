@@ -18,7 +18,7 @@ final class PetCombatDamageHandler {
             BossAiManager.BossRuntime br = BossAiManager.getBossByPlayerId(attackerActorId);
             if (br != null && br.isPrivateDuel() && br.duelOwnerPlayerId != master.playerId) return;
         }
-        if (!PetZoneSyncService.isPetVisibleInWorld(master)) return;
+        if (!PetZoneSyncService.isPetVisibleInWorld(master) || PetNroParityHelper.isMasterInSoloMode(z, master, now)) return;
         PlayerAccount.PetData pet = master.pet;
         if (pet == null || pet.hp <= 0L || (pet.status != 1 && pet.status != 2)) {
             return;
@@ -44,7 +44,7 @@ final class PetCombatDamageHandler {
         synchronized (master) {
             if (!PetZoneSyncService.isPetVisibleInWorld(master)) return;
             PlayerAccount.PetData pet = master.pet;
-            if (pet == null || pet.hp <= 0L) return;
+            if (pet == null || pet.hp <= 0L || PetNroParityHelper.isMasterInSoloMode(z, master, now)) return;
 
             final int petId = -Math.abs(master.playerId);
             if (pet.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < pet.dodgePct) {
@@ -111,6 +111,8 @@ final class PetCombatDamageHandler {
         if (!PetZoneSyncService.isPetVisibleInWorld(master)) return null;
         PlayerAccount.PetData pet = master.pet;
         if (pet == null || pet.hp <= 0L) return null;
+        GameWorld.ZoneInstance z = GameWorld.ZONES != null ? GameWorld.getZone(master.mapId, master.zoneId) : null;
+        if (PetNroParityHelper.isMasterInSoloMode(z, master, System.currentTimeMillis())) return null;
         PlayerAccount c = new PlayerAccount();
         c.playerId = -Math.abs(master.playerId);
         c.petOwnerMaster = master;
@@ -148,7 +150,7 @@ final class PetCombatDamageHandler {
         synchronized (master) {
             if (!PetZoneSyncService.isPetVisibleInWorld(master)) return false;
             PlayerAccount.PetData pet = master.pet;
-            if (pet == null || pet.hp <= 0L) return false;
+            if (pet == null || pet.hp <= 0L || PetNroParityHelper.isMasterInSoloMode(z, master, now)) return false;
             if (!shieldAbsorbed && dealt > 0L && now < pet.sleepUntilMs) wakeSleepingPetOnHit(z, master, now);
 
             if (shieldAbsorbed || (dealt == 1L && pet.shieldUntilMs > now)) {
@@ -205,7 +207,7 @@ final class PetCombatDamageHandler {
             z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(43); out.writeByte(2); });
         }
         pet.shieldUntilMs = 0L;
-        pet.mobMeUntilMs = 0L;
+        pet.mobMeUntilMs = 0L; pet.mobMeLevel = 0;
         pet.huytSaoUntilMs = 0L; pet.huytSaoHpBonusPct = 0;
         pet.revengeTargetActorId = 0;
         pet.revengeUntilMs = 0L;
@@ -236,7 +238,7 @@ final class PetCombatDamageHandler {
         clearAllPetCc(z, master, true);
         pet.isMonkey = false; pet.monkeyUntilMs = 0L; pet.ssjLevel = 0;
         pet.huytSaoUntilMs = 0L; pet.huytSaoHpBonusPct = 0;
-        pet.shieldUntilMs = 0L; pet.mobMeUntilMs = 0L; pet.ttnlUntilMs = 0L; pet.lastTtnlTickMs = 0L;
+        pet.shieldUntilMs = 0L; pet.mobMeUntilMs = 0L; pet.mobMeLevel = 0; pet.ttnlUntilMs = 0L; pet.lastTtnlTickMs = 0L;
         PlayerAccount.recalcInlinePetStats(pet);
     }
 
@@ -298,7 +300,8 @@ final class PetCombatDamageHandler {
 
     static boolean applyPvpCcToPet(GameWorld.ZoneInstance z, PlayerAccount caster, PlayerAccount master,
                                    int skillId, int durMs, int bonusPct, long now) {
-        if (z == null || caster == null || master == null || !CombatDamageEngine.canPlayerAttackPlayer(caster, master, now)) return false;
+        if (z == null || caster == null || master == null || PetNroParityHelper.isMasterInSoloMode(z, master, now)
+                || !CombatDamageEngine.canPlayerAttackPlayer(caster, master, now)) return false;
         final int petId = -Math.abs(master.playerId);
         synchronized (master) {
             PlayerAccount.PetData pet = master.pet;

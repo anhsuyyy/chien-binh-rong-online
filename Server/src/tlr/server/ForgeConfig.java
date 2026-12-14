@@ -36,6 +36,9 @@ public final class ForgeConfig {
     public static final int OPT_WEAR_ATK_PENALTY  = 59;  // Giảm #% Tấn công khi mặc vào
     public static final int OPT_UNWEAR_ATK_BONUS  = 60;  // Tăng #% Tấn công khi tháo ra
     public static final int OPT_QUALITY           = 124; // Phẩm chất đồ rớt: 0=Trắng, 1=Vàng, 2=Đỏ
+    public static final int OPT_PET_GEAR_TIER     = 125; // Bậc trang bị Đệ tử: #/5
+    public static final int OPT_PET_GEAR_REQ_LV   = 126; // Yêu cầu Đệ tử: Lv.#
+    public static final int OPT_QUALITY_PCT       = 127; // Hệ số phẩm chất gốc: #% (Client ẩn dòng raw này)
 
     // --- 7 Linh Hồn Rồng (#103..#109 = 7 Sao Pha Lê NRO, khớp 100% màu PNG thực tế) ---
     public static final int SOUL_REFLECT      = 103; // Hồng: +5% Phản sát thương
@@ -140,18 +143,32 @@ public final class ForgeConfig {
         return optId == 11 || optId == 12 || optId == 13 || optId == 15 || optId == 17 || optId == 20 || optId == 21;
     }
 
+    public static boolean isPetTierMetaOpt(int optId) {
+        return optId == OPT_PET_GEAR_TIER || optId == OPT_PET_GEAR_REQ_LV || optId == OPT_QUALITY_PCT;
+    }
+
+    public static void recalculateUpgradedStats(PlayerAccount.ItemInst item) {
+        ForgeSystem.repairLegacyForgedOptions(item);
+    }
+
     /** Lấy danh sách chỉ số gốc hiện tại của trang bị (ưu tiên eq.baseOpts nếu đã từng bị phạt giảm gốc). */
     public static List<PlayerAccount.ItemOpt> getEffectiveBaseOptions(PlayerAccount.ItemInst eq) {
         PlayerAccount.ItemInst std = PlayerAccount.createStandardEquipItem(eq.templateId);
         if (eq.baseOpts == null || eq.baseOpts.isEmpty()) {
-            return std.options;
+            if (!PetGearTierManager.isPetDedicatedEquip(eq.templateId)) return std.options;
+            List<PlayerAccount.ItemOpt> out = new ArrayList<>(std.options.size());
+            for (PlayerAccount.ItemOpt so : std.options) {
+                if (!isPetTierMetaOpt(so.id)) out.add(so);
+            }
+            return out;
         }
         Map<Integer, Integer> overrideMap = new HashMap<>();
         for (PlayerAccount.ItemOpt bo : eq.baseOpts) {
-            if (bo != null) overrideMap.put(bo.id, bo.param);
+            if (bo != null && !isPetTierMetaOpt(bo.id)) overrideMap.put(bo.id, bo.param);
         }
         List<PlayerAccount.ItemOpt> out = new ArrayList<>(std.options.size());
         for (PlayerAccount.ItemOpt so : std.options) {
+            if (isPetTierMetaOpt(so.id)) continue;
             int val = overrideMap.getOrDefault(so.id, so.param);
             out.add(new PlayerAccount.ItemOpt(so.id, val));
         }
@@ -209,7 +226,7 @@ public final class ForgeConfig {
     public static boolean isDeprecatedJunkForgeItem(int templateId) {
         if (templateId >= 110 && templateId <= 116) return true;
         if (templateId >= 163 && templateId <= 169) return true;
-        if (templateId >= 364 && templateId <= 371) return true;
+        if (templateId == 364 || templateId == 367 || templateId == 369) return true;
         return templateId == 214 || templateId == 215 || templateId == 218 || templateId == 278
             || templateId == 437 || templateId == 457;
     }
@@ -219,11 +236,9 @@ public final class ForgeConfig {
         if (templateId >= 163 && templateId <= 169) return 124 + (templateId - 163);
         if (templateId == 214 || templateId == 215) return ITEM_PROTECT_STONE;
         if (templateId == 218 || templateId == 457) return ITEM_AURORA_STONE;
-        if (templateId == 368) return 148;
-        if (templateId == 366) return 127;
-        if (templateId == 364 || templateId == 365) return 134;
-        if (templateId == 369 || templateId == 371) return 141;
-        if (templateId == 367 || templateId == 370) return 120;
+        if (templateId == 364) return 134;
+        if (templateId == 367) return 120;
+        if (templateId == 369) return 141;
         if (templateId == 437) return ITEM_REMOVE_CHARM;
         return templateId;
     }

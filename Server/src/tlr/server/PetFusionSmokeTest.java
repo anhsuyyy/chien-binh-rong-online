@@ -38,7 +38,7 @@ public final class PetFusionSmokeTest {
         verifyBrolyP2FixVampaDrop20AndAntiSpamPrio2();
         verifyShopAndTradeLocks();
         verifyClientStaticParity(root);
-        checks += PetAiParitySmokeTest.runAll();
+        checks += PetAiParitySmokeTest.runAll() + PetNroParitySmokeTest.runAll(root);
         return checks;
     }
 
@@ -63,30 +63,31 @@ public final class PetFusionSmokeTest {
     private static void verifySixEquipSlotsAndLegacyReconcile() {
         check(Arrays.equals(PetManager.PET_STORAGE_SLOTS, new int[]{0, 1, 2, 3, 4, 8}), "PET_STORAGE_SLOTS phải đúng 6 ô {0,1,2,3,4,8}");
         PlayerAccount p = mkMaster(9401, "GearMaster", 1);
-        PetManager.grantOrReplaceDisciple(p, false, false); p.pet.level = 80;
-        int[] validGear = {17, 18, 19, 20, 157, 458}, expectedSlots = {0, 1, 2, 3, 4, 8};
+        PetManager.grantOrReplaceDisciple(p, false, false); p.pet.classId = 4; p.pet.level = 80;
+        int[] validGear = {339, 340, 341, 342, 157, 458}, expectedSlots = {0, 1, 2, 3, 4, 8};
         for (int i = 0; i < validGear.length; i++) {
             p.bagItems[i] = PlayerAccount.createStandardEquipItem(validGear[i]);
             PetManager.handleEquipPetItem(p, i);
             check(p.pet.bodyItems[expectedSlots[i]] != null && p.pet.bodyItems[expectedSlots[i]].templateId == validGear[i],
-                "Đệ tử phải mặc được #" + validGear[i] + " vào ô " + expectedSlots[i]);
+                "Đệ tử Uub phải mặc được #" + validGear[i] + " vào ô " + expectedSlots[i]);
         }
-        int[] rejectedGear = {176, 248, 213, 219};
+        int[] rejectedGear = {17, 18, 343, 356, 176, 248, 213, 219};
         for (int i = 0; i < rejectedGear.length; i++) {
             p.bagItems[10 + i] = PlayerAccount.createStandardEquipItem(rejectedGear[i]);
             PetManager.handleEquipPetItem(p, 10 + i);
             check(p.bagItems[10 + i] != null && p.bagItems[10 + i].templateId == rejectedGear[i],
-                "Đệ tử phải từ chối trang bị không hợp lệ #" + rejectedGear[i]);
+                "Đệ tử phải từ chối đồ không hợp lệ #" + rejectedGear[i]);
         }
         PetManager.handleUnequipPetItem(p, 5);
         check(p.pet.bodyItems[8] == null && p.countItemInBag(458) == 1, "Tháo UI slot 5 phải trả #458 về túi sư phụ");
 
-        p.pet.bodyItems[5] = PlayerAccount.createStandardEquipItem(248); p.pet.bodyItems[6] = PlayerAccount.createStandardEquipItem(213);
-        p.pet.bodyItems[7] = PlayerAccount.createStandardEquipItem(219); p.pet.bodyItems[8] = PlayerAccount.createStandardEquipItem(176);
+        p.pet.bodyItems[0] = PlayerAccount.createStandardEquipItem(17); p.pet.bodyItems[5] = PlayerAccount.createStandardEquipItem(248);
+        p.pet.bodyItems[6] = PlayerAccount.createStandardEquipItem(213); p.pet.bodyItems[7] = PlayerAccount.createStandardEquipItem(219);
+        p.pet.bodyItems[8] = PlayerAccount.createStandardEquipItem(176);
         PetManager.sanitizeAndReconcileLoadedPet(p);
-        check(p.pet.bodyItems[5] == null && p.pet.bodyItems[6] == null && p.pet.bodyItems[7] == null && p.pet.bodyItems[8] == null
-            && p.countItemInBag(248) == 2 && p.countItemInBag(213) == 2 && p.countItemInBag(219) == 2 && p.countItemInBag(176) == 2,
-            "sanitizeAndReconcileLoadedPet phải hoàn trả đồ legacy ô 5/6/7 & #176 không mất đồ");
+        check(p.pet.bodyItems[0] == null && p.pet.bodyItems[5] == null && p.pet.bodyItems[6] == null && p.pet.bodyItems[7] == null && p.pet.bodyItems[8] == null
+            && p.countItemInBag(17) == 2 && p.countItemInBag(248) == 2 && p.countItemInBag(213) == 2 && p.countItemInBag(219) == 2 && p.countItemInBag(176) == 2,
+            "sanitizeAndReconcileLoadedPet phải hoàn trả đồ Nhân vật ô 0 & đồ legacy ô 5/6/7/#176 không mất đồ");
     }
 
     private static void verifyManualFiveStatAllocationAndWireParity() throws Exception {

@@ -75,6 +75,7 @@ public class PlayerAccount {
         public int bonusExpGoldPct, leechHpKiPct, bonusExpPct, bonusGoldPct;
         public int leechHpPct, leechKiPct, pierceMeleePct, pierceKiPct;
         public int regen30sHpPct, regen30sKiPct, dodgePct, reflectPct;
+        public long hpRegen = 0L, mpRegen = 0L;
         public int stamina = 1000;
         public int maxStamina = 1000;
 
@@ -95,7 +96,7 @@ public class PlayerAccount {
         public transient byte ssjLevel = 0;
         public transient long monkeyUntilMs = 0L;
         public transient long shieldUntilMs = 0L;
-        public transient long mobMeUntilMs = 0L;
+        public transient long mobMeUntilMs = 0L, last30sRegenMs = 0L; public transient int mobMeLevel = 0;
         public transient long ttnlUntilMs = 0L;
         public transient long blindUntilMs = 0L;
         public transient long sleepUntilMs = 0L, bindUntilMs = 0L, socolaUntilMs = 0L; public transient int socolaBonusPct = 0;
@@ -305,7 +306,7 @@ public class PlayerAccount {
             this.pet.isMonkey = false;
             this.pet.monkeyUntilMs = 0L;
             this.pet.shieldUntilMs = 0L;
-            this.pet.mobMeUntilMs = 0L;
+            this.pet.mobMeUntilMs = 0L; this.pet.mobMeLevel = 0;
             this.pet.ssjLevel = 0;
             this.pet.pendingFusion = false; ++this.pet.pendingFusionSeq; this.pet.stuckSinceMs = 0L; this.pet.stuckTargetKey = 0; this.pet.stuckBestDist = Double.MAX_VALUE;
             // Both Lưỡng Long Nhất Thể (fusionType == 1, frozen/resumed via savedFusionRemMs) and
@@ -711,6 +712,9 @@ public class PlayerAccount {
             }
             return it;
         }
+        if (PetGearTierManager.isPetDedicatedEquip(templateId)) {
+            return PetGearTierManager.createShopPetEquip(templateId);
+        }
         int tier = tpl.levelReq >= 50 ? 5 : tpl.levelReq >= 30 ? 4 : tpl.levelReq >= 20 ? 3 : tpl.levelReq >= 10 ? 2 : 1;
         switch (tpl.type) {
             case 1: it.options.add(new ItemOpt(15, new int[]{30, 90, 200, 380, 650}[tier - 1])); break;
@@ -749,11 +753,16 @@ public class PlayerAccount {
         int pctDelta = (tier == 2)
             ? ThreadLocalRandom.current().nextInt(16, 31)
             : (tier == 1 ? ThreadLocalRandom.current().nextInt(6, 16) : ThreadLocalRandom.current().nextInt(-5, 6));
+        it.baseOpts.clear();
         for (ItemOpt op : it.options) {
+            if (ForgeConfig.isPetTierMetaOpt(op.id)) continue;
             if (ForgeConfig.isScalableBaseStatOpt(op.id)) {
                 op.param = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, ((long) op.param * (100L + pctDelta) + 50L) / 100L));
             }
             it.baseOpts.add(new ItemOpt(op.id, op.param));
+        }
+        if (PetGearTierManager.isPetDedicatedEquip(templateId)) {
+            PetGearTierManager.initDroppedTierOptions(it, 100 + pctDelta);
         }
         if (tier > 0) {
             it.options.add(new ItemOpt(ForgeConfig.OPT_QUALITY, tier));
@@ -1270,6 +1279,8 @@ public class PlayerAccount {
         pet.bonusExpGoldPct = pet.bonusExpPct;            pet.leechHpKiPct = Math.max(pet.leechHpPct, pet.leechKiPct);
         pet.dodgePct = Math.min(60, Math.max(0, eb.dodgePct + (int) (eb.flatDodge / 100L)));
         pet.reflectPct = Math.min(60, Math.max(0, eb.reflectPct));
+        pet.hpRegen = Math.max(0L, eb.flatHpRegen);
+        pet.mpRegen = Math.max(0L, eb.flatMpRegen);
         if (pet.hp > pet.maxHp) pet.hp = pet.maxHp;
         if (pet.mp > pet.maxMp) pet.mp = pet.maxMp;
     }
@@ -1475,51 +1486,7 @@ public class PlayerAccount {
             sb.append(keyBasicAttack).append(",").append(keyChangeTarget).append(",")
               .append(keyUseBean).append(",").append(keyAutoAttack).append(",").append(keyChat).append("]\n");
             sb.append("  },\n");
-            sb.append("  \"pet\": ");
-            if (pet == null || !pet.exists) {
-                sb.append("null\n");
-            } else {
-                sb.append("{\n");
-                sb.append("    \"exists\": true,\n");
-                sb.append("    \"isElite\": ").append(pet.isElite).append(",\n");
-                sb.append("    \"name\": ").append(q(pet.name)).append(",\n");
-                sb.append("    \"classId\": ").append(pet.classId).append(",\n");
-                sb.append("    \"level\": ").append(pet.level).append(",\n");
-                sb.append("    \"exp\": ").append(pet.exp).append(",\n");
-                sb.append("    \"tiemNang\": ").append(pet.tiemNang).append(",\n");
-                sb.append("    \"statSystemV80\": true,\n");
-                sb.append("    \"allocHpPts\": ").append(pet.allocHpPts).append(",\n");
-                sb.append("    \"allocKiPts\": ").append(pet.allocKiPts).append(",\n");
-                sb.append("    \"allocSdPts\": ").append(pet.allocSdPts).append(",\n");
-                sb.append("    \"allocDefPts\": ").append(pet.allocDefPts).append(",\n");
-                sb.append("    \"allocCritPts\": ").append(pet.allocCritPts).append(",\n");
-                sb.append("    \"nroHpg\": ").append(pet.nroHpg).append(",\n");
-                sb.append("    \"nroMpg\": ").append(pet.nroMpg).append(",\n");
-                sb.append("    \"nroDameg\": ").append(pet.nroDameg).append(",\n");
-                sb.append("    \"nroDefg\": ").append(pet.nroDefg).append(",\n");
-                sb.append("    \"nroCritg\": ").append(pet.nroCritg).append(",\n");
-                long fusionRemToSave = 0L;
-                if (pet.status == 4 && pet.fusionType == 1) {
-                    fusionRemToSave = (this.conn != null && pet.fusionUntilMs > 0L)
-                        ? Math.max(0L, pet.fusionUntilMs - saveNow)
-                        : Math.max(0L, pet.savedFusionRemMs);
-                }
-                long luongLongCdRemToSave = (this.conn != null && pet.luongLongCdUntilMs > 0L)
-                    ? Math.max(0L, pet.luongLongCdUntilMs - saveNow)
-                    : Math.max(0L, pet.savedLuongLongCdRemMs);
-                sb.append("    \"status\": ").append(pet.status).append(",\n");
-                sb.append("    \"fusionType\": ").append(pet.fusionType).append(",\n");
-                sb.append("    \"fusionUntilMs\": ").append(pet.fusionUntilMs).append(",\n");
-                sb.append("    \"fusionRemMs\": ").append(fusionRemToSave).append(",\n");
-                sb.append("    \"luongLongCdRemMs\": ").append(luongLongCdRemToSave).append(",\n");
-                sb.append("    \"bodyItems\": ").append(itemsToJson(Arrays.copyOf(pet.bodyItems, pet.bodyItems.length))).append(",\n");
-                sb.append("    \"skillSlots\": [");
-                for (int si = 0; si < pet.skillSlots.length; si++) {
-                    if (si > 0) sb.append(",");
-                    sb.append("[").append(pet.skillSlots[si][0]).append(",").append(pet.skillSlots[si][1]).append("]");
-                }
-                sb.append("]\n  }\n");
-            }
+            PetNroParityHelper.appendPetJson(sb, this, saveNow);
             sb.append("}\n");
             Path out = saveDir.resolve(username.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "_") + ".json");
             PlayerSaveScheduler.writeAtomicUtf8(out, sb.toString());
@@ -1696,58 +1663,7 @@ public class PlayerAccount {
                 }
             }
 
-            JsonValue petNode = r.get("pet");
-            if (petNode != null && !petNode.isNull() && petNode.getBoolean("exists", false)) {
-                a.pet.exists = true;
-                a.pet.isElite = petNode.getBoolean("isElite", false);
-                a.pet.name = petNode.getString("name", a.pet.isElite ? "Đệ tử Ưu Tú" : "Đệ tử");
-                a.pet.classId = (byte) petNode.getInt("classId", 1);
-                a.pet.level = Math.max(1, Math.min(80, petNode.getInt("level", 1)));
-                a.pet.exp = Math.max(0L, petNode.getLong("exp", 0L));
-                a.pet.tiemNang = Math.max(0L, petNode.getLong("tiemNang", 0L));
-                a.pet.statSystemV80 = petNode.getBoolean("statSystemV80", false);
-                a.pet.allocHpPts = Math.max(0, petNode.getInt("allocHpPts", 0));
-                a.pet.allocKiPts = Math.max(0, petNode.getInt("allocKiPts", 0));
-                a.pet.allocSdPts = Math.max(0, petNode.getInt("allocSdPts", 0));
-                a.pet.allocDefPts = Math.max(0, petNode.getInt("allocDefPts", 0));
-                a.pet.allocCritPts = Math.max(0, petNode.getInt("allocCritPts", 0));
-                a.pet.nroHpg = Math.max(400L, petNode.getLong("nroHpg", 400L));
-                a.pet.nroMpg = Math.max(400L, petNode.getLong("nroMpg", 400L));
-                a.pet.nroDameg = Math.max(20L, petNode.getLong("nroDameg", 20L));
-                a.pet.nroDefg = Math.max(0, petNode.getInt("nroDefg", 0));
-                a.pet.nroCritg = Math.max(0, petNode.getInt("nroCritg", 1));
-                a.pet.status = (byte) Math.max(0, Math.min(4, petNode.getInt("status", 0)));
-                a.pet.fusionType = (byte) petNode.getInt("fusionType", 0);
-                a.pet.fusionUntilMs = petNode.getLong("fusionUntilMs", 0L);
-                a.pet.savedFusionRemMs = Math.max(0L, petNode.getLong("fusionRemMs", 0L));
-                a.pet.savedLuongLongCdRemMs = Math.max(0L, petNode.getLong("luongLongCdRemMs", 0L));
-                if (a.pet.status == 4 && a.pet.fusionType == 1) {
-                    if (a.pet.savedFusionRemMs <= 0L && a.pet.fusionUntilMs > System.currentTimeMillis()) {
-                        a.pet.savedFusionRemMs = a.pet.fusionUntilMs - System.currentTimeMillis();
-                    }
-                    if (a.pet.savedFusionRemMs < 500L) {
-                        a.pet.status = 0;
-                        a.pet.fusionType = 0;
-                        a.pet.fusionUntilMs = 0L;
-                        a.pet.savedFusionRemMs = 0L;
-                    }
-                }
-                readItemsJson(petNode.get("bodyItems"), a.pet.bodyItems);
-                JsonValue ss = petNode.get("skillSlots");
-                if (ss != null) {
-                    int si = 0;
-                    for (JsonValue sv = ss.child; sv != null && si < a.pet.skillSlots.length; sv = sv.next, si++) {
-                        if (sv.size >= 2) {
-                            a.pet.skillSlots[si][0] = sv.get(0).asInt();
-                            a.pet.skillSlots[si][1] = sv.get(1).asInt();
-                        }
-                    }
-                }
-                PetManager.sanitizeAndReconcileLoadedPet(a);
-                recalcInlinePetStats(a.pet);
-                a.pet.hp = a.pet.maxHp;
-                a.pet.mp = a.pet.maxMp;
-            }
+            PetNroParityHelper.loadPetJson(a, r);
 
             if (a.hasCharacter) {
                 a.syncSkillsWithConfig();

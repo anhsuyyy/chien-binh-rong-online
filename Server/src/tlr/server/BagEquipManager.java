@@ -34,7 +34,9 @@ public final class BagEquipManager {
                     } else {
                         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(item.templateId);
                         if (tpl == null) return;
-                        if (tpl.classId > 0 && tpl.classId <= 5 && tpl.classId != p.classId) {
+                        if (PetGearTierManager.isPetDedicatedEquip(item.templateId) || tpl.classId > 5) {
+                            failToast = "Trang bị này dành riêng cho Đệ tử " + PetGearTierManager.speciesNameForGearClass(tpl.classId) + ", Nhân vật không thể mặc!";
+                        } else if (tpl.classId > 0 && tpl.classId <= 5 && tpl.classId != p.classId) {
                             DataMain.CharClassDef reqCls = DataMain.CLASSES.get(tpl.classId);
                             failToast = "Trang bị này dành riêng cho " + (reqCls != null ? reqCls.name : ("Hệ " + tpl.classId)) + "!";
                         } else if (p.level < tpl.levelReq) {
@@ -149,6 +151,7 @@ public final class BagEquipManager {
                 boolean moved = false, wasArmor = false;
                 synchronized (p) {
                     if (idx1 < 0 || idx1 >= p.bagItems.length || p.bagItems[idx1] == null) return;
+                    if (PetManager.rejectIfLastPotaraInFusion(p, p.bagItems[idx1])) break;
                     for (int i = 0; i < p.boxItems.length; i++) {
                         if (p.boxItems[i] == null) {
                             int movedTplId = p.bagItems[idx1].templateId;

@@ -13,6 +13,9 @@ final class BossSkillExecutor {
     static long[] computeBossHitDamage(
         BossAiManager.BossRuntime rt, PlayerAccount victim, int skillDmgPercent, boolean ignoreDefense
     ) {
+        if (victim.petOwnerMaster != null && PetNroParityHelper.isMasterInSoloMode(GameWorld.getZone(victim.mapId, victim.zoneId), victim.petOwnerMaster, System.currentTimeMillis())) {
+            return new long[]{0L, 0L, 0L};
+        }
         if (!ignoreDefense && victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
             return new long[]{0L, 0L, 0L};
         }
@@ -149,6 +152,7 @@ final class BossSkillExecutor {
         GameWorld.ZoneInstance z, BossAiManager.BossRuntime rt, PlayerAccount victim,
         BossRuntime.BossSkillSlot slot, long now
     ) {
+        if (victim.petOwnerMaster != null && PetNroParityHelper.isMasterInSoloMode(z, victim.petOwnerMaster, now)) return;
         int sid = slot.skillId;
         int victimId = victim.playerId;
         final int bossId;

@@ -88,23 +88,17 @@ final class PetItemGearFusionService {
                 PacketWriter.sendToast(p.conn, "Bạn chưa có Đệ tử!");
                 return true;
             }
+            if (p.pet.hp <= 0L) {
+                PacketWriter.sendToast(p.conn, "Đệ tử đã kiệt sức, hãy dùng Đậu thần hoặc chờ hồi sinh!");
+                return true;
+            }
             it.quantity -= 1;
             if (it.quantity <= 0) p.bagItems[bagIdx] = null;
-            boolean wasDead = (p.pet.hp <= 0L);
             p.pet.stamina = p.pet.maxStamina;
-            p.pet.hp = p.pet.maxHp;
-            p.pet.mp = p.pet.maxMp;
-            p.pet.reviveAtMs = 0L;
             PacketWriter.sendBagItems(p.conn, p);
+            PacketWriter.sendItemShortcuts(p.conn, p);
             PetZoneSyncService.sendPetFullInfo(p.conn, p);
-            GameWorld.ZoneInstance z = GameWorld.getZone(p.mapId, p.zoneId);
-            if (wasDead && PetZoneSyncService.isPetVisibleInWorld(p)) {
-                PetZoneSyncService.despawnPetFromZone(z, p, (byte) 0);
-                PetZoneSyncService.spawnPetInZone(z, p);
-            } else {
-                PetZoneSyncService.syncPetHpMpToZone(z, p);
-            }
-            PacketWriter.sendToast(p.conn, "Đệ tử đã ăn Táo xanh: hồi 100% Thể lực, HP và KI!");
+            PacketWriter.sendToast(p.conn, "Đệ tử đã ăn Táo xanh: hồi 100% Thể lực!");
             p.save();
             return true;
         }
@@ -115,6 +109,7 @@ final class PetItemGearFusionService {
     static void onMasterEatSenzuBean(PlayerAccount master) {
         if (master == null || master.pet == null || !master.pet.exists) return;
         PlayerAccount.PetData pet = master.pet;
+        if (pet.status == 3) return;
         boolean wasDead = (pet.hp <= 0L);
         pet.hp = pet.maxHp;
         pet.mp = pet.maxMp;
@@ -148,8 +143,19 @@ final class PetItemGearFusionService {
             PacketWriter.sendToast(master.conn, "Đệ tử đang bay về hợp thể...");
             return;
         }
-        if (pet.status != 4 && PetCombatDamageHandler.isPetCrowdControlled(pet, System.currentTimeMillis())) {
-            PacketWriter.sendToast(master.conn, "Đệ tử đang bị khống chế, không thể hợp thể!");
+        long now = System.currentTimeMillis();
+        if (master.hp <= 0L) {
+            PacketWriter.sendToast(master.conn, "Không thể hợp thể khi đang kiệt sức!");
+            PetZoneSyncService.sendPetFullInfo(master.conn, master);
+            return;
+        }
+        if (pet.hp <= 0L) {
+            PacketWriter.sendToast(master.conn, "Đệ tử đang kiệt sức! Hãy ăn Đậu thần hồi phục cho Đệ tử trước.");
+            PetZoneSyncService.sendPetFullInfo(master.conn, master);
+            return;
+        }
+        if (master.isCrowdControlled(now) || (pet.status != 4 && PetCombatDamageHandler.isPetCrowdControlled(pet, now))) {
+            PacketWriter.sendToast(master.conn, "Đang bị khống chế, không thể hợp thể!");
             PetZoneSyncService.sendPetFullInfo(master.conn, master);
             return;
         }
@@ -187,7 +193,10 @@ final class PetItemGearFusionService {
                                 || zNow == null || !zNow.players.contains(master)) {
                             return;
                         }
-                        if (master.hp <= 0L || master.pet.hp <= 0L || master.pet.status == 4) {
+                        long tAsync = System.currentTimeMillis();
+                        if (master.hp <= 0L || master.pet.hp <= 0L || master.pet.status == 4
+                                || master.isCrowdControlled(tAsync)
+                                || PetCombatDamageHandler.isPetCrowdControlled(master.pet, tAsync)) {
                             return;
                         }
                         if (fusionType >= 2 && master.countItemInBag(374) <= 0) {
@@ -279,6 +288,8 @@ final class PetItemGearFusionService {
             GameWorld.broadcastAppearance(z, master);
             if (PetZoneSyncService.isPetVisibleInWorld(master)) {
                 PetZoneSyncService.spawnPetInZone(z, master);
+            } else if (nextStatus == 3) {
+                PetZoneSyncService.despawnPetFromZone(z, master, (byte) 0);
             }
         }
         PetZoneSyncService.sendPetFullInfo(master.conn, master);
@@ -312,29 +323,15 @@ final class PetItemGearFusionService {
         PlayerAccount.ItemInst item = p.bagItems[bagIdx];
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(item.templateId);
         if (tpl == null) return;
-        if (p.pet.level < tpl.levelReq) {
-            PacketWriter.sendToast(p.conn, "Đệ tử cần đạt Cấp " + tpl.levelReq + " để mặc trang bị này!");
+        String equipErr = PetGearTierManager.validatePetEquip(p, item);
+        if (equipErr != null) {
+            PacketWriter.sendToast(p.conn, equipErr);
             return;
         }
-        int storageSlot;
-        switch (tpl.type) {
-            case 1: storageSlot = 0; break;
-            case 2: storageSlot = 1; break;
-            case 3: storageSlot = 2; break;
-            case 4: storageSlot = 3; break;
-            case 6: storageSlot = 4; break;
-            case 34:
-                if (item.templateId != 458) {
-                    PacketWriter.sendToast(p.conn, "Linh hồn cải trang thường chỉ dùng cho Nhân vật! Đệ tử chỉ dùng Linh hồn cải trang đệ tử.");
-                    return;
-                }
-                storageSlot = 8;
-                break;
-            default:
-                PacketWriter.sendToast(p.conn, "Đệ tử chỉ mặc được 6 ô: Áo, Quần, Găng, Giày, Cải trang và Linh hồn cải trang đệ tử!");
-                return;
-        }
+        int storageSlot = PetGearTierManager.resolvePetStorageSlot(tpl);
+        if (storageSlot < 0) return;
         ExtendedEquipManager.normalizeLegacyEquipStats(item);
+        PetGearTierManager.ensurePetTierOptions(item);
         PlayerAccount.ItemInst old = p.pet.bodyItems[storageSlot];
         p.pet.bodyItems[storageSlot] = item;
         p.bagItems[bagIdx] = old;

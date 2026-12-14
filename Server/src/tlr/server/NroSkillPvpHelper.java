@@ -105,6 +105,7 @@ public final class NroSkillPvpHelper {
                 hitPlayers.add(pl);
             }
             if (FeatureFlags.ENABLE_PETS && PetZoneSyncService.isPetVisibleInWorld(pl) && pl.pet.hp > 0L
+                    && !PetNroParityHelper.isMasterInSoloMode(z, pl, now)
                     && now >= pl.pet.shieldUntilMs && Math.hypot(pl.pet.x - caster.x, pl.pet.y - caster.y) <= radius) {
                 synchronized (pl) {
                     if (PetZoneSyncService.isPetVisibleInWorld(pl) && pl.pet.hp > 0L && now >= pl.pet.shieldUntilMs) {
@@ -279,7 +280,7 @@ public final class NroSkillPvpHelper {
         if (!FeatureFlags.ENABLE_PETS || z == null || caster == null || targetType != 1 || targetId >= 0) return null;
         PlayerAccount master = CombatDamageEngine.findPlayerInZone(z, -targetId);
         if (master == null || !CombatDamageEngine.canPlayerAttackPlayer(caster, master, now)) return null;
-        if (!PetZoneSyncService.isPetVisibleInWorld(master) || master.pet.hp <= 0L) return null;
+        if (!PetZoneSyncService.isPetVisibleInWorld(master) || master.pet.hp <= 0L || PetNroParityHelper.isMasterInSoloMode(z, master, now)) return null;
         float px = (master.pet.x != 0f || master.pet.y != 0f) ? master.pet.x : master.x;
         float py = (master.pet.x != 0f || master.pet.y != 0f) ? master.pet.y : master.y;
         return CombatDamageEngine.checkActorSkillRangeAndMeleeStep(caster, px, py, skillId, learnedLv, true) ? master : null;

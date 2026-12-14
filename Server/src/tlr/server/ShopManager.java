@@ -82,18 +82,22 @@ public final class ShopManager {
         return base + (int) ((System.nanoTime() / 1000L) & 0x7FFF);
     }
 
-    /** Cửa hàng 3 Hành tinh (Bunma / Dende / Appule): 2 tab Trang bị (Vàng) & Vật phẩm (Vàng + Đặc quyền Ngọc). */
+    /** Cửa hàng 3 Hành tinh (Bunma / Dende / Appule): Trang bị (Vàng), Vật phẩm & Đồ Đệ tử (nếu ở #4/#5/#6). */
     public static void openClassShop(PlayerAccount p) {
         List<PlayerAccount.ItemInst> tabClassGear = buildClassGearTab(p.classId);
         List<PlayerAccount.ItemInst> tabBasicSupport = buildSupportTab(p.classId, false);
+        int petNpcId = (p.lastNpcId == 4 || p.lastNpcId == 5 || p.lastNpcId == 6) ? p.lastNpcId
+            : (p.mapId == 8 ? 4 : (p.mapId == 3 ? 5 : (p.mapId == 13 ? 6 : -1)));
+        List<PlayerAccount.ItemInst> tabPetGear = FeatureFlags.ENABLE_PETS
+            ? PetGearTierManager.buildShopTabForNpc(petNpcId) : Collections.emptyList();
         final int shopSeqId = nextShopSeqId(1100);
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
-            out.writeByte(2);
-
+            out.writeByte(tabPetGear.isEmpty() ? 2 : 3);
             writeShopTab(out, "Trang bị", tabClassGear, 170);
             writeShopTab(out, "Vật phẩm", tabBasicSupport, 170);
+            if (!tabPetGear.isEmpty()) writeShopTab(out, "Đồ Đệ tử", tabPetGear, 170);
         });
     }
 
@@ -202,6 +206,7 @@ public final class ShopManager {
         if (templateId == 193 || templateId == 373) return 1_000L;
         if (templateId == MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR) return MysteryCapsuleManager.DETECTOR_SHOP_GOLD_PRICE;
         if (templateId == 207) return 10_000L;
+        if (PetGearTierManager.isPetDedicatedEquip(templateId)) return PetGearTierManager.SHOP_PRICE_GOLD;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(templateId);
         if (tpl == null) return 3_000L;
         if (tpl.levelReq >= 50) return 1_000_000L;
@@ -243,6 +248,9 @@ public final class ShopManager {
         if ((itemTemplateId == 373 || itemTemplateId == 374) && !FeatureFlags.ENABLE_PETS) return false;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(itemTemplateId);
         if (tpl == null) return false;
+        if (PetGearTierManager.isPetDedicatedEquip(itemTemplateId)) {
+            return PetGearTierManager.canBuyPetGearAtShop(p, tpl.classId);
+        }
         if (tpl.type >= 1 && tpl.type <= 4 && tpl.classId > 0 && tpl.classId == p.classId) {
             return true;
         }
@@ -296,6 +304,7 @@ public final class ShopManager {
         // Cấm mua bán các loại Đá rớt từ quái (#101, #102, Đá Ngũ Sắc), Linh Hồn Rồng (#103..#109) và đá rác cũ!
         if (TitleWingEquipManager.isBlockedJunkItem(itemTemplateId)
                 || ForgeConfig.isDeprecatedJunkForgeItem(itemTemplateId)
+                || PetGearTierManager.isPetUpgradeStone(itemTemplateId)
                 || itemTemplateId == ForgeConfig.ITEM_AURORA_SHARD
                 || itemTemplateId == ForgeConfig.ITEM_AURORA_STONE
                 || ForgeConfig.getStoneColor(itemTemplateId) >= 0
@@ -345,7 +354,9 @@ public final class ShopManager {
         }
         PlayerAccount.ItemInst bought = isTrainingArmor
             ? TrainingArmorManager.createNewTrainingArmor(itemTemplateId, 0)
-            : (isSingleEquip ? PlayerAccount.createStandardEquipItem(itemTemplateId) : new PlayerAccount.ItemInst(itemTemplateId, qty));
+            : (PetGearTierManager.isPetDedicatedEquip(itemTemplateId)
+                ? PetGearTierManager.createShopPetEquip(itemTemplateId)
+                : (isSingleEquip ? PlayerAccount.createStandardEquipItem(itemTemplateId) : new PlayerAccount.ItemInst(itemTemplateId, qty)));
         if (p.addItemToBag(bought) < 0) {
             if (gemTab) p.gem += total;
             else p.gold += total;

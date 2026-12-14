@@ -88,23 +88,32 @@ final class PetSkillCastExecutor {
         final byte primType = (byte) (hitActor ? 1 : 0);
         final int primId = hitBoss ? targetBoss.actor.playerId : (hitPlayer ? targetPlayer.playerId : targetMob.mobId);
         boolean isBeamCast = (skillId == 33 || skillId == 34 || skillId == 35);
-        long dealt;
+        boolean hasMobMe = (pet.mobMeUntilMs > now && pet.mobMeLevel > 0);
+        long mobMeRaw = hasMobMe ? Math.max(1L, Math.round(pet.attack * (NroSkillPvpHelper.getMobMeDamagePct(pet.mobMeLevel) / 100.0))) : 0L;
+        long dealt, mobMeDmg = 0L;
         if (hitBoss) {
             if (!PrivateDuelBossManager.canPlayerDamageBoss(targetBoss, master, false, false)) return;
             dealt = BossAiManager.applyPlayerHitToBoss(z, master, petId, targetBoss, rawDmg, false, 120, now, skillId, false);
-            long petBossExp = Math.max(30L, Math.min(dealt / 2L, 25_000L));
-            final long bossDealt = dealt;
+            if (hasMobMe && BossAiManager.isBossAttackableInZone(targetBoss, z)) {
+                mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, master, petId, targetBoss, mobMeRaw, false, isBeamCast ? 580 : 180, now, 43, false);
+            }
+            long totalBossDealt = dealt + mobMeDmg;
+            long petBossExp = Math.max(30L, Math.min(totalBossDealt / 2L, 25_000L));
             if (isBeamCast) {
                 GameWorld.schedule(() -> {
                     synchronized (master) { PetProfileGrowthService.addPetExp(z, master, petBossExp); }
-                    ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetBoss.mob, bossDealt, petBossExp);
+                    ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetBoss.mob, totalBossDealt, petBossExp);
                 }, 520L);
             } else {
                 PetProfileGrowthService.addPetExp(z, master, petBossExp);
-                ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetBoss.mob, bossDealt, petBossExp);
+                ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetBoss.mob, totalBossDealt, petBossExp);
             }
         } else if (hitPlayer) {
-            dealt = GameWorld.applyActorHitToPlayer(z, petId, pet.name, targetPlayer, rawDmg, isCrit, isBeamCast ? 420 : 160, now, false);
+            int petPierce = PetNroParityHelper.getPetSkillPiercePct(pet, skillId);
+            dealt = CombatDamageEngine.applyActorHitToPlayer(z, petId, pet.name, targetPlayer, rawDmg, isCrit, isBeamCast ? 420 : 160, now, false, false, petPierce);
+            if (hasMobMe && targetPlayer.hp > 0L) {
+                mobMeDmg = CombatDamageEngine.applyActorHitToPlayer(z, petId, pet.name, targetPlayer, mobMeRaw, false, isBeamCast ? 480 : 220, now, false, false, PetNroParityHelper.getPetSkillPiercePct(pet, 43));
+            }
             if (targetPlayer.hp <= 0L && pet.revengeTargetActorId == targetPlayer.playerId) {
                 pet.revengeTargetActorId = 0;
                 pet.revengeUntilMs = 0L;
@@ -113,13 +122,15 @@ final class PetSkillCastExecutor {
             final boolean fromFieldMob = CharmShopManager.isFieldMobForWisdom(targetMob);
             if (hasDiscipleCharm && fromFieldMob) rawDmg *= 2L;
             dealt = GameWorld.applyDirectPetDamageToMob(z, master, targetMob, rawDmg, now, isBeamCast ? 520 : 0);
+            if (hasMobMe && targetMob.hp > 0L) {
+                long mRaw = (hasDiscipleCharm && fromFieldMob) ? (mobMeRaw * 2L) : mobMeRaw;
+                mobMeDmg = GameWorld.applyDirectPetDamageToMob(z, master, targetMob, mRaw, now, isBeamCast ? 580 : 60);
+            }
             if (targetMob.hp <= 0L && pet.lastTargetMobId == targetMob.mobId) {
                 pet.lastTargetMobId = 0;
             }
-            long tn = GameWorld.computeNroHitTiemNangPublic(master, targetMob, dealt);
-            if (hasDiscipleCharm && fromFieldMob) tn = Math.max(1L, tn * 2L);
-            final long finalTn = tn;
-            final long mobDealt = dealt;
+            final long mobDealt = dealt + mobMeDmg;
+            final long finalTn = PetNroParityHelper.computePetSelfCombatTiemNang(master, targetMob, mobDealt, now);
             if (isBeamCast) {
                 GameWorld.schedule(() -> {
                     synchronized (master) { PetProfileGrowthService.addPetExp(z, master, finalTn, fromFieldMob); }
@@ -133,6 +144,8 @@ final class PetSkillCastExecutor {
 
         final int castSid = skillId;
         final long finalDealt = dealt;
+        final long finalMobMeDmg = mobMeDmg;
+        final int hitCount = (finalMobMeDmg > 0L) ? 2 : 1;
         final byte critByte = (byte) (isCrit ? 1 : 0);
         boolean isV2Wave = (castSid == 33 || castSid == 34 || castSid == 35 || castSid == 40 || castSid == 44);
         z.broadcast(18, out -> {
@@ -143,19 +156,29 @@ final class PetSkillCastExecutor {
             out.writeInt(primId);
             if (hitActor) {
                 out.writeByte(0);
-                out.writeByte(1);
+                out.writeByte(hitCount);
                 out.writeInt(primId);
                 out.writeLong(finalDealt);
                 out.writeByte(critByte);
+                if (finalMobMeDmg > 0L) {
+                    out.writeInt(primId);
+                    out.writeLong(finalMobMeDmg);
+                    out.writeByte((byte) 0);
+                }
             } else {
-                out.writeByte(1);
+                out.writeByte(hitCount);
                 out.writeInt(primId);
                 out.writeLong(finalDealt);
                 out.writeByte(critByte);
+                if (finalMobMeDmg > 0L) {
+                    out.writeInt(primId);
+                    out.writeLong(finalMobMeDmg);
+                    out.writeByte((byte) 0);
+                }
                 out.writeByte(0);
             }
         });
-        if (pet.mobMeUntilMs > now) {
+        if (hasMobMe) {
             z.broadcast(92, out -> {
                 out.writeByte(96);
                 out.writeInt(petId);
@@ -262,8 +285,9 @@ final class PetSkillCastExecutor {
             return true;
         }
         if (skillId == 43) {
-            final int durMs = (60 + (clampedLv - 1) * 20) * 1000;
+            final int durMs = DataMain.getSkillExtraDurationMs(43, clampedLv, (clampedLv + 5) * 20_000);
             pet.mobMeUntilMs = now + durMs;
+            pet.mobMeLevel = clampedLv;
             z.broadcast(18, out -> {
                 out.writeInt(petId);
                 out.writeByte(43);
