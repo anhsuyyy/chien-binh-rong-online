@@ -104,7 +104,11 @@ public class abj extends xv {
             return;
         }
         long now = System.currentTimeMillis();
-        if (skillId == 9 || skillId == 22 || skillId == 7 || skillId == 43
+        if (skillId == 9) {
+            AUTO_CAST_GUARD_UNTIL[skillId] = now + V2SkillEngine.QCKK_CHARGE_MS + 300L;
+        } else if (skillId == 22) {
+            AUTO_CAST_GUARD_UNTIL[skillId] = now + V2SkillEngine.MAKANKOSAPPO_CHARGE_MS + 300L;
+        } else if (skillId == 7 || skillId == 43
                 || skillId == 16 || skillId == 3 || skillId == 46
                 || skillId == 37 || skillId == 21
                 || (skillId >= 28 && skillId <= 32)) {
@@ -240,12 +244,29 @@ public class abj extends xv {
         }
     }
 
+    private static boolean isCrowdControlled(abh me) {
+        if (me == null || me.q()) {
+            return false;
+        }
+        if (V2SkillEngine.isPlayerStunned(me)) {
+            return true;
+        }
+        if (me.v == null) {
+            return false;
+        }
+        return me.v.c()
+            || (me.v.e && !avc.b(me.v.f, me.v.g))
+            || (me.v.k && !avc.b(me.v.l, me.v.m));
+    }
+
     private void p() {
         if (!this.j) {
             return;
         }
         abh me = (abh) this.b;
-        if (me == null || me.q() || me.t == null || me.u == null || V2SkillEngine.isPlayerStunned(me) || !(me.b instanceof ajx)) {
+        if (me == null || me.q() || me.t == null || me.u == null
+                || isCrowdControlled(me) || V2SkillEngine.isChargingBigSkillPose(me)
+                || !(me.b instanceof ajx)) {
             return;
         }
         ajx screen = (ajx) me.b;
@@ -535,7 +556,7 @@ public class abj extends xv {
             return false;
         }
         abh me = (abh) this.b;
-        if (me.equals(other)) {
+        if (me.equals(other) || isCrowdControlled(me)) {
             return false;
         }
         if (V2SkillEngine.isHoldingTroi(me) && !me.q() && !V2SkillEngine.isPlayerStunned(me)) {

@@ -18,6 +18,9 @@ public final class V2SkillEngine {
     public static final int SKILL_SOCOLA_NRO = 45;    // Namếc: Biến Sôcôla NRO (tia hồng + hóa hình thanh Sôcôla #4133)
     public static final int SKILL_HUYT_SAO_NRO = 46;  // Xayda: Huýt sáo NRO (nốt nhạc eff_39 + tăng MaxHP%)
     public static final int SKILL_TROI_NRO = 47;      // Xayda: Trói NRO (lưới năng lượng hồng/vàng eff_32 khóa mục tiêu)
+    public static final int QCKK_CHARGE_MS = 4000;
+    public static final int MAKANKOSAPPO_CHARGE_MS = 3000;
+    public static final int BOM_CHARGE_MS = 2000;
 
     // 7 New NRO Skills Sprites (6-digit 5KKKSS convention: 5040xx..5047xx)
     private static final int LH_POSE_EMERALD      = 504401;
@@ -429,14 +432,24 @@ public final class V2SkillEngine {
         }
     }
 
+    public static boolean isChargingBigSkillPose(abh pl) {
+        if (pl == null || pl.q()) return false;
+        xp pose = pl.h();
+        return pose == xp.at || pose == xp.au || pose == xp.av
+            || pose == xp.cn || pose == xp.co || pose == xp.cp || pose == xp.cq
+            || pose == xp.be || pose == xp.bf || pose == xp.bg;
+    }
+
     public static boolean isPlayerStunned(abh pl) {
         if (pl == null || pl.q()) return false;
-        long now = System.currentTimeMillis();
-        if (pl.v != null && pl.v.b && pl.v.d > 0 && (now - pl.v.c) < pl.v.d) {
+        if (pl.v != null && (pl.v.c()
+                || (pl.v.e && !avc.b(pl.v.f, pl.v.g))
+                || (pl.v.k && !avc.b(pl.v.l, pl.v.m)))) {
             return true;
         }
+        long now = System.currentTimeMillis();
         V2StatusOverlayComponent ov = pl.b(V2StatusOverlayComponent.class);
-        return ov != null && ov.isBlindStunActive(now);
+        return ov != null && (ov.isBlindStunActive(now) || ov.isSleepActive(now) || ov.isTroiBoundActive(now));
     }
 
     public static void handleMobMeShot(ajx screen, int casterId, byte tType, int tId) {
@@ -2055,6 +2068,17 @@ public final class V2SkillEngine {
         if (ov != null) {
             ov.clearKind(kind);
         }
+        if (target instanceof abh) {
+            abh pl = (abh) target;
+            if (pl.v != null) {
+                if (kind == STATUS_BLIND) { pl.v.b = false; pl.v.d = 0; pl.v.h = false; pl.v.j = 0; }
+                else if (kind == STATUS_SLEEP) { pl.v.e = false; pl.v.g = 0; }
+                else if (kind == STATUS_TROI) { pl.v.k = false; pl.v.m = 0; }
+            }
+            if (!pl.q() && pl.h() == xp.m && !isPlayerStunned(pl)) {
+                pl.a(pl.x ? xp.de : xp.db);
+            }
+        }
     }
 
     public static void clearAllStatusOverlays(xy target) {
@@ -2069,8 +2093,10 @@ public final class V2SkillEngine {
         if (target instanceof abh) {
             abh pl = (abh) target;
             if (pl.v != null) {
-                pl.v.b = false;
-                pl.v.d = 0;
+                pl.v.b = false; pl.v.d = 0;
+                pl.v.h = false; pl.v.j = 0;
+                pl.v.e = false; pl.v.g = 0;
+                pl.v.k = false; pl.v.m = 0;
             }
             setEntityBaseModelVisible(pl, true);
             if (!pl.q() && pl.h() == xp.m) {
@@ -2116,6 +2142,14 @@ public final class V2SkillEngine {
             return now < blindUntilMs;
         }
 
+        public boolean isSleepActive(long now) {
+            return now < sleepUntilMs;
+        }
+
+        public boolean isTroiBoundActive(long now) {
+            return now < troiUntilMs;
+        }
+
         public void clearKind(int kind) {
             if (kind == STATUS_BLIND) blindUntilMs = 0L;
             else if (kind == STATUS_SLEEP) sleepUntilMs = 0L;
@@ -2146,7 +2180,8 @@ public final class V2SkillEngine {
             }
             if (host instanceof abh) {
                 abh pl = (abh) host;
-                if (now < blindUntilMs && pl.a < 100_000 && !pl.q() && pl.h() != xp.m) {
+                if ((now < blindUntilMs || now < sleepUntilMs || now < troiUntilMs)
+                        && pl.a < 100_000 && !pl.q() && pl.h() != xp.m) {
                     pl.a(xp.m);
                 }
             }
@@ -3111,14 +3146,10 @@ public final class V2SkillEngine {
                 return;
             }
 
-            // Face target & maintain exact 2-hand crossed Trói stance, while allowing non-breaking self-buffs
-            // (#37 Tái tạo năng lượng xp.cg/xp.ch, #46 Huýt sáo xp.ad/xp.ae, #7 Hóa khỉ, #28..32 Biến hình, #43 Đẻ trứng)
-            // to play simultaneously WITHOUT dismissing the Trói rope!
+            // Face target & maintain 2-hand crossed Trói stance until broken by movement, any skill cast, CC, or timeout.
             owner.i = target.e().x < curP.x;
             xp wantPose = holdPoseFor(owner);
-            boolean isCoCastSelfBuffPose = (pose == xp.cg || pose == xp.ch || pose == xp.ad || pose == xp.ae
-                || pose == xp.cv || pose == xp.cw || pose == xp.dk || pose == xp.dl);
-            if (!isCoCastSelfBuffPose && pose != wantPose) {
+            if (pose != wantPose) {
                 owner.a(wantPose);
             }
 

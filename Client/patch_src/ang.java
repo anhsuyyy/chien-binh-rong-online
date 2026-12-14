@@ -39,7 +39,7 @@ public class ang extends akz {
         if (screen == null || me == null) {
             return false;
         }
-        if (me.q()) {
+        if (me.q() || V2SkillEngine.isPlayerStunned(me) || (me.v != null && me.v.c())) {
             return true;
         }
         xy cur = screen.c;
@@ -48,15 +48,18 @@ public class ang extends akz {
             if (ye.n && !V2SkillEngine.isPlayerStunned(me) && activeSk != null && activeSk.at != null) {
                 int c = activeSk.at.c;
                 int sid = activeSk.at.a;
+                abj atk = me.b(abj.class);
                 if (c == 4 || c == 6 || c == 9) {
-                    if (sid == 3 || sid == 12 || sid == 20) {
+                    if (activeSk.a() && (atk == null || atk.a(activeSk))) {
                         V2SkillEngine.dismissLocalTroi(me);
                     }
                     adz.a().a(c, sid, -1, -1);
                     return true;
                 }
                 if (c == 3) {
-                    V2SkillEngine.dismissLocalTroi(me);
+                    if (activeSk.a() && me.u.c() && (atk == null || atk.a(activeSk))) {
+                        V2SkillEngine.dismissLocalTroi(me);
+                    }
                     if (me.u.c()) {
                         adz.a().a(3, sid, 1, me.a);
                     }

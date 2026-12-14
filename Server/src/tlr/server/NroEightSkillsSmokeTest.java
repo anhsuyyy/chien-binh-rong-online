@@ -377,9 +377,22 @@ public final class NroEightSkillsSmokeTest {
             check(!NroSkillPvpHelper.rejectMoveWhileCc(bp, 620f, 300f, t + 500L), "Hết CC cho phép di chuyển");
             String mainSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/TlrServerMain.java"));
             check(mainSrc.contains("NroSkillPvpHelper.rejectMoveWhileCc") && mainSrc.contains("isCrowdControlled("), "TlrServerMain thiếu khóa CC");
+            String aiiSrc = Files.readString(rootDir.resolve("Client/patch_src/aii.java"));
+            String v2Src = Files.readString(rootDir.resolve("Client/patch_src/V2SkillEngine.java"));
+            String abjSrc = Files.readString(rootDir.resolve("Client/patch_src/abj.java"));
+            String abxSrc = Files.readString(rootDir.resolve("Client/patch_src/abx.java"));
+            String mtaSrc = Files.readString(rootDir.resolve("Client/patch_src/MoveThenAttackAbh.java"));
+            check(aiiSrc.contains("this.e && !avc.b(this.f, this.g)"), "aii.java thiếu khóa Thôi miên");
+            check(v2Src.contains("ov.isSleepActive(now)") && v2Src.contains("ov.isTroiBoundActive(now)")
+                && !v2Src.contains("isCoCastSelfBuffPose") && v2Src.contains("QCKK_CHARGE_MS = 4000")
+                && v2Src.contains("MAKANKOSAPPO_CHARGE_MS = 3000"), "V2SkillEngine thiếu CC/4s/3s parity");
+            check(abjSrc.contains("me.v.e") && abjSrc.contains("me.v.k") && abjSrc.contains("QCKK_CHARGE_MS")
+                && abjSrc.contains("MAKANKOSAPPO_CHARGE_MS") && abjSrc.contains("isChargingBigSkillPose(me)"), "abj.java thiếu khóa CC/Auto tụ lực");
+            check(abxSrc.contains("isMoveBlocked(pl)") && abxSrc.contains("isChargingBigSkillPose(pl)")
+                && mtaSrc.contains("isPlayerStunned(me)"), "abx/MoveThenAttackAbh thiếu khóa CC");
         } finally {
             TerrainAntiUndergroundGuard.onPlayerRemoved(bp.playerId);
         }
-        return 4;
+        return 5;
     }
 }

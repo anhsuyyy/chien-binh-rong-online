@@ -345,7 +345,7 @@ public class abx extends xv<abh> {
             pl.k().setLinearVelocity(0.0f, 0.0f);
             pl.k().setGravityScale(0.0f);
             if (pl.equals(abh.aa())) {
-                // Pause movement during stun WITHOUT disabling Auto-Attack (abj.p() already guards isPlayerStunned)!
+                this.m.set(0.0f, 0.0f);
                 this.b(0);
             }
             if (pl.h() != xp.m) {
@@ -590,6 +590,10 @@ public class abx extends xv<abh> {
     private void r() {
         abh pl = (abh) this.b;
         if (pl.equals(abh.aa())) {
+            if (isMoveBlocked(pl)) {
+                this.m.set(0.0f, 0.0f);
+                return;
+            }
             this.m.set(aeq.a().a("Horizontal"), aeq.a().a("Vertical")).add(aeq.a().b);
             if (Math.abs(aeq.a().b.x) > 0.08f) {
                 pl.i = aeq.a().b.x < 0.0f;
@@ -611,18 +615,8 @@ public class abx extends xv<abh> {
         if (!pl.equals(abh.aa())) {
             return;
         }
-        if (!this.u()) {
+        if (!this.u() || V2SkillEngine.isChargingBigSkillPose(pl)) {
             return;
-        }
-        switch (pl.h()) {
-            case at:
-            case au:
-            case av: {
-                return;
-            }
-            default: {
-                break;
-            }
         }
         if (!ye.n) {
             return;
@@ -679,8 +673,8 @@ public class abx extends xv<abh> {
             if (this.m.y > 0.0f && vel.y < -5.0f) {
                 pl.c(true);
             }
-        } else if (V2SkillEngine.isHoldingTroi(pl)) {
-            // Do NOT send adz.a().u() stop-sync packets while hovering mid-air holding #47 Trói!
+        } else if (V2SkillEngine.isHoldingTroi(pl) || V2SkillEngine.isChargingBigSkillPose(pl)) {
+            // Keep mid-air hover during #47 Trói hold and #9 QCKK (4s) / #22 Makankosappo (3s) / #12 Bom (2s) charge!
             this.k();
         } else if (this.m.epsilonEquals(Vector2.Zero)) {
             this.u += dt;
@@ -782,6 +776,7 @@ public class abx extends xv<abh> {
         abj localAtk = pl.equals(abh.aa()) ? pl.b(abj.class) : null;
         boolean isAuto = localAtk != null && localAtk.n();
         boolean stunned = pl.equals(abh.aa()) && V2SkillEngine.isPlayerStunned(pl);
+        boolean chargingBig = pl.equals(abh.aa()) && V2SkillEngine.isChargingBigSkillPose(pl);
         long nowMs = System.currentTimeMillis();
         if (!this.p.epsilonEquals(-1.0f, -1.0f) && !pl.ag() && avc.b(this.o, 400)) {
             if (pl.e().dst(this.p) > 0.8f) {
@@ -798,7 +793,7 @@ public class abx extends xv<abh> {
         if (pl.equals(abh.aa())) {
             xy curTarget = (isAuto && (pl.b instanceof ajx)) ? ((ajx) pl.b).c : null;
             boolean validAutoTarget = isAuto && curTarget != null && (curTarget.k == xq.j || curTarget.k == xq.a);
-            if (validAutoTarget && !stunned) {
+            if (validAutoTarget && !stunned && !chargingBig) {
                 int curTid = curTarget.a;
                 xq curKind = curTarget.k;
                 if (curTid != this.autoStuckTargetId || curKind != this.autoStuckTargetKind) {
@@ -1110,11 +1105,16 @@ public class abx extends xv<abh> {
         }
     }
 
-    private void t() {
-        if (((abh) this.b).h() == xp.dd) {
-            return;
+    private static boolean isMoveBlocked(abh pl) {
+        if (pl == null || isCharacterBoss(pl)) {
+            return false;
         }
-        if (!this.n()) {
+        return V2SkillEngine.isPlayerStunned(pl) || V2SkillEngine.isChargingBigSkillPose(pl);
+    }
+
+    private void t() {
+        abh pl = (abh) this.b;
+        if (pl.h() == xp.dd || isMoveBlocked(pl) || !this.n()) {
             return;
         }
         adz.a().g();
@@ -1122,7 +1122,7 @@ public class abx extends xv<abh> {
 
     public void l() {
         abh pl = (abh) this.b;
-        if (pl.equals(abh.aa()) && !this.n()) {
+        if (isMoveBlocked(pl) || (pl.equals(abh.aa()) && !this.n())) {
             return;
         }
         if (this.v()) {
@@ -1132,16 +1132,14 @@ public class abx extends xv<abh> {
     }
 
     public void m() {
-        if (!this.n()) {
-            return;
-        }
-        if (!this.w()) {
+        abh pl = (abh) this.b;
+        if (isMoveBlocked(pl) || !this.n() || !this.w()) {
             return;
         }
         this.l = true;
-        this.dropThroughStartY = ((abh) this.b).e().y;
+        this.dropThroughStartY = pl.e().y;
         this.dropThroughElapsed = 0.0f;
-        ((abh) this.b).b(true);
+        pl.b(true);
     }
 
     public boolean hasManualMoveInput() {
@@ -1149,25 +1147,18 @@ public class abx extends xv<abh> {
     }
 
     public void a(float destX, float destY, boolean allowAfterImage) {
+        abh pl = (abh) this.b;
+        if (destX != -1.0f && destY != -1.0f && isMoveBlocked(pl)) {
+            return;
+        }
         if (!MoveThenPickItem.isInternalNav() && destX != -1.0f && destY != -1.0f) {
             if (MoveThenPickItem.isTargetNear(destX, destY)) {
                 return;
             }
             MoveThenPickItem.cancelIfActive();
         }
-        abh pl = (abh) this.b;
         if (pl.equals(abh.aa()) && destX != -1.0f && destY != -1.0f && V2SkillEngine.isHoldingTroi(pl)) {
             V2SkillEngine.dismissLocalTroi(pl);
-        }
-        switch (pl.h()) {
-            case at:
-            case au:
-            case av: {
-                return;
-            }
-            default: {
-                break;
-            }
         }
         if (allowAfterImage && destX != -1.0f && destY != -1.0f && pl.equals(abh.aa()) && (pl.b instanceof ajx)) {
             this.tmpTarget.set(destX, destY);
@@ -1189,25 +1180,18 @@ public class abx extends xv<abh> {
     }
 
     public void a(Vector2 dest, boolean allowAfterImage) {
+        abh pl = (abh) this.b;
+        if (dest != null && dest.x != -1.0f && dest.y != -1.0f && isMoveBlocked(pl)) {
+            return;
+        }
         if (!MoveThenPickItem.isInternalNav() && dest != null && dest.x != -1.0f && dest.y != -1.0f) {
             if (MoveThenPickItem.isTargetNear(dest.x, dest.y)) {
                 return;
             }
             MoveThenPickItem.cancelIfActive();
         }
-        abh pl = (abh) this.b;
         if (pl.equals(abh.aa()) && dest != null && dest.x != -1.0f && dest.y != -1.0f && V2SkillEngine.isHoldingTroi(pl)) {
             V2SkillEngine.dismissLocalTroi(pl);
-        }
-        switch (pl.h()) {
-            case at:
-            case au:
-            case av: {
-                return;
-            }
-            default: {
-                break;
-            }
         }
         float dx = dest.x;
         float dy = dest.y;
@@ -1251,7 +1235,7 @@ public class abx extends xv<abh> {
         if (!this.i) {
             return false;
         }
-        if (pl.an || pl.ao) {
+        if (pl.an || pl.ao || (!isCharacterBoss(pl) && V2SkillEngine.isPlayerStunned(pl))) {
             return false;
         }
         if (pl.q.i) {

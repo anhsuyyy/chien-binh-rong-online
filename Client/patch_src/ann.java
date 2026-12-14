@@ -118,10 +118,12 @@ public final class ann extends akz {
                 case 4:
                 case 6:
                 case 9: {
-                    // #3 Thái Dương Hạ San, #12 Tự phát nổ, #20 Giải phóng NL are offensive AoE -> break local Trói!
-                    // #37 Tái tạo NL, #46 Huýt sáo, #16 Khiên NL, #7 Hóa khỉ, #28..32 Biến hình, #43 Đẻ trứng do NOT break Trói!
-                    if (sid == 3 || sid == 12 || sid == 20) {
-                        V2SkillEngine.dismissLocalTroi(me);
+                    // NRO rule: casting any ready skill while holding #47 Trói breaks the rope immediately!
+                    if (this.g.a()) {
+                        abj atk = me.b(abj.class);
+                        if (atk == null || atk.a(this.g)) {
+                            V2SkillEngine.dismissLocalTroi(me);
+                        }
                     }
                     // Self-buff / Non-target AoE: cast right in place without moving to NPC or Boss!
                     adz.a().a(this.g.at.c, sid, -1, -1);
