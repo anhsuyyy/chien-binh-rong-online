@@ -3022,7 +3022,9 @@ public final class V2SkillEngine {
                     && ((abh) target).a >= 100_000
                     && ((abh) target).t != null && ((abh) target).t.d != null
                     && ((abh) target).t.d.f == 0;
-                if (!bossNonPk) {
+                boolean stillSleeping = !target.q() && (!(target instanceof abh)
+                    || (((abh) target).v != null && ((abh) target).v.e && !avc.b(((abh) target).v.f, ((abh) target).v.g)));
+                if (!bossNonPk && stillSleeping) {
                     attachStatusOverlay(target, STATUS_SLEEP, sleepMs);
                 }
                 if (caster != null && !caster.q()) caster.a(caster.x ? xp.de : xp.db);

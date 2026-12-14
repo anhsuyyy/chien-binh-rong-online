@@ -385,11 +385,12 @@ public final class EarthSkillExecutor {
                     }
                 } else if (hitPvp) {
                     final boolean pvpHadShield = (now < pvpTarget.shieldUntilMs);
+                    final boolean pvpChargingBig = pvpTarget.isChargingBigSkill(now);
                     boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, pvpTarget.bindUntilMs, now);
                     long raw = computeRawPlayerSkillDamage(p, strikePct, isCrit);
                     long dealt = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, raw, isCrit, 180, now, true, false, getSkillPiercePct(p, 41));
                     bossHits.add(new long[]{primId, dealt, isCrit ? 1L : 0L});
-                    if (!pvpHadShield && dealt > 0L && pvpTarget.hp > 0L) {
+                    if (!pvpHadShield && !pvpChargingBig && dealt > 0L && pvpTarget.hp > 0L) {
                         pvpTarget.blindUntilMs = Math.max(pvpTarget.blindUntilMs, now + stunMs);
                         pvpTarget.clientStunLocked = true;
                         NroSkillPvpHelper.applyPvpCcCleanup(z, pvpTarget);

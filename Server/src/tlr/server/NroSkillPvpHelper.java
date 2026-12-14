@@ -198,6 +198,10 @@ public final class NroSkillPvpHelper {
             if (caster.conn != null) PacketWriter.sendToast(caster.conn, "Không thể trói mục tiêu đang tụ năng lượng!");
             return false;
         }
+        if (skillId == 42 && victim.isChargingBigSkill(now)) {
+            if (caster.conn != null) PacketWriter.sendToast(caster.conn, "Mục tiêu đang tụ năng lượng!");
+            return false;
+        }
         if (now < victim.shieldUntilMs) {
             if (caster.conn != null) {
                 PacketWriter.sendToast(caster.conn, "Mục tiêu đang bật Khiên năng lượng!");

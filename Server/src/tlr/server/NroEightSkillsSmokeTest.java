@@ -63,22 +63,18 @@ public final class NroEightSkillsSmokeTest {
             }
         }
         DataMain.SkillLevelDef q1 = DataMain.SKILLS.get(9).getLevel(1), q7 = DataMain.SKILLS.get(9).getLevel(7);
-        check(q1.rangeX == 450f && q7.rangeX == 750f && q1.damagePercent == 500 && q7.damagePercent == 1100
-            && q1.desc.contains("mục tiêu trong khu") && !q7.desc.contains("px"), "Sai #9 QCKK");
+        check(q1.rangeX == 450f && q7.rangeX == 750f && q1.damagePercent == 500 && q7.damagePercent == 1100 && q1.desc.contains("mục tiêu trong khu") && !q7.desc.contains("px"), "Sai #9 QCKK");
         DataMain.SkillLevelDef s1 = DataMain.SKILLS.get(16).getLevel(1), s7 = DataMain.SKILLS.get(16).getLevel(7);
         check(s1.desc.contains("15") && !s1.desc.contains("25 giây") && s1.desc.contains("1 HP") && s7.desc.contains("45"), "Sai mô tả #16 Khiên NL");
         DataMain.SkillLevelDef d1 = DataMain.SKILLS.get(41).getLevel(1), d7 = DataMain.SKILLS.get(41).getLevel(7);
-        check(d1.rangeX == 1100f && d1.rangeY == 650f && d1.manaType == 1 && d1.manaCost == 400 && d7.manaCost == 4500
-            && d1.damagePercent == 200 && d1.desc.contains("100% Chí mạng"), "Sai #41 DCTT");
-        DataMain.SkillLevelDef h1 = DataMain.SKILLS.get(42).getLevel(1);
+        check(d1.rangeX == 1100f && d1.rangeY == 650f && d1.manaType == 1 && d1.manaCost == 400 && d7.manaCost == 4500 && d1.damagePercent == 200 && d1.desc.contains("100% Chí mạng"), "Sai #41 DCTT");
+        DataMain.SkillLevelDef h1 = DataMain.SKILLS.get(42).getLevel(1), t7 = DataMain.SKILLS.get(18).getLevel(7);
         check(h1.manaType == 1 && h1.manaCost == 1500 && h1.rangeX == 340f && h1.rangeY == 245f, "Sai #42 Thôi miên");
-        DataMain.SkillLevelDef t7 = DataMain.SKILLS.get(18).getLevel(7);
         check(t7.rangeX == 320f && t7.rangeY == 220f && !t7.desc.contains("px") && t7.desc.contains("hồi sinh"), "Sai #18 Trị thương");
         DataMain.SkillLevelDef m1 = DataMain.SKILLS.get(22).getLevel(1), m7 = DataMain.SKILLS.get(22).getLevel(7);
         check(m1.damagePercent == 70 && m7.damagePercent == 130 && m1.rangeX == 950f && m1.rangeY == 550f && m1.manaType == 3 && !m7.desc.contains("px"), "Sai #22 Makankosappo");
         DataMain.SkillLevelDef e1 = DataMain.SKILLS.get(43).getLevel(1), e7 = DataMain.SKILLS.get(43).getLevel(7);
-        check(e1.cooldownMs == 360000 && e1.damagePercent == 30 && !e1.desc.contains("(120s)") && e1.desc.contains("120")
-            && e7.cooldownMs == 540000 && e7.damagePercent == 90 && e7.desc.contains("240"), "Sai #43 Đẻ trứng");
+        check(e1.cooldownMs == 360000 && e1.damagePercent == 30 && !e1.desc.contains("(120s)") && e1.desc.contains("120") && e7.cooldownMs == 540000 && e7.damagePercent == 90 && e7.desc.contains("240"), "Sai #43 Đẻ trứng");
         DataMain.SkillLevelDef l1 = DataMain.SKILLS.get(44).getLevel(1), l7 = DataMain.SKILLS.get(44).getLevel(7);
         check(l1.manaType == 1 && l1.manaCost == 15 && l7.manaCost == 350 && l7.cooldownMs == 325, "Sai #44 Liên hoàn");
         DataMain.SkillLevelDef c1 = DataMain.SKILLS.get(45).getLevel(1), c7 = DataMain.SKILLS.get(45).getLevel(7);
@@ -159,29 +155,19 @@ public final class NroEightSkillsSmokeTest {
             XaydaSkillExecutor.tryExecute(z, earth, 47, 7, 7, DataMain.SKILLS.get(47).getLevel(7), 0, 0L, 1, enemy.playerId, now);
             check(enemy.bindUntilMs > now && earth.holdingTroiTargetId == enemy.playerId, "#47 phải Trói được mục tiêu PvP");
 
-            enemy.stamina = 100; enemy.mp = enemy.maxMp; enemy.lastSkillUseMs.clear();
-            enemy.shieldUntilMs = 0L; enemy.huytSaoHpBonusPct = 0; enemy.huytSaoUntilMs = 0L;
-            SkillCastDispatcher.handleUseSkill(enemy, 0, 16, 0, 0);
-            SkillCastDispatcher.handleUseSkill(enemy, 0, 46, 0, 0);
-            check(enemy.shieldUntilMs == 0L && enemy.bindUntilMs > now && earth.holdingTroiUntilMs > 0L && enemy.huytSaoHpBonusPct == 0,
-                "Nạn nhân bị Trói #47 phải bị chặn cả #16 Khiên lẫn #46 Huýt sáo");
-
-            long baseCrit = enemy.crit;
-            xayda.stamina = 100; xayda.mp = xayda.maxMp; xayda.lastSkillUseMs.clear();
+            enemy.stamina = 100; enemy.mp = enemy.maxMp; enemy.lastSkillUseMs.clear(); enemy.shieldUntilMs = 0L; enemy.huytSaoHpBonusPct = 0; enemy.huytSaoUntilMs = 0L;
+            SkillCastDispatcher.handleUseSkill(enemy, 0, 16, 0, 0); SkillCastDispatcher.handleUseSkill(enemy, 0, 46, 0, 0);
+            check(enemy.shieldUntilMs == 0L && enemy.bindUntilMs > now && earth.holdingTroiUntilMs > 0L && enemy.huytSaoHpBonusPct == 0, "Nạn nhân bị Trói #47 bị chặn #16 & #46");
+            long baseCrit = enemy.crit; xayda.stamina = 100; xayda.mp = xayda.maxMp; xayda.lastSkillUseMs.clear();
             SkillCastDispatcher.handleUseSkill(xayda, 0, 46, 0, 0);
-            check(enemy.bindUntilMs == 0L && earth.holdingTroiUntilMs == 0L && enemy.huytSaoHpBonusPct == 100
-                && namek.huytSaoHpBonusPct == 100 && xayda.huytSaoHpBonusPct == 100 && xayda.pet.huytSaoHpBonusPct == 100 && enemy.crit == baseCrit,
-                "Đồng đội #46 phải cắt dây Trói, giải nạn nhân & buff MaxHP mọi người (gồm Namek & Đệ tử)");
-
+            check(enemy.bindUntilMs == 0L && earth.holdingTroiUntilMs == 0L && enemy.huytSaoHpBonusPct == 100 && namek.huytSaoHpBonusPct == 100 && xayda.huytSaoHpBonusPct == 100 && xayda.pet.huytSaoHpBonusPct == 100 && enemy.crit == baseCrit, "Đồng đội #46 phá Trói & buff HP");
             mob.hp = 100_000_000L; mob.x = 550f; mob.bindUntilMs = 0L;
             XaydaSkillExecutor.tryExecute(z, earth, 47, 7, 7, DataMain.SKILLS.get(47).getLevel(7), 0, 0L, 0, mob.mobId, now);
             xayda.lastSkillUseMs.clear(); SkillCastDispatcher.handleUseSkill(xayda, 0, 46, 0, 0);
             check(earth.holdingTroiUntilMs == 0L && mob.bindUntilMs == 0L, "Đồng đội #46 gần caster Trói mob phải cắt dây ngay");
-
-            xayda.pkType = 3;
-            xayda.skillLockUntilMs = now + 5000L; xayda.holdingTroiUntilMs = now + 5000L; xayda.energyRecovUntilMs = 0L;
+            xayda.pkType = 3; xayda.skillLockUntilMs = now + 5000L; xayda.holdingTroiUntilMs = now + 5000L; xayda.energyRecovUntilMs = 0L;
             SkillCastDispatcher.handleUseSkill(xayda, 0, 37, 0, 0); SkillCastDispatcher.handleUseSkill(xayda, 0, 47, 0, 0);
-            check(xayda.energyRecovUntilMs == 0L && xayda.holdingTroiUntilMs > 0L, "SkillCastDispatcher phải chặn bật/tắt #37/#47 khi skillLockUntilMs > now");
+            check(xayda.energyRecovUntilMs == 0L && xayda.holdingTroiUntilMs > 0L, "SkillCastDispatcher chặn #37/#47 khi skillLockUntilMs > now");
             xayda.skillLockUntilMs = 0L; xayda.holdingTroiUntilMs = 0L;
 
             for (int brSid : new int[]{16, 37, 7}) {
@@ -224,21 +210,12 @@ public final class NroEightSkillsSmokeTest {
         GameWorld.ZoneInstance z = GameWorld.getZone(3, (byte) 0);
         List<GameWorld.LiveMob> savedMobs = new ArrayList<>(z.mobs);
         z.mobs.clear();
-        PlayerAccount earth = makeTester("QckkTester", 4, 8301, 500f, 300f);
-        PlayerAccount namek = makeTester("MakanTester", 3, 8302, 500f, 300f);
-        PlayerAccount namek2 = makeTester("MakanShield", 3, 8307, 1250f, 300f);
-        PlayerAccount xayda = makeTester("BomTester", 1, 8303, 500f, 300f);
-        PlayerAccount monkey = makeTester("BomMonkey", 1, 8304, 500f, 300f);
-        PlayerAccount pvpTarget = makeTester("PvpVictim", 2, 8305, 550f, 300f);
-        PlayerAccount shieldVic = makeTester("ShieldVic1", 2, 8306, 550f, 300f);
-        PlayerAccount shieldVic2 = makeTester("ShieldVic2", 2, 8308, 1300f, 300f);
-        earth.pkType = 3; namek.pkType = 3; namek2.pkType = 3; pvpTarget.pkType = 3; shieldVic.pkType = 3; shieldVic2.pkType = 3;
-        xayda.pkType = 0; monkey.pkType = 0;
-        GameWorld.LiveMob mobQ = makeMob(99201, 1, 550f, 300f, 5_000_000L);
-        GameWorld.LiveMob mobExtra = makeMob(99202, 1, 2000f, 300f, 2_000_000L);
-        GameWorld.LiveMob mobM = makeMob(99203, 1, 1300f, 300f, 5_000_000L);
-        z.mobs.addAll(Arrays.asList(mobQ, mobExtra, mobM));
-        z.players.addAll(Arrays.asList(earth, namek, namek2, xayda, monkey, pvpTarget, shieldVic, shieldVic2));
+            PlayerAccount earth = makeTester("QckkTester", 4, 8301, 500f, 300f), namek = makeTester("MakanTester", 3, 8302, 500f, 300f), namek2 = makeTester("MakanShield", 3, 8307, 1250f, 300f),
+                xayda = makeTester("BomTester", 1, 8303, 500f, 300f), monkey = makeTester("BomMonkey", 1, 8304, 500f, 300f),
+                pvpTarget = makeTester("PvpVictim", 2, 8305, 550f, 300f), shieldVic = makeTester("ShieldVic1", 2, 8306, 550f, 300f), shieldVic2 = makeTester("ShieldVic2", 2, 8308, 1300f, 300f);
+            earth.pkType = 3; namek.pkType = 3; namek2.pkType = 3; pvpTarget.pkType = 3; shieldVic.pkType = 3; shieldVic2.pkType = 3; xayda.pkType = 0; monkey.pkType = 0;
+            GameWorld.LiveMob mobQ = makeMob(99201, 1, 550f, 300f, 5_000_000L), mobExtra = makeMob(99202, 1, 2000f, 300f, 2_000_000L), mobM = makeMob(99203, 1, 1300f, 300f, 5_000_000L);
+            z.mobs.addAll(Arrays.asList(mobQ, mobExtra, mobM)); z.players.addAll(Arrays.asList(earth, namek, namek2, xayda, monkey, pvpTarget, shieldVic, shieldVic2));
         try {
             long now = System.currentTimeMillis();
             NamekSkillExecutor.tryExecute(z, namek, 45, 7, 7, DataMain.SKILLS.get(45).getLevel(7), 0, 0L, 1, pvpTarget.playerId, now);
@@ -257,27 +234,22 @@ public final class NroEightSkillsSmokeTest {
             for (PlayerAccount pl : z.players) if (!pl.isBoss && pl.hp > 0) expectedZoneHp += pl.maxHp / 10L;
             EarthSkillExecutor.tryExecute(z, earth, 9, 1, 1, DataMain.SKILLS.get(9).getLevel(1), 500, 0L, 0, mobQ.mobId, now);
 
-            check(earth.isChargingBigSkill(now) && earth.skillLockUntilMs == now + 4000L
-                && namek.isChargingBigSkill(now) && namek.skillLockUntilMs == now + 3000L, "QCKK 4000ms & Makankosappo 3000ms");
+            check(earth.isChargingBigSkill(now) && earth.skillLockUntilMs == now + 4000L && namek.isChargingBigSkill(now) && namek.skillLockUntilMs == now + 3000L, "QCKK 4000ms & Makankosappo 3000ms");
             ClanSmokeTest.MockConn troiConn = new ClanSmokeTest.MockConn();
-            xayda.pkType = 3; xayda.conn = troiConn; xayda.stamina = 100; xayda.mp = xayda.maxMp; xayda.lastSkillUseMs.clear();
-            long preTroiMp = xayda.mp;
+            xayda.pkType = 3; xayda.conn = troiConn; xayda.stamina = 100; xayda.mp = xayda.maxMp; xayda.lastSkillUseMs.clear(); long preTroiMp = xayda.mp;
             SkillCastDispatcher.handleUseSkill(xayda, 0, 47, 1, earth.playerId);
-            check(earth.bindUntilMs == 0L && xayda.holdingTroiUntilMs == 0L && xayda.mp == preTroiMp
-                && !xayda.lastSkillUseMs.containsKey(47) && troiConn.lastToast().contains("tụ năng lượng"),
-                "#47 Trói mục tiêu đang tụ QCKK phải bị chặn & không mất KI/CD");
+            check(earth.bindUntilMs == 0L && xayda.holdingTroiUntilMs == 0L && xayda.mp == preTroiMp && !xayda.lastSkillUseMs.containsKey(47) && troiConn.lastToast().contains("tụ năng lượng"), "#47 Trói mục tiêu đang tụ QCKK phải bị chặn & không mất KI/CD");
             XaydaSkillExecutor.tryExecute(z, xayda, 47, 7, 7, DataMain.SKILLS.get(47).getLevel(7), 0, 0L, 1, namek.playerId, now);
             EarthSkillExecutor.tryExecute(z, xayda, 3, 7, 7, DataMain.SKILLS.get(3).getLevel(7), 0, 0L, 0, 0, now);
-            check(namek.bindUntilMs == 0L && earth.blindUntilMs == 0L && namek.blindUntilMs == 0L, "Đang tụ #9/#22 miễn nhiễm #47 Trói & #3 TDHS");
-            xayda.conn = null; xayda.pkType = 0; pvpTarget.blindUntilMs = 0L;
-
+            EarthSkillExecutor.tryExecute(z, xayda, 42, 7, 7, DataMain.SKILLS.get(42).getLevel(7), 0, 0L, 1, namek.playerId, now);
+            long preDcttHp = namek.hp;
+            EarthSkillExecutor.tryExecute(z, xayda, 41, 7, 7, DataMain.SKILLS.get(41).getLevel(7), 200, 4500L, 1, namek.playerId, now);
+            check(namek.bindUntilMs == 0L && earth.blindUntilMs == 0L && namek.blindUntilMs == 0L && namek.sleepUntilMs == 0L && namek.hp < preDcttHp, "Đang tụ #9/#22 miễn nhiễm #47/#3/#42/#41 stun nhưng vẫn nhận damage DCTT");
+            namek.hp = namek.maxHp; xayda.x = 500f; xayda.dcttNextHitCrit = false; xayda.conn = null; xayda.pkType = 0; pvpTarget.blindUntilMs = 0L;
             Thread.sleep(4250L);
-
-            check(!earth.isChargingBigSkill(System.currentTimeMillis()) && earth.skillLockUntilMs == 0L
-                && !namek.isChargingBigSkill(System.currentTimeMillis()) && namek.skillLockUntilMs == 0L, "Sau tụ xong xóa lock");
+            check(!earth.isChargingBigSkill(System.currentTimeMillis()) && earth.skillLockUntilMs == 0L && !namek.isChargingBigSkill(System.currentTimeMillis()) && namek.skillLockUntilMs == 0L, "Sau tụ xong xóa lock");
             check(5_000_000L - mobM.hp == 13_000L, "#22 Lv.7 130% của 10k KI phải gây 13000");
-            check(shieldVic.hp == 999L && shieldVic.shieldUntilMs == 0L && shieldVic2.hp == 999L && shieldVic2.shieldUntilMs == 0L,
-                "#16 Khiên NL phải chặn QCKK & Makankosappo về 1 HP và vỡ khi dealt > maxHp");
+            check(shieldVic.hp == 999L && shieldVic.shieldUntilMs == 0L && shieldVic2.hp == 999L && shieldVic2.shieldUntilMs == 0L, "#16 Khiên NL chặn QCKK & Makankosappo");
             check(pvpTarget.socolaBonusPct == 40 && pvpTarget.socolaUntilMs > now, "#45 Sôcôla Lv.7 +40%");
             long qckkExpected = 5000L + expectedZoneHp;
             check(5_000_000L - mobQ.hp == qckkExpected && 5_000_000L - pvpTarget.hp == qckkExpected, "QCKK xuyên giáp trúng cả Quái & PvP");
@@ -307,11 +279,9 @@ public final class NroEightSkillsSmokeTest {
             XaydaSkillExecutor.tryExecute(z, monkey, 12, 1, 1, DataMain.SKILLS.get(12).getLevel(1), 50, 0L, 0, 0, now2);
 
             Thread.sleep(2250L);
-
             check(5_000_000L - mobB1.hp == 5000L && 5_000_000L - pvpTarget.hp == 5000L, "#12 Bom thường gây 5000 cho Mob & PvP");
             check(5_000_000L - mobB2.hp == 8000L, "#12 Bom Hóa Khỉ Lv.7 gây 8000");
-            check(shieldVic.hp == 999L && shieldVic.shieldUntilMs == 0L && xayda.chargingBigSkillUntilMs == 0L,
-                "#16 Khiên NL phải chặn #12 Bom về 1 HP và vỡ khi dealt > maxHp");
+            check(shieldVic.hp == 999L && shieldVic.shieldUntilMs == 0L && xayda.chargingBigSkillUntilMs == 0L, "#16 Khiên NL chặn #12 Bom về 1 HP & vỡ");
         } finally {
             z.players.removeAll(Arrays.asList(earth, namek, namek2, xayda, monkey, pvpTarget, shieldVic, shieldVic2));
             z.mobs.clear(); z.mobs.addAll(savedMobs);
@@ -327,6 +297,7 @@ public final class NroEightSkillsSmokeTest {
         int oldBurn = rt.spec.burnKiPct, oldMap = rt.actor.mapId, oldTgt = rt.targetPlayerId, oldZone = rt.actor.zoneId;
         byte oldState = rt.state, oldPk = rt.actor.pkType;
         try {
+            float oldX = rt.actor.x, oldY = rt.actor.y;
             rt.state = BossAiManager.STATE_ACTIVE; rt.actor.pkType = 3; rt.actor.mapId = z.mapId; rt.actor.zoneId = z.zoneId;
             rt.currentDame = 50_000L; rt.spec.burnKiPct = 25; rt.actor.maxHp = 10_000L; rt.actor.hp = 5000L;
             vic.maxHp = 1000L; vic.hp = 1L; vic.maxMp = 1000L; vic.mp = 500L; vic.defense = 0L; vic.dodgePct = 0;
@@ -339,17 +310,28 @@ public final class NroEightSkillsSmokeTest {
             mCommit.invoke(null, z, rt, vic, res[0], 0, res[2] == 1L);
             check(vic.hp == 1L && vic.mp == 500L, "Boss làm vỡ Khiên vẫn giữ hp >= 1 và không đốt KI");
             rt.shieldUntilMs = System.currentTimeMillis() + 10_000L;
-            check(BossAiManager.applyPlayerHitToBoss(z, vic, rt, 25_000L, true, 0, System.currentTimeMillis(), 22, true) == 1L
-                && rt.shieldUntilMs == 0L && rt.actor.hp == 4999L, "Đòn vỡ Khiên Boss chỉ trừ 1 HP");
+            check(BossAiManager.applyPlayerHitToBoss(z, vic, rt, 25_000L, true, 0, System.currentTimeMillis(), 22, true) == 1L && rt.shieldUntilMs == 0L && rt.actor.hp == 4999L, "Đòn vỡ Khiên Boss chỉ trừ 1 HP");
+            vic.conn = new ClanSmokeTest.MockConn(); z.players.add(vic);
+            try {
+                rt.actor.x = 500f; rt.actor.y = 300f; vic.blindUntilMs = 0L; vic.shieldUntilMs = 0L;
+                vic.chargingBigSkillUntilMs = System.currentTimeMillis() + 4000L;
+                BossSkillEffectsHelper.castBossStun49(z, rt, System.currentTimeMillis());
+                check(vic.blindUntilMs == 0L, "Boss #3 TDHS bỏ qua mục tiêu đang tụ chiêu lớn");
+                vic.chargingBigSkillUntilMs = 0L;
+                BossSkillEffectsHelper.castBossStun49(z, rt, System.currentTimeMillis());
+                check(vic.blindUntilMs > System.currentTimeMillis(), "Boss #3 TDHS choáng mục tiêu hết tụ");
+            } finally {
+                rt.actor.x = oldX; rt.actor.y = oldY; z.players.remove(vic); vic.conn = null; vic.blindUntilMs = 0L;
+                TerrainAntiUndergroundGuard.onPlayerRemoved(vic.playerId);
+            }
         } finally {
             rt.currentDame = oldDame; rt.spec.burnKiPct = oldBurn; rt.actor.hp = oldBossHp; rt.actor.maxHp = oldBossMaxHp;
             rt.shieldUntilMs = oldShield; rt.state = oldState; rt.actor.pkType = oldPk; rt.actor.mapId = oldMap; rt.actor.zoneId = oldZone; rt.targetPlayerId = oldTgt;
         }
         String petSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/PetCombatDamageHandler.java"));
-        check(!petSrc.contains("pet.maxHp * 1.5") && petSrc.contains("rawDmg > pet.maxHp")
-            && petSrc.contains("shieldAbsorbed || (dealt == 1L && pet.shieldUntilMs > now)"), "PetCombatDamageHandler vỡ Khiên 1.0x");
+        check(!petSrc.contains("pet.maxHp * 1.5") && petSrc.contains("rawDmg > pet.maxHp") && petSrc.contains("shieldAbsorbed || (dealt == 1L && pet.shieldUntilMs > now)"), "PetCombatDamageHandler vỡ Khiên 1.0x");
         check(CombatDamageEngine.computeMaxSkillRangeY(vic, 22, 1) == 615f && WorldConfig.isDeprecatedPlayerSkill(4), "Makankosappo rangeY=615f & deprecated #4");
-        return 5 + verifyCcMovementAndBeanLocks(rootDir);
+        return 6 + verifyCcMovementAndBeanLocks(rootDir);
     }
 
     private static int verifyCcMovementAndBeanLocks(Path rootDir) throws Exception {
@@ -367,7 +349,6 @@ public final class NroEightSkillsSmokeTest {
             check(bp.hp == 100L && bp.mp == 100L && bp.countItemInBag(193) == 2 && mc.lastToast().contains("khống chế"), "Cấm ăn Đậu #193 khi CC");
             bp.bindUntilMs = 0L; ItemUseManager.useConsumable(bp, 0, 1);
             check(bp.hp == bp.maxHp && bp.mp == bp.maxMp && bp.countItemInBag(193) == 1, "Ăn Đậu hợp lệ phải hồi đầy");
-
             bp.bindUntilMs = t + 5000L; mc.sent.clear();
             check(NroSkillPvpHelper.rejectMoveWhileCc(bp, 520f, 300f, t) && mc.sent.isEmpty(), "Lệch <=48px bỏ qua");
             check(NroSkillPvpHelper.rejectMoveWhileCc(bp, 620f, 300f, t + 10L) && mc.lastCmd(82) != null && mc.lastCmd(16) != null, "Lệch >48px snap cmd=82/16");
@@ -376,23 +357,31 @@ public final class NroEightSkillsSmokeTest {
             bp.bindUntilMs = 0L;
             check(!NroSkillPvpHelper.rejectMoveWhileCc(bp, 620f, 300f, t + 500L), "Hết CC cho phép di chuyển");
             String mainSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/TlrServerMain.java"));
-            check(mainSrc.contains("NroSkillPvpHelper.rejectMoveWhileCc") && mainSrc.contains("isCrowdControlled("), "TlrServerMain thiếu khóa CC");
+            String mobLoopSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/MobZoneAiLoop.java"));
+            String xaydaSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/XaydaSkillExecutor.java"));
+            String namekSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/NamekSkillExecutor.java"));
+            String cmdSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/AdminChatCommandManager.java"));
             String aiiSrc = Files.readString(rootDir.resolve("Client/patch_src/aii.java"));
             String v2Src = Files.readString(rootDir.resolve("Client/patch_src/V2SkillEngine.java"));
             String abjSrc = Files.readString(rootDir.resolve("Client/patch_src/abj.java"));
             String abxSrc = Files.readString(rootDir.resolve("Client/patch_src/abx.java"));
             String mtaSrc = Files.readString(rootDir.resolve("Client/patch_src/MoveThenAttackAbh.java"));
+            String annSrc = Files.readString(rootDir.resolve("Client/patch_src/ann.java"));
+            String angSrc = Files.readString(rootDir.resolve("Client/patch_src/ang.java"));
+            check(mainSrc.contains("NroSkillPvpHelper.rejectMoveWhileCc") && mainSrc.contains("isCrowdControlled("), "TlrServerMain thiếu khóa CC");
+            check(mobLoopSrc.contains("!p.isCrowdControlled(now) && (needMasterBean || needPetBean)"), "MobZoneAiLoop Auto-Bean thiếu khóa CC");
+            check(!xaydaSrc.contains("if (p.chargingBigSkillUntilMs == 0L)") && !xaydaSrc.contains("writeByte(12); out.writeByte(1); out.writeByte(0);"), "Xayda #12 hủy tụ 0 broadcast nổ giả");
+            check(!namekSrc.contains("if (p.chargingBigSkillUntilMs == 0L)") && namekSrc.indexOf("writeByte(22); out.writeByte(2);") != -1 && namekSrc.indexOf("writeByte(22); out.writeByte(2);") == namekSrc.lastIndexOf("writeByte(22); out.writeByte(2);"), "Namek #22 hủy tụ 0 broadcast hủy pose");
+            check(cmdSrc.contains("p.chargingBigSkillUntilMs = 0L;"), "AdminChatCommandManager thiếu xóa chargingBigSkillUntilMs");
             check(aiiSrc.contains("this.e && !avc.b(this.f, this.g)"), "aii.java thiếu khóa Thôi miên");
-            check(v2Src.contains("ov.isSleepActive(now)") && v2Src.contains("ov.isTroiBoundActive(now)")
-                && !v2Src.contains("isCoCastSelfBuffPose") && v2Src.contains("QCKK_CHARGE_MS = 4000")
-                && v2Src.contains("MAKANKOSAPPO_CHARGE_MS = 3000"), "V2SkillEngine thiếu CC/4s/3s parity");
-            check(abjSrc.contains("me.v.e") && abjSrc.contains("me.v.k") && abjSrc.contains("QCKK_CHARGE_MS")
-                && abjSrc.contains("MAKANKOSAPPO_CHARGE_MS") && abjSrc.contains("isChargingBigSkillPose(me)"), "abj.java thiếu khóa CC/Auto tụ lực");
-            check(abxSrc.contains("isMoveBlocked(pl)") && abxSrc.contains("isChargingBigSkillPose(pl)")
-                && mtaSrc.contains("isPlayerStunned(me)"), "abx/MoveThenAttackAbh thiếu khóa CC");
+            check(v2Src.contains("ov.isSleepActive(now)") && v2Src.contains("ov.isTroiBoundActive(now)") && !v2Src.contains("isCoCastSelfBuffPose") && v2Src.contains("QCKK_CHARGE_MS = 4000") && v2Src.contains("MAKANKOSAPPO_CHARGE_MS = 3000") && v2Src.contains("boolean stillSleeping = !target.q()") && v2Src.contains("if (!bossNonPk && stillSleeping)"), "V2SkillEngine thiếu CC/4s/3s/stillSleeping");
+            check(abjSrc.contains("me.v.e") && abjSrc.contains("me.v.k") && abjSrc.contains("QCKK_CHARGE_MS") && abjSrc.contains("MAKANKOSAPPO_CHARGE_MS") && abjSrc.contains("isChargingBigSkillPose(me)"), "abj.java thiếu khóa CC/Auto tụ lực");
+            check(abxSrc.contains("isMoveBlocked(pl)") && abxSrc.contains("isChargingBigSkillPose(pl)") && mtaSrc.contains("isPlayerStunned(me)"), "abx/MoveThenAttackAbh thiếu khóa CC");
+            check(annSrc.contains("isChargingBigSkillPose(me)") && !annSrc.contains("case at:") && !annSrc.contains("case be:") && !annSrc.contains("case bf:") && annSrc.contains("dismissTroiIfReady"), "ann.java thiếu khóa tụ lực/Trói");
+            check(angSrc.contains("isChargingBigSkillPose(me)") && angSrc.contains("dismissTroiIfReady"), "ang.java thiếu khóa tụ lực/Trói");
         } finally {
             TerrainAntiUndergroundGuard.onPlayerRemoved(bp.playerId);
         }
-        return 5;
+        return 10;
     }
 }

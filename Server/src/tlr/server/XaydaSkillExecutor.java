@@ -149,21 +149,11 @@ public final class XaydaSkillExecutor {
                 });
                 schedule(() -> {
                     if (p.chargingBigSkillUntilMs != expectedChargeUntil) {
-                        if (p.chargingBigSkillUntilMs == 0L) {
-                            z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(12); out.writeByte(1); out.writeByte(0); out.writeByte(0); });
-                        }
                         return;
                     }
                     p.skillLockUntilMs = 0L;
                     p.chargingBigSkillUntilMs = 0L;
                     if (p.hp <= 0 || getZone(p.mapId, p.zoneId) != z) {
-                        z.broadcast(18, out -> {
-                            out.writeInt(p.playerId);
-                            out.writeByte(12);
-                            out.writeByte(1);
-                            out.writeByte(0);
-                            out.writeByte(0);
-                        });
                         return;
                     }
                     long nowBoom = System.currentTimeMillis();

@@ -39,7 +39,7 @@ public class ang extends akz {
         if (screen == null || me == null) {
             return false;
         }
-        if (me.q() || V2SkillEngine.isPlayerStunned(me) || (me.v != null && me.v.c())) {
+        if (me.q() || V2SkillEngine.isPlayerStunned(me) || (me.v != null && me.v.c()) || V2SkillEngine.isChargingBigSkillPose(me)) {
             return true;
         }
         xy cur = screen.c;
@@ -50,9 +50,7 @@ public class ang extends akz {
                 int sid = activeSk.at.a;
                 abj atk = me.b(abj.class);
                 if (c == 4 || c == 6 || c == 9) {
-                    if (activeSk.a() && (atk == null || atk.a(activeSk))) {
-                        V2SkillEngine.dismissLocalTroi(me);
-                    }
+                    ann.dismissTroiIfReady(me, activeSk);
                     adz.a().a(c, sid, -1, -1);
                     return true;
                 }
@@ -89,7 +87,7 @@ public class ang extends akz {
             }
             if (ye.n) {
                 NroTargetingHelper.markCombatAction();
-                V2SkillEngine.dismissLocalTroi(me);
+                ann.dismissTroiIfReady(me, (me.u != null) ? me.u.a : null);
                 screen.b();
                 if (!MoveThenAttackAbh.isTrackingTarget(targetAbh)) {
                     screen.a(new MoveThenAttackAbh(targetAbh));
@@ -101,7 +99,7 @@ public class ang extends akz {
             NroTargetingHelper.markCombatAction();
         }
         if (ye.n && V2SkillEngine.isHoldingTroi(me)) {
-            V2SkillEngine.dismissLocalTroi(me);
+            ann.dismissTroiIfReady(me, (me.u != null) ? me.u.a : null);
         }
         return false;
     }
