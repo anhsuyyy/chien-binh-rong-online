@@ -30,10 +30,14 @@ public final class NroSkillPvpHelper {
     public static boolean isHostilePk(PlayerAccount a, PlayerAccount b, long now) {
         if (a == null || b == null || a.playerId == b.playerId) return false;
         if (b.isBoss || b.playerId <= 0 || b.playerId >= 100_000) return true;
+        if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA
+                && (MartialArtsArenaManager.isPlayerInArena(a.playerId) || MartialArtsArenaManager.isPlayerInArena(b.playerId))) return false;
+        if (SurvivalPkGuardHelper.isReviveImmune(b, now)) return false;
         if (FeatureFlags.ENABLE_PVP_DUEL) {
             if (PlayerPvpDuelManager.areDuelOpponents(a.playerId, b.playerId)) return true;
             if (PlayerPvpDuelManager.isInActiveDuel(a.playerId) || PlayerPvpDuelManager.isInActiveDuel(b.playerId)) return false;
         }
+        if (SurvivalPkGuardHelper.isPkSafeMap(a.mapId) || SurvivalPkGuardHelper.isPkSafeMap(b.mapId)) return false;
         if (FeatureFlags.ENABLE_CLAN_SYSTEM && ClanPartyFarmService.isSameClanAlly(a, b)) return false;
         if (FeatureFlags.ENABLE_PARTY_TEAM && PartyTeamManager.areSameParty(a.playerId, b.playerId)
                 && a.pkType != 3 && b.pkType != 3) return false;
@@ -244,13 +248,7 @@ public final class NroSkillPvpHelper {
                 out.writeInt(caster.playerId); out.writeByte(45); out.writeByte(0);
                 out.writeByte(1); out.writeInt(vid); out.writeInt(durMs);
             });
-            schedule(() -> {
-                long tNow = System.currentTimeMillis();
-                if (getZone(victim.mapId, victim.zoneId) != z || victim.hp <= 0L || tNow < victim.shieldUntilMs) return;
-                victim.socolaUntilMs = tNow + durMs;
-                victim.socolaBonusPct = bonusPct;
-                PacketWriter.sendHudBuffTimers(victim);
-            }, 320);
+            schedule(() -> applySocolaHitIfVulnerable(z, victim, durMs, bonusPct, System.currentTimeMillis()), 320);
             return true;
         }
         if (skillId == 47) {
@@ -273,6 +271,15 @@ public final class NroSkillPvpHelper {
             return true;
         }
         return false;
+    }
+
+    static boolean applySocolaHitIfVulnerable(ZoneInstance z, PlayerAccount victim, int durMs, int bonusPct, long tNow) {
+        if (z == null || victim == null || getZone(victim.mapId, victim.zoneId) != z || victim.hp <= 0L
+                || tNow < victim.shieldUntilMs || SurvivalPkGuardHelper.isReviveImmune(victim, tNow)) return false;
+        victim.socolaUntilMs = tNow + durMs;
+        victim.socolaBonusPct = bonusPct;
+        PacketWriter.sendHudBuffTimers(victim);
+        return true;
     }
 
     static PlayerAccount resolveTargetPvpPetMasterInRange(ZoneInstance z, PlayerAccount caster, int skillId, int learnedLv,

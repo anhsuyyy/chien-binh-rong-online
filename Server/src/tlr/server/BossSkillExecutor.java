@@ -13,13 +13,16 @@ final class BossSkillExecutor {
     static long[] computeBossHitDamage(
         BossAiManager.BossRuntime rt, PlayerAccount victim, int skillDmgPercent, boolean ignoreDefense
     ) {
-        if (victim.petOwnerMaster != null && PetNroParityHelper.isMasterInSoloMode(GameWorld.getZone(victim.mapId, victim.zoneId), victim.petOwnerMaster, System.currentTimeMillis())) {
+        long now = System.currentTimeMillis();
+        if (SurvivalPkGuardHelper.isReviveImmune(victim, now)) {
+            return new long[]{0L, 0L, 0L};
+        }
+        if (victim.petOwnerMaster != null && PetNroParityHelper.isMasterInSoloMode(GameWorld.getZone(victim.mapId, victim.zoneId), victim.petOwnerMaster, now)) {
             return new long[]{0L, 0L, 0L};
         }
         if (!ignoreDefense && victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
             return new long[]{0L, 0L, 0L};
         }
-        long now = System.currentTimeMillis();
         double base;
         synchronized (BossAiManager.BOSS_LOCK) {
             base = rt.currentDame * (skillDmgPercent / 100.0);
@@ -69,6 +72,7 @@ final class BossSkillExecutor {
         long dealt, int syncDelayMs, boolean shieldAbsorbed
     ) {
         if (victim == null || victim.hp <= 0L || dealt <= 0L) return;
+        if (victim.petOwnerMaster == null && SurvivalPkGuardHelper.isReviveImmune(victim, System.currentTimeMillis())) return;
         if (victim.petOwnerMaster != null) {
             long prevBossHp;
             synchronized (BossAiManager.BOSS_LOCK) {
@@ -154,6 +158,7 @@ final class BossSkillExecutor {
     ) {
         if (victim.petOwnerMaster != null && PetNroParityHelper.isMasterInSoloMode(z, victim.petOwnerMaster, now)) return;
         int sid = slot.skillId;
+        if (sid != 6 && sid != 21 && sid != 48 && victim.petOwnerMaster == null && SurvivalPkGuardHelper.isReviveImmune(victim, now)) return;
         int victimId = victim.playerId;
         final int bossId;
         final String bossName;

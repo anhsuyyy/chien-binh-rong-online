@@ -148,65 +148,133 @@ public final class BagEquipManager {
                 break;
             }
             case 6: { // Bag -> Box
-                boolean moved = false, wasArmor = false;
+                boolean moved = false, wasArmor = false, clearedZero = false, isBean = false;
+                String beanToast = null;
                 synchronized (p) {
                     if (idx1 < 0 || idx1 >= p.bagItems.length || p.bagItems[idx1] == null) return;
                     if (PetManager.rejectIfLastPotaraInFusion(p, p.bagItems[idx1])) break;
-                    for (int i = 0; i < p.boxItems.length; i++) {
-                        if (p.boxItems[i] == null) {
-                            int movedTplId = p.bagItems[idx1].templateId;
-                            wasArmor = TrainingArmorManager.isTrainingArmorId(movedTplId);
-                            TrainingArmorManager.onRemoveFromActiveBag(p.bagItems[idx1]);
-                            p.boxItems[i] = p.bagItems[idx1];
-                            p.bagItems[idx1] = null;
-                            if (wasArmor) p.recalcStats(false);
-                            if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
-                            p.save();
-                            moved = true;
-                            break;
+                    PlayerAccount.ItemInst src = p.bagItems[idx1];
+                    int movedTplId = src.templateId;
+                    DataMain.ItemTemplateDef movedTpl = DataMain.ITEMS.get(movedTplId);
+                    if (src.quantity <= 0) {
+                        p.bagItems[idx1] = null;
+                        p.save();
+                        clearedZero = true;
+                    } else if (movedTpl != null && movedTpl.type == 14) {
+                        isBean = true;
+                        int boxSpace = Math.max(0, MagicTreeManager.MAX_BEANS_IN_BOX - MagicTreeManager.countBeans(p.boxItems));
+                        if (boxSpace <= 0) {
+                            beanToast = "Rương đậu đã đầy (tối đa " + MagicTreeManager.MAX_BEANS_IN_BOX + " viên)!";
+                        } else {
+                            int origQty = src.quantity;
+                            int moveQty = Math.min(origQty, boxSpace);
+                            if (MagicTreeManager.tryAddBeansToArray(p.boxItems, movedTplId, moveQty)) {
+                                src.quantity = origQty - moveQty;
+                                if (src.quantity <= 0) p.bagItems[idx1] = null;
+                                if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
+                                p.save();
+                                moved = true;
+                                if (moveQty < origQty) {
+                                    beanToast = "Đã cất " + moveQty + " Đậu thần vào Rương (tối đa " + MagicTreeManager.MAX_BEANS_IN_BOX + " viên)!";
+                                }
+                            }
+                        }
+                    } else {
+                        for (int i = 0; i < p.boxItems.length; i++) {
+                            if (p.boxItems[i] == null) {
+                                wasArmor = TrainingArmorManager.isTrainingArmorId(movedTplId);
+                                TrainingArmorManager.onRemoveFromActiveBag(src);
+                                p.boxItems[i] = src;
+                                p.bagItems[idx1] = null;
+                                if (wasArmor) p.recalcStats(false);
+                                if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
+                                p.save();
+                                moved = true;
+                                break;
+                            }
                         }
                     }
+                }
+                if (clearedZero) {
+                    PacketWriter.sendBagItems(p.conn, p);
+                    PacketWriter.sendItemShortcuts(p.conn, p);
+                    break;
                 }
                 if (moved) {
                     if (wasArmor) PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
                     PacketWriter.sendBagItems(p.conn, p);
                     PacketWriter.sendBoxItems(p.conn, p);
+                    if (isBean) PacketWriter.sendItemShortcuts(p.conn, p);
+                    if (beanToast != null) PacketWriter.sendToast(p.conn, beanToast);
                     return;
                 }
-                PacketWriter.sendToast(p.conn, "Rương đồ đã đầy!");
+                PacketWriter.sendToast(p.conn, beanToast != null ? beanToast : "Rương đồ đã đầy!");
                 break;
             }
             case 7: { // Box -> Bag
-                boolean moved = false, wasArmor = false, tutAdvance = false, tutShirt = false;
+                boolean moved = false, wasArmor = false, tutAdvance = false, tutShirt = false, clearedZero = false, isBean = false;
+                String beanToast = null;
                 synchronized (p) {
                     if (idx1 < 0 || idx1 >= p.boxItems.length || p.boxItems[idx1] == null) return;
-                    int movedTplId = p.boxItems[idx1].templateId;
-                    wasArmor = TrainingArmorManager.isTrainingArmorId(movedTplId);
-                    if (p.addItemToBag(p.boxItems[idx1]) >= 0) {
-                        TrainingArmorManager.onRemoveFromActiveBag(p.boxItems[idx1]);
+                    PlayerAccount.ItemInst src = p.boxItems[idx1];
+                    int movedTplId = src.templateId;
+                    DataMain.ItemTemplateDef movedTpl = DataMain.ITEMS.get(movedTplId);
+                    if (src.quantity <= 0) {
                         p.boxItems[idx1] = null;
-                        if (wasArmor) p.recalcStats(false);
-                        if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
-                                && (p.mainQuestStep == 1 || p.mainQuestStep == 2)) {
-                            DataMain.ItemTemplateDef movedTpl = DataMain.ITEMS.get(movedTplId);
-                            boolean tookEquip = movedTpl != null && movedTpl.type >= 1 && movedTpl.type <= 4;
-                            if (tookEquip || !hasBoxEquipType(p.boxItems, 1)) {
-                                tutAdvance = true;
-                                tutShirt = p.bodyItems[0] != null;
+                        p.save();
+                        clearedZero = true;
+                    } else if (movedTpl != null && movedTpl.type == 14) {
+                        isBean = true;
+                        int bagSpace = Math.max(0, MagicTreeManager.MAX_BEANS_IN_BAG - MagicTreeManager.countBeans(p.bagItems));
+                        if (bagSpace <= 0) {
+                            beanToast = "Hành trang đã đạt tối đa " + MagicTreeManager.MAX_BEANS_IN_BAG + " Đậu thần!";
+                        } else {
+                            int origQty = src.quantity;
+                            int moveQty = Math.min(origQty, bagSpace);
+                            if (MagicTreeManager.tryAddBeansToArray(p.bagItems, movedTplId, moveQty)) {
+                                src.quantity = origQty - moveQty;
+                                if (src.quantity <= 0) p.boxItems[idx1] = null;
+                                if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
+                                p.save();
+                                moved = true;
+                                if (moveQty < origQty) {
+                                    beanToast = "Đã lấy " + moveQty + " Đậu thần vào Hành trang (tối đa " + MagicTreeManager.MAX_BEANS_IN_BAG + " viên)!";
+                                }
                             }
                         }
-                        if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
-                        p.save();
-                        moved = true;
+                    } else {
+                        wasArmor = TrainingArmorManager.isTrainingArmorId(movedTplId);
+                        if (p.addItemToBag(src) >= 0) {
+                            TrainingArmorManager.onRemoveFromActiveBag(src);
+                            p.boxItems[idx1] = null;
+                            if (wasArmor) p.recalcStats(false);
+                            if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
+                                    && (p.mainQuestStep == 1 || p.mainQuestStep == 2)) {
+                                boolean tookEquip = movedTpl != null && movedTpl.type >= 1 && movedTpl.type <= 4;
+                                if (tookEquip || !hasBoxEquipType(p.boxItems, 1)) {
+                                    tutAdvance = true;
+                                    tutShirt = p.bodyItems[0] != null;
+                                }
+                            }
+                            if (FeatureFlags.ENABLE_STORY_QUESTS) QuestManager.syncCollectQuestProgress(p, movedTplId);
+                            p.save();
+                            moved = true;
+                        }
                     }
+                }
+                if (clearedZero) {
+                    PacketWriter.sendBoxItems(p.conn, p);
+                    break;
                 }
                 if (moved) {
                     if (wasArmor) PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
                     PacketWriter.sendBagItems(p.conn, p);
                     PacketWriter.sendBoxItems(p.conn, p);
+                    if (isBean) PacketWriter.sendItemShortcuts(p.conn, p);
+                    if (beanToast != null) PacketWriter.sendToast(p.conn, beanToast);
                     if (tutAdvance) advanceTutorialEquipQuest(p, tutShirt);
                 } else {
-                    PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
+                    PacketWriter.sendToast(p.conn, beanToast != null ? beanToast : "Hành trang đã đầy!");
                 }
                 break;
             }

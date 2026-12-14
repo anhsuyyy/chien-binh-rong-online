@@ -248,14 +248,6 @@ public final class SocialActionPopupHelper {
                         adz.a().bc(targetId);
                     }
                 }));
-                if (afz.k == null || (afz.k.d == 0 && afz.k.a(targetId) == null)) {
-                    menu.add(new atu.a(ui.m, "Mời vào tổ đội", new atu.b() {
-                        @Override
-                        public void a(Object arg) {
-                            adz.a().j(targetId);
-                        }
-                    }));
-                }
             }
             if (ClanUiHelper.canInviteToMyClan(targetId)) {
                 menu.add(new atu.a(ui.m, "Mời vào bang", new atu.b() {

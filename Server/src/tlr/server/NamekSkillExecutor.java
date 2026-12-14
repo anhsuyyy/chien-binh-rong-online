@@ -27,6 +27,7 @@ public final class NamekSkillExecutor {
                 if (targetType == 1 && targetId > 0 && targetId != p.playerId) {
                     PlayerAccount tp = CombatDamageEngine.findPlayerInZone(z, targetId);
                     if (tp != null && !tp.isBoss && (!isBsMap || !NroSkillPvpHelper.isHostilePk(p, tp, now))
+                            && !(FeatureFlags.ENABLE_PVP_DUEL && PlayerPvpDuelManager.isInActiveDuel(tp.playerId))
                             && (tp.hp <= 0L || tp.hp < tp.maxHp || tp.mp < tp.maxMp)
                             && Math.hypot(tp.x - p.x, tp.y - p.y) <= Math.max(healRadius, 360f)) {
                         allySet.add(tp);
@@ -35,6 +36,7 @@ public final class NamekSkillExecutor {
                 for (PlayerAccount other : z.players) {
                     if (other == null || other.playerId == p.playerId || other.isBoss) continue;
                     if (isBsMap && NroSkillPvpHelper.isHostilePk(p, other, now)) continue;
+                    if (FeatureFlags.ENABLE_PVP_DUEL && PlayerPvpDuelManager.isInActiveDuel(other.playerId)) continue;
                     if ((other.hp <= 0L || other.hp < other.maxHp || other.mp < other.maxMp)
                             && Math.hypot(other.x - p.x, other.y - p.y) <= healRadius) {
                         allySet.add(other);
@@ -42,12 +44,15 @@ public final class NamekSkillExecutor {
                 }
                 int healedAllies = 0;
                 for (PlayerAccount ally : allySet) {
+                    if (ally != p && FeatureFlags.ENABLE_PVP_DUEL && PlayerPvpDuelManager.isInActiveDuel(ally.playerId)) continue;
                     boolean wasDead = (ally.hp <= 0L);
                     if (wasDead) {
                         ensureHumanFormOnRevive(z, ally);
+                        ally.isFlying = false;
                         ally.hp = Math.max(1L, (ally.maxHp * healPct) / 100L);
                         ally.mp = Math.max(1L, (ally.maxMp * healPct) / 100L);
                         if (ally.conn != null) PacketWriter.send(ally.conn, 30, out -> out.writeByte(0));
+                        z.broadcast(79, out -> { out.writeByte(0); out.writeInt(ally.playerId); out.writeByte(0); });
                         z.broadcast(17, out -> { out.writeByte(1); out.writeInt(ally.playerId); });
                         PacketWriter.sendHudBuffTimers(ally);
                     } else {
@@ -56,6 +61,7 @@ public final class NamekSkillExecutor {
                     }
                     z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(18); out.writeInt(ally.playerId); });
                     PacketWriter.sendHpMpUpdate(ally.conn, ally);
+                    if (wasDead) PacketWriter.syncPlayerHpMpToZone(ally);
                     healedAllies++;
                 }
                 int healedPets = 0;

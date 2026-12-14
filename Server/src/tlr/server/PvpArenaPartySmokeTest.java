@@ -88,21 +88,22 @@ public final class PvpArenaPartySmokeTest {
         Path arenaFile = tmpDir.resolve("arena_daily.json");
         Path mailFile = tmpDir.resolve("mail_store.json");
         Path blackStarFile = tmpDir.resolve("bs_rewards.json");
-        GameWorld.ZoneInstance z8 = GameWorld.getZone(8, (byte) 0);
+        GameWorld.ZoneInstance z7 = GameWorld.getZone(7, (byte) 0);
         GameWorld.ZoneInstance z35 = GameWorld.getZone(35, (byte) 0);
         try {
             PlayerPvpDuelManager.resetForTest();
             MartialArtsArenaManager.resetAllForTest(); MartialArtsArenaManager.setStorageFileForTest(arenaFile);
             PartyTeamManager.resetAllForTest(); MailboxDataStore.setStorageFileForTest(mailFile);
-            check(FeatureFlags.ENABLE_PVP_DUEL && FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA && FeatureFlags.ENABLE_PARTY_TEAM, "3 công tắc Đợt B phải được bật");
+            check(FeatureFlags.ENABLE_PVP_DUEL && FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA && !FeatureFlags.ENABLE_PARTY_TEAM,
+                "PvP 1v1 & ĐHVT phải bật, ENABLE_PARTY_TEAM phải tắt");
             check(ServerRateLimiter.cooldownMsFor((byte) 7, (byte) 0) == 300L && ServerRateLimiter.cooldownMsFor((byte) 10, (byte) 1) == 0L
                 && ServerRateLimiter.cooldownMsFor((byte) 10, (byte) 2) == 0L && ServerRateLimiter.cooldownMsFor((byte) 10, (byte) 0) == 200L,
                 "RateLimiter cmd=7 (300ms) & cmd=10 (0ms đọc / 200ms ghi) phải khớp");
-            verifyPvpDuelAndPk(z8, blackStarFile);
+            verifyPvpDuelAndPk(z7, blackStarFile);
             verifyArena7Rounds(z35, arenaFile);
-            verifyPartyTeamAndWire(z8);
+            verifyPartyTeamDisabled(z7);
         } finally {
-            z8.players.removeIf(p -> p.username != null && p.username.startsWith("__pvp_arena_party_"));
+            z7.players.removeIf(p -> p.username != null && p.username.startsWith("__pvp_arena_party_"));
             z35.players.removeIf(p -> p.username != null && p.username.startsWith("__pvp_arena_party_"));
             PlayerPvpDuelManager.resetForTest(); MartialArtsArenaManager.resetAllForTest(); MartialArtsArenaManager.setStorageFileForTest(null);
             BlackStarEventManager.setStorageFileForTest(null); PartyTeamManager.resetAllForTest(); MailboxDataStore.setStorageFileForTest(null);
@@ -176,7 +177,9 @@ public final class PvpArenaPartySmokeTest {
             check(dis.readByte() == 3 && dis.readInt() == a.playerId && dis.readByte() == 2, "Spoof pkType=1 phải phản hồi lại trạng thái cũ");
         }
         TlrServerMain.handlePkTypeChange(a, z, (byte) 5); check(a.pkType == 2, "Cờ PK ngoài [0..3] phải bị từ chối");
-        TlrServerMain.handlePkTypeChange(a, z, (byte) 0);
+        TlrServerMain.handlePkTypeChange(a, z, (byte) 0); check(a.pkType == 2, "Hạ cờ PK < 60s phải bị chặn bởi cooldown");
+        a.lastPkFlagChangeMs = System.currentTimeMillis() - SurvivalPkGuardHelper.PK_FLAG_COOLDOWN_MS - 1_000L;
+        TlrServerMain.handlePkTypeChange(a, z, (byte) 0); check(a.pkType == 0, "Sau 60s phải hạ được cờ PK=0");
 
         // Kiểm tra chặn nhặt Ngọc Rồng Sao Đen khi đang PvP 1v1 + timeout 5 phút
         PlayerPvpDuelManager.handleCmd7At(a, pktSubInt(0, b.playerId), t0 + 40_000L);
@@ -287,106 +290,20 @@ public final class PvpArenaPartySmokeTest {
         z35.players.remove(hero); z35.players.remove(guest);
     }
 
-    private static void verifyPartyTeamAndWire(GameWorld.ZoneInstance z) throws Exception {
-        PlayerAccount[] ps = new PlayerAccount[6];
-        for (int i = 0; i < 6; i++) ps[i] = mkPlayer(z, 7110 + i, "TV" + i, (i % 5) + 1, 300f + i * 20f);
+    private static void verifyPartyTeamDisabled(GameWorld.ZoneInstance z) throws Exception {
+        PlayerAccount p0 = mkPlayer(z, 7110, "TV0", 1, 300f);
+        PlayerAccount p1 = mkPlayer(z, 7111, "TV1", 2, 320f);
         long t0 = 8_000_000L;
-
-        // Tạo đội & kiểm tra wire sub=0 + sub=5
-        PartyTeamManager.handleCmd10At(ps[0], pktSub(0), t0);
-        int tid = PartyTeamManager.getTeamId(ps[0].playerId);
-        check(tid > 0, "cmd=10 sub=0 phải tạo tổ đội");
-        SentPkt s0 = ((MockConn) ps[0].conn).last(10, 0);
-        check(s0 != null, "Phải gửi cmd=10 sub=0 cho đội trưởng");
-        try (DataInputStream dis = new DataInputStream(new ByteArrayInputStream(s0.data))) {
-            check(dis.readByte() == 0 && dis.readInt() == tid, "Sai teamId sub=0");
-            dis.readUTF(); dis.readUTF(); dis.readLong();
-            check(dis.readByte() == 0 && dis.readByte() == 1, "myRole=0, count=1");
-            check(dis.readByte() == 0 && dis.readInt() == ps[0].playerId, "Đội trưởng phải ở index 0 với role=0");
-            dis.readUTF(); dis.readInt(); dis.readLong();
-            int cls = dis.readInt();
-            check(cls >= 1 && cls <= 5, "classId wire phải trong [1..5] để tránh NPE aey.a");
-        }
-
-        // Mời, chặn cooldown 5s sau từ chối & chặn spam popup trùng -> xin vào -> duyệt
-        PartyTeamManager.handleCmd10At(ps[0], pktSubInt(4, ps[1].playerId), t0);
-        check(((MockConn) ps[1].conn).last(10, 3) != null, "Mời vào đội phải gửi sub=3 popup cho mục tiêu");
-        PartyTeamManager.handleCmd10At(ps[1], pktSubInt(8, tid), t0 + 1000L);
-        ((MockConn) ps[1].conn).clear();
-        PartyTeamManager.handleCmd10At(ps[0], pktSubInt(4, ps[1].playerId), t0 + 2000L);
-        check(((MockConn) ps[1].conn).last(10, 3) == null && ((MockConn) ps[0].conn).lastToast().contains("chờ"), "Mời lại < 5s phải bị chặn cooldown");
-        PartyTeamManager.handleCmd10At(ps[0], pktSubInt(4, ps[1].playerId), t0 + 7000L);
-        ((MockConn) ps[1].conn).clear();
-        PartyTeamManager.handleCmd10At(ps[0], pktSubInt(4, ps[1].playerId), t0 + 13_000L);
-        check(((MockConn) ps[1].conn).last(10, 3) == null, "Đã có lời mời chưa hết hạn không được gửi popup trùng");
-        PartyTeamManager.handleCmd10At(ps[1], pktSubInt(8, tid), t0 + 13_000L);
-        PartyTeamManager.handleCmd10At(ps[1], pktSubInt(7, tid), t0 + 13_000L);
-        check(((MockConn) ps[0].conn).last(10, 4) != null, "Xin vào đội phải gửi danh sách sub=4 cho đội trưởng");
-        PartyTeamManager.handleCmd10At(ps[0], pktSubInt(9, ps[1].playerId), t0 + 13_000L);
-        check(PartyTeamManager.areSameParty(ps[0].playerId, ps[1].playerId), "Duyệt xin vào phải ghép cùng Tổ đội");
-
-        // Bảo vệ PvP đồng đội (trừ Cờ Đen pkType=3)
-        ps[0].pkType = 2; ps[1].pkType = 2;
-        check(!CombatDamageEngine.canPvp(ps[0], ps[1], t0), "Phải chặn PvP cùng Tổ đội (dù cùng bật Cờ PK)");
-        ps[0].pkType = 3;
-        check(CombatDamageEngine.canPvp(ps[0], ps[1], t0), "Cờ Đen (pkType=3) phải đánh được trong Tổ đội");
-        ps[0].pkType = 0; ps[1].pkType = 0;
-
-        // Bật tự duyệt (sub=10 -> sub=5) & kiểm tra trần 5 thành viên
-        PartyTeamManager.handleCmd10At(ps[0], pktSubByte(10, (byte) 1), t0);
-        SentPkt s5 = ((MockConn) ps[0].conn).last(10, 5);
-        check(s5 != null && s5.data[1] == 1, "sub=10(1) phải broadcast sub=5(1)");
-        for (int i = 2; i <= 4; i++) PartyTeamManager.handleCmd10At(ps[i], pktSubInt(7, tid), t0);
-        PartyTeamManager.handleCmd10At(ps[5], pktSubInt(7, tid), t0);
-        check(PartyTeamManager.areSameParty(ps[0].playerId, ps[4].playerId) && PartyTeamManager.getTeamId(ps[5].playerId) == -1, "Tối đa 5 thành viên");
-
-        // Chat tổ đội (cmd=5 sub=3 -> cmd=10 sub=6)
-        PartyTeamManager.handleCmd5TeamChat(ps[1], pktUtf("Chao ca doi!"));
-        SentPkt chatPkt = ((MockConn) ps[4].conn).last(10, 6);
-        check(chatPkt != null, "Chat đội cmd=5 sub=3 phải đồng bộ cmd=10 sub=6 cho toàn đội");
-        try (DataInputStream dis = new DataInputStream(new ByteArrayInputStream(chatPkt.data))) {
-            check(dis.readByte() == 6 && dis.readByte() == 1 && dis.readInt() == ps[1].playerId, "Sai senderId sub=6");
-            dis.readUTF();
-            check("Chao ca doi!".equals(dis.readUTF()), "Sai nội dung chat sub=6");
-        }
-
-        // Kiểm tra wire cmd=10 sub=2 -> sub=1 Nhóm lân cận khớp chính xác ady.av (KHÔNG có byte myRole!)
-        ((MockConn) ps[5].conn).clear();
-        PartyTeamManager.handleCmd10At(ps[5], pktSub(2), t0 + 8000L);
-        SentPkt s1 = ((MockConn) ps[5].conn).last(10, 1);
-        check(s1 != null, "cmd=10 sub=2 phải trả về sub=1 Nhóm lân cận");
-        try (DataInputStream dis = new DataInputStream(new ByteArrayInputStream(s1.data))) {
-            check(dis.readByte() == 1 && dis.readByte() == 1 && dis.readInt() == tid, "Sai header sub=1");
-            dis.readUTF(); dis.readUTF(); dis.readLong();
-            int mc = dis.readByte();
-            check(mc == 5, "sub=1 không được có byte myRole thừa trước memberCount (mc=" + mc + ")");
-            for (int i = 0; i < mc; i++) { dis.readByte(); dis.readInt(); dis.readUTF(); dis.readInt(); dis.readLong(); dis.readInt(); }
-            check(dis.available() == 0, "Wire cmd=10 sub=1 phải khớp chính xác 100% ady.av");
-        }
-
-        // Nhường đội trưởng, đá thành viên, duyệt đơn offline tự sync sub=4, disconnect & giải tán
-        PartyTeamManager.handleCmd10At(ps[0], pktSubInt(12, ps[2].playerId), t0);
-        SentPkt sLeader = ((MockConn) ps[2].conn).last(10, 0);
-        try (DataInputStream dis = new DataInputStream(new ByteArrayInputStream(sLeader.data))) {
-            dis.readByte(); dis.readInt(); dis.readUTF(); dis.readUTF(); dis.readLong();
-            check(dis.readByte() == 0, "Sau khi nhường quyền, người mới phải có myRole=0");
-            dis.readByte(); check(dis.readByte() == 0 && dis.readInt() == ps[2].playerId, "Đội trưởng mới phải đứng đầu danh sách index 0");
-        }
-        PartyTeamManager.handleCmd10At(ps[2], pktSubInt(11, ps[4].playerId), t0);
-        check(PartyTeamManager.getTeamId(ps[4].playerId) == -1, "Đá thành viên phải rời khỏi đội");
-        PartyTeamManager.handleCmd10At(ps[2], pktSubByte(10, (byte) 0), t0 + 9000L);
-        PartyTeamManager.handleCmd10At(ps[5], pktSubInt(7, tid), t0 + 9000L);
-        com.esotericsoftware.kryonet.Connection savedConn5 = ps[5].conn; ps[5].conn = null;
-        ((MockConn) ps[2].conn).clear();
-        PartyTeamManager.handleCmd10At(ps[2], pktSubInt(9, ps[5].playerId), t0 + 9500L);
-        SentPkt syncReq = ((MockConn) ps[2].conn).last(10, 4);
-        check(syncReq != null && syncReq.data.length == 2 && syncReq.data[1] == 0, "Duyệt đơn lỗi phải xóa đơn & sync lại sub=4 cho đội trưởng");
-        ps[5].conn = savedConn5;
-        PartyTeamManager.onPlayerDisconnect(ps[2]);
-        check(PartyTeamManager.getTeamId(ps[2].playerId) == -1 && PartyTeamManager.getTeamId(ps[0].playerId) == tid, "Đội trưởng disconnect phải nhường quyền");
-        PartyTeamManager.handleCmd10At(ps[0], pktSub(3), t0);
-        check(PartyTeamManager.getTeamId(ps[0].playerId) == -1 && PartyTeamManager.getTeamId(ps[1].playerId) == -1, "Giải tán phải xóa toàn bộ thành viên");
-
-        for (PlayerAccount pl : ps) z.players.remove(pl);
+        PartyTeamManager.handleCmd10At(p0, pktSub(0), t0);
+        PartyTeamManager.handleCmd10At(p0, pktSubInt(4, p1.playerId), t0);
+        PartyTeamManager.handleCmd10At(p1, pktSub(2), t0);
+        PartyTeamManager.handleCmd10At(p1, pktSubByte(10, (byte) 1), t0);
+        PartyTeamManager.handleCmd5TeamChat(p0, pktUtf("Chao ca doi!"));
+        check(PartyTeamManager.getTeamId(p0.playerId) == -1 && PartyTeamManager.getTeamId(p1.playerId) == -1
+            && !PartyTeamManager.areSameParty(p0.playerId, p1.playerId)
+            && ((MockConn) p0.conn).last(10, 0) == null && ((MockConn) p1.conn).last(10, 3) == null
+            && ((MockConn) p1.conn).last(10, 1) == null && ((MockConn) p0.conn).last(10, 6) == null,
+            "Khi ENABLE_PARTY_TEAM=false phải từ chối toàn bộ cmd=10 & cmd=5 team chat");
+        z.players.remove(p0); z.players.remove(p1);
     }
 }

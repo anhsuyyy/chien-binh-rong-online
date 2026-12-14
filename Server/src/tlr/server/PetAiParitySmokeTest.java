@@ -217,7 +217,8 @@ public final class PetAiParitySmokeTest {
         p.bagItems[0] = new PlayerAccount.ItemInst(193, 2);
         try {
             z.players.add(p); MobZoneAiLoop.tickWorld();
-            check(p.pet.stamina == p.pet.maxStamina && p.countItemInBag(193) == 1, "petAutoBean tự ăn Đậu #193 khi stamina<=0");
+            check(p.pet.stamina == (p.pet.maxStamina * MagicTreeManager.getBeanStaminaPct(193)) / 100
+                && p.countItemInBag(193) == 1, "petAutoBean tự ăn Đậu #193 khi stamina<=0");
         } finally { z.players.remove(p); }
 
         long now = System.currentTimeMillis();
@@ -240,12 +241,12 @@ public final class PetAiParitySmokeTest {
     }
 
     private static void verifyPvpCrowdControlFriendlyRejectAndHomeBlock() throws Exception {
-        PlayerAccount master = mkMaster(9505, "CcMaster", 1, 11, 4), caster = mkMaster(9506, "CcCaster", 4, 11, 4), ally = mkMaster(9507, "CcAlly", 1, 11, 4);
+        PlayerAccount master = mkMaster(9505, "CcMaster", 1, 12, 4), caster = mkMaster(9506, "CcCaster", 4, 12, 4), ally = mkMaster(9507, "CcAlly", 1, 12, 4);
         PetManager.grantOrReplaceDisciple(master, false, false);
-        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4);
+        GameWorld.ZoneInstance z = GameWorld.getZone(12, 4);
         List<GameWorld.LiveMob> savedMobs = new ArrayList<>(z.mobs);
         z.mobs.clear();
-        float surfY = surfAt(DataMain.MAPS.get(11), 500f, 750f, WorldConfig.homeSpawnYForClass(1));
+        float surfY = surfAt(DataMain.MAPS.get(12), 500f, 750f, WorldConfig.homeSpawnYForClass(1));
         master.x = 500f; master.y = surfY; master.pkType = 0;
         caster.x = 540f; caster.y = surfY; caster.pkType = 0; caster.stamina = 100; caster.mp = caster.maxMp;
         ally.x = 520f; ally.y = surfY; ally.pkType = 0; ally.stamina = 100; ally.mp = ally.maxMp;

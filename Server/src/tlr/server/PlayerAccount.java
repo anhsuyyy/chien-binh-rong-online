@@ -254,7 +254,7 @@ public class PlayerAccount {
     public volatile String lastFreeCharmDate = "";
 
     public static final int[] PERSISTENT_BUFF_ITEM_ORDER = new int[]{
-        320, 317, 306, 318, 307, 308, 319, 238, 254, 222, 223, 237, 273, 316, 418, 419, 420, 421, 422, 423
+        320, 317, 306, 318, 307, 308, 319, 238, 254, 222, 223, 237, 316, 418, 419, 420, 421, 422, 423
     };
 
     public boolean hasActiveItemBuff(int itemId, long now) {
@@ -412,9 +412,15 @@ public class PlayerAccount {
     public transient int bossCharDataId = -1;
     public transient int bossAvatarIconId = -1;
 
-    // Magic tree (5/5 Đậu thần cấp 1)
+    // Magic tree (Cấp 1..8, mặc định Cấp 1 với 5/5 Đậu thần)
     public int magicTreePeas = 5;
+    public int magicTreeLevel = 1;
     public long magicTreeLastHarvestMs = System.currentTimeMillis() - 600_000L;
+    public long magicTreeUpgradeStartMs = 0L;
+    public long magicTreeUpgradeEndMs = 0L;
+    public transient long lastBeanUseMs = 0L;
+    public transient long lastPkFlagChangeMs = 0L;
+    public transient long reviveImmuneUntilMs = 0L;
 
     // Authentic setup102 Main Quest state (afv.cc.a = mainQuestId, afv.cc.b = mainQuestStep)
     public int mainQuestId = 1;
@@ -558,7 +564,10 @@ public class PlayerAccount {
         this.dailyQuestEpochDay = java.time.LocalDate.now().toEpochDay();
         Arrays.fill(this.dailyProgress, 0);
         Arrays.fill(this.dailyClaimed, false);
+        this.magicTreeLevel = 1;
         this.magicTreeLastHarvestMs = System.currentTimeMillis() - 600_000L;
+        this.magicTreeUpgradeStartMs = 0L;
+        this.magicTreeUpgradeEndMs = 0L;
 
         resetDefaultKeybinds();
         skills.clear();
@@ -1442,6 +1451,10 @@ public class PlayerAccount {
             }
             sb.append("  \"levelCap\": ").append(getEffectiveLevelCap()).append(",\n");
             sb.append("  \"levelCapUnlockRemMs\": ").append(lvCapUnlockRemToSave).append(",\n");
+            sb.append("  \"magicTreeLevel\": ").append(MagicTreeManager.getLevel(this)).append(",\n");
+            sb.append("  \"magicTreeLastHarvestMs\": ").append(magicTreeLastHarvestMs).append(",\n");
+            sb.append("  \"magicTreeUpgradeStartMs\": ").append(magicTreeUpgradeStartMs).append(",\n");
+            sb.append("  \"magicTreeUpgradeEndMs\": ").append(magicTreeUpgradeEndMs).append(",\n");
             sb.append("  \"mainQuestId\": ").append(mainQuestId).append(",\n");
             sb.append("  \"mainQuestStep\": ").append(mainQuestStep).append(",\n");
             sb.append("  \"mainQuestProgress\": ").append(mainQuestProgress).append(",\n");
@@ -1584,11 +1597,16 @@ public class PlayerAccount {
                     try {
                         int iid = Integer.parseInt(v.name);
                         long rem = v.asLong();
-                        if (rem >= 500L) a.savedItemBuffRemMs.put(iid, rem);
+                        if (iid != 273 && rem >= 500L) a.savedItemBuffRemMs.put(iid, rem);
                     } catch (Exception ignored) {}
                 }
             }
-            CharmShopManager.loadJsonFields(a, r, System.currentTimeMillis());
+            long loadNow = System.currentTimeMillis();
+            CharmShopManager.loadJsonFields(a, r, loadNow);
+            a.magicTreeLevel = Math.max(1, Math.min(8, r.getInt("magicTreeLevel", 1)));
+            a.magicTreeLastHarvestMs = Math.min(loadNow, r.getLong("magicTreeLastHarvestMs", loadNow - 600_000L));
+            a.magicTreeUpgradeStartMs = Math.max(0L, r.getLong("magicTreeUpgradeStartMs", 0L));
+            a.magicTreeUpgradeEndMs = Math.max(0L, r.getLong("magicTreeUpgradeEndMs", 0L));
             a.mainQuestId = r.getInt("mainQuestId", 1);
             a.mainQuestStep = r.getInt("mainQuestStep", 1);
             a.mainQuestProgress = r.getInt("mainQuestProgress", 0);

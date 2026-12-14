@@ -903,9 +903,9 @@ public final class TlrServerMain {
                         out.writeByte(finalFly ? 1 : 0);
                     });
                 } else if (sub == 1 || sub == 2) {
-                    handleDeathReviveAction(p, z, sub);
+                    SurvivalPkGuardHelper.handleRevive(p, sub);
                 } else if (sub == 3) {
-                    handlePkTypeChange(p, z, (byte) in.readInt());
+                    SurvivalPkGuardHelper.handlePkTypeChange(p, in.readInt());
                 } else if (sub == 4) {
                     in.readBoolean();
                 } else if (sub == 5) {
@@ -1346,52 +1346,10 @@ public final class TlrServerMain {
     }
 
     static void handleDeathReviveAction(PlayerAccount p, GameWorld.ZoneInstance z, byte sub) {
-        if (p == null || p.conn == null) return;
-        Connection conn = p.conn;
-        if (sub == 1) {
-            synchronized (p) {
-                if (p.hp > 0L) return;
-                GameWorld.ZoneInstance curZ = GameWorld.getZone(p.mapId, p.zoneId);
-                if (p.gem < 1L) { PacketWriter.sendToast(conn, "Không đủ 1 Ngọc để hồi sinh tại chỗ!"); return; }
-                p.gem -= 1L;
-                GameWorld.ensureHumanFormOnRevive(curZ, p);
-                p.isFlying = false; p.hp = p.maxHp; p.mp = p.maxMp;
-                PacketWriter.sendCurrencies(conn, p); PacketWriter.sendHpMpUpdate(conn, p);
-                PacketWriter.send(conn, 30, out -> out.writeByte(0));
-                curZ.broadcast(79, out -> { out.writeByte(0); out.writeInt(p.playerId); out.writeByte(0); });
-                curZ.broadcast(17, out -> { out.writeByte(1); out.writeInt(p.playerId); });
-                p.save();
-            }
-        } else if (sub == 2) {
-            synchronized (p) {
-                if (p.hp > 0L) return;
-                boolean fromBs = WorldRegions.isBlackStarMap(p.mapId);
-                if (fromBs) p.pkType = 0;
-                GameWorld.ensureHumanFormOnRevive(GameWorld.getZone(p.mapId, p.zoneId), p);
-                p.hp = 1L; p.mp = 1L;
-                int dest = fromBs ? BlackStarMapNpcHelper.returnMapFor(p) : WorldConfig.homeMapForClass(p.classId);
-                byte destZone = MapTransferManager.pickZoneForMapChange(dest);
-                float sx = fromBs ? BlackStarMapNpcHelper.RETURN_X : WorldConfig.homeSpawnXForClass(p.classId);
-                float sy = fromBs ? BlackStarMapNpcHelper.RETURN_Y : WorldConfig.homeSpawnYForClass(p.classId);
-                GameWorld.joinZoneAndSendMap(p, dest, destZone, sx, sy, false);
-                PacketWriter.sendHpMpUpdate(conn, p);
-                PacketWriter.send(conn, 30, out -> out.writeByte(0));
-                GameWorld.getZone(p.mapId, p.zoneId).broadcast(17, out -> { out.writeByte(1); out.writeInt(p.playerId); });
-                PacketWriter.sendToast(conn, fromBs
-                    ? (FeatureFlags.ENABLE_HUB_MAPS ? "Đã quay về Trạm tàu vũ trụ!" : "Đã quay về Đảo Kame!")
-                    : "Đã quay về nhà! Hãy ăn Đậu thần hoặc gặp Trưởng lão để hồi phục 100% HP và KI.");
-                p.save();
-            }
-        }
+        SurvivalPkGuardHelper.handleRevive(p, sub);
     }
 
     static void handlePkTypeChange(PlayerAccount p, GameWorld.ZoneInstance z, byte reqPk) {
-        if (p == null || reqPk < 0 || reqPk > 3) return;
-        if (reqPk == 1) { PacketWriter.send(p.conn, 79, out -> { out.writeByte(3); out.writeInt(p.playerId); out.writeByte(p.pkType); }); return; }
-        if (BlackStarEventManager.rejectPkChangeIfHolding(p)
-                || PlayerPvpDuelManager.rejectPkChangeIfDueling(p) || MartialArtsArenaManager.rejectPkChangeIfInArena(p)) return;
-        p.pkType = reqPk;
-        if (z != null) z.broadcast(79, out -> { out.writeByte(3); out.writeInt(p.playerId); out.writeByte(p.pkType); });
-        if (z == null || !z.players.contains(p)) PacketWriter.send(p.conn, 79, out -> { out.writeByte(3); out.writeInt(p.playerId); out.writeByte(p.pkType); });
+        SurvivalPkGuardHelper.handlePkTypeChange(p, reqPk);
     }
 }

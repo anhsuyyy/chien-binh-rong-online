@@ -36,38 +36,9 @@ public final class ItemUseManager {
         }
 
         if (tpl.type == 14) { // Đậu thần (#193..200)
-            if (p.hp <= 0L) {
-                PacketWriter.sendToast(p.conn, "Bạn đang kiệt sức! Hãy chọn Hồi sinh hoặc nhờ đồng đội Trị thương.");
-                return;
-            }
-            if (p.isCrowdControlled(System.currentTimeMillis())) {
-                PacketWriter.sendToast(p.conn, "Đang bị khống chế, không thể ăn Đậu thần!");
-                return;
-            }
-            it.quantity -= 1;
-            if (it.quantity <= 0) p.bagItems[bagIdx] = null;
-            p.hp = p.maxHp;
-            p.mp = p.maxMp;
-            p.stamina = p.maxStamina;
-            if (FeatureFlags.ENABLE_PETS) {
-                PetManager.onMasterEatSenzuBean(p);
-            }
-            PacketWriter.sendHpMpUpdate(p.conn, p);
-            PacketWriter.sendBagItems(p.conn, p);
-            PacketWriter.sendItemShortcuts(p.conn, p);
-            ZoneInstance zBean = getZone(p.mapId, p.zoneId);
-            zBean.broadcast(17, out -> {
-                out.writeByte(0);
-                out.writeInt(p.playerId);
-            });
-            QuestManager.incrementDaily(p, 2, 1);
-
-            if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 1 && (p.mainQuestStep == 3 || p.mainQuestStep == 4)) {
-                p.mainQuestStep = 5;
-                p.mainQuestProgress = 1;
-                PacketWriter.sendMainQuest(p.conn, p);
-            }
-            p.save();
+            MagicTreeManager.tryUseSenzuBean(p, bagIdx, false);
+        } else if (tpl.id == 273) { // Bùa bảo vệ #273 không còn dùng theo cơ chế NRO mới
+            PacketWriter.sendToast(p.conn, "Vật phẩm này hiện chưa hỗ trợ sử dụng.");
         } else if (tpl.id == 207) { // Sách kỹ năng (type=18, counted in afv.be for learning/upgrading skills!)
             PacketWriter.sendToast(p.conn, "Hãy mở mục Kỹ Năng để dùng Sách kỹ năng học và nâng cấp chiêu thức!");
         } else if (tpl.id == 428) { // Sách tiềm năng
@@ -278,7 +249,6 @@ public final class ItemUseManager {
             case 222:                            // Phô mai (30p)
             case 223:                            // Mật ong (30p)
             case 237: return 30L * 60_000L;      // Siêu thánh thuỷ (30p)
-            case 273: return 8L * 3_600_000L;    // Bùa bảo vệ (8h)
             case MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR: return MysteryCapsuleManager.DETECTOR_DURATION_MS;
             default:  return 10L * 60_000L;
         }

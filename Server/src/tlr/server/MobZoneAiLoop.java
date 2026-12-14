@@ -53,13 +53,16 @@ public final class MobZoneAiLoop {
                         || (p.petBeanHpPct > 0 && (p.pet.hp * 100L) < (p.pet.maxHp * p.petBeanHpPct))
                         || (p.petBeanMpPct > 0 && (p.pet.mp * 100L) < (p.pet.maxMp * p.petBeanMpPct))
                     );
-                    if (!p.isCrowdControlled(now) && (needMasterBean || needPetBean) && now - p.lastServerAutoBeanMs >= 5000L) {
+                    if (!p.isCrowdControlled(now) && (needMasterBean || needPetBean)
+                            && now - p.lastServerAutoBeanMs >= MagicTreeManager.BEAN_COOLDOWN_MS
+                            && now - p.lastBeanUseMs >= MagicTreeManager.BEAN_COOLDOWN_MS) {
                         for (int bi = 0; bi < p.bagItems.length; bi++) {
                             if (p.bagItems[bi] != null) {
                                 DataMain.ItemTemplateDef bt = DataMain.ITEMS.get(p.bagItems[bi].templateId);
                                 if (bt != null && bt.type == 14) {
-                                    p.lastServerAutoBeanMs = now;
-                                    ItemUseManager.useConsumable(p, bi, 1);
+                                    if (MagicTreeManager.tryUseSenzuBean(p, bi, true)) {
+                                        p.lastServerAutoBeanMs = now;
+                                    }
                                     break;
                                 }
                             }
@@ -288,6 +291,7 @@ public final class MobZoneAiLoop {
                 out.writeUTF("Bạn đã kiệt sức! Chọn hồi sinh hoặc quay về!");
             });
         }
+        PacketWriter.syncPlayerHpMpToZone(victim);
     }
 
     static void expireZoneDrops(ZoneInstance z, long now) {

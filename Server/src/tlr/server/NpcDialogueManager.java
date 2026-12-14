@@ -95,8 +95,8 @@ public final class NpcDialogueManager {
             PacketWriter.send(p.conn, 45, null);
             return;
         }
-        if (npcTemplateId == 20 || npcTemplateId == 21 || npcIdEquals(npcTemplateId, 22)) {
-            openNpcMenu(p, npcTemplateId, portraitStr, "Đậu thần", "Cây đậu thần xanh tốt, sẵn sàng tiếp thêm sinh lực cho con.", new String[]{"Thu hoạch", "Nâng cấp", "Đóng"});
+        if (npcTemplateId == 20 || npcTemplateId == 21 || npcTemplateId == 22) {
+            MagicTreeManager.openTreeMenu(p, npcTemplateId, portraitStr);
             return;
         }
         boolean isQuestTarget = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
@@ -146,8 +146,6 @@ public final class NpcDialogueManager {
         }
         openNpcMenu(p, npcTemplateId, portraitStr, npcName, "Chào chiến binh " + p.name + ", hãy chăm chỉ luyện tập mỗi ngày nhé.", withOptionalQuest(isQuestTarget, "Cửa hàng", "Đóng"));
     }
-
-    private static boolean npcIdEquals(int a, int b) { return a == b; }
 
     private static String buildElderGreeting(PlayerAccount p) {
         if (p.mainQuestId == 1 && p.mainQuestStep == 1) return "\"Ồ! Chào con... Ta đã không nghĩ rằng lại có khách đến chơi nơi hẻo lánh này.\"";
@@ -214,23 +212,7 @@ public final class NpcDialogueManager {
             return;
         }
         if (npcId == 20 || npcId == 21 || npcId == 22) {
-            if ("Thu hoạch".equals(chosen)) {
-                int slot = p.addItemToBag(new PlayerAccount.ItemInst(193, 5));
-                p.magicTreeLastHarvestMs = System.currentTimeMillis();
-                PacketWriter.sendBagItems(p.conn, p);
-                PacketWriter.sendItemShortcuts(p.conn, p);
-                sendMagicTreeInfo(p.conn, p, npcId);
-                PacketWriter.sendToast(p.conn, slot >= 0 ? "Thu hoạch được 5 Đậu thần cấp 1!" : "Hành trang đã đầy!");
-                QuestManager.incrementDaily(p, 2, 1);
-                if (p.mainQuestId == 1 && p.mainQuestStep == 2) {
-                    p.mainQuestStep = 3;
-                    p.mainQuestProgress = 0;
-                    PacketWriter.sendMainQuest(p.conn, p);
-                }
-                p.save();
-            } else if ("Nâng cấp".equals(chosen)) {
-                PacketWriter.sendToast(p.conn, "Cây đậu thần hiện đang ở Cấp 1 (5/5 hạt).");
-            }
+            MagicTreeManager.handleTreeMenuChoice(p, npcId, chosen);
             return;
         }
 

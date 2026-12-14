@@ -176,12 +176,12 @@ public final class NroCombatTargetingSmokeTest {
             && CombatDamageEngine.MAX_PLAYER_MELEE_STEP_DIST == 225.0f,
             "CombatDamageEngine sai hằng số biên độ trễ Boss/PvP hoặc trần chống hack");
 
-        GameWorld.ZoneInstance z = new GameWorld.ZoneInstance(3, (byte) 0);
+        GameWorld.ZoneInstance z = new GameWorld.ZoneInstance(2, (byte) 0);
         PlayerAccount p1 = new PlayerAccount();
         p1.username = "__smoke_pvp1__";
         p1.initCharacter("KakarotTest", 1);
         p1.playerId = 7101;
-        p1.mapId = 3;
+        p1.mapId = 2;
         p1.zoneId = 0;
         p1.pkType = 3;
         p1.hp = 10_000L;
@@ -192,7 +192,7 @@ public final class NroCombatTargetingSmokeTest {
         p2.username = "__smoke_pvp2__";
         p2.initCharacter("VegetaTest", 3);
         p2.playerId = 7102;
-        p2.mapId = 3;
+        p2.mapId = 2;
         p2.zoneId = 0;
         p2.pkType = 3;
         p2.hp = 10_000L;

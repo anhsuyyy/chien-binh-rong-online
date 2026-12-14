@@ -13,13 +13,26 @@ import static tlr.server.CombatDamageEngine.*;
  * Quản lý Các Lệnh Chat Hỗ Trợ / Kiểm Thử (/hs, /lv, /vang, /ngoc, /map, /lvskill, /cd...).
  */
 public final class AdminChatCommandManager {
+    private static final Set<String> ADMIN_COMMANDS = Set.of(
+        "help", "boss", "reload", "res", "lvskill", "skilllv", "cd", "hs", "revive",
+        "nv", "quest", "tau", "tram", "map", "lv", "level", "vang", "gold", "ngoc", "gem",
+        "item", "detu", "pet", "detuuutu", "petelite", "maxskill", "mailtest", "nap",
+        "dtreset", "rsdragon", "nrsd", "arenareset", "chotbxh"
+    );
+
     private AdminChatCommandManager() {}
 
     public static boolean handleChatCommand(PlayerAccount p, String msg) {
-        if (msg == null || (!msg.startsWith("/") && !msg.startsWith("!"))) return false;
+        if (p == null || msg == null || (!msg.startsWith("/") && !msg.startsWith("!"))) return false;
         String body = msg.substring(1).trim();
+        if (body.isEmpty()) return false;
         String[] parts = body.split("\\s+");
         String cmd = parts[0].toLowerCase(Locale.ROOT);
+        if (!ADMIN_COMMANDS.contains(cmd)) return false;
+        if (!SurvivalPkGuardHelper.isAuthorizedAdmin(p)) {
+            if (p.conn != null) PacketWriter.sendToast(p.conn, "Bạn không có quyền sử dụng lệnh quản trị!");
+            return true;
+        }
         try {
             switch (cmd) {
                 case "help":

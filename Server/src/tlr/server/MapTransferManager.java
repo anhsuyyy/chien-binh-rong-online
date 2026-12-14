@@ -395,16 +395,7 @@ public final class MapTransferManager {
     }
 
     public static void sendMagicTreeInfo(Connection conn, PlayerAccount p, int npcTemplateId) {
-        PacketWriter.send(conn, 64, out -> {
-            out.writeInt(npcTemplateId);
-            out.writeUTF("");               // Blank overhead label -> renders only "5/5" above Senzu plant like live setup102!
-            out.writeInt(60_000);           // 60s per pea
-            out.writeInt(5);                // 5/5 max peas
-            out.writeLong(p.magicTreeLastHarvestMs);
-            out.writeBoolean(false);
-            out.writeLong(0L);
-            out.writeLong(0L);
-        });
+        MagicTreeManager.sendMagicTreeInfo(conn, p, npcTemplateId);
     }
 
     public static void removeFromCurrentZone(PlayerAccount p, byte exitType) {

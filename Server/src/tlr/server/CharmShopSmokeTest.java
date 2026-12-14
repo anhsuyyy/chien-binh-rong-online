@@ -227,8 +227,8 @@ public final class CharmShopSmokeTest {
     }
     private static void verifyCombatAndMagnetCharms() {
         long now = System.currentTimeMillis(), fut = now + 600_000L;
-        GameWorld.ZoneInstance z = GameWorld.getZone(8, (byte) 4);
-        PlayerAccount p = mkPlayer(9720, "CombatHero", 1, 8); RecordingConn rc = new RecordingConn(); p.conn = rc;
+        GameWorld.ZoneInstance z = GameWorld.getZone(7, (byte) 4);
+        PlayerAccount p = mkPlayer(9720, "CombatHero", 1, 7); RecordingConn rc = new RecordingConn(); p.conn = rc;
         p.attack = 1000L; p.defense = 0L; p.crit = 0L; p.x = 2000f; p.y = 300f; p.dodgePct = 0; p.reflectPct = 0; p.skills.put(1, 7);
         GameWorld.LiveMob mob = mkMob(77001, 17, 10, 5_000_000L, 2000f, 300f);
         List<GameWorld.LiveMob> savedMobs = new ArrayList<>(z.mobs);
@@ -239,11 +239,11 @@ public final class CharmShopSmokeTest {
             long powerHit = CombatDamageEngine.applyMobDamage(z, p, mob, 100, false, 0);
             check(baseHit >= 950L && baseHit <= 1050L && powerHit >= 2375L && powerHit <= 2625L, "Bùa Mạnh Mẽ phải tăng +150% dame quái");
             check(CombatDamageEngine.applyFixedEquipMobDamage(z, p, mob, 1000L, 0) == 1000L, "Bùa Mạnh Mẽ không nhân applyFixedEquipMobDamage");
-            PlayerAccount pvpVictim = mkPlayer(9721, "PvpTarget", 1, 8);
+            PlayerAccount pvpVictim = mkPlayer(9721, "PvpTarget", 1, 7);
             pvpVictim.defense = 0L; pvpVictim.maxHp = 100_000L; pvpVictim.hp = 100_000L; pvpVictim.pkType = 3; p.pkType = 3; pvpVictim.x = 2010f; pvpVictim.y = 300f;
             z.players.add(pvpVictim);
             BasicAttackBeamSkills.tryExecute(z, p, 1, 7, 7, DataMain.SKILLS.get(1).getLevel(7), 160, 0L, 1, pvpVictim.playerId, now);
-            check(100_000L - pvpVictim.hp < 2000L, "Bùa Mạnh Mẽ không được nhân lên PvP");
+            check(pvpVictim.hp < 100_000L && 100_000L - pvpVictim.hp < 2000L, "Bùa Mạnh Mẽ đánh PvP bình thường & không được nhân sát thương");
             z.players.remove(pvpVictim); p.charmExpireMs.remove(CHARM_POWER);
             mob.variantId = 2; mob.level = 10; mob.lastAttackMs = 0L; p.charmExpireMs.put(CHARM_MAJESTIC, fut);
             long hpBefore = p.hp; MobZoneAiLoop.tickWorld();

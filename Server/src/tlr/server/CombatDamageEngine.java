@@ -40,10 +40,14 @@ public final class CombatDamageEngine {
     public static boolean canPlayerAttackPlayer(PlayerAccount attacker, PlayerAccount victim, long now) {
         if (attacker == null || victim == null || attacker.playerId == victim.playerId) return false;
         if (victim.isBoss || victim.playerId <= 0 || victim.playerId >= 100_000 || victim.hp <= 0L) return false;
+        if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA
+                && (MartialArtsArenaManager.isPlayerInArena(attacker.playerId) || MartialArtsArenaManager.isPlayerInArena(victim.playerId))) return false;
+        if (SurvivalPkGuardHelper.isReviveImmune(victim, now)) return false;
         if (FeatureFlags.ENABLE_PVP_DUEL) {
             if (PlayerPvpDuelManager.areDuelOpponents(attacker.playerId, victim.playerId)) return true;
             if (PlayerPvpDuelManager.isInActiveDuel(attacker.playerId) || PlayerPvpDuelManager.isInActiveDuel(victim.playerId)) return false;
         }
+        if (SurvivalPkGuardHelper.isPkSafeMap(attacker.mapId) || SurvivalPkGuardHelper.isPkSafeMap(victim.mapId)) return false;
         if (FeatureFlags.ENABLE_CLAN_SYSTEM && ClanPartyFarmService.isSameClanAlly(attacker, victim)) return false;
         if (FeatureFlags.ENABLE_PARTY_TEAM && PartyTeamManager.areSameParty(attacker.playerId, victim.playerId)
                 && attacker.pkType != 3 && victim.pkType != 3) return false;
@@ -100,7 +104,7 @@ public final class CombatDamageEngine {
     public static long applyActorHitToPlayer(ZoneInstance z, int attackerActorId, String attackerName,
                                              PlayerAccount victim, long rawDmg, boolean isCrit, int syncDelayMs,
                                              long now, boolean notifyVictimPetRevenge, boolean fixedPiercing, int piercePct) {
-        if (z == null || victim == null || victim.hp <= 0L) return 0L;
+        if (z == null || victim == null || victim.hp <= 0L || SurvivalPkGuardHelper.isReviveImmune(victim, now)) return 0L;
         if (attackerActorId > 0 && attackerActorId < 100_000 && attackerActorId != victim.playerId) {
             victim.lastPvpAttackerId = attackerActorId;
             victim.lastPvpAttackedUntilMs = now + 60_000L;
@@ -169,7 +173,7 @@ public final class CombatDamageEngine {
         if (dealt > 1L && victim.reflectPct > 0 && attackerActorId != 0 && attackerActorId != victim.playerId) {
             if (attackerActorId > 0 && attackerActorId < 100_000) {
                 PlayerAccount attacker = findPvpAttacker(z, attackerActorId);
-                if (attacker != null && attacker.hp > 1L && !attacker.isBoss) {
+                if (attacker != null && attacker.hp > 1L && !attacker.isBoss && !SurvivalPkGuardHelper.isReviveImmune(attacker, now)) {
                     int reflPct = Math.min(60, victim.reflectPct);
                     long refl = Math.max(1L, (dealt * reflPct) / 100L);
                     attacker.hp = Math.max(1L, attacker.hp - refl);
@@ -450,37 +454,7 @@ public final class CombatDamageEngine {
         }
         long dmg = (m.templateId == 20) ? 1L : Math.max(1L, fixedDmg);
         wakeSleepingMobOnHit(z, p, m, now);
-
-        final long tnGain = PlayerExpLevelManager.computeNroHitTiemNang(p, m, dmg);
-        if (m.templateId == 95) {
-            m.hp = m.maxHp;
-            dispatchMobHitExp(z, p, m, dmg, tnGain, impactDropDelayMs);
-            return dmg;
-        }
-
-        m.aggroPlayerId = p.playerId;
-        m.aggroUntilMs = now + 20_000L;
-        long actualDealtToMob = Math.min(m.hp, dmg);
-        m.hp = Math.max(0L, m.hp - dmg);
-        applyPlayerLeechOnHit(p, actualDealtToMob);
-        dispatchMobHitExp(z, p, m, dmg, tnGain, impactDropDelayMs);
-
-        if (m.hp <= 0L) {
-            m.aggroPlayerId = -1;
-            m.aggroUntilMs = 0L;
-            m.bindUntilMs = 0L;
-            m.chaseMode = 0;
-            m.chaseTargetId = 0;
-            releaseTroiOnTarget(z, (byte) 0, m.mobId);
-            long extraWait = Math.max(0, impactDropDelayMs);
-            m.respawnAtMs = now + extraWait + (m.templateId == 20 ? 3000L : 5000L);
-            if (impactDropDelayMs > 0) {
-                schedule(() -> MobDropPickupManager.onMobKilled(z, p, m), impactDropDelayMs);
-            } else {
-                MobDropPickupManager.onMobKilled(z, p, m);
-            }
-        }
-        return dmg;
+        return commitMobHit(z, p, m, dmg, now, impactDropDelayMs);
     }
 
     static long applyMobDamage(ZoneInstance z, PlayerAccount p, LiveMob m, int dmgPct, boolean isCrit, int impactDropDelayMs) {
@@ -507,7 +481,10 @@ public final class CombatDamageEngine {
             raw *= (0.95 + ThreadLocalRandom.current().nextDouble() * 0.10);
             dmg = Math.max(1L, Math.round(raw));
         }
+        return commitMobHit(z, p, m, dmg, now, impactDropDelayMs);
+    }
 
+    private static long commitMobHit(ZoneInstance z, PlayerAccount p, LiveMob m, long dmg, long now, int impactDropDelayMs) {
         final long tnGain = PlayerExpLevelManager.computeNroHitTiemNang(p, m, dmg);
         if (m.templateId == 95) {
             // Punching machine / Cọc gỗ (#95) measures damage AND grants NRO per-hit Tiềm năng ON IMPACT without dying!
@@ -515,18 +492,13 @@ public final class CombatDamageEngine {
             dispatchMobHitExp(z, p, m, dmg, tnGain, impactDropDelayMs);
             return dmg;
         }
-
-        // Provoke normal mob so it counter-attacks this attacker!
         m.aggroPlayerId = p.playerId;
         m.aggroUntilMs = now + 20_000L;
-
         long actualDealtToMob = Math.min(m.hp, dmg);
         m.hp = Math.max(0L, m.hp - dmg);
         applyPlayerLeechOnHit(p, actualDealtToMob);
-
         // Credit +Tiềm năng STRICTLY when the skill explodes/hits the target, NEVER while charging!
         dispatchMobHitExp(z, p, m, dmg, tnGain, impactDropDelayMs);
-
         if (m.hp <= 0L) {
             m.aggroPlayerId = -1;
             m.aggroUntilMs = 0L;
