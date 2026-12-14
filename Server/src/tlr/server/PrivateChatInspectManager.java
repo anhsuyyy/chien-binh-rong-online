@@ -174,6 +174,8 @@ public final class PrivateChatInspectManager {
             return;
         }
         boolean isOnline = (FriendSocialManager.findOnlineById(targetPl.playerId) != null);
+        long nowMs = System.currentTimeMillis();
+        RankingTitleRewardManager.purgeExpiredItems(targetPl, nowMs, isOnline);
         targetPl.recalcStats(!isOnline);
         final PlayerAccount viewPl = targetPl;
         PacketWriter.send(conn, 53, out -> {
@@ -181,7 +183,8 @@ public final class PrivateChatInspectManager {
             out.writeInt(0);
             out.writeByte(viewPl.bodyItems.length);
             for (int i = 0; i < viewPl.bodyItems.length; i++) {
-                PlayerAccount.ItemInst it = (i < FeatureFlags.ACTIVE_EQUIP_SLOTS) ? viewPl.bodyItems[i] : null;
+                PlayerAccount.ItemInst it = TitleWingEquipManager.isBodySlotExposed(i) ? viewPl.bodyItems[i] : null;
+                if (RankingTitleRewardManager.isExpired(it, nowMs)) it = null;
                 PacketWriter.writeItem(out, it);
             }
         });
@@ -219,7 +222,7 @@ public final class PrivateChatInspectManager {
                     out.writeInt(0);
                     out.writeByte(found.bodyItems.length);
                     for (int i = 0; i < found.bodyItems.length; i++) {
-                        PlayerAccount.ItemInst it = (i < FeatureFlags.ACTIVE_EQUIP_SLOTS) ? found.bodyItems[i] : null;
+                        PlayerAccount.ItemInst it = TitleWingEquipManager.isBodySlotExposed(i) ? found.bodyItems[i] : null;
                         PacketWriter.writeItem(out, it);
                     }
                     out.flush();

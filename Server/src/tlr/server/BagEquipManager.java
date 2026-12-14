@@ -22,101 +22,88 @@ public final class BagEquipManager {
         ZoneInstance z = getZone(p.mapId, p.zoneId);
         switch (sub) {
             case 0: { // Equip from Bag[idx1]
-                if (idx1 < 0 || idx1 >= p.bagItems.length || p.bagItems[idx1] == null) return;
-                PlayerAccount.ItemInst item = p.bagItems[idx1];
-                DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(item.templateId);
-                if (tpl == null) return;
-                if (tpl.classId > 0 && tpl.classId <= 5 && tpl.classId != p.classId) {
-                    DataMain.CharClassDef reqCls = DataMain.CLASSES.get(tpl.classId);
-                    PacketWriter.sendToast(p.conn, "Trang bị này dành riêng cho " + (reqCls != null ? reqCls.name : ("Hệ " + tpl.classId)) + "!");
+                long nowMs = System.currentTimeMillis();
+                boolean expiredInBag = false, wasFrozen = false, advanceTut = false;
+                int bodySlot = -1, mountId = 0;
+                String failToast = null;
+                synchronized (p) {
+                    if (idx1 < 0 || idx1 >= p.bagItems.length || p.bagItems[idx1] == null) return;
+                    PlayerAccount.ItemInst item = p.bagItems[idx1];
+                    if (RankingTitleRewardManager.isExpired(item, nowMs)) {
+                        expiredInBag = true;
+                    } else {
+                        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(item.templateId);
+                        if (tpl == null) return;
+                        if (tpl.classId > 0 && tpl.classId <= 5 && tpl.classId != p.classId) {
+                            DataMain.CharClassDef reqCls = DataMain.CLASSES.get(tpl.classId);
+                            failToast = "Trang bị này dành riêng cho " + (reqCls != null ? reqCls.name : ("Hệ " + tpl.classId)) + "!";
+                        } else if (p.level < tpl.levelReq) {
+                            failToast = "Yêu cầu đạt Cấp " + tpl.levelReq + " để mặc!";
+                        } else if (TitleWingEquipManager.isBlockedJunkItem(item.templateId)) {
+                            failToast = "Vật phẩm này không thể sử dụng!";
+                        } else {
+                            int rawSlot = resolveRawEquipSlot(tpl.type);
+                            if (rawSlot >= FeatureFlags.ACTIVE_EQUIP_SLOTS && !TitleWingEquipManager.isSupportedSlot(rawSlot)) {
+                                failToast = "Ô trang bị này hiện chưa mở!";
+                            } else if (TitleWingEquipManager.isSupportedSlot(rawSlot) && !TitleWingEquipManager.isAllowedTemplateId(item.templateId)) {
+                                failToast = "Vật phẩm này không hợp lệ!";
+                            } else {
+                                bodySlot = resolveEquipSlot(tpl.type);
+                                if (bodySlot >= 0 && bodySlot < p.bodyItems.length) {
+                                    wasFrozen = ExtendedEquipManager.isColdDebuffActive(p);
+                                    PlayerAccount.ItemInst old = p.bodyItems[bodySlot];
+                                    p.bodyItems[bodySlot] = item;
+                                    p.bagItems[idx1] = old;
+                                    if (bodySlot == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR) {
+                                        TrainingArmorManager.onEquipTrainingArmor(p);
+                                    }
+                                    p.recalcStats(false);
+                                    mountId = p.getMountTemplateId();
+                                    advanceTut = FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
+                                        && p.mainQuestStep >= 1 && p.mainQuestStep <= 3 && bodySlot == 0;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (expiredInBag) {
+                    boolean purged = RankingTitleRewardManager.purgeExpiredItems(p, nowMs, true);
+                    if (!purged) PacketWriter.sendToast(p.conn, "Vật phẩm đã hết hạn sử dụng!");
                     return;
                 }
-                if (p.level < tpl.levelReq) {
-                    PacketWriter.sendToast(p.conn, "Yêu cầu đạt Cấp " + tpl.levelReq + " để mặc!");
-                    return;
-                }
-                int rawSlot = resolveRawEquipSlot(tpl.type);
-                if (rawSlot >= FeatureFlags.ACTIVE_EQUIP_SLOTS) {
-                    PacketWriter.sendToast(p.conn, "Ô trang bị này hiện chưa mở!");
-                    return;
-                }
-                int bodySlot = resolveEquipSlot(tpl.type);
+                if (failToast != null) { PacketWriter.sendToast(p.conn, failToast); return; }
                 if (bodySlot < 0 || bodySlot >= p.bodyItems.length) {
                     ItemUseManager.useConsumable(p, idx1, 1);
                     return;
                 }
-                boolean wasFrozen = ExtendedEquipManager.isColdDebuffActive(p);
-                PlayerAccount.ItemInst old = p.bodyItems[bodySlot];
-                p.bodyItems[bodySlot] = item;
-                p.bagItems[idx1] = old;
-                if (bodySlot == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR) {
-                    TrainingArmorManager.onEquipTrainingArmor(p);
-                }
-                p.recalcStats(false);
-                PacketWriter.sendBodyItems(p.conn, p);
-                PacketWriter.sendBagItems(p.conn, p);
-                PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
-                ExtendedEquipManager.onEquipOrUnequipColdCheck(p, wasFrozen);
-                broadcastAppearance(z, p);
-                int mountId = p.getMountTemplateId();
-                z.broadcast(79, out -> {
-                    out.writeByte(4);
-                    out.writeInt(p.playerId);
-                    out.writeInt(mountId);
-                });
-                if (FeatureFlags.ENABLE_CLAN_SYSTEM && bodySlot == 4 && p.clanId > 0) {
-                    ClanDataStore.ClanRecord c = ClanManager.getPlayerClan(p);
-                    if (c != null) ClanPacketWriter.broadcastBeanRequests(c);
-                }
-
-                if (FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
-                        && p.mainQuestStep >= 1 && p.mainQuestStep <= 3 && bodySlot == 0) {
-                    advanceTutorialEquipQuest(p, true);
-                }
+                syncAfterEquipSlotChange(p, z, bodySlot, wasFrozen, mountId, false);
+                if (advanceTut) advanceTutorialEquipQuest(p, true);
                 p.save();
                 break;
             }
             case 1: { // Unequip from Body[idx1]
-                if (idx1 < 0 || idx1 >= p.bodyItems.length || p.bodyItems[idx1] == null) return;
-                PlayerAccount.ItemInst unequipped = p.bodyItems[idx1];
-                int free = p.addItemToBag(unequipped);
-                if (free < 0) {
-                    PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
-                    return;
+                boolean bagFull = false, wasFrozen = false, forcedLand = false;
+                int mountId = 0;
+                synchronized (p) {
+                    if (idx1 < 0 || idx1 >= p.bodyItems.length || p.bodyItems[idx1] == null) return;
+                    PlayerAccount.ItemInst unequipped = p.bodyItems[idx1];
+                    if (p.addItemToBag(unequipped) < 0) {
+                        bagFull = true;
+                    } else {
+                        wasFrozen = ExtendedEquipManager.isColdDebuffActive(p);
+                        boolean wasFreeFlight = ExtendedEquipManager.isFreeFlightMount(p);
+                        p.bodyItems[idx1] = null;
+                        if (idx1 == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR) {
+                            TrainingArmorManager.onUnequipTrainingArmor(p, unequipped);
+                        }
+                        forcedLand = wasFreeFlight && !ExtendedEquipManager.isFreeFlightMount(p) && p.isFlying && p.mp <= 0;
+                        if (forcedLand) p.isFlying = false;
+                        p.recalcStats(false);
+                        mountId = p.getMountTemplateId();
+                    }
                 }
-                boolean wasFrozen = ExtendedEquipManager.isColdDebuffActive(p);
-                boolean wasFreeFlight = ExtendedEquipManager.isFreeFlightMount(p);
-                p.bodyItems[idx1] = null;
-                if (idx1 == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR) {
-                    TrainingArmorManager.onUnequipTrainingArmor(p, unequipped);
-                }
-                boolean forcedLand = wasFreeFlight && !ExtendedEquipManager.isFreeFlightMount(p) && p.isFlying && p.mp <= 0;
-                if (forcedLand) {
-                    p.isFlying = false;
-                }
-                p.recalcStats(false);
-                PacketWriter.sendBodyItems(p.conn, p);
-                PacketWriter.sendBagItems(p.conn, p);
-                PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
-                ExtendedEquipManager.onEquipOrUnequipColdCheck(p, wasFrozen);
-                broadcastAppearance(z, p);
-                int mountId = p.getMountTemplateId();
-                z.broadcast(79, out -> {
-                    out.writeByte(4);
-                    out.writeInt(p.playerId);
-                    out.writeInt(mountId);
-                });
-                if (forcedLand) {
-                    z.broadcast(79, out -> {
-                        out.writeByte(0);
-                        out.writeInt(p.playerId);
-                        out.writeByte(0);
-                    });
-                }
-                if (FeatureFlags.ENABLE_CLAN_SYSTEM && idx1 == 4 && p.clanId > 0) {
-                    ClanDataStore.ClanRecord c = ClanManager.getPlayerClan(p);
-                    if (c != null) ClanPacketWriter.broadcastBeanRequests(c);
-                }
+                if (bagFull) { PacketWriter.sendToast(p.conn, "Hành trang đã đầy!"); return; }
+                syncAfterEquipSlotChange(p, z, idx1, wasFrozen, mountId, forcedLand);
                 p.save();
                 break;
             }
@@ -279,6 +266,23 @@ public final class BagEquipManager {
         }
     }
 
+    private static void syncAfterEquipSlotChange(PlayerAccount p, ZoneInstance z, int slot, boolean wasFrozen, int mountId, boolean forcedLand) {
+        PacketWriter.sendBodyItems(p.conn, p);
+        PacketWriter.sendBagItems(p.conn, p);
+        PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+        ExtendedEquipManager.onEquipOrUnequipColdCheck(p, wasFrozen);
+        if (z != null) {
+            broadcastAppearance(z, p);
+            z.broadcast(79, out -> { out.writeByte(4); out.writeInt(p.playerId); out.writeInt(mountId); });
+            if (forcedLand) z.broadcast(79, out -> { out.writeByte(0); out.writeInt(p.playerId); out.writeByte(0); });
+        }
+        if (TitleWingEquipManager.isSupportedSlot(slot)) TitleWingEquipManager.broadcastLiveSlotChange(p, slot);
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM && slot == 4 && p.clanId > 0) {
+            ClanDataStore.ClanRecord c = ClanManager.getPlayerClan(p);
+            if (c != null) ClanPacketWriter.broadcastBeanRequests(c);
+        }
+    }
+
     private static int resolveRawEquipSlot(int itemType) {
         DataMain.ItemCategoryDef cat = DataMain.ITEM_CATEGORIES.get(itemType);
         if (cat != null && cat.bodyPart >= 0 && cat.bodyPart < 14) {
@@ -289,7 +293,7 @@ public final class BagEquipManager {
 
     private static int resolveEquipSlot(int itemType) {
         int raw = resolveRawEquipSlot(itemType);
-        return (raw >= 0 && raw < FeatureFlags.ACTIVE_EQUIP_SLOTS) ? raw : -1;
+        return TitleWingEquipManager.isBodySlotExposed(raw) ? raw : -1;
     }
 
     private static void advanceTutorialEquipQuest(PlayerAccount p, boolean wearingShirt) {

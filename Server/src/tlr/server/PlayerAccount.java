@@ -720,11 +720,7 @@ public class PlayerAccount {
                 it.options.add(new ItemOpt(12, new int[]{800, 3200, 8000, 16000, 28000}[tier - 1]));
                 it.options.add(new ItemOpt(21, new int[]{100, 300, 700, 1400, 2500}[tier - 1]));
                 break;
-            case 5:
-            case 6:
-            case 17:
-                ExtendedEquipManager.populateEquipOptions(it, tpl);
-                break;
+            case 5: case 6: case 17: ExtendedEquipManager.populateEquipOptions(it, tpl); break;
             case 27: { // Giáp luyện tập NRO hoặc Áo khoác mùa đông (#432..#436)
                 if (TrainingArmorManager.isTrainingArmorId(templateId)) {
                     return TrainingArmorManager.createNewTrainingArmor(templateId, 0);
@@ -737,6 +733,7 @@ public class PlayerAccount {
                 it.options.add(new ItemOpt(11, 250 * tier));
                 break;
             }
+            default: if (TitleWingEquipManager.isAllowedTemplateId(templateId)) TitleWingEquipManager.populateOptions(it); break;
         }
         return it;
     }
@@ -906,7 +903,7 @@ public class PlayerAccount {
         int pierceMeleePct, pierceKiPct, regen30sHpPct, regen30sKiPct;
     }
 
-    private static void accumulateEquippedItem(ItemInst it, EquipBonus eb) {
+    static void accumulateEquippedItem(ItemInst it, EquipBonus eb) {
         if (it == null || it.templateId <= 0) return;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(it.templateId);
         int itemType = tpl != null ? tpl.type : 0;
@@ -977,6 +974,7 @@ public class PlayerAccount {
                 case 15: rawItemDef += op.param; break;
                 case 16: rawItemCritPct += op.param; break;
                 case 17: rawItemDodge += op.param; break;
+                case 18: eb.critDmgTenths += op.param * 10; break;
                 case 20: rawItemHpRegen += op.param; break;
                 case 21: rawItemMpRegen += op.param; break;
                 case 41: if (isCostume) costumePctHp += op.param; else eb.pctHp += op.param; break;
@@ -1046,6 +1044,7 @@ public class PlayerAccount {
             }
             accumulateEquippedItem(bodyItems[sIdx], eb);
         }
+        if (FeatureFlags.ENABLE_TITLES_WINGS) TitleWingEquipManager.accumulateExtraSlots(this, eb);
         if (FeatureFlags.ENABLE_FORGE && (bodyItems.length <= TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR
                 || bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR] == null
                 || TrainingArmorManager.isTrainingArmorId(bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR].templateId))) {
@@ -1273,10 +1272,7 @@ public class PlayerAccount {
     }
 
     public boolean canFitInBag(int templateId) {
-        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(templateId);
-        boolean isEquip = tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27 || tpl.type == 34);
-        boolean stackable = tpl != null && !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19 || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
-        if (stackable) {
+        if (PlayerTradeExecutor.isStackableItem(templateId)) {
             for (int i = 0; i < bagItems.length; i++) {
                 if (bagItems[i] != null && bagItems[i].templateId == templateId && !bagItems[i].locked && bagItems[i].quantity < Integer.MAX_VALUE) return true;
             }
@@ -1287,10 +1283,7 @@ public class PlayerAccount {
 
     public int addItemToBag(ItemInst item) {
         if (item == null || item.templateId <= 0 || item.quantity <= 0) return -1;
-        DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(item.templateId);
-        boolean isEquip = tpl != null && ((tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17 || tpl.type == 27 || tpl.type == 34);
-        boolean stackable = tpl != null && !isEquip && (tpl.isUpToUp || tpl.type == 14 || tpl.type == 18 || tpl.type == 19 || tpl.type == 31 || tpl.type == 10 || tpl.type == 12 || tpl.type == 75 || tpl.type == 7 || tpl.type == 8 || tpl.type == 33 || tpl.type == 22 || tpl.type == 26 || tpl.type == 39 || tpl.type == 41 || tpl.type == 47 || tpl.type == 15);
-        if (stackable) {
+        if (PlayerTradeExecutor.isStackableItem(item.templateId)) {
             for (int i = 0; i < bagItems.length; i++) {
                 ItemInst cur = bagItems[i];
                 if (cur != null && cur.templateId == item.templateId && cur.locked == item.locked
@@ -1572,6 +1565,7 @@ public class PlayerAccount {
             appendItemIdsJson(sb, "souls", it.socketSouls);
             if (it.activeTrainingArmor) sb.append(",\"taActive\":true");
             if (it.locked) sb.append(",\"locked\":true");
+            if (it.expireMs > 0L) sb.append(",\"exp\":").append(it.expireMs);
             sb.append("}");
         }
         return sb.append("]").toString();
@@ -1777,8 +1771,9 @@ public class PlayerAccount {
                 if (souls != null) for (JsonValue sl = souls.child; sl != null; sl = sl.next) if (sl.asInt() > 0) it.socketSouls.add(new ItemInst(sl.asInt(), 1));
                 it.activeTrainingArmor = v.getBoolean("taActive", false) && TrainingArmorManager.isTrainingArmorId(it.templateId);
                 it.locked = v.getBoolean("locked", false);
+                it.expireMs = v.getLong("exp", -1L);
                 ForgeSystem.repairLegacyForgedOptions(it);
-                ExtendedEquipManager.normalizeLegacyEquipStats(it);
+                ExtendedEquipManager.normalizeLegacyEquipStats(it); TitleWingEquipManager.normalizeLoadedItem(it);
                 if (it.templateId > 0) into[i] = it;
             }
         }

@@ -15,7 +15,7 @@ public final class StudioDataExportService {
     private StudioDataExportService() {}
 
     static boolean isEquipItemType(int type) {
-        return (type >= 1 && type <= 6) || type == 17 || type == 27 || type == 34;
+        return (type >= 1 && type <= 6) || type == 17 || type == 27 || type == 34 || type == 48 || TitleWingEquipManager.isAllowedType(type);
     }
 
     static String q(String s) {
@@ -125,6 +125,9 @@ public final class StudioDataExportService {
         List<int[]> out = new ArrayList<>();
         if (isEquip) {
             PlayerAccount.ItemInst inst = PlayerAccount.createStandardEquipItem(tpl.id);
+            if (TitleWingEquipManager.isAllowedTemplateId(tpl.id)) {
+                TitleWingEquipManager.populatePreviewOptions(inst);
+            }
             for (PlayerAccount.ItemOpt op : inst.options) {
                 if (op != null && op.id > 0) out.add(new int[]{op.id, op.param});
             }
@@ -175,6 +178,7 @@ public final class StudioDataExportService {
         Set<Integer> npcShopIds = new HashSet<>();
         for (PlayerAccount.ItemInst it : ExtendedEquipManager.buildShopCostumes()) npcShopIds.add(it.templateId);
         for (PlayerAccount.ItemInst it : ExtendedEquipManager.buildShopMountsAndAccs()) npcShopIds.add(it.templateId);
+        for (PlayerAccount.ItemInst it : TitleWingEquipManager.buildShopItems()) npcShopIds.add(it.templateId);
         for (int id : new int[]{219, 221, 220, 432, 433, 434, 435, 436, 374, 373, 189, 190, 191, 192, 193, 224, 207, 235, 239, 448}) {
             npcShopIds.add(id);
         }
@@ -202,6 +206,7 @@ public final class StudioDataExportService {
         }
         addCatalogGroup(orderedIds, categories, "accessory", 248, 249, 274, 309);
         addCatalogGroup(orderedIds, categories, "mount", 213, 179, 217, 272, 446, 451, 266, 452, 453);
+        addCatalogGroup(orderedIds, categories, "title_wing", TitleWingEquipManager.ALL_ITEM_IDS);
         addCatalogGroup(orderedIds, categories, "privilege", 374, 373);
         addCatalogGroup(orderedIds, categories, "support", 189, 190, 191, 192, 193, 224, 207, 235);
         addCatalogGroup(orderedIds, categories, "forge", 239, 448);
@@ -212,11 +217,12 @@ public final class StudioDataExportService {
             if (tpl == null) continue;
             if (!first) sb.append(',');
             first = false;
-            boolean isGem = ShopManager.isBaseGemShopItem(id);
+            boolean nonShopTitle = TitleWingEquipManager.isAllowedTemplateId(id) && !TitleWingEquipManager.isShopItemId(id);
+            boolean isGem = nonShopTitle || ShopManager.isBaseGemShopItem(id);
             int curId = isGem ? 174 : 170;
-            int price = (int) Math.min(Integer.MAX_VALUE, ShopManager.getBaseItemShopPrice(id, curId));
+            int price = nonShopTitle ? 0 : (int) Math.min(Integer.MAX_VALUE, ShopManager.getBaseItemShopPrice(id, curId));
             long[] ov = DataMain.studioShopPriceOverrides.get(id);
-            boolean effGem = ShopManager.isGemShopItem(id);
+            boolean effGem = nonShopTitle || ShopManager.isGemShopItem(id);
             int goldPrice = (ov != null && ov.length >= 2 && ov[0] >= 0L) ? (int) Math.min(Integer.MAX_VALUE, ov[0]) : (effGem ? 0 : price);
             int gemPrice = (ov != null && ov.length >= 2 && ov[1] >= 0L) ? (int) Math.min(Integer.MAX_VALUE, ov[1]) : (effGem ? price : 0);
             sb.append("{\"id\":").append(id)

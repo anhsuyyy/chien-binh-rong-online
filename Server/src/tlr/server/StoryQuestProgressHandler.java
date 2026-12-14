@@ -274,9 +274,7 @@ public final class StoryQuestProgressHandler {
 
     private static int needSlot(PlayerAccount p, int bonusId, int c1, int c2) {
         if (bonusId <= 0 || !DataMain.ITEMS.containsKey(bonusId)) return 0;
-        DataMain.ItemTemplateDef t = DataMain.ITEMS.get(bonusId);
-        boolean eq = t != null && ((t.type >= 1 && t.type <= 6) || t.type == 17 || t.type == 27 || t.type == 34);
-        boolean st = t != null && !eq && (t.isUpToUp || t.type == 14 || t.type == 15 || t.type == 18 || t.type == 19 || t.type == 31 || t.type == 10 || t.type == 12 || t.type == 75 || t.type == 7 || t.type == 8 || t.type == 33 || t.type == 22 || t.type == 26 || t.type == 39 || t.type == 41 || t.type == 47);
+        boolean st = PlayerTradeExecutor.isStackableItem(bonusId);
         return (st && bonusId != c1 && bonusId != c2 && p.countItemInBag(bonusId) > 0) ? 0 : 1;
     }
 

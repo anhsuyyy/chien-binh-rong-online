@@ -24,9 +24,10 @@ public class aog extends amg {
     private static final String[] PET_6_SLOT_LABELS = {
         "Áo", "Quần", "Găng", "Giày", "Cải trang", "Linh hồn CT"
     };
-    private static final int[] MASTER_8_SLOT_INDICES = { 0, 1, 2, 3, 4, 5, 6, 7 };
-    private static final String[] MASTER_8_SLOT_LABELS = {
-        "Áo", "Quần", "Găng", "Giày", "Cải trang", "Phụ kiện", "Thú cưỡi", "Giáp LT"
+    private static final int[] MASTER_11_SLOT_INDICES = { 0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 12 };
+    private static final String[] MASTER_11_SLOT_LABELS = {
+        "Áo", "Quần", "Găng", "Giày", "Cải trang", "Phụ kiện",
+        "Thú cưỡi", "Giáp LT", "Pet bay", "Đeo lưng", "Danh hiệu"
     };
     private static final atq.e ATQ_MODE_C = aod.resolveObfEnum("atq$e", "c");
 
@@ -90,8 +91,9 @@ public class aog extends amg {
         this.d = new a(this.h);
         this.a.add(this.d).grow();
         this.e = new Table().top().left();
-        ScrollPane sp = avb.d(this.e, false);
-        this.a.add(sp).width(270.0f).expandY().fill().padLeft(10.0f);
+        ScrollPane sp = avb.d(this.e, true);
+        sp.setScrollingDisabled(true, false);
+        this.a.add(sp).width(282.0f).expandY().fill().padLeft(10.0f);
         this.d();
     }
 
@@ -152,8 +154,8 @@ public class aog extends amg {
             this.d();
         }
         boolean isPetMode = isPetMode();
-        int[] activeIndices = isPetMode ? PET_6_SLOT_INDICES : MASTER_8_SLOT_INDICES;
-        String[] activeLabels = isPetMode ? PET_6_SLOT_LABELS : MASTER_8_SLOT_LABELS;
+        int[] activeIndices = isPetMode ? PET_6_SLOT_INDICES : MASTER_11_SLOT_INDICES;
+        String[] activeLabels = isPetMode ? PET_6_SLOT_LABELS : MASTER_11_SLOT_LABELS;
         int slotCount = activeIndices.length;
         if (this.e.getChildren().size != slotCount) {
             this.clearSlotsToPool();

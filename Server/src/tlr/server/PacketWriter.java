@@ -86,10 +86,10 @@ public final class PacketWriter {
         out.writeInt(p.getAvatarIconId());
         out.writeInt(p.getCharDataId());
         out.writeInt(p.getMountTemplateId());
-        out.writeInt(-1); // petFlyTemplateId
-        out.writeInt(-1); // petBoomTemplateId
-        out.writeBoolean(false); // petBoomActive
-        out.writeInt(-1); // backpackTemplateId
+        out.writeInt(TitleWingEquipManager.getFlyingPetRenderId(p));
+        out.writeInt(TitleWingEquipManager.getGhostPetRenderId(p));
+        out.writeBoolean(false); // aby.j = exploded/hidden; must stay false so Ghost renders
+        out.writeInt(TitleWingEquipManager.getBackEquipRenderId(p));
         out.writeFloat(p.x);
         out.writeFloat(p.y);
         out.writeByte(p.classId);
@@ -167,7 +167,7 @@ public final class PacketWriter {
         out.writeByte(0);
         out.writeInt(-1);
         out.writeInt(-1);
-        out.writeInt(-1);
+        out.writeInt(TitleWingEquipManager.getTitleRenderId(p));
     }
 
     public static void sendToast(Connection conn, String msg) {
@@ -222,10 +222,12 @@ public final class PacketWriter {
     }
 
     public static void sendBodyItems(Connection conn, PlayerAccount p) {
+        long nowMs = System.currentTimeMillis();
         send(conn, 49, out -> {
             out.writeInt(p.bodyItems.length);
             for (int i = 0; i < p.bodyItems.length; i++) {
-                PlayerAccount.ItemInst it = (i < FeatureFlags.ACTIVE_EQUIP_SLOTS) ? p.bodyItems[i] : null;
+                PlayerAccount.ItemInst it = TitleWingEquipManager.isBodySlotExposed(i) ? p.bodyItems[i] : null;
+                if (RankingTitleRewardManager.isExpired(it, nowMs)) it = null;
                 writeItem(out, it);
             }
         });

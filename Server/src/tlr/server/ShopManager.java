@@ -34,6 +34,7 @@ public final class ShopManager {
 
     static boolean isBaseGemShopItem(int templateId) {
         return ExtendedEquipManager.isGemEquipItem(templateId)
+            || TitleWingEquipManager.isShopItemId(templateId)
             || templateId == ForgeSystem.ITEM_PROTECT_STONE
             || templateId == ForgeSystem.ITEM_REMOVE_CHARM
             || templateId == 192
@@ -129,8 +130,12 @@ public final class ShopManager {
 
         List<PlayerAccount.ItemInst> tabCostumes = ExtendedEquipManager.buildShopCostumes();
         List<PlayerAccount.ItemInst> tabAccessories = ExtendedEquipManager.buildShopMountsAndAccs();
+        List<PlayerAccount.ItemInst> tabTitlesWings = FeatureFlags.ENABLE_TITLES_WINGS
+            ? TitleWingEquipManager.buildShopItems()
+            : Collections.emptyList();
         List<PlayerAccount.ItemInst> tabPrivilege = buildSatanPrivilegeTab();
-        int tabCount = (tabCostumes.isEmpty() ? 0 : 1) + 2 + (tabPrivilege.isEmpty() ? 0 : 1);
+        int tabCount = (tabCostumes.isEmpty() ? 0 : 1) + 2
+            + (tabTitlesWings.isEmpty() ? 0 : 1) + (tabPrivilege.isEmpty() ? 0 : 1);
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
@@ -139,6 +144,9 @@ public final class ShopManager {
                 writeShopTab(out, "Cải trang", tabCostumes, 174);
             }
             writeShopTab(out, "Phụ kiện", tabAccessories, 174);
+            if (!tabTitlesWings.isEmpty()) {
+                writeShopTab(out, "Pet & Đeo lưng", tabTitlesWings, 174);
+            }
             writeShopTab(out, "Giáp LT", tabTrainingArmor, 170);
             if (!tabPrivilege.isEmpty()) {
                 writeShopTab(out, "Đặc quyền", tabPrivilege, 174);
@@ -175,6 +183,9 @@ public final class ShopManager {
 
     static long getBaseItemShopPrice(int templateId, int currencyTplId) {
         if (currencyTplId == 174) {
+            if (TitleWingEquipManager.isShopItemId(templateId)) {
+                return TitleWingEquipManager.getGemPrice(templateId);
+            }
             return ExtendedEquipManager.getShopGemPrice(templateId);
         }
         if (ExtendedEquipManager.isWinterCoatId(templateId)) {
@@ -223,7 +234,7 @@ public final class ShopManager {
     }
 
     public static boolean isPurchasableInShop(PlayerAccount p, int itemTemplateId) {
-        if (p == null) return false;
+        if (p == null || TitleWingEquipManager.isBlockedJunkItem(itemTemplateId)) return false;
         if ((itemTemplateId == 373 || itemTemplateId == 374) && !FeatureFlags.ENABLE_PETS) return false;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(itemTemplateId);
         if (tpl == null) return false;
@@ -233,14 +244,18 @@ public final class ShopManager {
         if (itemTemplateId == 192 || itemTemplateId == 235) {
             return true;
         }
+        if (TitleWingEquipManager.isShopItemId(itemTemplateId)) {
+            return FeatureFlags.ENABLE_TITLES_WINGS && !FeatureFlags.STRICT_4_EQUIP_SLOTS
+                && TitleWingEquipManager.isSatanShopMap(p.mapId);
+        }
         if (itemTemplateId == 374 && FeatureFlags.ENABLE_PETS) {
-            return p.mapId == 28 && !FeatureFlags.STRICT_4_EQUIP_SLOTS;
+            return TitleWingEquipManager.isSatanShopMap(p.mapId) && !FeatureFlags.STRICT_4_EQUIP_SLOTS;
         }
         for (PlayerAccount.ItemInst it : buildSupportTab(p.classId, !FeatureFlags.STRICT_4_EQUIP_SLOTS)) {
             if (it.templateId == itemTemplateId) return true;
         }
         if (!FeatureFlags.STRICT_4_EQUIP_SLOTS) {
-            if (p.mapId == 28) {
+            if (TitleWingEquipManager.isSatanShopMap(p.mapId)) {
                 for (PlayerAccount.ItemInst it : ExtendedEquipManager.buildShopCostumes()) {
                     if (it.templateId == itemTemplateId) return true;
                 }
@@ -256,7 +271,7 @@ public final class ShopManager {
             boolean isSatanArmor = itemTemplateId == TrainingArmorManager.ITEM_TIER1_10PCT
                 || itemTemplateId == TrainingArmorManager.ITEM_TIER2_20PCT
                 || itemTemplateId == TrainingArmorManager.ITEM_TIER3_30PCT;
-            if ((isSatanArmor && p.mapId == 28)
+            if ((isSatanArmor && TitleWingEquipManager.isSatanShopMap(p.mapId))
                     || itemTemplateId == ForgeSystem.ITEM_REMOVE_CHARM
                     || itemTemplateId == ForgeSystem.ITEM_PROTECT_STONE) {
                 return true;
@@ -270,7 +285,8 @@ public final class ShopManager {
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(itemTemplateId);
         if (tpl == null) return;
         // Cấm mua bán các loại Đá rớt từ quái (#101, #102, Đá Ngũ Sắc), Linh Hồn Rồng (#103..#109) và đá rác cũ!
-        if (ForgeConfig.isDeprecatedJunkForgeItem(itemTemplateId)
+        if (TitleWingEquipManager.isBlockedJunkItem(itemTemplateId)
+                || ForgeConfig.isDeprecatedJunkForgeItem(itemTemplateId)
                 || itemTemplateId == ForgeConfig.ITEM_AURORA_SHARD
                 || itemTemplateId == ForgeConfig.ITEM_AURORA_STONE
                 || ForgeConfig.getStoneColor(itemTemplateId) >= 0
@@ -290,13 +306,22 @@ public final class ShopManager {
             PacketWriter.sendToast(p.conn, "Cửa hàng Trang bị mở rộng hiện chưa mở!");
             return;
         }
+        if (TitleWingEquipManager.isAllowedTemplateId(itemTemplateId) && !TitleWingEquipManager.isShopItemId(itemTemplateId)) {
+            PacketWriter.sendToast(p.conn, "Danh hiệu này chỉ nhận qua thưởng Top BXH, không bán trong cửa hàng!");
+            return;
+        }
         if (!isPurchasableInShop(p, itemTemplateId)) {
             PacketWriter.sendToast(p.conn, "Vật phẩm này không bán trong cửa hàng!");
             return;
         }
+        boolean isTitleWing = TitleWingEquipManager.isShopItemId(itemTemplateId);
+        if (isTitleWing && !FeatureFlags.ENABLE_TITLES_WINGS) {
+            PacketWriter.sendToast(p.conn, "Cửa hàng Pet & Đeo lưng hiện chưa mở!");
+            return;
+        }
         boolean isTrainingArmor = TrainingArmorManager.isTrainingArmorId(itemTemplateId);
         boolean isWinterCoat = ExtendedEquipManager.isWinterCoatId(itemTemplateId);
-        boolean isSingleEquip = isTrainingArmor || isWinterCoat || (tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17
+        boolean isSingleEquip = isTrainingArmor || isWinterCoat || isTitleWing || (tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17
             || itemTemplateId == 192 || itemTemplateId == 374;
         int qty = isSingleEquip ? 1 : Math.max(1, Math.min(9999, quantity));
         boolean gemTab = isGemShopItem(itemTemplateId);

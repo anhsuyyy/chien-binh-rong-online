@@ -23,7 +23,7 @@ public final class AdminChatCommandManager {
         try {
             switch (cmd) {
                 case "help":
-                    PacketWriter.sendToast(p.conn, "Lệnh test: /boss [1.." + WorldConfig.WORLD_BOSSES.size() + " | tên], /reload, /lvskill <1..7>, /cd, /hs, /map <1..75>, /lv <1..80>, /vang, /ngoc");
+                    PacketWriter.sendToast(p.conn, "Lệnh test: /boss [1.." + WorldConfig.WORLD_BOSSES.size() + " | tên], /reload, /lvskill <1..7>, /cd, /hs, /map <1..75>, /lv <1..80>, /vang, /ngoc, /chotbxh");
                     return true;
                 case "boss": {
                     if (!FeatureFlags.ENABLE_WORLD_BOSSES) {
@@ -286,6 +286,9 @@ public final class AdminChatCommandManager {
                     if (!FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) { PacketWriter.sendToast(p.conn, "Đại Hội Võ Thuật đang tạm tắt!"); return true; }
                     MartialArtsArenaManager.resetDailyForPlayer(p.playerId);
                     PacketWriter.sendToast(p.conn, "Đã đặt lại tiến độ Đại Hội Võ Thuật hôm nay!");
+                    return true;
+                case "chotbxh":
+                    RankingTitleRewardManager.handleAdminForcePayout(p);
                     return true;
             }
         } catch (Exception ignored) {}

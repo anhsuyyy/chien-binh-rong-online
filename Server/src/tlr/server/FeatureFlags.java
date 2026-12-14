@@ -22,6 +22,9 @@ public final class FeatureFlags {
     /** Mở 4 ô trang bị bổ sung (Ô 4 Cải trang, Ô 5 Phụ kiện, Ô 6 Thú cưỡi, Ô 7 Giáp LT / Áo khoác mùa đông) & bật cơ chế lạnh Hành tinh Cold. */
     public static final boolean STRICT_4_EQUIP_SLOTS = false;
 
+    /** Mở 3 ô trang bị mới: Pet bay (#9), Đeo lưng (#10) & Danh hiệu (#12) -> bảng 11 ô 2x6 cuộn dọc (giữ khóa Ô 8, 11 & 13). */
+    public static final boolean ENABLE_TITLES_WINGS = true;
+
     /** Hệ thống Đệ tử chiến đấu (Uub/Pan...) & Hợp thể Lưỡng Long / Bông tai Potara. */
     public static final boolean ENABLE_PETS = true;
 

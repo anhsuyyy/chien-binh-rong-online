@@ -14,6 +14,7 @@ import com.badlogic.gdx.utils.Array;
  */
 public final class BossEngine {
     public static final int SUB_BLACK_STAR_HOLDER = 62;
+    public static final int SUB_TITLE_GHOST_SYNC = 93;
     public static final int SUB_CLEAR_ALL_DEBUFFS = 94;
     public static final int SUB_FUSION_VFX = 95;
     public static final int SUB_MOBME_SHOT = 96;
@@ -140,6 +141,19 @@ public final class BossEngine {
     public static void handleCmd92(ajx screen, int sub, aee in) {
         if (sub == SUB_BLACK_STAR_HOLDER && in != null) {
             BlackStarClientState.handlePacket(in);
+            return;
+        }
+        if (sub == SUB_TITLE_GHOST_SYNC && in != null) {
+            try {
+                int pid = in.e();
+                int slot = in.c() & 0xFF;
+                int renderId = in.e();
+                abh pl = (abh.aa() != null && abh.aa().a == pid) ? abh.aa() : (screen != null ? screen.a(pid) : null);
+                if (pl != null) {
+                    if (slot == 12 && pl.as != null) pl.as.b(renderId);
+                    else if (slot == 13 && pl.ai != null) pl.ai.a(renderId, false);
+                }
+            } catch (Throwable ignored) {}
             return;
         }
         if (sub == SUB_CLEAR_ALL_DEBUFFS && in != null) {
