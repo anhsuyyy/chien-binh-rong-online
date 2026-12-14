@@ -38,6 +38,7 @@ public final class PetFusionSmokeTest {
         verifyBrolyP2FixVampaDrop20AndAntiSpamPrio2();
         verifyShopAndTradeLocks();
         verifyClientStaticParity(root);
+        checks += PetAiParitySmokeTest.runAll();
         return checks;
     }
 

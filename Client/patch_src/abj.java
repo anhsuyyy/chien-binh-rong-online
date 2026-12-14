@@ -496,11 +496,21 @@ public class abj extends xv {
             return false;
         }
         abh me = (abh) this.b;
-        if (me.equals(other)) {
+        if (me == null || me.equals(other)) {
             return false;
         }
         if (other.ak == 2) {
             return false;
+        }
+        if (me.t == null || me.t.d == null) {
+            return false;
+        }
+        if (other.a < 0) {
+            int selSid = (me.u != null && me.u.a != null && me.u.a.at != null) ? me.u.a.at.a : -1;
+            if (selSid != 42 && selSid != 45 && selSid != 47) return false;
+            ajx scr = (xk.a != null) ? xk.a.a() : null;
+            abh owner = (scr != null) ? scr.a(-other.a) : null;
+            return owner != null && !me.equals(owner) && this.a(owner);
         }
         if (me.al != -1 && me.al == other.al) {
             return false;
@@ -508,7 +518,7 @@ public class abj extends xv {
         if (me.am != -1 && me.am == other.am) {
             return false;
         }
-        if (me.t == null || me.t.d == null || other.t == null || other.t.d == null) {
+        if (other.t == null || other.t.d == null) {
             return false;
         }
         boolean isSoloOpponent = (me.t.d.f == 1 && other.t.d.f == 1 && afz.bc != null && afz.bc.c == other.a);

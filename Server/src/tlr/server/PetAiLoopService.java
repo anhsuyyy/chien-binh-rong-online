@@ -4,20 +4,27 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Vòng lặp AI 10Hz chuẩn NRO cho Đệ tử:
- * Tấn công (1000px) / Bảo vệ (300px) / đánh cả quái bay / ưu tiên Chưởng Slot 2 (1.0s CD, 500px) / Trả thù / Đi theo.
+ * Đi theo 130px (ngưỡng 175px) / Tấn công (1300px, #513 2200px) / Bảo vệ (560px) / đứng đất chưởng 800px (dy<=460px) / Trả thù.
  */
 final class PetAiLoopService {
-    private static final float NRO_CLOSE_RANGE_X    = 90.0f;
-    private static final float NRO_CLOSE_RANGE_Y    = 70.0f;
-    private static final float NRO_SKILL2_RANGE     = 480.0f;
-    private static final float BEAM_STANDOFF_GAP_X  = 260.0f;
-    private static final float TELEPORT_DIST_THRESH = 450.0f;
-    private static final float PROTECT_SCAN_RADIUS  = 300.0f;
-    private static final float PROTECT_LEASH        = 335.0f;
-    private static final float ATTACK_SCAN_RADIUS   = 1000.0f;
-    private static final float ATTACK_LEASH         = 1080.0f;
-    private static final long  PET_TELEPORT_CD_MS   = 1200L;
-    private static final long  PET_STUCK_MS         = 1200L;
+    static final float FOLLOW_STAND_GAP_X            = 130.0f;
+    private static final float FOLLOW_TRIGGER_DIST   = 175.0f;
+    private static final float IDLE_MIN_GAP_X        = 115.0f;
+    private static final float IDLE_MAX_GAP_X        = 155.0f;
+    private static final float NRO_CLOSE_RANGE_X     = 110.0f;
+    private static final float NRO_CLOSE_RANGE_Y     = 85.0f;
+    private static final float NRO_SKILL2_RANGE      = 800.0f;
+    private static final float NRO_SKILL2_MAX_DY     = 460.0f;
+    private static final float BEAM_STANDOFF_GAP_X   = 520.0f;
+    private static final float TELEPORT_DIST_THRESH  = 700.0f;
+    private static final float PROTECT_SCAN_RADIUS   = 560.0f;
+    private static final float PROTECT_LEASH         = 620.0f;
+    private static final float ATTACK_SCAN_RADIUS    = 1300.0f;
+    private static final float ATTACK_LEASH          = 1420.0f;
+    private static final float CHARM_ATTACK_SCAN_RADIUS = 2200.0f;
+    private static final float CHARM_ATTACK_LEASH    = 2400.0f;
+    private static final long  PET_TELEPORT_CD_MS    = 1200L;
+    private static final long  PET_STUCK_MS          = 1200L;
 
     private static long petTickSeq = 0L;
 
@@ -58,8 +65,12 @@ final class PetAiLoopService {
 
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
         if (pet.x == 0f && pet.y == 0f) {
-            pet.x = master.x - 46f;
+            pet.x = PetMovementHelper.resolveSafeFollowX(md, master, -1, FOLLOW_STAND_GAP_X);
             pet.y = master.y;
+        }
+        if (master.hp <= 0L) {
+            pet.meleeContactTargetKey = 0; pet.lastTargetMobId = 0; resetStuckTracker(pet);
+            return;
         }
         double masterDist = Math.hypot(master.x - pet.x, master.y - pet.y);
 
@@ -71,31 +82,33 @@ final class PetAiLoopService {
         pet.lastTargetMobId = 0;
         resetStuckTracker(pet);
         if (now - pet.lastAttackMs < pet.lastCastAnimLockMs) return;
-        if (masterDist > 72.0) {
+        if (masterDist > FOLLOW_TRIGGER_DIST) {
             moveOrTeleportToMaster(z, master, pet, md, masterDist, now);
         } else if (now >= pet.lastIdleMoveMs) {
             pet.lastIdleMoveMs = now + ThreadLocalRandom.current().nextLong(5000L, 8000L);
-            float side = (pet.x <= master.x) ? 44f : -44f;
-            PetMovementHelper.movePetSmoothly(z, master, md, master.x + side, master.y, master.isFlying, now);
+            int dir = (pet.x <= master.x) ? 1 : -1;
+            float gap = IDLE_MIN_GAP_X + ThreadLocalRandom.current().nextFloat() * (IDLE_MAX_GAP_X - IDLE_MIN_GAP_X);
+            float idleX = PetMovementHelper.resolveSafeFollowX(md, master, dir, gap);
+            PetMovementHelper.movePetSmoothly(z, master, md, idleX, master.y, master.isFlying, now);
         }
     }
 
     private static void moveOrTeleportToMaster(GameWorld.ZoneInstance z, PlayerAccount master, PlayerAccount.PetData pet,
                                                DataMain.MapDef md, double masterDist, long now) {
-        float followX = master.x + (pet.x <= master.x ? -48f : 48f);
+        float followX = PetMovementHelper.resolveSafeFollowX(md, master, pet.x <= master.x ? -1 : 1, FOLLOW_STAND_GAP_X);
+        float masterSurfY = md != null ? (md.findSurfaceBelow(followX, master.y + 60f) + 68f) : master.y;
+        boolean masterHigh = master.isFlying && (master.y - masterSurfY) > 75f;
         if (masterDist > TELEPORT_DIST_THRESH && now - pet.lastTeleportMs >= PET_TELEPORT_CD_MS) {
-            float masterSurfY = md != null ? (md.findSurfaceBelow(followX, master.y + 60f) + 68f) : master.y;
-            boolean masterHigh = master.isFlying && (master.y - masterSurfY) > 75f;
             PetMovementHelper.teleportPetToExactPos(z, master, md, followX, masterHigh ? master.y : masterSurfY, masterHigh, 0, now);
         } else {
-            PetMovementHelper.movePetSmoothly(z, master, md, followX, master.y, true, now);
+            PetMovementHelper.movePetSmoothly(z, master, md, followX, master.y, masterHigh, now);
         }
     }
 
     private static void tickHomeRecovery(PlayerAccount master, PlayerAccount.PetData pet, long now, long tickCounter) {
         if (pet.hp <= 0L) {
             if (pet.reviveAtMs <= 0L) {
-                pet.reviveAtMs = now + 30_000L;
+                pet.reviveAtMs = now + PetManager.PET_REVIVE_DELAY_MS;
             } else if (now >= pet.reviveAtMs) {
                 pet.hp = pet.maxHp;
                 pet.mp = pet.maxMp;
@@ -119,7 +132,7 @@ final class PetAiLoopService {
         if (pet.hp <= 0L) {
             pet.ttnlUntilMs = 0L;
             if (pet.reviveAtMs <= 0L) {
-                pet.reviveAtMs = now + 30_000L;
+                pet.reviveAtMs = now + PetManager.PET_REVIVE_DELAY_MS;
             } else if (now >= pet.reviveAtMs && master.hp > 0L) {
                 pet.reviveAtMs = 0L;
                 pet.hp = pet.maxHp;
@@ -132,15 +145,17 @@ final class PetAiLoopService {
             return true;
         }
 
-        if (now < pet.blindUntilMs) {
+        PetCombatDamageHandler.clearExpiredPetCc(pet, now);
+        if (pet.clientStunLocked && now >= pet.blindUntilMs && now >= pet.sleepUntilMs && now >= pet.bindUntilMs) {
+            pet.clientStunLocked = false;
+            z.broadcast(79, out -> { out.writeByte(12); out.writeInt(petId); out.writeBoolean(false); });
+        }
+        if (PetCombatDamageHandler.isPetCrowdControlled(pet, now)) {
             if (pet.ttnlUntilMs > 0L) {
                 pet.ttnlUntilMs = 0L;
                 z.broadcast(18, out -> { out.writeInt(petId); out.writeByte(21); out.writeByte(1); });
             }
             return true;
-        } else if (pet.clientStunLocked) {
-            pet.clientStunLocked = false;
-            z.broadcast(79, out -> { out.writeByte(12); out.writeInt(petId); out.writeBoolean(false); });
         }
 
         if (pet.isMonkey && pet.monkeyUntilMs > 0L && now >= pet.monkeyUntilMs) {
@@ -192,8 +207,8 @@ final class PetAiLoopService {
     private static boolean tickCombatAi(GameWorld.ZoneInstance z, PlayerAccount master, PlayerAccount.PetData pet,
                                         DataMain.MapDef md, double masterDist, long now) {
         boolean hasCharm = FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(master, CharmShopManager.CHARM_DISCIPLE, now);
-        final float scanRadius = hasCharm ? 2200f : ((pet.status == 1) ? ATTACK_SCAN_RADIUS : PROTECT_SCAN_RADIUS);
-        final float maxLeash = hasCharm ? 2400f : ((pet.status == 1) ? ATTACK_LEASH : PROTECT_LEASH);
+        final float scanRadius = (pet.status == 1) ? (hasCharm ? CHARM_ATTACK_SCAN_RADIUS : ATTACK_SCAN_RADIUS) : PROTECT_SCAN_RADIUS;
+        final float maxLeash = (pet.status == 1) ? (hasCharm ? CHARM_ATTACK_LEASH : ATTACK_LEASH) : PROTECT_LEASH;
 
         if (masterDist > maxLeash) {
             pet.meleeContactTargetKey = 0;
@@ -242,80 +257,46 @@ final class PetAiLoopService {
     private static void engageTarget(GameWorld.ZoneInstance z, PlayerAccount master, PlayerAccount.PetData pet,
                                      DataMain.MapDef md, float scanRadius, PetMovementHelper.TargetInfo t, long now) {
         if (now - pet.lastAttackMs < pet.lastCastAnimLockMs) return;
-
-        double dx = Math.abs(t.tx - pet.x);
-        double dy = Math.abs(t.ty - pet.y);
-        double dist = Math.hypot(dx, dy);
+        double dx = Math.abs(t.tx - pet.x), dy = Math.abs(t.ty - pet.y), dist = Math.hypot(dx, dy);
         boolean wallBlocked = md != null && md.hasSolidObstacleBetween(pet.x, pet.y - 25f, t.tx, t.ty - 25f);
-
-        int specSid = pet.skillSlots[2][0];
-        int beamSid = pet.skillSlots[1][0];
+        int specSid = pet.skillSlots[2][0], beamSid = pet.skillSlots[1][0];
         int meleeSid = pet.skillSlots[0][0] > 0 ? pet.skillSlots[0][0] : PetProfileGrowthService.defaultMeleeForPlanet(pet.classId);
-        boolean hasBeamSkill = (beamSid > 0);
-        boolean canPayBeamKi = hasBeamSkill && PetSkillCastExecutor.hasPetManaForSkill(pet, beamSid);
-        if (hasBeamSkill && !canPayBeamKi) {
-            PetZoneSyncService.askPeaFromMaster(z, master, now);
-        }
+        boolean hasBeamSkill = (beamSid > 0), canPayBeamKi = hasBeamSkill && PetSkillCastExecutor.hasPetManaForSkill(pet, beamSid);
+        if (hasBeamSkill && !canPayBeamKi) PetZoneSyncService.askPeaFromMaster(z, master, now);
 
-        if (dist > NRO_SKILL2_RANGE || dy > 195.0 || wallBlocked) {
-            if (!canPayBeamKi && !PetSkillCastExecutor.hasPetManaForSkill(pet, meleeSid)) {
-                resetStuckTracker(pet);
-                PetZoneSyncService.askPeaFromMaster(z, master, now);
-                return;
-            }
+        if (hasBeamSkill && canPayBeamKi && (dist > NRO_SKILL2_RANGE || dy > NRO_SKILL2_MAX_DY || wallBlocked)) {
             pet.meleeContactTargetKey = 0;
-            if (!approachTarget(z, master, pet, md, scanRadius, t, dx, dist, wallBlocked, canPayBeamKi, now)) return;
-            dx = Math.abs(t.tx - pet.x);
-            dy = Math.abs(t.ty - pet.y);
-            dist = Math.hypot(dx, dy);
+            if (!approachTarget(z, master, pet, md, scanRadius, t, dx, dy, dist, wallBlocked, true, now)) return;
+            dx = Math.abs(t.tx - pet.x); dy = Math.abs(t.ty - pet.y); dist = Math.hypot(dx, dy);
             wallBlocked = md != null && md.hasSolidObstacleBetween(pet.x, pet.y - 25f, t.tx, t.ty - 25f);
-            if (dist > NRO_SKILL2_RANGE || dy > 195.0 || wallBlocked) return;
+            if (dist > NRO_SKILL2_RANGE || dy > NRO_SKILL2_MAX_DY || wallBlocked) return;
         }
-
-        if (tryCastTdhs(z, master, pet, md, t, specSid, dist, now)) {
+        if (tryCastTdhs(z, master, pet, md, t, specSid, dist, now)) { resetStuckTracker(pet); return; }
+        if (!wallBlocked && dx <= NRO_CLOSE_RANGE_X && dy <= NRO_CLOSE_RANGE_Y) {
             resetStuckTracker(pet);
+            if (!tryCastCloseCombo(z, master, pet, md, t, specSid, meleeSid, now)) PetZoneSyncService.askPeaFromMaster(z, master, now);
             return;
         }
-
-        // 1. Tầm gần (dx <= 90, dy <= 70, không vướng tường): ưu tiên Liên hoàn #44 -> Đấm Slot 1 (KHÔNG lùi ra 260px)
-        if (dx <= NRO_CLOSE_RANGE_X && dy <= NRO_CLOSE_RANGE_Y) {
-            resetStuckTracker(pet);
-            if (!tryCastCloseCombo(z, master, pet, md, t, specSid, meleeSid, now)) {
-                PetZoneSyncService.askPeaFromMaster(z, master, now);
-            }
-            return;
-        }
-
-        // 2. Tầm trung/xa: đứng/bay tại chỗ tung Chưởng Slot 2 nếu đủ KI & sẵn sàng
         if (hasBeamSkill && canPayBeamKi) {
-            pet.meleeContactTargetKey = 0;
-            resetStuckTracker(pet);
+            pet.meleeContactTargetKey = 0; resetStuckTracker(pet);
             if (PetSkillCastExecutor.isPetSkillCooldownReady(pet, beamSid, now)) {
-                PetMovementHelper.preparePetStanceBeforeCast(z, master, md, t.airborne);
+                float petSurfY = md != null ? (md.findSurfaceBelow(pet.x, pet.y + 75f) + 68f) : pet.y;
+                if (Math.abs(t.ty - petSurfY) <= NRO_SKILL2_MAX_DY) {
+                    PetMovementHelper.ensurePetGroundedBeforeCast(z, master, md);
+                } else {
+                    PetMovementHelper.preparePetStanceBeforeCast(z, master, md, true);
+                }
                 PetSkillCastExecutor.executePetSkillCast(z, master, beamSid, t.boss, t.player, t.mob, now);
-                return;
             }
-            long remCd = PetManager.FIXED_PET_BEAM_CD_MS - (now - pet.lastSkillUseMs.getOrDefault(beamSid, 0L));
-            if (remCd < 500L || !PetSkillCastExecutor.hasPetManaForSkill(pet, meleeSid)) {
-                return;
-            }
-            PetMovementHelper.movePetSmoothly(z, master, md, t.tx + (pet.x <= t.tx ? -32f : 32f), t.ty, t.airborne, now);
             return;
         }
-
-        // Chưa mở Slot 2 hoặc thiếu KI Slot 2 -> áp sát mượt vào tầm cận chiến để đấm Slot 1 / xả #44
         if (!PetSkillCastExecutor.hasPetManaForSkill(pet, meleeSid)) {
-            resetStuckTracker(pet);
-            PetZoneSyncService.askPeaFromMaster(z, master, now);
-            return;
+            resetStuckTracker(pet); PetZoneSyncService.askPeaFromMaster(z, master, now); return;
         }
         pet.meleeContactTargetKey = 0;
-        if (approachTarget(z, master, pet, md, scanRadius, t, dx, dist, false, false, now)) {
-            dx = Math.abs(t.tx - pet.x);
-            dy = Math.abs(t.ty - pet.y);
-            if (dx <= NRO_CLOSE_RANGE_X && dy <= NRO_CLOSE_RANGE_Y) {
-                tryCastCloseCombo(z, master, pet, md, t, specSid, meleeSid, now);
-            }
+        if (approachTarget(z, master, pet, md, scanRadius, t, dx, dy, dist, wallBlocked, false, now)) {
+            dx = Math.abs(t.tx - pet.x); dy = Math.abs(t.ty - pet.y);
+            if (dx <= NRO_CLOSE_RANGE_X && dy <= NRO_CLOSE_RANGE_Y) tryCastCloseCombo(z, master, pet, md, t, specSid, meleeSid, now);
         }
     }
 
@@ -335,24 +316,25 @@ final class PetAiLoopService {
 
     private static boolean approachTarget(GameWorld.ZoneInstance z, PlayerAccount master, PlayerAccount.PetData pet,
                                           DataMain.MapDef md, float scanRadius, PetMovementHelper.TargetInfo t,
-                                          double dx, double dist, boolean wallBlocked, boolean wantBeamStandoff, long now) {
+                                          double dx, double dy, double dist, boolean wallBlocked, boolean wantBeamStandoff, long now) {
         boolean stuck = trackApproachAndCheckStuck(pet, t.contactKey, dist, now);
+        boolean flyToTarget = wantBeamStandoff ? (dy > NRO_SKILL2_MAX_DY) : t.airborne;
         if ((wallBlocked || dist > TELEPORT_DIST_THRESH || stuck)
                 && now - pet.lastTeleportMs >= PET_TELEPORT_CD_MS
                 && now - pet.lastAttackMs >= Math.min(260L, pet.lastCastAnimLockMs)) {
             float gap = wantBeamStandoff ? BEAM_STANDOFF_GAP_X : 36f;
             int contactKey = wantBeamStandoff ? 0 : t.contactKey;
             PetMovementHelper.teleportPetNearTarget(z, master, md, t.tx, t.rawTy, t.groundAtTargetY,
-                t.airborne, scanRadius, contactKey, gap, now);
+                flyToTarget, scanRadius, contactKey, gap, now);
             resetStuckTracker(pet);
             return true;
         }
-        double dy = Math.abs(t.ty - pet.y);
-        boolean heightMismatch = dy > 195.0;
+        boolean heightMismatch = dy > NRO_SKILL2_MAX_DY;
         float goalX = wantBeamStandoff
-            ? (dx > 300.0 ? t.tx + (pet.x <= t.tx ? -300f : 300f) : (heightMismatch ? t.tx : pet.x))
+            ? (wallBlocked ? t.tx : (dx > 620.0 ? t.tx + (pet.x <= t.tx ? -560f : 560f) : (heightMismatch ? t.tx : pet.x)))
             : (t.tx + (pet.x <= t.tx ? -32f : 32f));
-        PetMovementHelper.movePetSmoothly(z, master, md, goalX, t.ty, t.airborne || heightMismatch, now);
+        boolean allowAir = wantBeamStandoff ? (heightMismatch || wallBlocked) : (t.airborne || heightMismatch);
+        PetMovementHelper.movePetSmoothly(z, master, md, goalX, t.ty, allowAir, now);
         return false;
     }
 

@@ -330,21 +330,16 @@ public final class GameWorld {
                     out.writeInt(tId);
                     out.writeInt(0);
                 });
-            } else if (tType == 1 && tId > 0) {
-                BossAiManager.BossRuntime br = BossAiManager.getBossByPlayerId(tId);
-                if (br != null && br.actor != null) br.actor.bindUntilMs = 0L;
-                for (PlayerAccount pl : z.players) {
-                    if (pl.playerId == tId) {
-                        pl.bindUntilMs = 0L;
-                        if (pl != p) PacketWriter.sendHudBuffTimers(pl);
+            } else if (tType == 1 && tId != 0) {
+                if (tId < 0) PetCombatDamageHandler.onTroiReleasedOnPet(z, tId);
+                else {
+                    BossAiManager.BossRuntime br = BossAiManager.getBossByPlayerId(tId);
+                    if (br != null && br.actor != null) br.actor.bindUntilMs = 0L;
+                    for (PlayerAccount pl : z.players) {
+                        if (pl.playerId == tId) { pl.bindUntilMs = 0L; if (pl != p) PacketWriter.sendHudBuffTimers(pl); }
                     }
                 }
-                z.broadcast(80, out -> {
-                    out.writeByte(6);
-                    out.writeByte(0);
-                    out.writeInt(tId);
-                    out.writeInt(0);
-                });
+                z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(tId); out.writeInt(0); });
             }
             z.broadcast(18, out -> {
                 out.writeInt(p.playerId);
@@ -358,7 +353,7 @@ public final class GameWorld {
     }
 
     public static void releaseTroiOnTarget(ZoneInstance z, byte targetType, int targetId) {
-        if (z == null || targetId <= 0) return;
+        if (z == null || targetId == 0) return;
         for (PlayerAccount p : z.players) {
             if (p.holdingTroiUntilMs > 0L && p.holdingTroiTargetType == targetType && p.holdingTroiTargetId == targetId) {
                 releaseCasterTroi(p);

@@ -15,7 +15,6 @@ final class PetMovementHelper {
         float tx, rawTy, groundAtTargetY, ty;
         boolean airborne;
         int contactKey;
-        boolean switchedMob;
 
         void clear() {
             boss = null;
@@ -35,6 +34,36 @@ final class PetMovementHelper {
             xy[1] = y;
         }
         return xy;
+    }
+
+    private static float clampMapX(DataMain.MapDef md, float x) {
+        float maxX = Math.max(80f, md.pixelW - 80f);
+        return Math.max(80f, Math.min(maxX, x));
+    }
+
+    static float resolveSafeFollowX(DataMain.MapDef md, PlayerAccount master, int preferDir, float desiredGap) {
+        int dir = (preferDir >= 0) ? 1 : -1;
+        if (md == null) return master.x + dir * desiredGap;
+        float masterSurfY = md.findSurfaceBelow(master.x, master.y + 60f) + 68f;
+        if (master.isFlying && (master.y - masterSurfY) > 75f) {
+            float c1 = clampMapX(md, master.x + dir * desiredGap);
+            if (Math.abs(c1 - master.x) < desiredGap * 0.5f) {
+                float c2 = clampMapX(md, master.x - dir * desiredGap);
+                if (Math.abs(c2 - master.x) > Math.abs(c1 - master.x)) return c2;
+            }
+            return c1;
+        }
+        float[] offsets = {dir * desiredGap, -dir * desiredGap, dir * desiredGap * 0.5f, -dir * desiredGap * 0.5f, 0f};
+        for (float off : offsets) {
+            float candX = clampMapX(md, master.x + off);
+            if (off != 0f && Math.abs(candX - master.x) < Math.abs(off) * 0.5f) continue;
+            float candSurfY = md.findSurfaceBelow(candX, master.y + 60f) + 68f;
+            if (Math.abs(candSurfY - masterSurfY) <= 65f
+                    && !md.hasSolidObstacleBetween(master.x, masterSurfY - 25f, candX, candSurfY - 25f)) {
+                return candX;
+            }
+        }
+        return clampMapX(md, master.x);
     }
 
     /** Priority 1: Revenge Player/Boss -> Priority 2: Living Mobs (ground & flying) -> Priority 3: Active Boss / Dummy. */
@@ -139,39 +168,45 @@ final class PetMovementHelper {
         info.ty = airborne ? Math.max(info.groundAtTargetY, info.rawTy) : info.groundAtTargetY;
         info.contactKey = targetBoss != null ? (1_000_000 + targetBoss.actor.playerId)
             : (targetPlayer != null ? (2_000_000 + targetPlayer.playerId) : targetMob.mobId);
-        info.switchedMob = (targetMob != null && pet.lastTargetMobId != 0 && pet.lastTargetMobId != targetMob.mobId);
         pet.lastTargetMobId = (targetMob != null) ? targetMob.mobId : 0;
         return info;
     }
 
     static void teleportPetNearTarget(GameWorld.ZoneInstance z, PlayerAccount master, DataMain.MapDef md,
-                                      float tx, float rawTy, float groundSurfY, boolean targetAirborne,
+                                      float tx, float rawTy, float groundSurfY, boolean flyToTarget,
                                       float maxMasterRadius, int contactKey, float desiredGapX, long now) {
         float gapX = Math.max(28f, desiredGapX);
-        float side = (master.x <= tx) ? -gapX : gapX;
+        float sideSign = (master.x <= tx) ? -1f : 1f;
         float minX = 70f;
         float maxX = md != null ? Math.max(140f, md.pixelW - 70f) : 4000f;
-        float cand1 = Math.max(minX, Math.min(maxX, tx + side));
-        float cand2 = Math.max(minX, Math.min(maxX, tx - side));
 
-        float destX = cand1;
+        float destX = Math.max(minX, Math.min(maxX, tx + sideSign * gapX));
         float destY;
-        if (targetAirborne) {
+        if (flyToTarget) {
             destY = Math.max(groundSurfY, md != null ? Math.min(md.pixelH - 85f, rawTy) : rawTy);
         } else if (md != null) {
-            float surf1 = md.findSurfaceBelow(cand1, rawTy + 55f) + 68f;
-            if (Math.abs(surf1 - groundSurfY) <= 58f && !md.hasSolidObstacleBetween(cand1, surf1 - 25f, tx, groundSurfY - 25f)) {
-                destX = cand1;
-                destY = surf1;
-            } else {
-                float surf2 = md.findSurfaceBelow(cand2, rawTy + 55f) + 68f;
-                if (Math.abs(surf2 - groundSurfY) <= 58f && !md.hasSolidObstacleBetween(cand2, surf2 - 25f, tx, groundSurfY - 25f)) {
-                    destX = cand2;
-                    destY = surf2;
-                } else {
-                    destX = cand1;
-                    destY = groundSurfY;
+            float foundX = Float.NaN, foundY = groundSurfY;
+            float[] gaps = {gapX, Math.min(gapX, 260f), Math.min(gapX, 120f), 36f};
+            for (int i = 0; i < gaps.length; i++) {
+                float g = gaps[i];
+                if (i > 0 && Math.abs(g - gaps[i - 1]) < 0.5f) continue;
+                float c1 = Math.max(minX, Math.min(maxX, tx + sideSign * g));
+                float s1 = md.findSurfaceBelow(c1, rawTy + 55f) + 68f;
+                if (Math.abs(s1 - groundSurfY) <= 58f && !md.hasSolidObstacleBetween(c1, s1 - 25f, tx, groundSurfY - 25f)) {
+                    foundX = c1; foundY = s1; break;
                 }
+                float c2 = Math.max(minX, Math.min(maxX, tx - sideSign * g));
+                float s2 = md.findSurfaceBelow(c2, rawTy + 55f) + 68f;
+                if (Math.abs(s2 - groundSurfY) <= 58f && !md.hasSolidObstacleBetween(c2, s2 - 25f, tx, groundSurfY - 25f)) {
+                    foundX = c2; foundY = s2; break;
+                }
+            }
+            if (!Float.isNaN(foundX)) {
+                destX = foundX;
+                destY = foundY;
+            } else {
+                destX = Math.max(minX, Math.min(maxX, tx));
+                destY = groundSurfY;
             }
         } else {
             destY = groundSurfY;
@@ -181,11 +216,11 @@ final class PetMovementHelper {
         if (dMaster > maxMasterRadius + 20.0 && dMaster > 1.0) {
             double ratio = (maxMasterRadius + 10.0) / dMaster;
             destX = Math.max(minX, Math.min(maxX, (float) (master.x + (destX - master.x) * ratio)));
-            if (!targetAirborne && md != null) {
+            if (!flyToTarget && md != null) {
                 destY = md.findSurfaceBelow(destX, rawTy + 55f) + 68f;
             }
         }
-        teleportPetToExactPos(z, master, md, destX, destY, targetAirborne, contactKey, now);
+        teleportPetToExactPos(z, master, md, destX, destY, flyToTarget, contactKey, now);
     }
 
     static void teleportPetToExactPos(GameWorld.ZoneInstance z, PlayerAccount master, DataMain.MapDef md,

@@ -323,6 +323,11 @@ public final class XaydaSkillExecutor {
             }
             case 47: {
                 // #47 Trói (Xayda, NRO tid=23): 5s -> 35s + 100% Crit mọi đòn đánh vào mục tiêu đang bị trói (hỗ trợ PvP)!
+                final int bindMs = DataMain.getSkillExtraDurationMs(47, clampedLv, clampedLv * 5000);
+                if (targetType == 1 && targetId < 0) {
+                    NroSkillPvpHelper.tryApplySingleTargetPvpCcToPet(z, p, 47, clampedLv, targetType, targetId, bindMs, 0, now);
+                    break;
+                }
                 BossAiManager.BossRuntime bossTarget = resolveTargetBossInRange(z, p, 47, clampedLv, targetType, targetId);
                 PlayerAccount pvpTarget = (bossTarget == null && targetType == 1)
                     ? resolveTargetPvpPlayerInRange(z, p, 47, clampedLv, targetType, targetId, now) : null;
@@ -331,7 +336,6 @@ public final class XaydaSkillExecutor {
                 boolean hitPvp = (!hitBoss && pvpTarget != null && (targetType == 1 || mobTarget == null));
                 if (!hitBoss && !hitPvp && mobTarget == null) break;
 
-                final int bindMs = DataMain.getSkillExtraDurationMs(47, clampedLv, clampedLv * 5000);
                 if (hitPvp) {
                     NroSkillPvpHelper.applySingleTargetPvpCc(z, p, pvpTarget, 47, bindMs, 0, now);
                     break;
@@ -425,18 +429,28 @@ public final class XaydaSkillExecutor {
                 PacketWriter.sendFullMyPlayerRefresh(target.conn, target);
                 PacketWriter.syncPlayerHpMpToZone(target);
             }
-            if (FeatureFlags.ENABLE_PETS && target.pet != null && target.pet.exists
-                    && PetZoneSyncService.isPetVisibleInWorld(target) && target.pet.hp > 0L
-                    && Math.hypot(target.pet.x - originX, target.pet.y - originY) <= radPx) {
-                PlayerAccount.PetData pet = target.pet;
-                long oldPetMax = pet.maxHp;
-                pet.huytSaoUntilMs = now + durMs;
-                pet.huytSaoHpBonusPct = Math.max(pet.huytSaoHpBonusPct, hpBonusPct);
-                PlayerAccount.recalcInlinePetStats(pet);
-                pet.hp = Math.min(pet.maxHp, pet.hp + Math.max(0L, pet.maxHp - oldPetMax));
-                buffedIds.add(-Math.abs(target.playerId));
-                PetZoneSyncService.syncPetHpMpToZone(z, target);
-                PetZoneSyncService.sendPetStatsOnly(target.conn, target);
+            if (FeatureFlags.ENABLE_PETS) {
+                synchronized (target) {
+                    if (target.pet != null && target.pet.exists
+                            && PetZoneSyncService.isPetVisibleInWorld(target) && target.pet.hp > 0L
+                            && Math.hypot(target.pet.x - originX, target.pet.y - originY) <= radPx) {
+                        PlayerAccount.PetData pet = target.pet;
+                        if (pet.bindUntilMs > now) {
+                            pet.bindUntilMs = 0L;
+                            final int petActorId = -Math.abs(target.playerId);
+                            releaseTroiOnTarget(z, (byte) 1, petActorId);
+                            z.broadcast(80, out -> { out.writeByte(6); out.writeByte(0); out.writeInt(petActorId); out.writeInt(0); });
+                        }
+                        long oldPetMax = pet.maxHp;
+                        pet.huytSaoUntilMs = now + durMs;
+                        pet.huytSaoHpBonusPct = Math.max(pet.huytSaoHpBonusPct, hpBonusPct);
+                        PlayerAccount.recalcInlinePetStats(pet);
+                        pet.hp = Math.min(pet.maxHp, pet.hp + Math.max(0L, pet.maxHp - oldPetMax));
+                        buffedIds.add(-Math.abs(target.playerId));
+                        PetZoneSyncService.syncPetHpMpToZone(z, target);
+                        PetZoneSyncService.sendPetStatsOnly(target.conn, target);
+                    }
+                }
             }
         }
         return buffedIds;
