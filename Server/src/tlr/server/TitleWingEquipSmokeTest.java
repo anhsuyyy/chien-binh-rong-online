@@ -66,10 +66,10 @@ public final class TitleWingEquipSmokeTest {
         check(TitleWingEquipManager.ALL_ITEM_IDS.length == 11, "Phải có đúng 11 vật phẩm Mảng 3A");
 
         int[][] expected = {
-            {265, 9, 36, 1, 180, 3}, {271, 9, 36, 2, 180, 4}, {305, 9, 36, 3, 220, 4},
+            {265, 9, 36, 1, 180, 3}, {271, 9, 36, 2, 180, 4}, {305, 9, 36, 3, 220, 3},
             {410, 9, 36, 4, 320, 4}, {464, 9, 36, 7, 480, 4}, {462, 9, 36, 5, 550, 4},
             {463, 9, 36, 6, 550, 4}, {267, 10, 37, 1, 400, 4},
-            {383, 12, 46, 1, 650, 4}, {385, 12, 46, 2, 650, 4}, {412, 13, 48, 1, 550, 5}
+            {383, 12, 46, 1, 650, 4}, {385, 12, 46, 2, 650, 3}, {412, 13, 48, 1, 550, 5}
         };
         for (int[] row : expected) {
             int id = row[0];
@@ -85,6 +85,8 @@ public final class TitleWingEquipSmokeTest {
             int hp = 0, ki = 0, atk = 0;
             for (PlayerAccount.ItemOpt op : inst.options) {
                 check(DataMain.ITEM_OPTIONS.containsKey(op.id), "OptionId không tồn tại: " + op.id);
+                check(op.id != 117 && op.id != 118 && op.id != 119 && op.id != 120,
+                    "Không dùng tách lẻ TNSM/Vàng (117/118) hay Xuyên giáp (119/120) ở #" + id);
                 if (op.id == 41) hp += op.param;
                 if (op.id == 42) ki += op.param;
                 if (op.id == 43) atk += op.param;
@@ -193,13 +195,13 @@ public final class TitleWingEquipSmokeTest {
             check(p.bodyItems[9] != null && p.bodyItems[9].templateId == pc[0]
                 && TitleWingEquipManager.getFlyingPetRenderId(p) == pc[1],
                 "Mặc Pet bay #" + pc[0] + " sai renderId");
-            if (pc[0] == 265) check(p.bonusExpPct == baseExp + 12 && p.maxHp > baseHp && p.maxMp > baseMp, "Sai stat Puar");
-            if (pc[0] == 271) check(p.bonusGoldPct == baseGold + 20 && p.dodgePct == baseDodge + 6, "Sai stat Gregory");
-            if (pc[0] == 305) check(p.regen30sHpPct == baseRegHp + 5 && p.regen30sKiPct == baseRegKi + 5, "Sai stat Giru");
-            if (pc[0] == 410) check(p.dodgePct == baseDodge + 10 && p.reflectPct == baseReflect + 8, "Sai stat Usher");
-            if (pc[0] == 462) check(p.attack > baseAtk && p.crit == baseCrit + 50, "Sai stat Friza");
-            if (pc[0] == 463) check(p.defense > baseDef && p.leechHpPct == baseLeechHp + 6, "Sai stat Janempa");
-            if (pc[0] == 464) check(p.pierceKiPct == basePierceK + 12 && p.leechKiPct == baseLeechKi + 6, "Sai stat Frost");
+            if (pc[0] == 265) check(p.bonusExpPct == baseExp + 15 && p.bonusGoldPct == baseGold + 15 && p.maxHp > baseHp && p.maxMp > baseMp, "Sai stat Puar");
+            if (pc[0] == 271) check(p.regen30sHpPct == baseRegHp + 6 && p.regen30sKiPct == baseRegKi + 6, "Sai stat Gregory");
+            if (pc[0] == 305) check(p.leechHpPct == baseLeechHp + 8 && p.leechKiPct == baseLeechKi + 8, "Sai stat Giru");
+            if (pc[0] == 410) check(p.dodgePct == baseDodge + 10 && p.reflectPct == baseReflect + 10, "Sai stat Usher");
+            if (pc[0] == 462) check(p.attack > baseAtk && p.crit == baseCrit + 60, "Sai stat Friza");
+            if (pc[0] == 463) check(p.defense > baseDef && p.leechHpPct == baseLeechHp + 8, "Sai stat Janempa");
+            if (pc[0] == 464) check(p.maxMp > baseMp && p.leechKiPct == baseLeechKi + 6 && p.regen30sKiPct == baseRegKi + 6, "Sai stat Frost");
             BagEquipManager.handleInventoryAction(p, (byte) 1, 9, 0);
             p.bagItems[0] = null;
             p.bagItems[1] = null;
@@ -215,17 +217,18 @@ public final class TitleWingEquipSmokeTest {
             && TitleWingEquipManager.getTitleRenderId(p) == 1
             && TitleWingEquipManager.getGhostPetRenderId(p) == 1,
             "Thiếu renderId khi mặc đủ 4 ô mới");
-        check(p.pierceMeleePct == basePierceM + 12 && p.pierceKiPct == basePierceK + 12
-            && p.crit == baseCrit + 60 && p.dodgePct == baseDodge + 5
-            && p.leechHpPct == baseLeechHp + 5 && p.leechKiPct == baseLeechKi + 11
+        check(p.pierceMeleePct == basePierceM && p.pierceKiPct == basePierceK
+            && p.crit == baseCrit + 100 && p.dodgePct == baseDodge + 5
+            && p.leechHpPct == baseLeechHp + 6 && p.leechKiPct == baseLeechKi + 12
+            && p.regen30sKiPct == baseRegKi + 6
             && p.maxHp > baseHp && p.maxMp > baseMp && p.attack > baseAtk,
             "Tổng hợp chỉ số 4 ô mới sai");
 
-        // Kiểm tra #385 Đại gia
+        // Kiểm tra #385 Đại gia (gộp chung TNSM & Vàng +25% qua opt 28)
         int b385 = p.addItemToBag(PlayerAccount.createStandardEquipItem(385));
         BagEquipManager.handleInventoryAction(p, (byte) 0, b385, 0);
         check(TitleWingEquipManager.getTitleRenderId(p) == 2
-            && p.bonusGoldPct == baseGold + 30 && p.bonusExpPct == baseExp + 15,
+            && p.bonusGoldPct == baseGold + 25 && p.bonusExpPct == baseExp + 25,
             "Danh hiệu #385 Đại gia sai renderId/stat");
 
         // Kiểm tra gói tin writePlayerDataDivery khớp byte Client aga.a(abh) (aby.j = false để Gotenks hiển thị!)
