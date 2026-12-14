@@ -14,7 +14,7 @@ import java.util.*;
  * Trao & gia hạn Danh hiệu leo Top BXH (HSD 30 ngày) và thu hồi vật phẩm hết hạn (<= 350 dòng):
  *  - Chốt tự động 1 lần/ngày theo múi giờ Asia/Ho_Chi_Minh (và thủ công qua /chotbxh).
  *  - Chống spam thư: gia hạn trực tiếp trên người/túi/rương hoặc thư chưa claim; không nhân bản.
- *  - Quy ước khóa: PAYOUT_LOCK -> tách biệt hoàn toàn PlayerAccount lock và MailboxDataStore.MAIL_LOCK.
+ *  - Quy ước khóa: PAYOUT_LOCK -> MailboxDataStore.MAIL_LOCK -> PlayerAccount (khớp MailboxManager, không deadlock).
  */
 public final class RankingTitleRewardManager {
     public static final long TITLE_DURATION_MS = 30L * 86_400_000L;
@@ -125,19 +125,23 @@ public final class RankingTitleRewardManager {
     }
 
     public static void tick(long nowMs) {
-        if (lastTickAtMs > 0L && nowMs >= lastTickAtMs && (nowMs - lastTickAtMs) < TICK_INTERVAL_MS) return;
-        lastTickAtMs = nowMs;
+        try {
+            if (lastTickAtMs > 0L && nowMs >= lastTickAtMs && (nowMs - lastTickAtMs) < TICK_INTERVAL_MS) return;
+            lastTickAtMs = nowMs;
 
-        if (FeatureFlags.ENABLE_TITLES_WINGS && FeatureFlags.ENABLE_IN_GAME_RANKINGS && FeatureFlags.ENABLE_MAILBOX) {
-            String today = vnDateStr(nowMs);
-            boolean shouldPayout;
-            synchronized (STATE_LOCK) { shouldPayout = autoPayoutEnabled && !today.equals(lastAutoPayoutDate); }
-            if (shouldPayout && hasAnyValidCharacter()) runDailyPayout(nowMs, false);
-        }
-        for (PlayerAccount p : PlayerAccount.ACCOUNTS.values()) {
-            if (p != null && p.hasCharacter && !p.isBoss && p.conn != null && p.conn.isConnected()) {
-                purgeExpiredItems(p, nowMs, true);
+            if (FeatureFlags.ENABLE_TITLES_WINGS && FeatureFlags.ENABLE_IN_GAME_RANKINGS && FeatureFlags.ENABLE_MAILBOX) {
+                String today = vnDateStr(nowMs);
+                boolean shouldPayout;
+                synchronized (STATE_LOCK) { shouldPayout = autoPayoutEnabled && !today.equals(lastAutoPayoutDate); }
+                if (shouldPayout && hasAnyValidCharacter()) runDailyPayout(nowMs, false);
             }
+            for (PlayerAccount p : PlayerAccount.ACCOUNTS.values()) {
+                if (p != null && p.hasCharacter && !p.isBoss && p.conn != null && p.conn.isConnected()) {
+                    purgeExpiredItems(p, nowMs, true);
+                }
+            }
+        } catch (Throwable t) {
+            System.err.println("[RankingTitle] tick error: " + t.getMessage());
         }
     }
 
@@ -168,37 +172,44 @@ public final class RankingTitleRewardManager {
                     PlayerAccount acc = findAccountByPlayerId(entry.playerId);
                     if (acc == null || !acc.hasCharacter || acc.isBoss) continue;
 
-                    purgeExpiredItems(acc, nowMs, false);
+                    purgeExpiredItems(acc, nowMs, true);
 
-                    int extendedLoc = extendOnAccount(acc, rule.titleTemplateId, newExpireMs);
-                    if (extendedLoc > 0) {
+                    int action; // 0=newMail, 1=body, 2=bag, 3=box, 4=mailExt, 5=permanent/noChange
+                    MailboxDataStore.MailRecord createdMail = null;
+                    synchronized (MailboxDataStore.MAIL_LOCK) {
+                        synchronized (acc) {
+                            action = extendAccountOrMailLocked(acc, rule.titleTemplateId, newExpireMs, nowMs);
+                            if (action == 0) {
+                                PlayerAccount.ItemInst rewardItem = new PlayerAccount.ItemInst(rule.titleTemplateId, 1);
+                                TitleWingEquipManager.populateOptions(rewardItem);
+                                rewardItem.locked = true;
+                                rewardItem.expireMs = newExpireMs;
+                                String title = "Thưởng Top " + entry.rank + " BXH " + rule.boardName;
+                                String content = "Chúc mừng bạn đạt Top " + entry.rank + " BXH " + rule.boardName
+                                    + "! Nhận " + rule.titleName + " (HSD 30 ngày).";
+                                createdMail = MailboxManager.addSystemMailRecordLocked(
+                                    acc.playerId, acc.name, title, content, nowMs, Collections.singletonList(rewardItem));
+                            }
+                        }
+                    }
+                    if (action >= 1 && action <= 3) {
                         acc.save();
                         if (acc.conn != null && acc.conn.isConnected()) {
-                            if (extendedLoc == 1) PacketWriter.sendBodyItems(acc.conn, acc);
-                            else if (extendedLoc == 2) PacketWriter.sendBagItems(acc.conn, acc);
+                            if (action == 1) PacketWriter.sendBodyItems(acc.conn, acc);
+                            else if (action == 2) PacketWriter.sendBagItems(acc.conn, acc);
                             else PacketWriter.sendBoxItems(acc.conn, acc);
                             sendExtendToast(acc, entry.rank, rule.boardName);
                         }
                         extended++;
-                        continue;
-                    }
-                    if (MailboxDataStore.extendUnclaimedMailItemExpiry(acc.playerId, rule.titleTemplateId, newExpireMs, nowMs)) {
+                    } else if (action == 4) {
                         MailboxDataStore.saveNow();
                         if (acc.conn != null && acc.conn.isConnected()) {
                             MailboxManager.sendInbox(acc);
                             sendExtendToast(acc, entry.rank, rule.boardName);
                         }
                         extended++;
-                        continue;
-                    }
-                    PlayerAccount.ItemInst rewardItem = new PlayerAccount.ItemInst(rule.titleTemplateId, 1);
-                    TitleWingEquipManager.populateOptions(rewardItem);
-                    rewardItem.locked = true;
-                    rewardItem.expireMs = newExpireMs;
-                    String title = "Thưởng Top " + entry.rank + " BXH " + rule.boardName;
-                    String content = "Chúc mừng bạn đạt Top " + entry.rank + " BXH " + rule.boardName
-                        + "! Nhận " + rule.titleName + " (HSD 30 ngày).";
-                    if (MailboxManager.sendSystemMail(acc.playerId, title, content, Collections.singletonList(rewardItem))) {
+                    } else if (action == 0 && createdMail != null) {
+                        MailboxManager.finishSystemMailOutsideLock(acc, createdMail);
                         newGrants++;
                     }
                 }
@@ -235,9 +246,9 @@ public final class RankingTitleRewardManager {
             bagChanged = purgeArray(p.bagItems, nowMs, null, firstName, expiredCount);
             boxChanged = purgeArray(p.boxItems, nowMs, null, firstName, expiredCount);
             petBodyChanged = (p.pet != null) && purgeArray(p.pet.bodyItems, nowMs, null, firstName, expiredCount);
+            if (bodyChanged || petBodyChanged) p.recalcStats(false);
         }
         if (!bodyChanged && !bagChanged && !boxChanged && !petBodyChanged) return false;
-        if (bodyChanged || petBodyChanged) p.recalcStats(false);
         p.save();
 
         if (notifyClient && p.conn != null && p.conn.isConnected()) {
@@ -273,24 +284,45 @@ public final class RankingTitleRewardManager {
         return changed;
     }
 
-    private static int extendOnAccount(PlayerAccount acc, int templateId, long newExpireMs) {
-        synchronized (acc) {
-            if (extendInArray(acc.bodyItems, templateId, newExpireMs)) return 1;
-            if (extendInArray(acc.bagItems, templateId, newExpireMs)) return 2;
-            if (extendInArray(acc.boxItems, templateId, newExpireMs)) return 3;
-            return 0;
+    private static int extendAccountOrMailLocked(PlayerAccount acc, int templateId, long newExpireMs, long nowMs) {
+        if (hasPermanentInArray(acc.bodyItems, templateId) || hasPermanentInArray(acc.bagItems, templateId)
+                || hasPermanentInArray(acc.boxItems, templateId)
+                || MailboxDataStore.hasPermanentUnclaimedMailItemLocked(acc.playerId, templateId)) {
+            return 5; // Vĩnh viễn: không ghi đè expireMs, không gia hạn/gửi thêm thư
         }
+        int rBody = extendInArray(acc.bodyItems, templateId, newExpireMs, nowMs);
+        if (rBody == 1) return 1;
+        int rBag = extendInArray(acc.bagItems, templateId, newExpireMs, nowMs);
+        if (rBag == 1) return 2;
+        int rBox = extendInArray(acc.boxItems, templateId, newExpireMs, nowMs);
+        if (rBox == 1) return 3;
+        if (rBody == 2 || rBag == 2 || rBox == 2) return 5;
+        int mailRes = MailboxDataStore.extendUnclaimedMailItemExpiryLocked(acc.playerId, templateId, newExpireMs, nowMs);
+        return mailRes == 1 ? 4 : (mailRes == 2 ? 5 : 0);
     }
 
-    private static boolean extendInArray(PlayerAccount.ItemInst[] arr, int templateId, long newExpireMs) {
+    private static boolean hasPermanentInArray(PlayerAccount.ItemInst[] arr, int templateId) {
         if (arr == null) return false;
         for (PlayerAccount.ItemInst it : arr) {
-            if (it != null && it.templateId == templateId) {
-                it.expireMs = Math.max(it.expireMs, newExpireMs);
-                return true;
-            }
+            if (it != null && it.templateId == templateId && it.expireMs <= 0L) return true;
         }
         return false;
+    }
+
+    /** Trả: 0=không có món còn hạn, 1=đã gia hạn (expireMs tăng), 2=đã đủ hạn (>= newExpireMs). */
+    private static int extendInArray(PlayerAccount.ItemInst[] arr, int templateId, long newExpireMs, long nowMs) {
+        if (arr == null) return 0;
+        boolean hasValid = false;
+        for (PlayerAccount.ItemInst it : arr) {
+            if (it != null && it.templateId == templateId && it.expireMs > 0L && nowMs < it.expireMs) {
+                hasValid = true;
+                if (newExpireMs > it.expireMs) {
+                    it.expireMs = newExpireMs;
+                    return 1;
+                }
+            }
+        }
+        return hasValid ? 2 : 0;
     }
 
     private static boolean hasAnyValidCharacter() {

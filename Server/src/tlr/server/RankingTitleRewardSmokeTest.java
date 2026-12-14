@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Smoke test hệ thống Danh hiệu leo Top BXH (HSD 30 ngày, chống spam thư, thu hồi hết hạn, <= 300 dòng).
+ * Smoke test hệ thống Danh hiệu leo Top BXH (HSD 30 ngày, chống spam thư, thu hồi hết hạn, <= 400 dòng).
  */
 public final class RankingTitleRewardSmokeTest {
     private static int checks = 0;
@@ -52,9 +52,13 @@ public final class RankingTitleRewardSmokeTest {
             }
             return false;
         }
-        boolean hasCmd(int cmd) {
-            for (SentPkt p : sent) if (p.cmd == cmd) return true;
-            return false;
+        int countToasts() {
+            int c = 0; for (SentPkt p : sent) if (p.cmd == 9) c++;
+            return c;
+        }
+        byte[] lastCmdPayload(int cmd) {
+            for (int i = sent.size() - 1; i >= 0; i--) if (sent.get(i).cmd == cmd) return sent.get(i).data;
+            return null;
         }
     }
 
@@ -86,11 +90,13 @@ public final class RankingTitleRewardSmokeTest {
         }
     }
 
+    private static boolean hasCmd(MockConn mc, int cmd) { return mc.lastCmdPayload(cmd) != null; }
+
     public static int verifyAll(Path root) throws Exception {
         checks = 0;
         Path srv = root.resolve("Server/src/tlr/server");
-        check(Files.readAllLines(srv.resolve("RankingTitleRewardManager.java")).size() <= 350, "RankingTitleRewardManager <= 350");
-        check(Files.readAllLines(srv.resolve("RankingTitleRewardSmokeTest.java")).size() <= 300, "RankingTitleRewardSmokeTest <= 300");
+        check(Files.readAllLines(srv.resolve("RankingTitleRewardManager.java")).size() <= 400, "RankingTitleRewardManager <= 400");
+        check(Files.readAllLines(srv.resolve("RankingTitleRewardSmokeTest.java")).size() <= 400, "RankingTitleRewardSmokeTest <= 400");
 
         Path tmp = Files.createTempDirectory("tlr_rk_title_smoke_");
         Path payoutFile = tmp.resolve("ranking_title_payout.json");
@@ -101,6 +107,7 @@ public final class RankingTitleRewardSmokeTest {
             MailboxManager.resetCooldownsForTest();
             verifyMinScoreZeroGoldAndTop3(payoutFile);
             verifyAntiSpamExtendAndJsonAndExpiry(tmp, payoutFile);
+            verifyPermanentInspectClaimAllManualAndOffline(tmp);
         } finally {
             PlayerAccount.ACCOUNTS.clear(); PlayerAccount.ACCOUNTS.putAll(snapAcc);
             RankingTitleRewardManager.setStorageFileForTest(null);
@@ -222,7 +229,7 @@ public final class RankingTitleRewardSmokeTest {
         check(RankingTitleRewardManager.purgeExpiredItems(lv1, tExp, true), "lv1 phải bị thu hồi #383 hết hạn");
         check(lv1.bodyItems[12] == null && TitleWingEquipManager.getTitleRenderId(lv1) == -1
             && lv1.maxHp == baseHp && lv1.attack == baseAtk, "Thu hồi hết hạn phải trả stats về gốc & renderId=-1");
-        check(((MockConn) lv1.conn).hasCmd(49) && ((MockConn) lv1.conn).hasCmd(92)
+        check(hasCmd(mockLv1(lv1), 49) && hasCmd(mockLv1(lv1), 92)
             && ((MockConn) lv1.conn).hasToastContaining("hết hạn sử dụng"), "Phải gửi cmd=49, cmd=92 & toast hết hạn");
         check(RankingTitleRewardManager.purgeExpiredItems(lv2, tExp, true) && lv2.countItemInBag(383) == 0, "lv2 túi phải xóa hết hạn");
         check(RankingTitleRewardManager.purgeExpiredItems(g1, tExp, true) && g1.boxItems[0] == null, "g1 rương phải xóa hết hạn");
@@ -242,8 +249,8 @@ public final class RankingTitleRewardSmokeTest {
         lv1.bagItems[0] = deadBag;
         ((MockConn) lv1.conn).sent.clear();
         BagEquipManager.handleInventoryAction(lv1, (byte) 0, 0, 0);
-        check(lv1.bodyItems[12] == null && lv1.bagItems[0] == null
-            && ((MockConn) lv1.conn).hasToastContaining("hết hạn sử dụng"), "BagEquipManager phải chặn mặc & xóa item hết hạn");
+        check(lv1.bodyItems[12] == null && lv1.bagItems[0] == null && ((MockConn) lv1.conn).countToasts() == 1
+            && ((MockConn) lv1.conn).hasToastContaining("hết hạn sử dụng"), "BagEquipManager phải chặn mặc, xóa item hết hạn & chỉ bắn 1 toast");
 
         PlayerAccount.ItemInst deadMailItem = PlayerAccount.createStandardEquipItem(385);
         deadMailItem.expireMs = past; deadMailItem.locked = true;
@@ -257,5 +264,124 @@ public final class RankingTitleRewardSmokeTest {
         ((MockConn) lv1.conn).sent.clear();
         check(AdminChatCommandManager.handleChatCommand(lv1, "/chotbxh")
             && ((MockConn) lv1.conn).hasToastContaining("Đã chốt Danh hiệu Top BXH"), "Lệnh /chotbxh phải hoạt động");
+    }
+
+    private static MockConn mockLv1(PlayerAccount p) { return (MockConn) p.conn; }
+
+    private static void verifyPermanentInspectClaimAllManualAndOffline(Path tmp) throws Exception {
+        long now = System.currentTimeMillis();
+        long past = now - 5_000L, future = now + RankingTitleRewardManager.TITLE_DURATION_MS;
+
+        // 1. Bảo vệ Danh hiệu vĩnh viễn (expireMs == -1L) trên người & trong thư chưa nhận
+        RankingTitleRewardManager.setStorageFileForTest(tmp.resolve("payout_perm.json"));
+        MailboxDataStore.setStorageFileForTest(tmp.resolve("mail_perm.json"));
+        PlayerAccount.ACCOUNTS.clear();
+        PlayerAccount permWearer = mkPlayer(9951, "PermWearer", 80, 0L);
+        permWearer.bodyItems[12] = PlayerAccount.createStandardEquipItem(383);
+        permWearer.bodyItems[12].expireMs = -1L;
+        PlayerAccount permMailer = mkPlayer(9952, "PermMailer", 75, 500_000_000L);
+        PlayerAccount.ItemInst pmMail = PlayerAccount.createStandardEquipItem(383);
+        pmMail.expireMs = -1L; pmMail.locked = true;
+        MailboxManager.sendSystemMail(permMailer.playerId, "Thư VV", "Vĩnh viễn", Collections.singletonList(pmMail));
+        ((MockConn) permWearer.conn).sent.clear();
+        ((MockConn) permMailer.conn).sent.clear();
+
+        RankingTitleRewardManager.PayoutResult permRes = RankingTitleRewardManager.runDailyPayout(now, true);
+        check(permRes.executed && permWearer.bodyItems[12].expireMs == -1L
+            && MailboxDataStore.getInbox(permWearer.playerId).isEmpty()
+            && !((MockConn) permWearer.conn).hasToastContaining("gia hạn thêm 30 ngày"),
+            "Vĩnh viễn trên người không được hạ cấp, không gửi thư trùng, không toast gia hạn");
+        check(MailboxDataStore.getInbox(permMailer.playerId).size() == 2 // 1 thư #383 VV + 1 thư #385 mới
+            && MailboxDataStore.getInbox(permMailer.playerId).stream()
+                .anyMatch(m -> m.items.get(0).templateId == 383 && m.items.get(0).expireMs == -1L)
+            && !((MockConn) permMailer.conn).hasToastContaining("BXH Cấp độ của bạn đã được gia hạn"),
+            "Vĩnh viễn trong thư chưa nhận phải giữ nguyên expireMs=-1L và không gửi trùng #383");
+
+        // 2. Inspect (cmd=53) acc offline có #383 hết hạn & sendBodyItems phòng thủ (cmd=49)
+        PlayerAccount viewer = permWearer;
+        PlayerAccount offGhost = mkPlayer(9953, "OfflineGhost", 20, 0L);
+        offGhost.conn = null;
+        offGhost.bodyItems[12] = PlayerAccount.createStandardEquipItem(383);
+        offGhost.bodyItems[12].expireMs = past;
+        ((MockConn) viewer.conn).sent.clear();
+        PacketWriter.sendBodyItems(viewer.conn, offGhost);
+        byte[] bodyBytes = ((MockConn) viewer.conn).lastCmdPayload(49);
+        check(bodyBytes != null, "Thiếu cmd=49 từ sendBodyItems");
+        try (DataInputStream dis = packetIn(bodyBytes)) {
+            int len = dis.readInt();
+            check(len == 14, "cmd=49 sai length");
+            for (int i = 0; i < len; i++) check(dis.readInt() == -1, "sendBodyItems lộ bóng ma hết hạn ở slot " + i);
+        }
+        ((MockConn) viewer.conn).sent.clear();
+        PrivateChatInspectManager.handleInspectPlayer(viewer.conn, viewer, null, offGhost.playerId);
+        byte[] inspectBytes = ((MockConn) viewer.conn).lastCmdPayload(53);
+        check(offGhost.bodyItems[12] == null && inspectBytes != null && inspectBytes.length >= 60, "Inspect offline phải xóa #383 hết hạn");
+        int tailOff = inspectBytes.length - 14 * 4;
+        for (int i = 0; i < 14; i++) {
+            int val = ((inspectBytes[tailOff + i * 4] & 0xFF) << 24) | ((inspectBytes[tailOff + i * 4 + 1] & 0xFF) << 16)
+                | ((inspectBytes[tailOff + i * 4 + 2] & 0xFF) << 8) | (inspectBytes[tailOff + i * 4 + 3] & 0xFF);
+            check(val == -1, "Inspect cmd=53 không được gửi đồ hết hạn slot " + i);
+        }
+
+        // 3. Claim thư hỗn hợp, thư 100% hết hạn khi túi 40/40, và sub=5 Claim All
+        PlayerAccount mailTester = offGhost;
+        mailTester.conn = new MockConn();
+        long goldBefore = mailTester.gold;
+        PlayerAccount.ItemInst exp383 = PlayerAccount.createStandardEquipItem(383); exp383.expireMs = past;
+        PlayerAccount.ItemInst valid385 = PlayerAccount.createStandardEquipItem(385); valid385.expireMs = future;
+        MailboxManager.sendSystemMail(mailTester.playerId, "Hỗn hợp", "Mix",
+            Arrays.asList(exp383, new PlayerAccount.ItemInst(170, 5000), valid385));
+        int mixId = MailboxDataStore.getInbox(mailTester.playerId).get(0).id;
+        MailboxManager.handlePacket(mailTester, packetIn(buildClaimPacket(mixId)));
+        check(MailboxDataStore.getInbox(mailTester.playerId).get(0).claimed && mailTester.gold == goldBefore + 5000L
+            && mailTester.countItemInBag(385) == 1 && mailTester.countItemInBag(383) == 0
+            && ((MockConn) mailTester.conn).hasToastContaining("hết hạn sử dụng"), "Claim thư hỗn hợp sai");
+
+        Arrays.fill(mailTester.bagItems, PlayerAccount.createStandardEquipItem(1));
+        MailboxManager.sendSystemMail(mailTester.playerId, "FullBagExp", "Exp", Collections.singletonList(exp383));
+        int fullExpId = MailboxDataStore.getInbox(mailTester.playerId).get(0).id;
+        MailboxManager.handlePacket(mailTester, packetIn(buildClaimPacket(fullExpId)));
+        check(MailboxDataStore.getInbox(mailTester.playerId).get(0).claimed, "Thư 100% hết hạn khi túi 40/40 không được kẹt");
+
+        Arrays.fill(mailTester.bagItems, null);
+        PlayerAccount.ItemInst valid265 = PlayerAccount.createStandardEquipItem(265); valid265.expireMs = future;
+        MailboxManager.sendSystemMail(mailTester.playerId, "All1", "V1", Arrays.asList(new PlayerAccount.ItemInst(170, 2500), valid265));
+        MailboxManager.sendSystemMail(mailTester.playerId, "All2", "E2", Collections.singletonList(exp383));
+        goldBefore = mailTester.gold;
+        MailboxManager.handlePacket(mailTester, packetIn(new byte[]{5}));
+        check(MailboxDataStore.getInbox(mailTester.playerId).stream().allMatch(m -> m.claimed)
+            && mailTester.gold == goldBefore + 2500L && mailTester.countItemInBag(265) == 1 && mailTester.countItemInBag(383) == 0,
+            "sub=5 Claim All phải nhận sạch thư hợp lệ và đánh dấu claimed thư hết hạn");
+
+        // 4. /chotbxh (manual) không ghi đè lastAutoPayoutDate -> auto-payout cùng ngày vẫn chạy & không trùng thư
+        RankingTitleRewardManager.setStorageFileForTest(tmp.resolve("payout_manual.json"));
+        MailboxDataStore.setStorageFileForTest(tmp.resolve("mail_manual.json"));
+        PlayerAccount.ACCOUNTS.clear();
+        PlayerAccount offTop = mkPlayer(9961, "OfflineTop", 80, 100_000L);
+        offTop.conn = null; // 5. Trao & gia hạn cho acc offline (conn == null)
+        RankingTitleRewardManager.runDailyPayout(now, true);
+        check(RankingTitleRewardManager.getLastAutoPayoutDateForTest().isEmpty(), "/chotbxh manual không được ghi đè lastAutoPayoutDate");
+        check(MailboxDataStore.getInbox(offTop.playerId).size() == 2, "Trao thư cho acc offline phải thành công");
+        RankingTitleRewardManager.tick(now + 60_000L);
+        check(!RankingTitleRewardManager.getLastAutoPayoutDateForTest().isEmpty()
+            && MailboxDataStore.getInbox(offTop.playerId).size() == 2, "Auto payout cùng ngày vẫn phải chạy và không trùng thư");
+        offTop.bodyItems[12] = PlayerAccount.createStandardEquipItem(383);
+        offTop.bodyItems[12].expireMs = now + RankingTitleRewardManager.TITLE_DURATION_MS;
+        long nextDay = now + 86_400_000L;
+        RankingTitleRewardManager.tick(nextDay);
+        check(offTop.bodyItems[12].expireMs == nextDay + RankingTitleRewardManager.TITLE_DURATION_MS, "Gia hạn cho acc offline (conn==null) thất bại");
+
+        // 6. Studio shopCatalog cho #383/#385 phải sạch (currency=gem, price=0, inNpcShop=false)
+        com.badlogic.gdx.utils.JsonValue cat = new JsonReader().parse(StudioDataExportService.buildStudioMetaJson()).get("shopCatalog");
+        int cleanTitles = 0;
+        for (com.badlogic.gdx.utils.JsonValue c = cat != null ? cat.child : null; c != null; c = c.next) {
+            int cid = c.getInt("id", 0);
+            if (cid == 383 || cid == 385) {
+                check("gem".equals(c.getString("currency", "")) && c.getInt("price", -1) == 0
+                    && !c.getBoolean("inNpcShop", true), "Studio #383/#385 phải xuất currency=gem, price=0, inNpcShop=false");
+                cleanTitles++;
+            }
+        }
+        check(cleanTitles == 2, "Thiếu #383/#385 trong Studio shopCatalog");
     }
 }

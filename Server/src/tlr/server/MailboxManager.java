@@ -31,24 +31,12 @@ public final class MailboxManager {
 
     private static final class AttachRef {
         final int bagSlot, templateId, quantity;
-        AttachRef(int bagSlot, int templateId, int quantity) {
-            this.bagSlot = bagSlot; this.templateId = templateId; this.quantity = quantity;
-        }
+        AttachRef(int bagSlot, int templateId, int quantity) { this.bagSlot = bagSlot; this.templateId = templateId; this.quantity = quantity; }
     }
 
-    public static void sendInboxAndSent(PlayerAccount p) {
-        if (!FeatureFlags.ENABLE_MAILBOX || p == null || !p.hasCharacter) return;
-        sendInbox(p);
-        sendSent(p);
-    }
-
-    public static void sendInbox(PlayerAccount p) {
-        sendBoxList(p, true, MailboxDataStore.getInbox(p != null ? p.playerId : 0));
-    }
-
-    public static void sendSent(PlayerAccount p) {
-        sendBoxList(p, false, MailboxDataStore.getSent(p != null ? p.playerId : 0));
-    }
+    public static void sendInboxAndSent(PlayerAccount p) { if (!FeatureFlags.ENABLE_MAILBOX || p == null || !p.hasCharacter) return; sendInbox(p); sendSent(p); }
+    public static void sendInbox(PlayerAccount p) { sendBoxList(p, true, MailboxDataStore.getInbox(p != null ? p.playerId : 0)); }
+    public static void sendSent(PlayerAccount p) { sendBoxList(p, false, MailboxDataStore.getSent(p != null ? p.playerId : 0)); }
 
     private static void sendBoxList(PlayerAccount p, boolean isInbox, List<MailboxDataStore.MailRecord> list) {
         if (!FeatureFlags.ENABLE_MAILBOX || p == null || p.conn == null || !p.conn.isConnected()) return;
@@ -257,6 +245,16 @@ public final class MailboxManager {
         if (!FeatureFlags.ENABLE_MAILBOX || targetPlayerId <= 0) return false;
         PlayerAccount target = findAccountByPlayerId(targetPlayerId);
         String receiverName = target != null && target.name != null ? target.name : "";
+        MailboxDataStore.MailRecord m;
+        synchronized (MailboxDataStore.MAIL_LOCK) {
+            m = addSystemMailRecordLocked(targetPlayerId, receiverName, title, content, System.currentTimeMillis(), items);
+        }
+        finishSystemMailOutsideLock(target, m);
+        return true;
+    }
+
+    static MailboxDataStore.MailRecord addSystemMailRecordLocked(int targetPlayerId, String receiverName,
+            String title, String content, long nowMs, List<PlayerAccount.ItemInst> items) {
         List<PlayerAccount.ItemInst> cleanItems = new ArrayList<>();
         if (items != null) {
             for (PlayerAccount.ItemInst it : items) {
@@ -267,19 +265,19 @@ public final class MailboxManager {
             }
         }
         String cleanTitle = sanitizeMailText(title, MAX_TITLE_LEN, false);
-        MailboxDataStore.MailRecord m;
-        synchronized (MailboxDataStore.MAIL_LOCK) {
-            MailboxDataStore.prepareInboxSlotLocked(targetPlayerId);
-            m = buildRecord(MailboxDataStore.nextMailIdLocked(), 0, "Hệ thống", targetPlayerId, receiverName,
-                cleanTitle.isEmpty() ? "Thư Hệ Thống" : cleanTitle, sanitizeMailText(content, MAX_CONTENT_LEN, true),
-                System.currentTimeMillis(), true, cleanItems);
-            MailboxDataStore.addMailLocked(m);
-        }
+        MailboxDataStore.prepareInboxSlotLocked(targetPlayerId);
+        MailboxDataStore.MailRecord m = buildRecord(MailboxDataStore.nextMailIdLocked(), 0, "Hệ thống", targetPlayerId,
+            receiverName != null ? receiverName : "", cleanTitle.isEmpty() ? "Thư Hệ Thống" : cleanTitle,
+            sanitizeMailText(content, MAX_CONTENT_LEN, true), nowMs, true, cleanItems);
+        MailboxDataStore.addMailLocked(m);
+        return m;
+    }
+
+    static void finishSystemMailOutsideLock(PlayerAccount target, MailboxDataStore.MailRecord m) {
         MailboxDataStore.saveNow(); writeMailAuditLog(m);
         if (target != null && target.conn != null && target.conn.isConnected()) {
             sendInbox(target); toast(target, "Bạn nhận được thư mới từ Hệ thống!");
         }
-        return true;
     }
 
     private static MailboxDataStore.MailRecord buildRecord(int id, int sid, String sName, int rid, String rName,

@@ -226,19 +226,33 @@ public final class MailboxDataStore {
         }
     }
 
-    static boolean extendUnclaimedMailItemExpiry(int receiverId, int templateId, long newExpireMs, long nowMs) {
-        synchronized (MAIL_LOCK) {
-            for (MailRecord m : MAILS_BY_ID.values()) {
-                if (m.receiverId != receiverId || m.deletedByReceiver || m.claimed) continue;
-                for (PlayerAccount.ItemInst it : m.items) {
-                    if (it != null && it.templateId == templateId && (it.expireMs <= 0L || nowMs < it.expireMs)) {
-                        it.expireMs = Math.max(it.expireMs, newExpireMs);
-                        return true;
-                    }
+    static boolean hasPermanentUnclaimedMailItemLocked(int receiverId, int templateId) {
+        for (MailRecord m : MAILS_BY_ID.values()) {
+            if (m.receiverId != receiverId || m.deletedByReceiver || m.claimed) continue;
+            for (PlayerAccount.ItemInst it : m.items) {
+                if (it != null && it.templateId == templateId && it.expireMs <= 0L) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Trả: 0=không có, 1=đã gia hạn (expireMs tăng), 2=đã vĩnh viễn hoặc đủ hạn. Phải gọi dưới MAIL_LOCK. */
+    static int extendUnclaimedMailItemExpiryLocked(int receiverId, int templateId, long newExpireMs, long nowMs) {
+        PlayerAccount.ItemInst extendable = null;
+        boolean hasValidTemp = false;
+        for (MailRecord m : MAILS_BY_ID.values()) {
+            if (m.receiverId != receiverId || m.deletedByReceiver || m.claimed) continue;
+            for (PlayerAccount.ItemInst it : m.items) {
+                if (it == null || it.templateId != templateId) continue;
+                if (it.expireMs <= 0L) return 2;
+                if (nowMs < it.expireMs) {
+                    hasValidTemp = true;
+                    if (newExpireMs > it.expireMs && extendable == null) extendable = it;
                 }
             }
-            return false;
         }
+        if (extendable != null) { extendable.expireMs = newExpireMs; return 1; }
+        return hasValidTemp ? 2 : 0;
     }
 
     private static String buildStoreJsonLocked() {

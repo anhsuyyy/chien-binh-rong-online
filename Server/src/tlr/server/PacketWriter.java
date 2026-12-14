@@ -222,10 +222,12 @@ public final class PacketWriter {
     }
 
     public static void sendBodyItems(Connection conn, PlayerAccount p) {
+        long nowMs = System.currentTimeMillis();
         send(conn, 49, out -> {
             out.writeInt(p.bodyItems.length);
             for (int i = 0; i < p.bodyItems.length; i++) {
                 PlayerAccount.ItemInst it = TitleWingEquipManager.isBodySlotExposed(i) ? p.bodyItems[i] : null;
+                if (RankingTitleRewardManager.isExpired(it, nowMs)) it = null;
                 writeItem(out, it);
             }
         });

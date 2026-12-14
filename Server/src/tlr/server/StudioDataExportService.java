@@ -217,11 +217,12 @@ public final class StudioDataExportService {
             if (tpl == null) continue;
             if (!first) sb.append(',');
             first = false;
-            boolean isGem = ShopManager.isBaseGemShopItem(id);
+            boolean nonShopTitle = TitleWingEquipManager.isAllowedTemplateId(id) && !TitleWingEquipManager.isShopItemId(id);
+            boolean isGem = nonShopTitle || ShopManager.isBaseGemShopItem(id);
             int curId = isGem ? 174 : 170;
-            int price = (int) Math.min(Integer.MAX_VALUE, ShopManager.getBaseItemShopPrice(id, curId));
+            int price = nonShopTitle ? 0 : (int) Math.min(Integer.MAX_VALUE, ShopManager.getBaseItemShopPrice(id, curId));
             long[] ov = DataMain.studioShopPriceOverrides.get(id);
-            boolean effGem = ShopManager.isGemShopItem(id);
+            boolean effGem = nonShopTitle || ShopManager.isGemShopItem(id);
             int goldPrice = (ov != null && ov.length >= 2 && ov[0] >= 0L) ? (int) Math.min(Integer.MAX_VALUE, ov[0]) : (effGem ? 0 : price);
             int gemPrice = (ov != null && ov.length >= 2 && ov[1] >= 0L) ? (int) Math.min(Integer.MAX_VALUE, ov[1]) : (effGem ? price : 0);
             sb.append("{\"id\":").append(id)
