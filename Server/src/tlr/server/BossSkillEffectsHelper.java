@@ -33,7 +33,7 @@ final class BossSkillEffectsHelper {
         final int bossId;
         synchronized (BossAiManager.BOSS_LOCK) {
             rt.shieldUntilMs = now + effShieldMs;
-            rt.castLockUntilMs = now + 500L;
+            rt.castLockUntilMs = now + BossRuntime.tlrSkillCastLockMs(48);
             bossId = rt.actor.playerId;
         }
         BossPacketBroadcaster.broadcastBossChat(z, bossId, "Khiên năng lượng kích hoạt!!");

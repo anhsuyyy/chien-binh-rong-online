@@ -39,6 +39,24 @@ final class BossDamagePassiveHandler {
         }
     }
 
+    private static long computeEffectiveBossDmg(
+        PlayerAccount attacker, BossRuntime rt, long rawDmg, boolean isPiercing, int skillId
+    ) {
+        long dmg = rawDmg;
+        int piercePct = !isPiercing ? CombatDamageEngine.getSkillPiercePct(attacker, skillId) : 0;
+        if (!isPiercing) {
+            if (rt.isFutureBossTier) dmg = (dmg * 80L) / 100L;
+            long bossDef = Math.max(0L, rt.spec.level * 50L);
+            long effBossDef = piercePct > 0 ? Math.round(bossDef * (100 - piercePct) / 100.0) : bossDef;
+            dmg = Math.max(1L, (dmg / 2L) - effBossDef);
+            if (rt.actor.defense > 0L) {
+                long effDef = rt.actor.defense * (100L - Math.min(60, piercePct)) / 100L;
+                dmg = Math.max(1L, dmg - effDef);
+            }
+        }
+        return dmg;
+    }
+
     static long applyPlayerHitToBoss(
         GameWorld.ZoneInstance z, PlayerAccount attacker, int attackerActorId, BossRuntime rt,
         long rawPlayerDmg, boolean isPiercing, int impactDropDelayMs, long now,
@@ -49,13 +67,14 @@ final class BossDamagePassiveHandler {
         boolean grantTn = false;
         long leechDealt = 0L;
         long reflectToAttacker = 0L;
+        long reflectToPet = 0L;
         Runnable deferredReward = null;
         int hpSyncDelayMs = -1;
         long hpSyncSeq = 0L;
 
         synchronized (BossAiManager.BOSS_LOCK) {
             if (rt == null || !BossSpawnSyncService.isBossAttackableInZone(rt, z)) return 0L;
-            if (rt.isPrivateDuel() && !PrivateDuelBossManager.canPlayerDamageBoss(rt, attacker, attackerActorId > 0)) return 0L;
+            if (rt.isPrivateDuel() && (attackerActorId <= 0 || !PrivateDuelBossManager.canPlayerDamageBoss(rt, attacker, true, true))) return 0L;
             if (rawPlayerDmg > 0L) touchBossPlayerDamageTimerLocked(rt, now);
             if (attackerActorId != 0 && rt.targetPlayerId == 0) {
                 rt.targetPlayerId = attackerActorId;
@@ -79,10 +98,11 @@ final class BossDamagePassiveHandler {
                 z.broadcast(18, out -> { out.writeInt(rt.actor.playerId); out.writeByte(21); out.writeByte(1); });
             }
 
-            // Trait #1 & #2: Absorb Beam / Immune Beam
+            // Trait #1 & #2: Absorb Beam (post-armor effectiveDmg) / Broly P1 Immune Beam
             if (BossRuntime.isBeamPlayerSkill(skillId)) {
                 if (rt.spec.absorbBeamPct > 0) {
-                    long healAmt = Math.max(1L, (rawPlayerDmg * rt.spec.absorbBeamPct) / 100L);
+                    long effectiveDmg = computeEffectiveBossDmg(attacker, rt, rawPlayerDmg, isPiercing, skillId);
+                    long healAmt = Math.max(1L, (effectiveDmg * rt.spec.absorbBeamPct) / 100L);
                     rt.actor.hp = Math.min(rt.actor.maxHp, rt.actor.hp + healAmt);
                     BossRuntime.syncMetadataMirror(rt);
                     if (now - rt.lastDodgeChatMs >= 1400L) {
@@ -93,7 +113,7 @@ final class BossDamagePassiveHandler {
                     scheduleSafeHpSync(z, rt, Math.max(25, impactDropDelayMs + 25), seq);
                     return 0L;
                 }
-                if (rt.spec.immuneBeam) {
+                if (!isPiercing && (!rt.isBaseBroly || rt.currentPhaseIdx == 0) && rt.spec.immuneBeam) {
                     if (now - rt.lastDodgeChatMs >= 1400L) {
                         rt.lastDodgeChatMs = now;
                         BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, "Vô ích thôi! Chưởng năng lượng không gây được sát thương lên ta đâu!!");
@@ -132,21 +152,12 @@ final class BossDamagePassiveHandler {
                 return 0L;
             }
 
-            long dmg = rawPlayerDmg;
-            int piercePct = !isPiercing ? CombatDamageEngine.getSkillPiercePct(attacker, skillId) : 0;
-            if (!isPiercing) {
-                if (rt.isFutureBossTier) dmg = (dmg * 80L) / 100L;
-                long bossDef = Math.max(0L, rt.spec.level * 50L);
-                long effBossDef = piercePct > 0 ? Math.round(bossDef * (100 - piercePct) / 100.0) : bossDef;
-                dmg = Math.max(1L, (dmg / 2L) - effBossDef);
-            }
+            long dmg = computeEffectiveBossDmg(attacker, rt, rawPlayerDmg, isPiercing, skillId);
 
             boolean brolySurgeAfterHit = false;
-            // Chỉ Broly Phase 1 (15M HP) mới có giáp ép < maxHp/80 về 1 & tăng sức mạnh; Phase 2 (420M HP) đánh bình thường!
+            // Broly Phase 1 (15M HP): non-piercing hits < maxHp/80 deal 1 dmg + surge counter
             if (rt.isBaseBroly && rt.currentPhaseIdx == 0) {
                 if (!isPiercing && dmg < rt.actor.maxHp / 80L) dmg = 1L;
-                long cap = Math.max(50_000L, rt.actor.maxHp / 3L);
-                if (dmg > cap) dmg = cap;
                 rt.brolyHitCount++;
                 if (rt.brolyHitCount >= rt.brolyNextResetHits) {
                     rt.brolyHitCount = 0;
@@ -155,15 +166,10 @@ final class BossDamagePassiveHandler {
                 }
             }
 
-            if (rt.actor.defense > 0L && !isPiercing) {
-                long effDef = rt.actor.defense * (100L - Math.min(60, piercePct)) / 100L;
-                dmg = Math.max(1L, dmg - effDef);
-            }
-
-            // Trait #3 & #4: Fixed damage / Max %HP damage cap
+            // Trait #3 & #4: Fixed damage / Max %HP damage cap (isPiercing #9/#12/#22 pierces 10% cap!)
             if (rt.spec.fixedDmgTaken > 0L) {
                 dmg = rt.spec.fixedDmgTaken;
-            } else if (rt.spec.maxDmgPctHp > 0.0) {
+            } else if (!isPiercing && rt.spec.maxDmgPctHp > 0.0) {
                 long maxCap = Math.max(1L, Math.round(rt.actor.maxHp * (rt.spec.maxDmgPctHp / 100.0)));
                 if (dmg > maxCap) dmg = maxCap;
             }
@@ -179,12 +185,6 @@ final class BossDamagePassiveHandler {
                 }
             }
             rt.lastCombatActivityMs = now;
-
-            BossRuntime.syncMetadataMirror(rt);
-            if (attackerActorId > 0 && attacker != null) {
-                tnGain = GameWorld.computeNroHitTiemNangPublic(attacker, rt.mob, dmg);
-                grantTn = true;
-            }
 
             boolean hasNextPhase = (rt.currentPhaseIdx + 1 < rt.phases.size())
                 || (rt.isBaseBroly && rt.currentPhaseIdx == 0 && rt.actor.maxHp >= 12_000_000L);
@@ -204,10 +204,13 @@ final class BossDamagePassiveHandler {
                 if (brolySurgeAfterHit && rt.actor.hp > 0L) {
                     growBrolyPowerLocked(z, rt, 10, now);
                 }
-                if (rt.spec.reflectDmgPct > 0 && actualDealt > 0L && attacker != null && attacker.playerId > 0 && !attacker.isBoss) {
-                    reflectToAttacker = Math.max(1L, (actualDealt * rt.spec.reflectDmgPct) / 100L);
+                if (rt.spec.reflectDmgPct > 0 && actualDealt > 0L && attacker != null && !attacker.isBoss) {
+                    long refl = Math.max(1L, (actualDealt * rt.spec.reflectDmgPct) / 100L);
+                    if (attackerActorId > 0) reflectToAttacker = refl;
+                    else if (attackerActorId < 0) reflectToPet = refl;
                 }
                 if (rt.actor.hp > 0L && rt.spec.berserkHpPct > 0 && !rt.berserkActive
+                    && (!rt.isBaseBroly || rt.currentPhaseIdx > 0)
                     && rt.actor.hp * 100L <= rt.actor.maxHp * rt.spec.berserkHpPct) {
                     rt.berserkActive = true;
                     BossPacketBroadcaster.broadcastBossChat(
@@ -228,6 +231,10 @@ final class BossDamagePassiveHandler {
                     hpSyncDelayMs = Math.max(25, impactDropDelayMs + 30);
                     hpSyncSeq = ++rt.hpSyncSeq;
                 }
+            }
+            if (attackerActorId > 0 && attacker != null && returnDmg > 0L) {
+                tnGain = GameWorld.computeNroHitTiemNangPublic(attacker, rt.mob, returnDmg);
+                grantTn = true;
             }
         }
 
@@ -251,6 +258,15 @@ final class BossDamagePassiveHandler {
         if (reflectToAttacker > 0L && attacker != null && attacker.hp > 1L) {
             attacker.hp = Math.max(1L, attacker.hp - reflectToAttacker);
             if (attacker.conn != null) PacketWriter.sendHpMpUpdate(attacker.conn, attacker);
+        }
+        if (reflectToPet > 0L && attacker != null) {
+            synchronized (attacker) {
+                if (attacker.pet != null && attacker.pet.hp > 1L) {
+                    attacker.pet.hp = Math.max(1L, attacker.pet.hp - reflectToPet);
+                    PetZoneSyncService.syncPetHpMpToZone(z, attacker);
+                    PetZoneSyncService.sendPetStatsOnly(attacker.conn, attacker);
+                }
+            }
         }
         if (deferredReward != null) {
             if (impactDropDelayMs > 0) GameWorld.schedule(deferredReward, impactDropDelayMs);

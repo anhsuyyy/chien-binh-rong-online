@@ -57,9 +57,12 @@ public final class XaydaSkillExecutor {
                         BossAiManager.notifyCcImmuneBoss(z, bossTarget);
                         break;
                     }
+                    boolean shieldBlocked;
                     synchronized (BossAiManager.BOSS_LOCK) {
-                        bossTarget.actor.bindUntilMs = now + bindMs;
+                        shieldBlocked = BossRuntime.isBossShieldActive(bossTarget, now);
+                        if (!shieldBlocked) bossTarget.actor.bindUntilMs = now + bindMs;
                     }
+                    if (shieldBlocked) break;
                     z.broadcast(18, out -> {
                         out.writeInt(p.playerId);
                         out.writeByte(4);
@@ -355,7 +358,8 @@ public final class XaydaSkillExecutor {
                     boolean attackable;
                     synchronized (BossAiManager.BOSS_LOCK) {
                         immune = BossAiManager.isBossImmuneCc(bossTarget);
-                        attackable = !immune && BossAiManager.isBossAttackableInZone(bossTarget, z);
+                        attackable = !immune && !BossRuntime.isBossShieldActive(bossTarget, now)
+                            && BossAiManager.isBossAttackableInZone(bossTarget, z);
                         if (attackable) {
                             bossTarget.actor.bindUntilMs = now + bindMs;
                         }

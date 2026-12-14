@@ -282,8 +282,8 @@ public final class PrivateDuelBossSmokeTest {
 
     private static void verifyAntiFarmLootGuard() {
         PrivateDuelBossManager.clearLootCooldownForTest();
-        PlayerAccount hero = mkFighter(9507, "AntiFarmHero", 4, 17, (byte) 8);
-        GameWorld.ZoneInstance zDrop = GameWorld.getZone(17, (byte) 8);
+        PlayerAccount hero = mkFighter(9507, "AntiFarmHero", 4, 17, (byte) 4);
+        GameWorld.ZoneInstance zDrop = GameWorld.getZone(17, (byte) 4);
         zDrop.players.add(hero);
         try {
             BossAiManager.BossRuntime yaji = PrivateDuelBossManager.trySpawnPrivateDuel(hero, PrivateDuelBossManager.BOSS_YAJIROBE);

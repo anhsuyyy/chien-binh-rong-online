@@ -258,7 +258,7 @@ public final class WebStudioSmokeTest {
             check(minFloor == 1L && pierceHit == 40_000L, "Giáp quá cao phải chặn min 1 và isPiercing phải xuyên giáp");
 
             // Drop helper: 100% drops every time, 0% goes to pool, #337 excluded on Broly Vampa P3
-            GameWorld.ZoneInstance zd = new GameWorld.ZoneInstance(4, (byte) 14);
+            GameWorld.ZoneInstance zd = new GameWorld.ZoneInstance(4, (byte) 4);
             GameWorld.LiveMob fake = new GameWorld.LiveMob();
             fake.isWorldBoss = true;
             fake.bossDisplayName = "Broly Huyền Thoại Vampa";

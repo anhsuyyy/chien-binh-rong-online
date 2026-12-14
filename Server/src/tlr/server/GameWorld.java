@@ -8,7 +8,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class GameWorld {
-    public static final int ZONES_PER_MAP = 15; // Authentic setup102 15 zones (Khu 0..14)
+    public static final int ZONES_PER_MAP = 5; // 5 zones per map (Khu 0..4)
     static final AtomicInteger NEXT_DROP_ID = new AtomicInteger(1);
     private static final ScheduledExecutorService SCHEDULER = Executors.newScheduledThreadPool(2, r -> {
         Thread t = new Thread(r, "tlr-sched");

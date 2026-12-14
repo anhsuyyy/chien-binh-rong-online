@@ -83,7 +83,11 @@ final class BossTickRoamAi {
                                 continue;
                             }
                         }
-                        if (rt.state == BossRuntime.STATE_SQUAD_STANDBY) continue;
+                        if (rt.state == BossRuntime.STATE_SQUAD_STANDBY) {
+                            rt.roamActive = false;
+                            rt.actor.isFlying = false;
+                            continue;
+                        }
                         if (tickBuffsAndChannelsLocked(z, rt, now)) continue;
                         tickStateMachineLocked(z, rt, now, action);
                     }
@@ -165,11 +169,16 @@ final class BossTickRoamAi {
     private static void tickStateMachineLocked(
         GameWorld.ZoneInstance z, BossAiManager.BossRuntime rt, long now, PendingAction action
     ) {
+        if (rt.actor.pkType == 0 || rt.state != BossRuntime.STATE_ACTIVE) {
+            rt.roamActive = false;
+        }
         if (rt.state == BossRuntime.STATE_TRANSFORMING) {
+            rt.actor.isFlying = false;
             if (now >= rt.stateUntilMs) BossPhaseDeathManager.completeNextPhaseEvolutionLocked(z, rt, now);
             return;
         }
         if (rt.state == BossRuntime.STATE_PHASE_TALK) {
+            rt.actor.isFlying = false;
             if (now >= rt.stateUntilMs) {
                 int nextPid = (rt.transformTriggerAttacker != null && rt.transformTriggerAttacker.hp > 0L)
                     ? rt.transformTriggerAttacker.playerId : 0;
@@ -182,36 +191,17 @@ final class BossTickRoamAi {
             return;
         }
         if (rt.state == BossRuntime.STATE_CELL_WAIT_JR) {
+            rt.actor.isFlying = false;
             if (BossPhaseDeathManager.countAliveCellJrMinionsLocked(rt.actor.playerId) <= 0) {
                 BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, "Cái gì?! 7 đứa Xên Con đều bị hạ hết rồi sao?! Đích thân ta sẽ kết liễu ngươi!!");
                 PlayerAccount chal = BossMovementAi.pickNearestLivingPlayer(z, rt.actor.x, rt.actor.y, 1200f);
                 BossMovementAi.engageActiveCombatLocked(z, rt, chal != null ? chal.playerId : 0, now);
-            } else if (z.players.isEmpty() && now - rt.lastCombatActivityMs > 45_000L) {
-                BossPhaseDeathManager.clearCellJrMinionsForParentLocked(rt.actor.playerId);
-                rt.checkedCellJr50Pct = false;
-                rt.actor.hp = rt.actor.maxHp;
-                rt.state = BossRuntime.STATE_TALK_BEFORE;
-                rt.talkStep = 0;
-                BossRuntime.syncMetadataMirror(rt);
             }
             return;
         }
-        if (z.players.isEmpty()) {
-            if ((rt.actor.hp < rt.actor.maxHp || rt.state == BossRuntime.STATE_ACTIVE) && now - rt.lastCombatActivityMs > 15_000L) {
-                rt.actor.hp = rt.actor.maxHp;
-                rt.targetPlayerId = 0;
-                rt.damageContributorIds.clear();
-                if (!rt.isCellJrMinion) {
-                    rt.actor.pkType = 0;
-                    rt.state = BossRuntime.STATE_TALK_BEFORE;
-                    rt.talkStep = 0;
-                    rt.stateUntilMs = 0L;
-                }
-                BossRuntime.syncMetadataMirror(rt);
-            }
-            return;
-        }
+        if (z.players.isEmpty()) return;
         if (rt.state == BossRuntime.STATE_JOIN_ARRIVE) {
+            rt.actor.isFlying = false;
             if (now >= rt.stateUntilMs) {
                 rt.state = BossRuntime.STATE_TALK_BEFORE;
                 rt.talkStep = 0;
@@ -229,6 +219,12 @@ final class BossTickRoamAi {
     }
 
     private static void tickTalkBeforeLocked(GameWorld.ZoneInstance z, BossRuntime rt, long now) {
+        if (rt.roamActive || rt.actor.isFlying) {
+            rt.roamActive = false;
+            DataMain.MapDef md = DataMain.MAPS.get(rt.actor.mapId);
+            float gY = md != null ? (md.findSurfaceBelow(rt.actor.x, rt.actor.y + 85f) + 68f) : rt.actor.y;
+            BossPacketBroadcaster.broadcastBossMove(z, rt, rt.actor.x, gY, false, false, now);
+        }
         PlayerAccount challenger = rt.isArenaBoss
             ? MartialArtsArenaManager.pickArenaTargetLocked(z, rt, now)
             : (rt.isPrivateDuel()
@@ -239,15 +235,7 @@ final class BossTickRoamAi {
                 rt.talkStep = 0;
                 rt.stateUntilMs = 0L;
             }
-            DataMain.MapDef md = DataMain.MAPS.get(rt.actor.mapId);
-            if (md != null) BossMovementAi.tickMapRoamLocked(z, rt, md, now);
             return;
-        }
-        if (rt.roamActive || rt.actor.isFlying) {
-            rt.roamActive = false;
-            DataMain.MapDef md = DataMain.MAPS.get(rt.actor.mapId);
-            float gY = md != null ? (md.findSurfaceBelow(rt.actor.x, rt.actor.y + 85f) + 68f) : rt.actor.y;
-            BossPacketBroadcaster.broadcastBossMove(z, rt, rt.actor.x, gY, false, false, now);
         }
         if (now < rt.stateUntilMs) return;
 
@@ -293,13 +281,6 @@ final class BossTickRoamAi {
 
         PlayerAccount victim = BossMovementAi.getPlayerAttackLocked(z, rt, now);
         if (victim == null) {
-            if (!rt.isCellJrMinion && rt.currentPhaseIdx == 0 && a.hp >= a.maxHp && now - rt.lastCombatActivityMs > 45_000L) {
-                BossPacketBroadcaster.setBossPkType(z, rt, (byte) 0);
-                rt.state = BossRuntime.STATE_TALK_BEFORE;
-                rt.talkStep = 0;
-                rt.stateUntilMs = 0L;
-                return;
-            }
             BossMovementAi.tickMapRoamLocked(z, rt, md, now);
             return;
         }
@@ -331,24 +312,37 @@ final class BossTickRoamAi {
             return;
         }
 
-        boolean verticalOrWallBlocked = Math.abs(victim.y - a.y) > 58.0 || md.hasSolidObstacleBetween(a.x, a.y, victim.x, victim.y);
+        boolean meleeBlocked = Math.abs(victim.y - a.y) > BossRuntime.BOSS_MELEE_MAX_DY
+            || md.hasSolidObstacleBetween(a.x, a.y, victim.x, victim.y);
+        boolean rangedBlocked = Math.abs(victim.y - a.y) > BossRuntime.BOSS_RANGED_MAX_DY
+            || md.hasSolidObstacleBetween(a.x, a.y, victim.x, victim.y);
         if (chosen.isRanged) {
             DataMain.SkillTemplateDef stChosen = DataMain.SKILLS.get(chosen.skillId);
             DataMain.SkillLevelDef lvChosen = stChosen != null ? stChosen.getLevel(1) : null;
-            double maxCastDist = (lvChosen != null && lvChosen.rangeX > 0f)
-                ? lvChosen.rangeX : ((chosen.skillId == 19) ? 350.0 : ((chosen.skillId == 20) ? 390.0 : 420.0));
-            boolean selfCastNoPos = (chosen.skillId == 6 || chosen.skillId == 21 || chosen.skillId == 48);
-            if (!selfCastNoPos && (dist > maxCastDist || verticalOrWallBlocked)) {
+            double maxCastDist;
+            if (chosen.skillId == 19) maxCastDist = 420.0;
+            else if (chosen.skillId == 20) maxCastDist = 460.0;
+            else maxCastDist = Math.max(720.0, (lvChosen != null && lvChosen.rangeX > 0f) ? lvChosen.rangeX : 0.0);
+            boolean selfCastNoPos = (chosen.skillId == 6 || chosen.skillId == 21 || chosen.skillId == 48 || chosen.skillId == 49);
+            if (!selfCastNoPos && (dist > maxCastDist || rangedBlocked)) {
                 if (now - rt.lastTeleportMs >= BossRuntime.BOSS_TELEPORT_CD_MS) {
-                    BossMovementAi.teleportBossNearPlayerLocked(z, rt, md, victim, 125f, now);
+                    BossMovementAi.teleportBossNearPlayerLocked(z, rt, md, victim, BossRuntime.BOSS_TELE_RANGED_GAP, now);
+                    double newDist = Math.hypot(victim.x - a.x, victim.y - a.y);
+                    boolean stillBlocked = Math.abs(victim.y - a.y) > BossRuntime.BOSS_RANGED_MAX_DY
+                        || md.hasSolidObstacleBetween(a.x, a.y, victim.x, victim.y);
+                    if (newDist > maxCastDist || stillBlocked) return;
+                } else if (inMeleeContact && !meleeBlocked) {
+                    BossRuntime.BossSkillSlot meleeSlot = BossMovementAi.findReadyMeleeSkill(rt, now);
+                    if (meleeSlot == null) return;
+                    chosen = meleeSlot;
                 } else {
                     if (now - rt.lastMovePacketMs >= 95L) BossMovementAi.goToPlayerNroLocked(z, rt, md, victim, true, now);
                     return;
                 }
             }
-        } else if (!inMeleeContact) {
-            if (now - rt.lastTeleportMs >= BossRuntime.BOSS_TELEPORT_CD_MS && (dist >= 95.0 || verticalOrWallBlocked)) {
-                BossMovementAi.teleportBossNearPlayerLocked(z, rt, md, victim, 42f, now);
+        } else if (!inMeleeContact || meleeBlocked) {
+            if (now - rt.lastTeleportMs >= BossRuntime.BOSS_TELEPORT_CD_MS && (dist >= BossRuntime.BOSS_MELEE_RANGE_X || meleeBlocked)) {
+                BossMovementAi.teleportBossNearPlayerLocked(z, rt, md, victim, BossRuntime.BOSS_TELE_MELEE_GAP, now);
                 if (Math.abs(victim.x - a.x) > BossRuntime.BOSS_MELEE_RANGE_X || Math.abs(victim.y - a.y) > BossRuntime.BOSS_MELEE_RANGE_Y) {
                     return;
                 }
@@ -360,6 +354,11 @@ final class BossTickRoamAi {
 
         rt.lastTimeAttackMs = now;
         chosen.markCast(now, rt.berserkActive);
+        if (chosen.skillId != BossRuntime.BOSS_MELEE_SKILL_ID && chosen.skillId != 1) {
+            rt.nextSpecialSkillAtMs = now + ThreadLocalRandom.current().nextLong(
+                BossRuntime.BOSS_GLOBAL_SKILL_CD_MIN_MS, BossRuntime.BOSS_GLOBAL_SKILL_CD_MAX_MS + 1L
+            );
+        }
         rt.countChangePlayerAttack++;
         rt.castLockUntilMs = now + chosen.castLockMs;
         action.zone = z;

@@ -493,7 +493,7 @@ public final class TlrServerMain {
                 }
             }
             sb.append("],\"allowedSkills\":[");
-            int[] sids = (bs.allowedSkills != null && bs.allowedSkills.length > 0) ? bs.allowedSkills : BossAiManager.ALL_19_TLR_BOSS_SKILLS;
+            int[] sids = BossSkillTierConfig.resolveAllowedSkills(bs, 0, false, false, 0, false, bs.allowedSkills);
             for (int k = 0; k < sids.length; k++) {
                 if (k > 0) sb.append(',');
                 sb.append(sids[k]);

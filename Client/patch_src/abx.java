@@ -704,6 +704,7 @@ public class abx extends xv<abh> {
 
     private void smoothStepBoss(abh boss, float dt) {
         if (this.p.epsilonEquals(-1.0f, -1.0f)) {
+            this.l = false;
             return;
         }
         Vector2 cur = boss.e();
@@ -713,7 +714,9 @@ public class abx extends xv<abh> {
 
         // If hugely desynced (> 650px), snap silently without sonic afterimage
         if (dist > 6.5f && avc.b(this.o, 1200)) {
+            this.l = false;
             boss.a(this.p, 0.0f);
+            boss.k().setGravityScale(boss.x ? 0.0f : 1.0f);
             boss.k().setLinearVelocity(Vector2.Zero);
             this.b(3);
             return;
@@ -731,7 +734,9 @@ public class abx extends xv<abh> {
         }
         float maxStep = spd * Math.min(0.05f, Math.max(0.004f, dt));
         if (dist <= maxStep || dist < 0.02f) {
+            this.l = false;
             boss.a(this.p.x, this.p.y, 0.0f);
+            boss.k().setGravityScale(boss.x ? 0.0f : 1.0f);
             boss.k().setLinearVelocity(0.0f, boss.x ? 0.0f : boss.k().getLinearVelocity().y);
             this.b(3);
             return;
@@ -740,14 +745,13 @@ public class abx extends xv<abh> {
         float inv = maxStep / dist;
         float nx = cur.x + dx * inv;
         float ny = cur.y + dy * inv;
-        if (dy < -0.06f) {
-            this.l = true; // Smoothly pass down through one-way ledges when descending to player's floor!
-        }
+        this.l = (dy < -0.06f); // Smoothly pass down through one-way ledges only while descending!
         boss.a(nx, ny, 0.0f);
         if (boss.x || Math.abs(dy) > 0.03f) {
             boss.k().setGravityScale(0.0f);
             boss.k().setLinearVelocity(0.0f, 0.0f);
         } else {
+            boss.k().setGravityScale(1.0f);
             boss.k().setLinearVelocity(0.0f, boss.k().getLinearVelocity().y);
         }
     }
@@ -763,6 +767,8 @@ public class abx extends xv<abh> {
             // Wiping this.p stranded the Disciple far away after finishing a punch!
             if (!isServerGlidedActor(pl)) {
                 this.b(2);
+            } else {
+                this.l = false;
             }
             if (pl.equals(abh.aa())) {
                 this.autoProgressMs = 0L;

@@ -74,9 +74,9 @@ public final class PetAiParitySmokeTest {
     }
 
     private static void verifyFollowDistanceEdgeFlipAndAntiDrop() {
-        PlayerAccount p = mkMaster(9501, "FollowMaster", 4, 11, 8);
+        PlayerAccount p = mkMaster(9501, "FollowMaster", 4, 11, 4);
         PetManager.grantOrReplaceDisciple(p, false, false);
-        GameWorld.ZoneInstance z = GameWorld.getZone(11, 8);
+        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4);
         DataMain.MapDef md11 = DataMain.MAPS.get(11);
         float surfY = surfAt(md11, 900f, 750f, WorldConfig.homeSpawnYForClass(4));
         p.x = 900f; p.y = surfY; p.isFlying = false; p.pet.status = 0; p.pet.hp = p.pet.maxHp;
@@ -112,9 +112,9 @@ public final class PetAiParitySmokeTest {
     }
 
     private static void verifyBeam800GroundNoYoYoAndWallTeleport() {
-        PlayerAccount p = mkMaster(9502, "BeamMaster", 4, 11, 8);
+        PlayerAccount p = mkMaster(9502, "BeamMaster", 4, 11, 4);
         PetManager.grantOrReplaceDisciple(p, false, false);
-        GameWorld.ZoneInstance z = GameWorld.getZone(11, 8);
+        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4);
         List<GameWorld.LiveMob> savedMobs = new ArrayList<>(z.mobs);
         z.mobs.clear();
         DataMain.MapDef md11 = DataMain.MAPS.get(11);
@@ -163,9 +163,9 @@ public final class PetAiParitySmokeTest {
     }
 
     private static void verifyProtectFixedRadiusAndMasterDeadStop() {
-        PlayerAccount p = mkMaster(9503, "LeashMaster", 1, 11, 8);
+        PlayerAccount p = mkMaster(9503, "LeashMaster", 1, 11, 4);
         PetManager.grantOrReplaceDisciple(p, false, false);
-        GameWorld.ZoneInstance z = GameWorld.getZone(11, 8);
+        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4);
         List<GameWorld.LiveMob> savedMobs = new ArrayList<>(z.mobs);
         z.mobs.clear();
         DataMain.MapDef md11 = DataMain.MAPS.get(11);
@@ -209,9 +209,9 @@ public final class PetAiParitySmokeTest {
     }
 
     private static void verifyAutoBeanStaminaDodgeAndReflect() {
-        PlayerAccount p = mkMaster(9504, "TankMaster", 1, 11, 8);
+        PlayerAccount p = mkMaster(9504, "TankMaster", 1, 11, 4);
         PetManager.grantOrReplaceDisciple(p, false, false);
-        GameWorld.ZoneInstance z = GameWorld.getZone(11, 8);
+        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4);
         p.conn = onlineConn(); p.petAutoBean = true; p.lastServerAutoBeanMs = 0L;
         p.pet.status = 1; p.pet.hp = p.pet.maxHp; p.pet.mp = p.pet.maxMp; p.pet.stamina = 0;
         p.bagItems[0] = new PlayerAccount.ItemInst(193, 2);
@@ -240,9 +240,9 @@ public final class PetAiParitySmokeTest {
     }
 
     private static void verifyPvpCrowdControlFriendlyRejectAndHomeBlock() throws Exception {
-        PlayerAccount master = mkMaster(9505, "CcMaster", 1, 11, 8), caster = mkMaster(9506, "CcCaster", 4, 11, 8), ally = mkMaster(9507, "CcAlly", 1, 11, 8);
+        PlayerAccount master = mkMaster(9505, "CcMaster", 1, 11, 4), caster = mkMaster(9506, "CcCaster", 4, 11, 4), ally = mkMaster(9507, "CcAlly", 1, 11, 4);
         PetManager.grantOrReplaceDisciple(master, false, false);
-        GameWorld.ZoneInstance z = GameWorld.getZone(11, 8);
+        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4);
         List<GameWorld.LiveMob> savedMobs = new ArrayList<>(z.mobs);
         z.mobs.clear();
         float surfY = surfAt(DataMain.MAPS.get(11), 500f, 750f, WorldConfig.homeSpawnYForClass(1));
@@ -343,9 +343,9 @@ public final class PetAiParitySmokeTest {
 
     private static void verifyRevive60sAndLineCaps(Path root) throws Exception {
         check(PetManager.PET_REVIVE_DELAY_MS == 60_000L, "PET_REVIVE_DELAY_MS phải là 60_000L");
-        PlayerAccount p = mkMaster(9508, "ReviveMaster", 1, 11, 8);
+        PlayerAccount p = mkMaster(9508, "ReviveMaster", 1, 11, 4);
         PetManager.grantOrReplaceDisciple(p, false, false);
-        GameWorld.ZoneInstance z = GameWorld.getZone(11, 8);
+        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4);
         long t0 = System.currentTimeMillis();
         try {
             z.players.add(p);

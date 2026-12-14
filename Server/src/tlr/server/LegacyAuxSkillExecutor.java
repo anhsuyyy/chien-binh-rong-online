@@ -33,13 +33,16 @@ public final class LegacyAuxSkillExecutor {
                         BossAiManager.notifyCcImmuneBoss(z, bossTarget);
                         break;
                     }
+                    if (BossRuntime.isBossShieldActive(bossTarget, now)) break;
                     final int sealMs = 4500;
                     final long trueDot = Math.max(500L, (p.maxHp * (8L + learnedLv * 2L)) / 100L);
                     z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(19); out.writeByte(0); });
                     schedule(() -> {
                         long tNow = System.currentTimeMillis();
                         synchronized (BossAiManager.BOSS_LOCK) {
-                            if (!BossAiManager.isBossAttackableInZone(bossTarget, z) || BossAiManager.isBossImmuneCc(bossTarget)) return;
+                            if (!BossAiManager.isBossAttackableInZone(bossTarget, z)
+                                || BossAiManager.isBossImmuneCc(bossTarget)
+                                || BossRuntime.isBossShieldActive(bossTarget, tNow)) return;
                             bossTarget.mafubaUntilMs = tNow + sealMs;
                             bossTarget.mafubaCasterId = p.playerId;
                             bossTarget.mafubaTrueDmgPerSec = trueDot;
@@ -302,6 +305,7 @@ public final class LegacyAuxSkillExecutor {
                         BossAiManager.notifyCcImmuneBoss(z, bossTarget);
                         break;
                     }
+                    if (BossRuntime.isBossShieldActive(bossTarget, now)) break;
                     final int bId = bossTarget.actor.playerId;
                     z.broadcast(18, out -> {
                         out.writeInt(p.playerId);
@@ -313,9 +317,12 @@ public final class LegacyAuxSkillExecutor {
                     });
                     schedule(() -> {
                         z.broadcast(18, out -> { out.writeInt(p.playerId); out.writeByte(25); out.writeByte(1); });
+                        long tNow = System.currentTimeMillis();
                         synchronized (BossAiManager.BOSS_LOCK) {
-                            if (!BossAiManager.isBossAttackableInZone(bossTarget, z) || BossAiManager.isBossImmuneCc(bossTarget)) return;
-                            bossTarget.actor.socolaUntilMs = System.currentTimeMillis() + socolaMs;
+                            if (!BossAiManager.isBossAttackableInZone(bossTarget, z)
+                                || BossAiManager.isBossImmuneCc(bossTarget)
+                                || BossRuntime.isBossShieldActive(bossTarget, tNow)) return;
+                            bossTarget.actor.socolaUntilMs = tNow + socolaMs;
                             bossTarget.actor.socolaBonusPct = bonusPct;
                         }
                     }, 420);
@@ -357,9 +364,12 @@ public final class LegacyAuxSkillExecutor {
                         break;
                     }
                     final int bId = bossTarget.actor.playerId;
+                    boolean shieldBlocked;
                     synchronized (BossAiManager.BOSS_LOCK) {
-                        bossTarget.actor.sleepUntilMs = now + sleepMs;
+                        shieldBlocked = BossRuntime.isBossShieldActive(bossTarget, now);
+                        if (!shieldBlocked) bossTarget.actor.sleepUntilMs = now + sleepMs;
                     }
+                    if (shieldBlocked) break;
                     z.broadcast(18, out -> {
                         out.writeInt(p.playerId);
                         out.writeByte(26);
@@ -426,15 +436,19 @@ public final class LegacyAuxSkillExecutor {
                         BossAiManager.notifyCcImmuneBoss(z, bossTarget);
                     } else {
                         final int bId = bossTarget.actor.playerId;
+                        boolean shieldBlocked;
                         synchronized (BossAiManager.BOSS_LOCK) {
-                            bossTarget.actor.blindUntilMs = Math.max(bossTarget.actor.blindUntilMs, now + stunMs);
+                            shieldBlocked = BossRuntime.isBossShieldActive(bossTarget, now);
+                            if (!shieldBlocked) bossTarget.actor.blindUntilMs = Math.max(bossTarget.actor.blindUntilMs, now + stunMs);
                         }
-                        z.broadcast(80, out -> {
-                            out.writeByte(4);
-                            out.writeByte(0);
-                            out.writeInt(bId);
-                            out.writeInt(stunMs);
-                        });
+                        if (!shieldBlocked) {
+                            z.broadcast(80, out -> {
+                                out.writeByte(4);
+                                out.writeByte(0);
+                                out.writeInt(bId);
+                                out.writeInt(stunMs);
+                            });
+                        }
                     }
                 } else if (m != null) {
                     m.blindUntilMs = Math.max(m.blindUntilMs, now + stunMs);

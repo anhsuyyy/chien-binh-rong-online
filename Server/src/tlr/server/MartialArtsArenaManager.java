@@ -177,7 +177,7 @@ public final class MartialArtsArenaManager {
 
         WorldConfig.WorldBossSpec spec = new WorldConfig.WorldBossSpec(
             specId, r.mobTplId, 0, r.name, z.mapId, sx, r.level, r.atk, r.maxHp, 999, new int[0]
-        ).withAppearance(r.charDataId, 0, r.avatarIconId, 0).withAllowedSkills(BossRuntime.ALL_19_TLR_BOSS_SKILLS);
+        ).withAppearance(r.charDataId, 0, r.avatarIconId, 0);
 
         PlayerAccount actor = BossRuntime.createBossPlayerAccount(spec);
         actor.playerId = ARENA_PLAYER_ID_BASE + seq; actor.bossWorldId = specId; actor.zoneId = z.zoneId;
@@ -192,6 +192,7 @@ public final class MartialArtsArenaManager {
 
         BossAiManager.BossRuntime rt = new BossAiManager.BossRuntime(spec, actor, meta);
         rt.isArenaBoss = true; rt.arenaRound = r.round; rt.duelOwnerPlayerId = p.playerId;
+        rt.buildCharacterSkills(spec.allowedSkills);
         rt.duelExpireAtMs = now + ARENA_TIMEOUT_MS; rt.homeX = sx; rt.homeY = gy; rt.roamFlyMode = false;
         rt.talkBefore[0] = "Ta là " + r.name + " (Vòng " + r.round + ") — Lên đài đi nhóc!";
         rt.talkAfter[rt.talkAfter.length - 1] = "Khá lắm... Ta thua rồi!";

@@ -46,6 +46,7 @@ public final class WorldBossSmokeTest {
         checks += verifySquadRelayAndPassives();
         checks += verifyDelayedDropSpawnGenGuard();
         checks += verifyCommandGuardsAndStaticSources(root);
+        checks += BossAiNroParitySmokeTest.runAll();
         return checks;
     }
 
@@ -158,7 +159,7 @@ public final class WorldBossSmokeTest {
             check(killer.mainQuestStep == 3 && killer.mainQuestProgress == 1, "NV36 Cooler Phase 2 phải lên bước 3");
 
             // Kiểm tra Boss rớt #102 qty == 3 (100%), Bojack rớt Ngọc + Thỏi vàng
-            GameWorld.ZoneInstance zDrop = new GameWorld.ZoneInstance(71, (byte) 9);
+            GameWorld.ZoneInstance zDrop = new GameWorld.ZoneInstance(71, (byte) 4);
             GameWorld.LiveMob fakeBoss = new GameWorld.LiveMob();
             fakeBoss.mobId = 99999; fakeBoss.templateId = 155; fakeBoss.level = 50; fakeBoss.isWorldBoss = true;
             fakeBoss.bossDisplayName = "Fide"; fakeBoss.bossSpecialDrops = new int[]{205};
@@ -222,7 +223,7 @@ public final class WorldBossSmokeTest {
             }
             long apkBefore = apk19.actor.hp;
             long beamRet = BossAiManager.applyPlayerHitToBoss(z20, hero, apk19, 120_000L, false, 0, now, 33, false);
-            check(beamRet == 0L && apk19.actor.hp == apkBefore + 120_000L, "APK 19 phải hấp thụ chưởng trả 0 dame và hồi HP");
+            check(beamRet == 0L && apk19.actor.hp == apkBefore + 58_250L, "APK 19 phải hấp thụ chưởng trả 0 dame và hồi đúng 100% ST thực");
 
             // Khiên Boss về 1 HP & vỡ khi > MaxHP + immuneCc trên 4 chiêu khống chế
             boolean oldImmune = m3.spec.immuneCc;
