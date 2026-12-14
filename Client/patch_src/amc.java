@@ -94,7 +94,7 @@ public class amc extends aly {
                                 agp cat = agp.a(iType);
                                 if (cat == null) break;
                                 boolean hasPet = (afz.d != null && afz.d.f < 0);
-                                boolean canEquip = (cat.c >= 0 && cat.c < 8);
+                                boolean canEquip = tplId != 201 && ((cat.c >= 0 && cat.c < 8) || cat.c == 9 || cat.c == 10 || cat.c == 12 || cat.c == 13);
                                 boolean canPetEquip = hasPet && ((iType >= 1 && iType <= 4) || iType == 6 || tplId == 458);
                                 boolean canUseConsumable = !canEquip && tplId != 458 && (iType == 13 || iType == 14 || iType == 15 || iType == 18 || iType == 19 || iType == 31 || iType == 38 || iType == 43 || iType == 44 || tplId == 162 || tplId == 235 || tplId == 275 || tplId == 373 || tplId == 374 || tplId == 428);
                                 if (canEquip) {

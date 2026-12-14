@@ -35,9 +35,17 @@ public final class BagEquipManager {
                     PacketWriter.sendToast(p.conn, "Yêu cầu đạt Cấp " + tpl.levelReq + " để mặc!");
                     return;
                 }
+                if (TitleWingEquipManager.isBlockedJunkItem(item.templateId)) {
+                    PacketWriter.sendToast(p.conn, "Vật phẩm này không thể sử dụng!");
+                    return;
+                }
                 int rawSlot = resolveRawEquipSlot(tpl.type);
-                if (rawSlot >= FeatureFlags.ACTIVE_EQUIP_SLOTS) {
+                if (rawSlot >= FeatureFlags.ACTIVE_EQUIP_SLOTS && !TitleWingEquipManager.isSupportedSlot(rawSlot)) {
                     PacketWriter.sendToast(p.conn, "Ô trang bị này hiện chưa mở!");
+                    return;
+                }
+                if (TitleWingEquipManager.isSupportedSlot(rawSlot) && !TitleWingEquipManager.isAllowedTemplateId(item.templateId)) {
+                    PacketWriter.sendToast(p.conn, "Vật phẩm này không hợp lệ!");
                     return;
                 }
                 int bodySlot = resolveEquipSlot(tpl.type);
@@ -58,6 +66,7 @@ public final class BagEquipManager {
                 PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
                 ExtendedEquipManager.onEquipOrUnequipColdCheck(p, wasFrozen);
                 broadcastAppearance(z, p);
+                if (TitleWingEquipManager.isSupportedSlot(bodySlot)) TitleWingEquipManager.broadcastLiveSlotChange(p, bodySlot);
                 int mountId = p.getMountTemplateId();
                 z.broadcast(79, out -> {
                     out.writeByte(4);
@@ -100,6 +109,7 @@ public final class BagEquipManager {
                 PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
                 ExtendedEquipManager.onEquipOrUnequipColdCheck(p, wasFrozen);
                 broadcastAppearance(z, p);
+                if (TitleWingEquipManager.isSupportedSlot(idx1)) TitleWingEquipManager.broadcastLiveSlotChange(p, idx1);
                 int mountId = p.getMountTemplateId();
                 z.broadcast(79, out -> {
                     out.writeByte(4);
@@ -289,7 +299,7 @@ public final class BagEquipManager {
 
     private static int resolveEquipSlot(int itemType) {
         int raw = resolveRawEquipSlot(itemType);
-        return (raw >= 0 && raw < FeatureFlags.ACTIVE_EQUIP_SLOTS) ? raw : -1;
+        return TitleWingEquipManager.isBodySlotExposed(raw) ? raw : -1;
     }
 
     private static void advanceTutorialEquipQuest(PlayerAccount p, boolean wearingShirt) {

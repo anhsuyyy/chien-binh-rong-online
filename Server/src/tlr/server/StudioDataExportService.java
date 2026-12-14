@@ -15,7 +15,7 @@ public final class StudioDataExportService {
     private StudioDataExportService() {}
 
     static boolean isEquipItemType(int type) {
-        return (type >= 1 && type <= 6) || type == 17 || type == 27 || type == 34;
+        return (type >= 1 && type <= 6) || type == 17 || type == 27 || type == 34 || TitleWingEquipManager.isAllowedType(type);
     }
 
     static String q(String s) {
@@ -175,6 +175,7 @@ public final class StudioDataExportService {
         Set<Integer> npcShopIds = new HashSet<>();
         for (PlayerAccount.ItemInst it : ExtendedEquipManager.buildShopCostumes()) npcShopIds.add(it.templateId);
         for (PlayerAccount.ItemInst it : ExtendedEquipManager.buildShopMountsAndAccs()) npcShopIds.add(it.templateId);
+        for (PlayerAccount.ItemInst it : TitleWingEquipManager.buildShopItems()) npcShopIds.add(it.templateId);
         for (int id : new int[]{219, 221, 220, 432, 433, 434, 435, 436, 374, 373, 189, 190, 191, 192, 193, 224, 207, 235, 239, 448}) {
             npcShopIds.add(id);
         }
@@ -202,6 +203,7 @@ public final class StudioDataExportService {
         }
         addCatalogGroup(orderedIds, categories, "accessory", 248, 249, 274, 309);
         addCatalogGroup(orderedIds, categories, "mount", 213, 179, 217, 272, 446, 451, 266, 452, 453);
+        addCatalogGroup(orderedIds, categories, "title_wing", TitleWingEquipManager.ALL_ITEM_IDS);
         addCatalogGroup(orderedIds, categories, "privilege", 374, 373);
         addCatalogGroup(orderedIds, categories, "support", 189, 190, 191, 192, 193, 224, 207, 235);
         addCatalogGroup(orderedIds, categories, "forge", 239, 448);

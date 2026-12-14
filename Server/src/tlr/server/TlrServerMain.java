@@ -1190,7 +1190,7 @@ public final class TlrServerMain {
                         out.writeInt(0);
                         out.writeByte(viewPl.bodyItems.length);
                         for (int i = 0; i < viewPl.bodyItems.length; i++) {
-                            PlayerAccount.ItemInst it = (i < FeatureFlags.ACTIVE_EQUIP_SLOTS) ? viewPl.bodyItems[i] : null;
+                            PlayerAccount.ItemInst it = TitleWingEquipManager.isBodySlotExposed(i) ? viewPl.bodyItems[i] : null;
                             PacketWriter.writeItem(out, it);
                         }
                     });
