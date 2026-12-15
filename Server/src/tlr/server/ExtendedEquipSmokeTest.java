@@ -125,11 +125,11 @@ public final class ExtendedEquipSmokeTest {
             check(buyer.countItemInBag(badId) == 0 && buyer.gold == goldBefore && buyer.gem == gemBefore, "Phải chặn mua #" + badId);
         }
 
-        // Bán #479 Cải trang Golden Fide chỉ thu 500 Vàng (không phải 5,000,000 Vàng)
+        // Bán #479 Cải trang Golden Fide (500 Ngọc) thu 250,000 Vàng (500V/Ngọc)
         buyer.bagItems[15] = PlayerAccount.createStandardEquipItem(479);
         long goldBeforeSell = buyer.gold;
         ShopManager.handleShopSell(buyer, 15, (byte) 1);
-        check(buyer.bagItems[15] == null && buyer.gold - goldBeforeSell == 500L, "Bán #479 chỉ được thu 500 Vàng: " + (buyer.gold - goldBeforeSell));
+        check(buyer.bagItems[15] == null && buyer.gold - goldBeforeSell == 250_000L, "Bán #479 phải thu 250,000 Vàng: " + (buyer.gold - goldBeforeSell));
 
         // Mua bằng Ngọc dù client gửi tabIndex=0 và qty=5 giả vẫn trừ đúng giá phân tầng cho 1 món
         int[][] gemPurchases = {{248, 60}, {309, 350}, {213, 80}, {266, 450}};
@@ -263,8 +263,10 @@ public final class ExtendedEquipSmokeTest {
             && ForgeSystem.getOptParam(p.bodyItems[6], 19) == 15 && ForgeSystem.getOptParam(p.bodyItems[6], 27) == 15, "Pod #453 sai 70/70");
 
         String srvMain = Files.readString(root.resolve("Server/src/tlr/server/TlrServerMain.java"), StandardCharsets.UTF_8);
-        check(srvMain.contains("ExtendedEquipManager.isFreeFlightMount(p)") && srvMain.contains("wantFly && !freeFlight && p.mp <= 0"),
-            "TlrServerMain cmd=79 sub=0 phải miễn KI bay khi đang đeo thú cưỡi");
+        String econSrc = Files.readString(root.resolve("Server/src/tlr/server/EconomyFlightHelper.java"), StandardCharsets.UTF_8);
+        check(srvMain.contains("EconomyFlightHelper.handleFlightToggle(p, z, wantFly)")
+            && econSrc.contains("ExtendedEquipManager.isFreeFlightMount(p)") && econSrc.contains("!canStartOrKeepFlying(p)"),
+            "TlrServerMain cmd=79 sub=0 phải gọi EconomyFlightHelper.handleFlightToggle miễn KI khi đeo thú cưỡi");
         p.isFlying = true; p.mp = 0L; p.bodyItems[6] = PlayerAccount.createStandardEquipItem(213);
         BagEquipManager.handleInventoryAction(p, (byte) 1, 6, 0);
         check(p.bodyItems[6] == null && !p.isFlying, "Tháo Thú cưỡi lúc isFlying && mp==0 phải tự hạ cánh");

@@ -822,7 +822,7 @@ public final class TlrServerMain {
                 // Authentic NRO movement sync: never drop cmd=82 movement packets on the Server (zero post-cast rubber-banding!)
                 p.x = px;
                 p.y = py;
-                p.isFlying = flying;
+                p.isFlying = EconomyFlightHelper.filterCmd82Flying(p, flying, nowMove);
                 if (p.energyRecovUntilMs > 0 && Math.hypot(px - p.energyRecovStartX, py - p.energyRecovStartY) > 14.0) {
                     GameWorld.cancelEnergyRecovery(p);
                 }
@@ -848,11 +848,12 @@ public final class TlrServerMain {
                         break;
                     }
                 }
+                final boolean syncFlying = p.isFlying;
                 GameWorld.getZone(p.mapId, p.zoneId).broadcastExcept(p.playerId, 82, out -> {
                     out.writeInt(p.playerId);
                     out.writeFloat(px);
                     out.writeFloat(py);
-                    out.writeBoolean(flying);
+                    out.writeBoolean(syncFlying);
                     out.writeBoolean(sensor);
                 });
                 break;
@@ -885,23 +886,8 @@ public final class TlrServerMain {
                     if (p.holdingTroiUntilMs > 0) {
                         GameWorld.releaseCasterTroi(p);
                     }
-                    boolean wasFlying = p.isFlying;
-                    boolean fly = wantFly;
-                    boolean freeFlight = ExtendedEquipManager.isFreeFlightMount(p);
-                    if (wantFly && !freeFlight && p.mp <= 0) {
-                        fly = false;
-                    } else if (wantFly && !wasFlying && !freeFlight) {
-                        p.mp = Math.max(0L, p.mp - 5L);
-                        PacketWriter.sendHpMpUpdate(conn, p);
-                    }
-                    p.isFlying = fly;
-                    final boolean finalFly = fly;
                     // Client abx.e()/g() waits for Server cmd=79 sub=0 echo to toggle gravity on/off!
-                    z.broadcast(79, out -> {
-                        out.writeByte(0);
-                        out.writeInt(p.playerId);
-                        out.writeByte(finalFly ? 1 : 0);
-                    });
+                    EconomyFlightHelper.handleFlightToggle(p, z, wantFly);
                 } else if (sub == 1 || sub == 2) {
                     SurvivalPkGuardHelper.handleRevive(p, sub);
                 } else if (sub == 3) {

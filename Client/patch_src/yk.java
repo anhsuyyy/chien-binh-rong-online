@@ -259,7 +259,7 @@ public class yk extends ym {
                     if (!Float.isNaN(bestClearX)) break;
                 }
                 if (!Float.isNaN(bestClearX)) {
-                    if (!me.x) me.c(true);
+                    if (!me.x && abx.canLocalPlayerFly(me)) me.c(true);
                     me.ad().a(bestClearX, clampCombatDestY(mapComp, bestClearX, destY, meHalfH), false);
                     return;
                 }

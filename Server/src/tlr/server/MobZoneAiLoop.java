@@ -38,6 +38,7 @@ public final class MobZoneAiLoop {
             // 3. Player buff expirations, Auto-Pick, Auto-Bean/Apple & regen
             for (PlayerAccount p : z.players) {
                 if (p.conn == null || !p.conn.isConnected()) continue;
+                EconomyFlightHelper.tickFlightKiDrain(p, now);
 
                 // Auto-Pick Items (Tự nhặt vật phẩm: picks up eligible drops within 640px after 350ms landing grace!)
                 tryAutoPickInZone(z, p, now);

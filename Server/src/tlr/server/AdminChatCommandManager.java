@@ -283,7 +283,7 @@ public final class AdminChatCommandManager {
                     return true;
                 case "rsdragon":
                     if (!FeatureFlags.ENABLE_SHENRON) { PacketWriter.sendToast(p.conn, "Hệ thống Rồng Thần đang tạm tắt!"); return true; }
-                    DragonShenronManager.resetCooldown(p.playerId);
+                    DragonShenronManager.resetCooldown(p);
                     if (parts.length >= 2 && "give".equalsIgnoreCase(parts[1])) {
                         for (int id = DragonShenronManager.BALL_MIN_ID; id <= DragonShenronManager.BALL_MAX_ID; id++) p.addItemToBag(new PlayerAccount.ItemInst(id, 1));
                         PacketWriter.sendBagItems(p.conn, p); PacketWriter.sendItemShortcuts(p.conn, p); p.save();

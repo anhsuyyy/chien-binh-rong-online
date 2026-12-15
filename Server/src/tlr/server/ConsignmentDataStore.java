@@ -3,6 +3,9 @@ package tlr.server;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +20,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *  - Tái sử dụng MailboxDataStore.appendItemJson / readItemJson để bảo toàn options, baseOpts, socketStones, socketSouls, expireMs, locked.
  */
 public final class ConsignmentDataStore {
+    public static final int MAX_LISTINGS_PER_PACKET = 60;
+    public static final int MAX_PACKET_BYTES = 48_000;
     static final Object MARKET_LOCK = new Object();
     private static final Object IO_LOCK = new Object();
 
@@ -146,6 +151,44 @@ public final class ConsignmentDataStore {
                 .thenComparing(Comparator.comparingInt((Listing l) -> l.id).reversed()));
             return out;
         }
+    }
+
+    public static List<Listing> selectSafePacketListings(List<Listing> active, int viewerId) {
+        if (active == null || active.isEmpty()) return Collections.emptyList();
+        List<Listing> candidates = new ArrayList<>(active.size());
+        for (Listing l : active) {
+            if (l != null && l.item != null) candidates.add(l);
+        }
+        if (candidates.isEmpty()) return Collections.emptyList();
+        candidates.sort((a, b) -> {
+            boolean aOwn = viewerId > 0 && a.sellerId == viewerId;
+            boolean bOwn = viewerId > 0 && b.sellerId == viewerId;
+            if (aOwn != bOwn) return aOwn ? -1 : 1;
+            int cmp = Long.compare(b.createdAtMs, a.createdAtMs);
+            return cmp != 0 ? cmp : Integer.compare(b.id, a.id);
+        });
+        List<Listing> selected = new ArrayList<>(Math.min(MAX_LISTINGS_PER_PACKET, candidates.size()));
+        try {
+            ByteArrayOutputStream totalBaos = new ByteArrayOutputStream(64);
+            DataOutputStream totalOut = new DataOutputStream(totalBaos);
+            totalOut.writeByte(0);
+            totalOut.writeInt(0);
+            totalOut.flush();
+            int totalBytes = totalBaos.size();
+            ByteArrayOutputStream entryBaos = new ByteArrayOutputStream(512);
+            DataOutputStream entryOut = new DataOutputStream(entryBaos);
+            for (Listing l : candidates) {
+                if (selected.size() >= MAX_LISTINGS_PER_PACKET) break;
+                entryBaos.reset();
+                ConsignmentManager.writeListingEntry(entryOut, l);
+                entryOut.flush();
+                int entryBytes = entryBaos.size();
+                if (totalBytes + entryBytes > MAX_PACKET_BYTES) break;
+                totalBytes += entryBytes;
+                selected.add(l);
+            }
+        } catch (IOException ignored) {}
+        return selected;
     }
 
     static List<Listing> collectExpiredLocked(long nowMs) {

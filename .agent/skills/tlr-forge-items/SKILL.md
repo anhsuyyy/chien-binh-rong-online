@@ -7,7 +7,7 @@ description: >-
   (1..5 stars), 7 Dragon Souls, 5-Color Stone Socketing/Removal, and 2/3 Stone Merging.
 ---
 
-# TLR Equipment, Forging & NRO Training Armor (`Reviewed: 2026-12-14`)
+# TLR Equipment, Forging & NRO Training Armor (`Reviewed: 2026-12-15`)
 
 ## Primary Single-Responsibility Files (`<= 400` lines each!)
 - **Math, Rates & Stone/Soul Config (`<= 400` lines)**: [ForgeConfig.java](../../../Server/src/tlr/server/ForgeConfig.java)
@@ -17,6 +17,7 @@ description: >-
 - **NRO Training Armor `1,000 mins` (`<= 400` lines)**: [TrainingArmorManager.java](../../../Server/src/tlr/server/TrainingArmorManager.java) + Client [aog.java](../../../Client/patch_src/aog.java) (`slot 7 "Giáp LT"`)
 - **Facade & Tooltip Rebuilder (`<= 400` lines)**: [ForgeSystem.java](../../../Server/src/tlr/server/ForgeSystem.java)
 - **Trade Lock Policy & Smoke Tests (`<= 400` lines)**: [ItemTradePolicy.java](../../../Server/src/tlr/server/ItemTradePolicy.java), [ItemBalanceTradeLockSmokeTest.java](../../../Server/src/tlr/server/ItemBalanceTradeLockSmokeTest.java), [all.java](../../../Client/patch_src/all.java) (lock sprite `11561`)
+- **Economy, 10m Buffs, Sell Prices & Flight KI (`<= 400` lines)**: [EconomyFlightHelper.java](../../../Server/src/tlr/server/EconomyFlightHelper.java), [EconomyItemsParitySmokeTest.java](../../../Server/src/tlr/server/EconomyItemsParitySmokeTest.java) (`#175` 20/day limit VN, 25%/500V shop sell, `#320/#317/#318/#308` 10m buffs, `max(15, 2% MaxKI)/s` flight drain, `version_item v176`)
 - **Extended Equips (Ô 4/5/6/7, Cold `-50%`, Free-Flight Mounts & Suno `#36`)**: [ExtendedEquipManager.java](../../../Server/src/tlr/server/ExtendedEquipManager.java), [ExtendedEquipSmokeTest.java](../../../Server/src/tlr/server/ExtendedEquipSmokeTest.java) + Client [ExtendedEquipTooltipHelper.java](../../../Client/patch_src/ExtendedEquipTooltipHelper.java), [BossEngine.java](../../../Client/patch_src/BossEngine.java) (`Lạnh -50%`)
 - **Pet Gear Tiers & 5 Pet Stones (`<= 400` lines)**: [PetGearTierManager.java](../../../Server/src/tlr/server/PetGearTierManager.java), [PetGearDropShopHelper.java](../../../Server/src/tlr/server/PetGearDropShopHelper.java), [PetGearTierSmokeTest.java](../../../Server/src/tlr/server/PetGearTierSmokeTest.java)
 - **Mob Drops, Bag Equip, Shops & Data**: [MobDropPickupManager.java](../../../Server/src/tlr/server/MobDropPickupManager.java), [BagEquipManager.java](../../../Server/src/tlr/server/BagEquipManager.java), [ShopManager.java](../../../Server/src/tlr/server/ShopManager.java), [amc.java](../../../Client/patch_src/amc.java), [BagForgeFilterHelper.java](../../../Client/patch_src/BagForgeFilterHelper.java), `Server/data/versions/version_item` (`v174`, synced via `scripts/update_pet_gear_version.py`)

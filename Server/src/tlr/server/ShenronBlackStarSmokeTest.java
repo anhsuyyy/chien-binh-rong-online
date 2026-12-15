@@ -9,20 +9,10 @@ import java.util.*;
  */
 public final class ShenronBlackStarSmokeTest {
     private static int checks = 0;
-
     private ShenronBlackStarSmokeTest() {}
-
-    private static void check(boolean cond, String msg) {
-        if (!cond) throw new IllegalStateException("SHENRON_BS_FAIL: " + msg);
-        checks++;
-    }
-
-    private static byte[] pktSub(int sub, int val) throws IOException {
-        ByteArrayOutputStream b = new ByteArrayOutputStream(); try (DataOutputStream o = new DataOutputStream(b)) { o.writeByte(sub); o.writeInt(val); } return b.toByteArray();
-    }
-
+    private static void check(boolean cond, String msg) { if (!cond) throw new IllegalStateException("SHENRON_BS_FAIL: " + msg); checks++; }
+    private static byte[] pktSub(int sub, int val) throws IOException { ByteArrayOutputStream b = new ByteArrayOutputStream(); try (DataOutputStream o = new DataOutputStream(b)) { o.writeByte(sub); o.writeInt(val); } return b.toByteArray(); }
     private static int findBagSlot(PlayerAccount p, int tplId) { for (int i = 0; i < p.bagItems.length; i++) if (p.bagItems[i] != null && p.bagItems[i].templateId == tplId) return i; return -1; }
-
     private static DataInputStream dis(byte[] b) { return new DataInputStream(new ByteArrayInputStream(b)); }
 
     private static int readItemTpl(DataInputStream in) throws IOException {
@@ -160,28 +150,30 @@ public final class ShenronBlackStarSmokeTest {
         check(p.countItemInBag(182) == 9 && p.pet.skillSlots[1][0] != oldS1 && p.pet.skillSlots[2][0] != oldS2, "Phải trừ 1 bộ ngọc và đổi cả ô 2 & 3");
         check(!DragonShenronManager.trySummonFromBag(p, 0, t0 + 73_000L), "Cooldown 5p phải chặn gọi ngay lập tức");
 
-        // Ước Vàng, Ngọc & hết hạn lệch giờ 2 buff gọi recalcStats ngay
+        // Ước Vàng, Ngọc & buff bền trên PlayerAccount (3/4/5) + hết hạn gọi recalcStats ngay
         long goldBefore = p.gold, gemBefore = p.gem;
         p.recalcStats(true);
         long baseAtk = p.attack, baseHp = p.maxHp, baseMp = p.maxMp, baseCrit = p.crit;
         String[] instantWishes = {DragonShenronManager.WISH_OPTIONS[0], DragonShenronManager.WISH_OPTIONS[1], DragonShenronManager.WISH_OPTIONS[5]};
         for (int i = 0; i < instantWishes.length; i++) {
-            DragonShenronManager.resetCooldown(p.playerId);
+            DragonShenronManager.resetCooldown(p);
             check(DragonShenronManager.trySummonFromBag(p, 0, t0 + 80_000L + i * 100L), "Gọi điều ước #" + i);
             check(DragonShenronManager.handleWishMenuSelect(p, instantWishes[i], t0 + 80_050L + i * 100L), "Thực hiện ước #" + i);
         }
-        check(p.gold == goldBefore + DragonShenronManager.WISH_GOLD_AMOUNT, "Ước Vàng phải cộng +100M");
-        check(p.gem == gemBefore + DragonShenronManager.WISH_GEM_AMOUNT, "Ước Ngọc phải cộng +300");
-        long tAtk = t0 + 90_000L, tHp = tAtk + 1_800_000L;
-        DragonShenronManager.resetCooldown(p.playerId);
-        check(DragonShenronManager.trySummonFromBag(p, 0, tAtk) && DragonShenronManager.handleWishMenuSelect(p, DragonShenronManager.WISH_OPTIONS[3], tAtk + 50L), "Buff SĐ");
-        DragonShenronManager.resetCooldown(p.playerId);
-        check(DragonShenronManager.trySummonFromBag(p, 0, tHp) && DragonShenronManager.handleWishMenuSelect(p, DragonShenronManager.WISH_OPTIONS[4], tHp + 50L), "Buff HP/KI lệch 30p");
-        check(p.attack == Math.round(baseAtk * 1.20) && p.maxHp == Math.round(baseHp * 1.30) && p.maxMp == Math.round(baseMp * 1.30) && p.crit == baseCrit + 100L, "Chỉ số 3 buff Rồng sai");
+        check(p.gold == goldBefore + DragonShenronManager.WISH_GOLD_AMOUNT && p.gem == gemBefore + DragonShenronManager.WISH_GEM_AMOUNT && p.shenronBuffType == 5 && p.crit == baseCrit + 100L, "Ước Vàng/Ngọc/CM sai");
+        DragonShenronManager.tick(t0 + 80_250L + DragonShenronManager.WISH_BUFF_DURATION_MS + 100L);
+        check(p.shenronBuffType == 0 && p.crit == baseCrit, "Hết hạn buff CM phải trả về gốc");
+        long tAtk = t0 + 90_000L, tHp = tAtk + 100_000L;
+        DragonShenronManager.resetCooldown(p);
+        check(DragonShenronManager.trySummonFromBag(p, 0, tAtk) && DragonShenronManager.handleWishMenuSelect(p, DragonShenronManager.WISH_OPTIONS[3], tAtk + 50L)
+            && p.shenronBuffType == 3 && p.attack == Math.round(baseAtk * 1.20), "Buff +20% SĐ Rồng sai");
         DragonShenronManager.tick(tAtk + DragonShenronManager.WISH_BUFF_DURATION_MS + 100L);
-        check(p.attack == baseAtk && p.maxHp == Math.round(baseHp * 1.30), "Hết hạn buff SĐ trước phải recalcStats trả SĐ về gốc ngay");
+        check(p.shenronBuffType == 0 && p.attack == baseAtk, "Hết hạn buff SĐ phải recalcStats trả SĐ về gốc ngay");
+        DragonShenronManager.resetCooldown(p);
+        check(DragonShenronManager.trySummonFromBag(p, 0, tHp) && DragonShenronManager.handleWishMenuSelect(p, DragonShenronManager.WISH_OPTIONS[4], tHp + 50L)
+            && p.shenronBuffType == 4 && p.maxHp == Math.round(baseHp * 1.30) && p.maxMp == Math.round(baseMp * 1.30), "Buff +30% HP/KI Rồng sai");
         DragonShenronManager.tick(tHp + DragonShenronManager.WISH_BUFF_DURATION_MS + 100L);
-        check(p.maxHp == baseHp && p.maxMp == baseMp && p.crit == baseCrit, "Hết hạn toàn bộ buff phải trả HP/KI/CM về gốc");
+        check(p.shenronBuffType == 0 && p.maxHp == baseHp && p.maxMp == baseMp && p.crit == baseCrit, "Hết hạn buff HP/KI phải trả về gốc");
     }
 
     private static void verifyDragonBallFusion(GameWorld.ZoneInstance z) throws Exception {

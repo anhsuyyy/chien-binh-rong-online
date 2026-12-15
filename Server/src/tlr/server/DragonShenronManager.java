@@ -41,24 +41,16 @@ public final class DragonShenronManager {
         }
     }
 
-    static final class ShenronBuff {
-        long atkUntilMs, hpMpUntilMs, critUntilMs;
-        long maxUntilMs() { return Math.max(atkUntilMs, Math.max(hpMpUntilMs, critUntilMs)); }
-    }
-
     private static final ConcurrentHashMap<Integer, ShenronSession> ACTIVE_SESSIONS = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<Integer, Long> COOLDOWN_UNTIL_MS = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<Integer, ShenronBuff> ACTIVE_BUFFS = new ConcurrentHashMap<>();
 
     private DragonShenronManager() {}
 
     public static boolean hasActiveSession(int playerId) { return ACTIVE_SESSIONS.containsKey(playerId); }
-    public static void resetCooldown(int playerId) { COOLDOWN_UNTIL_MS.remove(playerId); }
-    public static void resetAllForTest() { ACTIVE_SESSIONS.clear(); COOLDOWN_UNTIL_MS.clear(); ACTIVE_BUFFS.clear(); }
-
-    public static long getCooldownRemainingMs(int playerId, long now) {
-        return Math.max(0L, COOLDOWN_UNTIL_MS.getOrDefault(playerId, 0L) - now);
-    }
+    public static void resetCooldown(PlayerAccount p) { if (p != null) { p.shenronCooldownUntilMs = 0L; p.save(); } }
+    public static void resetCooldown(int playerId) { resetCooldown(findPlayer(playerId)); }
+    public static void resetAllForTest() { ACTIVE_SESSIONS.clear(); }
+    public static long getCooldownRemainingMs(PlayerAccount p, long now) { return p == null ? 0L : Math.max(0L, p.shenronCooldownUntilMs - now); }
+    public static long getCooldownRemainingMs(int playerId, long now) { return getCooldownRemainingMs(findPlayer(playerId), now); }
 
     public static void trySummonFromBag(PlayerAccount p, int bagIdx) {
         trySummonFromBag(p, bagIdx, System.currentTimeMillis());
@@ -90,7 +82,7 @@ public final class DragonShenronManager {
                 broadcastDismiss(zoneOf(existing), p.playerId, existing.dragonType);
             }
         }
-        long cdRem = getCooldownRemainingMs(p.playerId, now);
+        long cdRem = getCooldownRemainingMs(p, now);
         if (cdRem > 0L) {
             PacketWriter.sendToast(p.conn, "Rồng Thần đang hồi phục! Cần chờ " + formatRemain(cdRem) + " nữa.");
             return false;
@@ -221,22 +213,22 @@ public final class DragonShenronManager {
                                 break;
                             }
                             case 3:
-                                grantBuff(p.playerId, 3, now); p.recalcStats(false);
+                                grantBuff(p, 3, now); p.recalcStats(false);
                                 toastMsg = "Điều ước thành công: +20% Sức đánh trong 60 phút!";
                                 worldNotice = p.name + " đã nhận Sức mạnh Rồng Thần (+20% SĐ trong 60 phút)!";
                                 break;
                             case 4:
-                                grantBuff(p.playerId, 4, now); p.recalcStats(false);
+                                grantBuff(p, 4, now); p.recalcStats(false);
                                 toastMsg = "Điều ước thành công: +30% HP & KI tối đa trong 60 phút!";
                                 worldNotice = p.name + " đã nhận Thể lực Rồng Thần (+30% HP & KI trong 60 phút)!";
                                 break;
                             default:
-                                grantBuff(p.playerId, 5, now); p.recalcStats(false);
+                                grantBuff(p, 5, now); p.recalcStats(false);
                                 toastMsg = "Điều ước thành công: +10% Chí mạng trong 60 phút!";
                                 worldNotice = p.name + " đã nhận Chí mạng Rồng Thần (+10% CM trong 60 phút)!";
                                 break;
                         }
-                        COOLDOWN_UNTIL_MS.put(p.playerId, now + SUMMON_COOLDOWN_MS);
+                        p.shenronCooldownUntilMs = now + SUMMON_COOLDOWN_MS;
                         p.saveNow();
                     }
                 }
@@ -264,48 +256,28 @@ public final class DragonShenronManager {
         return -1;
     }
 
-    private static void grantBuff(int playerId, int wishIdx, long now) {
-        ShenronBuff b = ACTIVE_BUFFS.computeIfAbsent(playerId, k -> new ShenronBuff());
-        synchronized (b) {
-            if (wishIdx == 3) b.atkUntilMs = now + WISH_BUFF_DURATION_MS;
-            else if (wishIdx == 4) b.hpMpUntilMs = now + WISH_BUFF_DURATION_MS;
-            else if (wishIdx == 5) b.critUntilMs = now + WISH_BUFF_DURATION_MS;
-        }
+    private static void grantBuff(PlayerAccount p, int wishIdx, long now) {
+        if (p != null) { p.shenronBuffType = wishIdx; p.shenronBuffUntilMs = now + WISH_BUFF_DURATION_MS; }
     }
 
-    public static void applyActiveBuffs(PlayerAccount p, PlayerAccount.EquipBonus eb) {
-        applyActiveBuffs(p, eb, System.currentTimeMillis());
-    }
+    public static void applyActiveBuffs(PlayerAccount p, PlayerAccount.EquipBonus eb) { applyActiveBuffs(p, eb, System.currentTimeMillis()); }
 
     static void applyActiveBuffs(PlayerAccount p, PlayerAccount.EquipBonus eb, long now) {
-        if (!FeatureFlags.ENABLE_SHENRON || p == null || eb == null) return;
-        ShenronBuff b = ACTIVE_BUFFS.get(p.playerId);
-        if (b == null) return;
-        synchronized (b) {
-            if (b.atkUntilMs > now) eb.pctAtk += 20;
-            if (b.hpMpUntilMs > now) { eb.pctHp += 30; eb.pctMp += 30; }
-            if (b.critUntilMs > now) eb.critTenths += 100;
-        }
+        if (!FeatureFlags.ENABLE_SHENRON || p == null || eb == null || p.shenronBuffType <= 0 || p.shenronBuffUntilMs <= now) return;
+        if (p.shenronBuffType == 3) eb.pctAtk += 20;
+        else if (p.shenronBuffType == 4) { eb.pctHp += 30; eb.pctMp += 30; }
+        else if (p.shenronBuffType == 5) eb.critTenths += 100;
     }
 
     static void appendHudBuffs(PlayerAccount p, long now, List<int[]> entries) {
-        if (!FeatureFlags.ENABLE_SHENRON || p == null) return;
-        ShenronBuff b = ACTIVE_BUFFS.get(p.playerId);
-        if (b == null) return;
-        long maxUntil;
-        synchronized (b) { maxUntil = b.maxUntilMs(); }
-        if (maxUntil > now) entries.add(new int[]{SHENRON_BUFF_ICON_ID, (int) Math.min(Integer.MAX_VALUE, Math.max(500L, maxUntil - now))});
+        if (FeatureFlags.ENABLE_SHENRON && p != null && entries != null && p.shenronBuffType >= 3 && p.shenronBuffType <= 5 && p.shenronBuffUntilMs > now) {
+            entries.add(new int[]{SHENRON_BUFF_ICON_ID, (int) Math.min(Integer.MAX_VALUE, Math.max(500L, p.shenronBuffUntilMs - now))});
+        }
     }
 
     static long getHudSig(PlayerAccount p, long now) {
-        if (!FeatureFlags.ENABLE_SHENRON || p == null) return 0L;
-        ShenronBuff b = ACTIVE_BUFFS.get(p.playerId);
-        if (b == null) return 0L;
-        synchronized (b) {
-            return (b.atkUntilMs > now ? b.atkUntilMs / 500L : 0L)
-                ^ (b.hpMpUntilMs > now ? (b.hpMpUntilMs / 500L) * 31L : 0L)
-                ^ (b.critUntilMs > now ? (b.critUntilMs / 500L) * 97L : 0L);
-        }
+        if (!FeatureFlags.ENABLE_SHENRON || p == null || p.shenronBuffType < 3 || p.shenronBuffType > 5 || p.shenronBuffUntilMs <= now) return 0L;
+        return (p.shenronBuffType * 131L) ^ (p.shenronBuffUntilMs / 500L);
     }
 
     public static void onPlayerLeaveMapOrDisconnect(PlayerAccount p) {
@@ -316,33 +288,47 @@ public final class DragonShenronManager {
 
     public static void tick(long now) {
         if (!FeatureFlags.ENABLE_SHENRON) return;
-        for (ShenronSession sess : new ArrayList<>(ACTIVE_SESSIONS.values())) {
-            if (now >= sess.expiresAtMs && ACTIVE_SESSIONS.remove(sess.playerId, sess)) {
-                broadcastDismiss(zoneOf(sess), sess.playerId, sess.dragonType);
-                PlayerAccount pl = PlayerTradeExecutor.findOnlinePlayer(sess.playerId);
-                if (pl != null && pl.conn != null && pl.conn.isConnected()) {
-                    PacketWriter.sendToast(pl.conn, "Rồng Thần đã rời đi vì hết 60 giây chờ điều ước (Ngọc Rồng vẫn còn nguyên).");
+        if (!ACTIVE_SESSIONS.isEmpty()) {
+            for (ShenronSession sess : ACTIVE_SESSIONS.values()) {
+                if (now >= sess.expiresAtMs && ACTIVE_SESSIONS.remove(sess.playerId, sess)) {
+                    broadcastDismiss(zoneOf(sess), sess.playerId, sess.dragonType);
+                    PlayerAccount pl = findPlayer(sess.playerId);
+                    if (pl != null && pl.conn != null && pl.conn.isConnected()) {
+                        PacketWriter.sendToast(pl.conn, "Rồng Thần đã rời đi vì hết 60 giây chờ điều ước (Ngọc Rồng vẫn còn nguyên).");
+                    }
                 }
             }
         }
-        for (Map.Entry<Integer, ShenronBuff> e : ACTIVE_BUFFS.entrySet()) {
-            ShenronBuff b = e.getValue();
-            boolean anyExpired = false, allEmpty;
-            synchronized (b) {
-                if (b.atkUntilMs > 0L && b.atkUntilMs <= now) { b.atkUntilMs = 0L; anyExpired = true; }
-                if (b.hpMpUntilMs > 0L && b.hpMpUntilMs <= now) { b.hpMpUntilMs = 0L; anyExpired = true; }
-                if (b.critUntilMs > 0L && b.critUntilMs <= now) { b.critUntilMs = 0L; anyExpired = true; }
-                allEmpty = b.maxUntilMs() <= 0L;
-            }
-            if (allEmpty) ACTIVE_BUFFS.remove(e.getKey(), b);
-            if (anyExpired) {
-                PlayerAccount pl = PlayerTradeExecutor.findOnlinePlayer(e.getKey());
-                if (pl != null) {
-                    pl.recalcStats(false);
-                    if (pl.conn != null && pl.conn.isConnected()) PacketWriter.sendFullMyPlayerRefresh(pl.conn, pl);
-                }
+        for (PlayerAccount pl : TlrServerMain.getOnlinePlayers()) expireBuffIfDue(pl, now);
+        if (GameWorld.ZONES != null) {
+            for (GameWorld.ZoneInstance z : GameWorld.ZONES.values()) {
+                if (z != null && !z.players.isEmpty()) for (PlayerAccount pl : z.players) expireBuffIfDue(pl, now);
             }
         }
+    }
+
+    private static void expireBuffIfDue(PlayerAccount pl, long now) {
+        if (pl == null || pl.isBoss || pl.shenronBuffType <= 0 || pl.shenronBuffUntilMs > now) return;
+        synchronized (pl) {
+            if (pl.shenronBuffType <= 0 || pl.shenronBuffUntilMs > now) return;
+            pl.shenronBuffType = 0; pl.shenronBuffUntilMs = 0L;
+        }
+        pl.recalcStats(false); pl.save();
+        if (pl.conn != null && pl.conn.isConnected()) PacketWriter.sendFullMyPlayerRefresh(pl.conn, pl);
+    }
+
+    private static PlayerAccount findPlayer(int playerId) {
+        if (playerId <= 0) return null;
+        if (GameWorld.ZONES != null) {
+            PlayerAccount online = PlayerTradeExecutor.findOnlinePlayer(playerId);
+            if (online != null) return online;
+        } else {
+            for (PlayerAccount pl : TlrServerMain.getOnlinePlayers()) if (pl != null && pl.playerId == playerId && pl.hasCharacter) return pl;
+        }
+        for (PlayerAccount acc : PlayerAccount.ACCOUNTS.values()) {
+            if (acc != null && !acc.isBoss && acc.hasCharacter && acc.playerId == playerId) return acc;
+        }
+        return null;
     }
 
     public static void broadcastSummon(GameWorld.ZoneInstance z, PlayerAccount p, byte dragonType) {

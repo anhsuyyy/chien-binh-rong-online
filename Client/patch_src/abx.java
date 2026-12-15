@@ -183,6 +183,18 @@ public class abx extends xv<abh> {
         return pl != null && (pl.a >= 100_000 || pl.a < 0);
     }
 
+    public static boolean canLocalPlayerFly(abh pl) {
+        if (pl == null || !pl.equals(abh.aa())) return true;
+        if (afz.a != null && afz.a.size > 6) {
+            agh mount = afz.a.get(6);
+            if (mount != null && !mount.b() && mount.c != null && mount.c.b == 17) return true;
+        }
+        if (pl.t == null) return true;
+        long maxMp = Math.max(1L, pl.t.p);
+        long minNeed = Math.min(maxMp, Math.max(15L, Math.round(maxMp * 0.02)));
+        return pl.t.k > 0L && pl.t.k >= minNeed;
+    }
+
     private boolean hasOneWayOverlapInBody(abh pl) {
         Rectangle bounds = pl.g();
         Vector2 pos = pl.k().getPosition();
@@ -670,7 +682,7 @@ public class abx extends xv<abh> {
         }
         Vector2 vel = pl.k().getLinearVelocity();
         if (!pl.x) {
-            if (this.m.y > 0.0f && vel.y < -5.0f) {
+            if (this.m.y > 0.0f && vel.y < -5.0f && canLocalPlayerFly(pl)) {
                 pl.c(true);
             }
         } else if (V2SkillEngine.isHoldingTroi(pl) || V2SkillEngine.isChargingBigSkillPose(pl)) {
@@ -853,11 +865,16 @@ public class abx extends xv<abh> {
                                     pl.c(false);
                                 }
                                 pl.b(false);
-                            } else {
+                            } else if (canLocalPlayerFly(pl)) {
                                 if (!pl.x) {
                                     pl.c(true);
                                 }
                                 pl.k().setGravityScale(0.0f);
+                            } else {
+                                if (pl.x) {
+                                    pl.c(false);
+                                }
+                                pl.b(false);
                             }
                             this.autoTeleportedForTarget = true;
                             this.autoTeleportedAtMs = nowMs;
@@ -1009,9 +1026,13 @@ public class abx extends xv<abh> {
             int wantDir = (target.x < cur.x) ? -1 : 1;
             boolean wallAhead = wallRay || (this.blockedWallDir == wantDir);
             if (Math.abs(target.x - cur.x) > stopTolX && wallAhead) {
-                pl.c(true);
-                this.autoFlyGraceUntilMs = System.currentTimeMillis() + 350L;
-                pl.k().setLinearVelocity(0.0f, Math.max(this.s * 0.85f, 5.5f));
+                if (canLocalPlayerFly(pl)) {
+                    pl.c(true);
+                    this.autoFlyGraceUntilMs = System.currentTimeMillis() + 350L;
+                    pl.k().setLinearVelocity(0.0f, Math.max(this.s * 0.85f, 5.5f));
+                } else if (this.n()) {
+                    this.t();
+                }
                 return;
             }
             this.a(dt, cur, target);
@@ -1054,7 +1075,7 @@ public class abx extends xv<abh> {
         }
         if (Math.abs(dx) > stopTolX) {
             float vy = this.q.y;
-            if ((double) dy < 0.1) {
+            if ((double) dy < 0.1 || !canLocalPlayerFly(pl)) {
                 vy = pl.k().getLinearVelocity().y;
             }
             pl.k().setLinearVelocity(dx > 0.0f ? this.r : -this.r, vy);
@@ -1066,8 +1087,12 @@ public class abx extends xv<abh> {
             }
         }
         if (dy > 0.1f) {
-            pl.c(true);
-            this.autoFlyGraceUntilMs = System.currentTimeMillis() + 350L;
+            if (canLocalPlayerFly(pl)) {
+                pl.c(true);
+                this.autoFlyGraceUntilMs = System.currentTimeMillis() + 350L;
+            } else if (this.n() && dy >= 0.4f) {
+                this.t();
+            }
         } else if (cur.y > target.y && Math.abs(dy) >= pl.g().height / 2.0f) {
             this.m();
         }

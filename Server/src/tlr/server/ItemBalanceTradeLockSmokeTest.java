@@ -215,12 +215,12 @@ public final class ItemBalanceTradeLockSmokeTest {
         TrainingArmorManager.onUnequipTrainingArmor(p, armor30); // +30% xả túi
         p.ssjLevel = 6; // +30%
         long now = System.currentTimeMillis();
-        p.itemBuffUntilMs.put(320, now + 60_000L); // Cuồng nộ +25%
+        p.itemBuffUntilMs.put(320, now + 60_000L); // Cuồng nộ +100%
         p.recalcStats(true);
 
         long baseAtk = 80 * 20L + 1_700L;
-        long expectedAtk = Math.round(baseAtk * (1.0 + 120.0 / 100.0));
-        check(Math.abs(p.attack - expectedAtk) <= 1L && p.attack != Math.round(baseAtk * 1.65 * 1.30 * 1.25),
+        long expectedAtk = Math.round(baseAtk * (1.0 + 195.0 / 100.0));
+        check(Math.abs(p.attack - expectedAtk) <= 1L && p.attack != Math.round(baseAtk * 1.65 * 1.30 * 2.00),
             "Công thức 1 ngoặc sai: attack=" + p.attack + ", expected=" + expectedAtk);
 
         // Kiểm tra #421/#422 (+30% trong 1 ngoặc, không x2), #254 (+10% SĐ), #418 (+20% EXP/Vàng), #420 (+10% CM)
