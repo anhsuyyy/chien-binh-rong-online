@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Lưu trữ dữ liệu Hòm Thư & Vật phẩm đính kèm (Server/data/mailbox/mail_store.json, <= 390 dòng):
@@ -27,6 +28,12 @@ public final class MailboxDataStore {
     private static volatile boolean ramOnlyTestMode = false;
     private static volatile boolean dirty = false;
     private static volatile long lastFlushAtMs = 0L;
+    private static long saveSeq = 0L, lastWrittenSeq = 0L;
+    private static final AtomicReference<Snapshot> LATEST_SNAP = new AtomicReference<>();
+    private static final class Snapshot {
+        final Path path; final long seq; final String json;
+        Snapshot(Path path, long seq, String json) { this.path = path; this.seq = seq; this.json = json; }
+    }
 
     private MailboxDataStore() {}
 
@@ -47,13 +54,11 @@ public final class MailboxDataStore {
     }
 
     public static void setStorageFileForTest(Path file) {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         synchronized (MAIL_LOCK) {
-            overrideStorageFile = file;
-            ramOnlyTestMode = (file == null);
-            MAILS_BY_ID.clear();
-            NEXT_MAIL_ID.set(1);
-            dirty = false;
-            lastFlushAtMs = 0L;
+            overrideStorageFile = file; ramOnlyTestMode = (file == null);
+            MAILS_BY_ID.clear(); NEXT_MAIL_ID.set(1);
+            dirty = false; lastFlushAtMs = 0L; saveSeq = 0L; lastWrittenSeq = 0L; LATEST_SNAP.set(null);
         }
     }
 
@@ -76,11 +81,10 @@ public final class MailboxDataStore {
         return TlrServerMain.resolveDataFile("mailbox/mail_store.json");
     }
 
-    static int nextMailIdLocked() {
-        return NEXT_MAIL_ID.getAndIncrement();
-    }
+    static int nextMailIdLocked() { return NEXT_MAIL_ID.getAndIncrement(); }
 
     public static void load() {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         synchronized (MAIL_LOCK) {
             MAILS_BY_ID.clear();
             dirty = false;
@@ -121,21 +125,25 @@ public final class MailboxDataStore {
     }
 
     public static void saveNow() {
-        Path file;
-        String json;
+        Snapshot snap;
         synchronized (MAIL_LOCK) {
-            file = resolveStorageFile();
+            Path file = resolveStorageFile();
             if (file == null) { dirty = false; return; }
             dirty = false;
-            json = buildStoreJsonLocked();
+            snap = new Snapshot(file, ++saveSeq, buildStoreJsonLocked());
         }
+        LATEST_SNAP.accumulateAndGet(snap, (c, n) -> (c == null || n.seq > c.seq) ? n : c);
+        AsyncStoreIoExecutor.enqueueCoalesced("mailbox", MailboxDataStore::flushLatestSnap);
+    }
+
+    private static void flushLatestSnap() {
+        Snapshot snap = LATEST_SNAP.get();
+        if (snap == null || snap.path == null || snap.json == null) return;
         synchronized (IO_LOCK) {
-            try {
-                PlayerSaveScheduler.writeAtomicUtf8(file, json);
-            } catch (Exception e) {
-                dirty = true;
-                System.err.println("[MailboxDataStore] Failed to save mail_store.json: " + e.getMessage());
-            }
+            if (snap.seq <= lastWrittenSeq) return;
+            lastWrittenSeq = snap.seq;
+            try { PlayerSaveScheduler.writeAtomicUtf8(snap.path, snap.json); }
+            catch (Exception e) { dirty = true; System.err.println("[MailboxDataStore] Failed to save mail_store.json: " + e.getMessage()); }
         }
     }
 
@@ -168,9 +176,7 @@ public final class MailboxDataStore {
         }
     }
 
-    static MailRecord findByIdLocked(int mailId) {
-        return MAILS_BY_ID.get(mailId);
-    }
+    static MailRecord findByIdLocked(int mailId) { return MAILS_BY_ID.get(mailId); }
 
     static boolean canAcceptInboxMailLocked(int receiverId) {
         int active = 0;
@@ -217,9 +223,7 @@ public final class MailboxDataStore {
         }
     }
 
-    static void addMailLocked(MailRecord m) {
-        MAILS_BY_ID.put(m.id, m);
-    }
+    static void addMailLocked(MailRecord m) { MAILS_BY_ID.put(m.id, m); }
 
     static void purgeIfBothDeletedLocked(MailRecord m) {
         if (m != null && m.deletedByReceiver && (m.senderId <= 0 || m.deletedBySender)) {

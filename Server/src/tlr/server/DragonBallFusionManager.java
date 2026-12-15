@@ -89,7 +89,7 @@ public final class DragonBallFusionManager {
             }
         }
         if (err != null) { PacketWriter.sendToast(p.conn, err); return; }
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
         DataMain.ItemTemplateDef outTpl = DataMain.ITEMS.get(outId);
         PacketWriter.send(p.conn, 66, out -> out.writeByte(1));
         syncBagCurrencies(p); sendRegularPreview(p, s);
@@ -221,7 +221,7 @@ public final class DragonBallFusionManager {
             }
         }
         if (err != null) { PacketWriter.sendToast(p.conn, err); return; }
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
         PacketWriter.send(p.conn, cmd, out -> out.writeByte(1));
         syncBagCurrencies(p); sendSeriesPreview(p, cmd, st, isBlackStar);
         PacketWriter.sendToast(p.conn, toastMsg);

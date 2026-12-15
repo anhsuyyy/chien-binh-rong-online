@@ -202,18 +202,20 @@ final class PlayerTradeExecutor {
 
     static void writeTradeAuditLog(
             PlayerAccount p1, PlayerAccount p2, PlayerTradeManager.TradeSide s1, PlayerTradeManager.TradeSide s2) {
-        try {
-            Path logFile = TlrServerMain.resolveDataFile("logs/trade_audit.log");
-            if (logFile.getParent() != null) Files.createDirectories(logFile.getParent());
-            String line = "[" + Instant.now() + "] p1=" + p1.playerId + "(" + safeLogName(p1.name) + ")"
-                + " gold=" + s1.gold + " items=" + formatOfferSummary(s1)
-                + " <-> p2=" + p2.playerId + "(" + safeLogName(p2.name) + ")"
-                + " gold=" + s2.gold + " items=" + formatOfferSummary(s2) + System.lineSeparator();
-            Files.write(logFile, line.getBytes(StandardCharsets.UTF_8),
-                StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
-        } catch (Throwable t) {
-            System.err.println("[PlayerTradeManager] Audit log error: " + t);
-        }
+        Path logFile = TlrServerMain.resolveDataFile("logs/trade_audit.log");
+        String line = "[" + Instant.now() + "] p1=" + p1.playerId + "(" + safeLogName(p1.name) + ")"
+            + " gold=" + s1.gold + " items=" + formatOfferSummary(s1)
+            + " <-> p2=" + p2.playerId + "(" + safeLogName(p2.name) + ")"
+            + " gold=" + s2.gold + " items=" + formatOfferSummary(s2) + System.lineSeparator();
+        AsyncStoreIoExecutor.enqueueOrdered(() -> {
+            try {
+                if (logFile.getParent() != null) Files.createDirectories(logFile.getParent());
+                Files.write(logFile, line.getBytes(StandardCharsets.UTF_8),
+                    StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+            } catch (Throwable t) {
+                System.err.println("[PlayerTradeManager] Audit log error: " + t);
+            }
+        });
     }
 
     private static String safeLogName(String s) {

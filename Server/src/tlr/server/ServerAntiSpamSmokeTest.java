@@ -274,8 +274,8 @@ public final class ServerAntiSpamSmokeTest {
 
     private static void testWsTcpBridgeHardening() {
         check(WsTcpBridge.MAX_WS_FRAME_BYTES == 65536, "MAX_WS_FRAME_BYTES phải là 65536");
-        check(WsTcpBridge.MAX_TOTAL_CONNECTIONS == 500, "MAX_TOTAL_CONNECTIONS phải là 500");
-        check(WsTcpBridge.MAX_CONNECTIONS_PER_IP == 8, "MAX_CONNECTIONS_PER_IP phải là 8");
+        check(WsTcpBridge.MAX_TOTAL_CONNECTIONS == 1500, "MAX_TOTAL_CONNECTIONS phải là 1500");
+        check(WsTcpBridge.MAX_CONNECTIONS_PER_IP == 32, "MAX_CONNECTIONS_PER_IP phải là 32");
         check("203.0.113.10".equals(WsTcpBridge.parseRealIpFromHeaders("GET / HTTP/1.1\r\nCF-Connecting-IP: 203.0.113.10\r\nX-Forwarded-For: 1.1.1.1\r\n\r\n", "127.0.0.1")), "Ưu tiên CF-Connecting-IP");
         check("198.51.100.7".equals(WsTcpBridge.parseRealIpFromHeaders("GET / HTTP/1.1\r\nX-Forwarded-For: 198.51.100.7, 10.0.0.1\r\n\r\n", "127.0.0.1")), "Fallback X-Forwarded-For");
         check("192.0.2.5".equals(WsTcpBridge.parseRealIpFromHeaders("GET / HTTP/1.1\r\n\r\n", "192.0.2.5\r\n")), "Fallback remoteIp sạch");

@@ -7,6 +7,7 @@ import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -48,19 +49,16 @@ public final class PlayerSaveScheduler {
         return ex != null && !ex.isShutdown();
     }
 
-    static boolean submitIoIfRunning(Runnable task) {
-        ScheduledExecutorService ex = executor;
-        if (ex != null && !ex.isShutdown() && task != null) {
-            ex.execute(task);
-            return true;
-        }
-        return false;
-    }
-
     public static void markDirty(PlayerAccount p) {
         if (p != null && !p.isBoss && PlayerAccount.hasSaveDir()) {
             DIRTY_ACCOUNTS.add(p);
         }
+    }
+
+    public static void requestUrgentSave(PlayerAccount p) {
+        if (p == null || p.isBoss || !PlayerAccount.hasSaveDir() || p.username == null) return;
+        DIRTY_ACCOUNTS.add(p);
+        AsyncStoreIoExecutor.enqueueCoalesced("player:" + p.username.toLowerCase(Locale.ROOT), () -> saveNow(p));
     }
 
     public static void saveNow(PlayerAccount p) {
@@ -95,6 +93,7 @@ public final class PlayerSaveScheduler {
         if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanDataStore.flushDirtyClansNow(true);
         if (FeatureFlags.ENABLE_MAILBOX) MailboxDataStore.saveNow();
         if (FeatureFlags.ENABLE_WELFARE) WelfareDataStore.flushDirtyStatesIfDue(System.currentTimeMillis(), true);
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         for (PlayerAccount online : TlrServerMain.getOnlinePlayers()) {
             if (online != null && !online.isBoss && PlayerAccount.hasSaveDir()) {
                 try {
@@ -121,6 +120,7 @@ public final class PlayerSaveScheduler {
                 Thread.currentThread().interrupt();
             }
         }
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         DIRTY_ACCOUNTS.clear();
     }
 

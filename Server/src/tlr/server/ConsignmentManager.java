@@ -158,7 +158,7 @@ public final class ConsignmentManager {
         if (err != null) { toast(p, err); return; }
         if (listedCopy == null) return;
 
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
 
         long durMs = Math.min(MAX_RETENTION_MS, DURATION_HOURS[optId] * 3_600_000L);
         ConsignmentDataStore.Listing listing = new ConsignmentDataStore.Listing();
@@ -200,7 +200,7 @@ public final class ConsignmentManager {
             else p.gem = MailboxManager.safeAdd(p.gem, fee);
             putBag = p.addItemToBag(item) >= 0;
         }
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
         if (!putBag) MailboxManager.sendSystemMail(p.playerId, "Hoàn trả ký gửi", "Hành trang đầy, hệ thống hoàn trả vật phẩm qua hòm thư.", List.of(item));
     }
 
@@ -252,7 +252,7 @@ public final class ConsignmentManager {
         }
 
         ConsignmentDataStore.saveSnapshot();
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
         ConsignmentDataStore.writeAuditLog("CANCEL", removed, p.playerId, p.name, 0L);
         syncPlayerBagAndCurrencies(p);
         sendListings(p, cmd);
@@ -309,7 +309,7 @@ public final class ConsignmentManager {
         }
 
         ConsignmentDataStore.saveSnapshot();
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
 
         long netPayout = Math.max(1L, (bought.price * (100L - FLOOR_FEE_PCT)) / 100L);
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(bought.item.templateId);

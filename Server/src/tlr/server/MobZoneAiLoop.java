@@ -26,14 +26,14 @@ public final class MobZoneAiLoop {
             ClanHallInstanceManager.tick();
         }
 
-        for (ZoneInstance z : ZONES.values()) {
-            if (z.players.isEmpty()) continue;
+        for (ZoneInstance z : ACTIVE_ZONES) {
+            if (z == null || z.players.isEmpty()) continue;
 
             // 1. Respawn, Mafuba/Sôcôla, Chase, Safe Zone & Combat AI (cmd=92 sub=4/91)
             MobAiNroService.tickZoneMobs(z, now, tickCounter);
 
             // 2. Expire old ground drops
-            expireZoneDrops(z, now);
+            if (!z.drops.isEmpty()) expireZoneDrops(z, now);
 
             // 3. Player buff expirations, Auto-Pick, Auto-Bean/Apple & regen
             for (PlayerAccount p : z.players) {
@@ -265,6 +265,13 @@ public final class MobZoneAiLoop {
                 }
             }
         }
+        for (ZoneInstance z : DROP_ACTIVE_ZONES) {
+            if (z == null) continue;
+            if (z.drops.isEmpty()) { z.syncDropActive(); continue; }
+            if (z.players.isEmpty()) {
+                expireZoneDrops(z, now);
+            }
+        }
     }
 
     static void onMobKilledPlayer(ZoneInstance z, LiveMob m, PlayerAccount victim) {
@@ -296,6 +303,8 @@ public final class MobZoneAiLoop {
     }
 
     static void expireZoneDrops(ZoneInstance z, long now) {
+        if (z == null) return;
+        if (z.drops.isEmpty()) { z.syncDropActive(); return; }
         for (Map.Entry<Integer, GroundDrop> e : z.drops.entrySet()) {
             GroundDrop gd = e.getValue();
             if (gd == null) continue;
@@ -306,6 +315,7 @@ public final class MobZoneAiLoop {
                 z.broadcast(20, out -> { out.writeByte(1); out.writeInt(did); });
             }
         }
+        z.syncDropActive();
     }
 
     static void tryAutoPickInZone(ZoneInstance z, PlayerAccount p, long now) {

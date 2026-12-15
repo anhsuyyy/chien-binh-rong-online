@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Lưu trữ dữ liệu Phúc Lợi theo người chơi (Server/data/welfare/welfare_<playerId>.json)
@@ -28,6 +29,15 @@ public final class WelfareDataStore {
     private static Path overrideGiftcodeFile = null;
     private static volatile boolean ramOnlyTestMode = false;
     private static volatile long lastFlushAtMs = 0L;
+    private static final ConcurrentHashMap<Integer, String> LATEST_PLAYER_JSON = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Integer, String> LAST_WRITTEN_PLAYER_JSON = new ConcurrentHashMap<>();
+    private static long giftSeq = 0L, lastGiftWrittenSeq = 0L;
+    private static final AtomicReference<GiftSnap> LATEST_GIFT_SNAP = new AtomicReference<>();
+
+    private static final class GiftSnap {
+        final Path path; final long seq; final String json;
+        GiftSnap(Path path, long seq, String json) { this.path = path; this.seq = seq; this.json = json; }
+    }
 
     private WelfareDataStore() {}
 
@@ -69,19 +79,26 @@ public final class WelfareDataStore {
     }
 
     public static void setStorageDirForTest(Path dir) {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         synchronized (WELFARE_LOCK) {
             overrideStorageDir = dir;
             ramOnlyTestMode = (dir == null && overrideGiftcodeFile == null);
             PLAYER_STATES.clear();
+            LATEST_PLAYER_JSON.clear();
+            LAST_WRITTEN_PLAYER_JSON.clear();
             lastFlushAtMs = 0L;
         }
     }
 
     public static void setGiftcodeFileForTest(Path file) {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         synchronized (WELFARE_LOCK) {
             overrideGiftcodeFile = file;
             ramOnlyTestMode = (overrideStorageDir == null && file == null);
             GIFTCODES.clear();
+            giftSeq = 0L;
+            lastGiftWrittenSeq = 0L;
+            LATEST_GIFT_SNAP.set(null);
         }
     }
 
@@ -162,22 +179,27 @@ public final class WelfareDataStore {
 
     static void savePlayerStateNow(PlayerWelfareState st) {
         if (st == null || st.playerId <= 0) return;
-        synchronized (IO_LOCK) {
-            Path dir;
-            synchronized (WELFARE_LOCK) { dir = resolveStorageDir(); }
-            if (dir == null) { synchronized (st) { st.dirty = false; } return; }
-            String json;
-            synchronized (st) {
-                st.dirty = false;
-                json = playerStateToJson(st);
-            }
-            try {
-                PlayerSaveScheduler.writeAtomicUtf8(dir.resolve("welfare_" + st.playerId + ".json"), json);
-            } catch (Exception e) {
-                synchronized (st) { st.dirty = true; }
-                System.err.println("[WelfareDataStore] Failed to save state #" + st.playerId + ": " + e.getMessage());
-            }
+        Path dir;
+        synchronized (WELFARE_LOCK) { dir = resolveStorageDir(); }
+        if (dir == null) { synchronized (st) { st.dirty = false; } return; }
+        synchronized (st) {
+            st.dirty = false;
+            LATEST_PLAYER_JSON.put(st.playerId, playerStateToJson(st));
         }
+        Path outFile = dir.resolve("welfare_" + st.playerId + ".json");
+        AsyncStoreIoExecutor.enqueueCoalesced("welfare:" + st.playerId, () -> {
+            synchronized (IO_LOCK) {
+                String latest = LATEST_PLAYER_JSON.get(st.playerId);
+                if (latest == null || latest == LAST_WRITTEN_PLAYER_JSON.get(st.playerId)) return;
+                try {
+                    PlayerSaveScheduler.writeAtomicUtf8(outFile, latest);
+                    LAST_WRITTEN_PLAYER_JSON.put(st.playerId, latest);
+                } catch (Exception e) {
+                    synchronized (st) { st.dirty = true; }
+                    System.err.println("[WelfareDataStore] Failed to save state #" + st.playerId + ": " + e.getMessage());
+                }
+            }
+        });
     }
 
     static void flushDirtyStatesIfDue(long nowMs, boolean force) {
@@ -201,9 +223,9 @@ public final class WelfareDataStore {
     }
 
     public static void loadGiftcodes() {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
+        GiftSnap writeSnap = null;
         synchronized (IO_LOCK) {
-            Path writeFile = null;
-            String writeJson = null;
             synchronized (WELFARE_LOCK) {
                 GIFTCODES.clear();
                 Path file = resolveGiftcodeFile();
@@ -237,13 +259,10 @@ public final class WelfareDataStore {
                     }
                 }
                 seedDefaultGiftcodesLocked();
-                if (file != null) { writeFile = file; writeJson = giftcodesToJsonLocked(); }
-            }
-            if (writeFile != null) {
-                try { PlayerSaveScheduler.writeAtomicUtf8(writeFile, writeJson); }
-                catch (Exception e) { System.err.println("[WelfareDataStore] Failed to write giftcodes: " + e.getMessage()); }
+                if (file != null) writeSnap = new GiftSnap(file, ++giftSeq, giftcodesToJsonLocked());
             }
         }
+        enqueueGiftSnap(writeSnap);
     }
 
     private static void seedDefaultGiftcodesLocked() {
@@ -270,17 +289,28 @@ public final class WelfareDataStore {
     }
 
     static void saveGiftcodesNow() {
-        synchronized (IO_LOCK) {
-            Path file;
-            String json;
-            synchronized (WELFARE_LOCK) {
-                file = resolveGiftcodeFile();
-                if (file == null) return;
-                json = giftcodesToJsonLocked();
-            }
-            try { PlayerSaveScheduler.writeAtomicUtf8(file, json); }
-            catch (Exception e) { System.err.println("[WelfareDataStore] Failed to save giftcodes: " + e.getMessage()); }
+        GiftSnap snap;
+        synchronized (WELFARE_LOCK) {
+            Path file = resolveGiftcodeFile();
+            if (file == null) return;
+            snap = new GiftSnap(file, ++giftSeq, giftcodesToJsonLocked());
         }
+        enqueueGiftSnap(snap);
+    }
+
+    private static void enqueueGiftSnap(GiftSnap snap) {
+        if (snap == null || snap.path == null) return;
+        LATEST_GIFT_SNAP.accumulateAndGet(snap, (c, n) -> (c == null || n.seq > c.seq) ? n : c);
+        AsyncStoreIoExecutor.enqueueCoalesced("welfare:giftcodes", () -> {
+            GiftSnap s = LATEST_GIFT_SNAP.get();
+            if (s == null || s.path == null) return;
+            synchronized (IO_LOCK) {
+                if (s.seq <= lastGiftWrittenSeq) return;
+                lastGiftWrittenSeq = s.seq;
+                try { PlayerSaveScheduler.writeAtomicUtf8(s.path, s.json); }
+                catch (Exception e) { System.err.println("[WelfareDataStore] Failed to save giftcodes: " + e.getMessage()); }
+            }
+        });
     }
 
     private static String playerStateToJson(PlayerWelfareState st) {

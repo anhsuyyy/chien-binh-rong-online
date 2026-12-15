@@ -182,6 +182,7 @@ public final class PlayerTradeSmokeTest {
             for (PlayerAccount.ItemInst it : p2.bagItems) if (it != null && it.templateId == 1) receivedArmor = it;
             check(receivedArmor != null && ForgeSystem.getUpgradeLevel(receivedArmor) == 10 && receivedArmor.socketStones.size() == 1 && receivedArmor.socketSouls.size() == 2, "Trang bị +10/đá/sao phải giữ nguyên 100%");
 
+            AsyncStoreIoExecutor.flushAllSync(3000L);
             Path auditLog = TlrServerMain.resolveDataFile("logs/trade_audit.log");
             check(Files.isRegularFile(auditLog) && Files.readString(auditLog, StandardCharsets.UTF_8).contains("GokuTrade"), "Phải ghi trade_audit.log");
         } finally {

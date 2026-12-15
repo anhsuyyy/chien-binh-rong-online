@@ -15,8 +15,21 @@ import java.util.Locale;
 public final class PlayerPowerRankingManager {
     private static final int DEFAULT_LIMIT = 10;
     private static final int MAX_LIMIT = 100;
+    public static final long CACHE_TTL_MS = 15_000L;
+
+    private static volatile String cachedJson = null;
+    private static volatile long cachedAtMs = 0L;
+    private static volatile int cachedLimit = -1;
+    private static volatile List<RankedPlayer> cachedTop = null;
 
     private PlayerPowerRankingManager() {}
+
+    public static synchronized void invalidateCache() {
+        cachedJson = null;
+        cachedAtMs = 0L;
+        cachedLimit = -1;
+        cachedTop = null;
+    }
 
     public static void registerHttpRoutes(HttpServer http) {
         http.createContext("/api/player-power-ranking", PlayerPowerRankingManager::handleRequest);
@@ -64,9 +77,28 @@ public final class PlayerPowerRankingManager {
             sendJson(exchange, 405, "{\"ok\":false,\"error\":\"Chỉ hỗ trợ GET.\"}");
             return;
         }
-        List<RankedPlayer> ranking = rankAccounts(new ArrayList<>(PlayerAccount.ACCOUNTS.values()),
-            readLimit(exchange.getRequestURI().getRawQuery()));
-        sendJson(exchange, 200, toJson(ranking));
+        int limit = readLimit(exchange.getRequestURI().getRawQuery());
+        sendJson(exchange, 200, getRankingJson(limit, System.currentTimeMillis()));
+    }
+
+    static String getRankingJson(int requestedLimit, long nowMs) {
+        int limit = Math.max(1, Math.min(MAX_LIMIT, requestedLimit));
+        synchronized (PlayerPowerRankingManager.class) {
+            if (cachedJson != null && cachedLimit == limit && nowMs >= cachedAtMs && (nowMs - cachedAtMs) < CACHE_TTL_MS) {
+                return cachedJson;
+            }
+            List<RankedPlayer> top = cachedTop;
+            if (top == null || nowMs < cachedAtMs || (nowMs - cachedAtMs) >= CACHE_TTL_MS) {
+                top = rankAccounts(PlayerAccount.ACCOUNTS.values(), MAX_LIMIT);
+                cachedTop = top;
+                cachedAtMs = nowMs;
+            }
+            List<RankedPlayer> sliced = top.size() > limit ? top.subList(0, limit) : top;
+            String json = toJson(sliced);
+            cachedLimit = limit;
+            cachedJson = json;
+            return json;
+        }
     }
 
     private static int readLimit(String rawQuery) {

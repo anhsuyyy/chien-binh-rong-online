@@ -1,8 +1,6 @@
 package tlr.server;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,6 +23,7 @@ public final class MailboxManager {
     public static final int MAX_ATTACH_ITEMS = 5;
     public static final int MAX_TITLE_LEN = 60;
     public static final int MAX_CONTENT_LEN = 400;
+    public static final int MAX_MAIL_PACKET_BYTES = 48_000;
 
     private static final ConcurrentHashMap<Integer, Long> LAST_SEND_AT = new ConcurrentHashMap<>();
 
@@ -39,45 +38,57 @@ public final class MailboxManager {
     public static void sendInbox(PlayerAccount p) { sendBoxList(p, true, MailboxDataStore.getInbox(p != null ? p.playerId : 0)); }
     public static void sendSent(PlayerAccount p) { sendBoxList(p, false, MailboxDataStore.getSent(p != null ? p.playerId : 0)); }
 
+    static List<MailboxDataStore.MailRecord> selectSafeMailPacketList(List<MailboxDataStore.MailRecord> list, boolean isInbox) {
+        if (list == null || list.isEmpty()) return Collections.emptyList();
+        List<MailboxDataStore.MailRecord> selected = new ArrayList<>(Math.min(127, list.size()));
+        try {
+            int totalBytes = 2;
+            ByteArrayOutputStream entryBaos = new ByteArrayOutputStream(512);
+            DataOutputStream entryOut = new DataOutputStream(entryBaos);
+            for (MailboxDataStore.MailRecord m : list) {
+                if (m == null) continue;
+                if (selected.size() >= 127) break;
+                entryBaos.reset();
+                writeMailEntry(entryOut, m, isInbox);
+                entryOut.flush();
+                int entryBytes = entryBaos.size();
+                if (!selected.isEmpty() && totalBytes + entryBytes > MAX_MAIL_PACKET_BYTES) break;
+                totalBytes += entryBytes;
+                selected.add(m);
+            }
+        } catch (IOException ignored) {}
+        return selected;
+    }
+
     private static void sendBoxList(PlayerAccount p, boolean isInbox, List<MailboxDataStore.MailRecord> list) {
         if (!FeatureFlags.ENABLE_MAILBOX || p == null || p.conn == null || !p.conn.isConnected()) return;
+        List<MailboxDataStore.MailRecord> safe = selectSafeMailPacketList(list, isInbox);
         PacketWriter.send(p.conn, 60, out -> {
             out.writeByte(isInbox ? 0 : 1);
-            out.writeByte(list.size());
-            for (MailboxDataStore.MailRecord m : list) writeMailEntry(out, m, isInbox);
+            out.writeByte(safe.size());
+            for (MailboxDataStore.MailRecord m : safe) writeMailEntry(out, m, isInbox);
         });
     }
 
-    private static void writeMailEntry(DataOutputStream out, MailboxDataStore.MailRecord m, boolean isInbox) throws IOException {
+    static void writeMailEntry(DataOutputStream out, MailboxDataStore.MailRecord m, boolean isInbox) throws IOException {
         out.writeInt(m.id);
-        out.writeUTF(m.senderName != null ? m.senderName : "");
-        out.writeUTF(m.receiverName != null ? m.receiverName : "");
-        out.writeUTF(m.title != null ? m.title : "");
-        out.writeUTF(m.content != null ? m.content : "");
+        out.writeUTF(m.senderName != null ? m.senderName : ""); out.writeUTF(m.receiverName != null ? m.receiverName : "");
+        out.writeUTF(m.title != null ? m.title : ""); out.writeUTF(m.content != null ? m.content : "");
         out.writeLong(m.createdAtMs);
-        if (isInbox) {
-            out.writeBoolean(m.read);
-            out.writeBoolean(m.claimed);
-        }
+        if (isInbox) { out.writeBoolean(m.read); out.writeBoolean(m.claimed); }
         int cnt = Math.min(127, m.items.size());
         out.writeByte(cnt);
         for (int i = 0; i < cnt; i++) PacketWriter.writeItem(out, m.items.get(i));
     }
 
-    public static void handlePacket(PlayerAccount p, DataInputStream in) throws IOException {
-        handlePacketAt(p, in, System.currentTimeMillis());
-    }
+    public static void handlePacket(PlayerAccount p, DataInputStream in) throws IOException { handlePacketAt(p, in, System.currentTimeMillis()); }
 
     static void handlePacketAt(PlayerAccount p, DataInputStream in, long nowMs) throws IOException {
         if (!FeatureFlags.ENABLE_MAILBOX || p == null || !p.hasCharacter || in == null) return;
-        byte sub = in.readByte();
-        switch (sub) {
-            case 0: handleMarkRead(p, in.readInt()); break;
-            case 1: handleSendMail(p, in, nowMs); break;
-            case 3: handleClaimSingle(p, in.readInt(), nowMs); break;
-            case 4: handleDelete(p, in); break;
-            case 5: handleClaimAll(p, nowMs); break;
-            default: break;
+        switch (in.readByte()) {
+            case 0: handleMarkRead(p, in.readInt()); break; case 1: handleSendMail(p, in, nowMs); break;
+            case 3: handleClaimSingle(p, in.readInt(), nowMs); break; case 4: handleDelete(p, in); break;
+            case 5: handleClaimAll(p, nowMs); break; default: break;
         }
     }
 
@@ -85,10 +96,7 @@ public final class MailboxManager {
         boolean updated = false;
         synchronized (MailboxDataStore.MAIL_LOCK) {
             MailboxDataStore.MailRecord m = MailboxDataStore.findByIdLocked(mailId);
-            if (m != null && m.receiverId == p.playerId && !m.deletedByReceiver && !m.read) {
-                m.read = true;
-                updated = true;
-            }
+            if (m != null && m.receiverId == p.playerId && !m.deletedByReceiver && !m.read) { m.read = true; updated = true; }
         }
         if (updated) MailboxDataStore.markDirty();
         sendInbox(p);
@@ -110,15 +118,10 @@ public final class MailboxManager {
 
         long prevSent = LAST_SEND_AT.getOrDefault(p.playerId, 0L);
         if (prevSent > 0L && (nowMs - prevSent) < SEND_COOLDOWN_MS) {
-            long rem = Math.max(1L, (SEND_COOLDOWN_MS - (nowMs - prevSent) + 999L) / 1000L);
-            toast(p, "Vui lòng chờ " + rem + "s trước khi gửi thư tiếp!"); return;
+            toast(p, "Vui lòng chờ " + Math.max(1L, (SEND_COOLDOWN_MS - (nowMs - prevSent) + 999L) / 1000L) + "s trước khi gửi thư tiếp!"); return;
         }
-        String toName = rawTo == null ? "" : rawTo.trim();
-        String title = sanitizeMailText(rawTitle, MAX_TITLE_LEN, false);
-        String content = sanitizeMailText(rawContent, MAX_CONTENT_LEN, true);
-        if (toName.isEmpty() || title.isEmpty()) {
-            toast(p, "Vui lòng nhập tên người nhận và chủ đề (1–60 ký tự)!"); return;
-        }
+        String toName = rawTo == null ? "" : rawTo.trim(), title = sanitizeMailText(rawTitle, MAX_TITLE_LEN, false), content = sanitizeMailText(rawContent, MAX_CONTENT_LEN, true);
+        if (toName.isEmpty() || title.isEmpty()) { toast(p, "Vui lòng nhập tên người nhận và chủ đề (1–60 ký tự)!"); return; }
         PlayerAccount target = findAccountByName(toName);
         if (target == null) { toast(p, "Không tìm thấy người nhận \"" + toName + "\"!"); return; }
         if (target.playerId == p.playerId) { toast(p, "Không thể tự gửi thư cho chính mình!"); return; }
@@ -145,7 +148,7 @@ public final class MailboxManager {
             MailboxDataStore.addMailLocked(created);
         }
         LAST_SEND_AT.put(p.playerId, nowMs);
-        p.saveNow(); MailboxDataStore.saveNow(); writeMailAuditLog(created);
+        PlayerSaveScheduler.requestUrgentSave(p); MailboxDataStore.saveNow(); writeMailAuditLog(created);
         PacketWriter.sendBagItems(p.conn, p); PacketWriter.sendItemShortcuts(p.conn, p);
         if (fee > 0L) PacketWriter.sendCurrencies(p.conn, p);
         sendSent(p);
@@ -213,7 +216,7 @@ public final class MailboxManager {
     }
 
     private static void syncAfterClaim(PlayerAccount p) {
-        MailboxDataStore.saveNow(); p.saveNow();
+        MailboxDataStore.saveNow(); PlayerSaveScheduler.requestUrgentSave(p);
         PacketWriter.sendBagItems(p.conn, p); PacketWriter.sendCurrencies(p.conn, p);
         PacketWriter.sendItemShortcuts(p.conn, p); sendInbox(p);
     }
@@ -371,18 +374,20 @@ public final class MailboxManager {
     private static void writeMailAuditLog(MailboxDataStore.MailRecord m) {
         Path logFile = MailboxDataStore.resolveAuditLogPath();
         if (logFile == null || m == null) return;
-        try {
-            if (logFile.getParent() != null) Files.createDirectories(logFile.getParent());
-            StringBuilder items = new StringBuilder("[");
-            for (int i = 0; i < m.items.size(); i++) {
-                if (i > 0) items.append(',');
-                items.append(m.items.get(i).templateId).append('x').append(m.items.get(i).quantity);
-            }
-            String line = "[" + Instant.now() + "] mail#" + m.id + " from=" + m.senderId + "(" + m.senderName.replace('\n', ' ')
-                + ") to=" + m.receiverId + "(" + m.receiverName.replace('\n', ' ') + ") title=" + m.title.replace('\n', ' ')
-                + " items=" + items + "]" + System.lineSeparator();
-            Files.write(logFile, line.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
-        } catch (Throwable t) { System.err.println("[MailboxManager] Audit log error: " + t); }
+        StringBuilder items = new StringBuilder("[");
+        for (int i = 0; i < m.items.size(); i++) {
+            if (i > 0) items.append(',');
+            items.append(m.items.get(i).templateId).append('x').append(m.items.get(i).quantity);
+        }
+        String line = "[" + Instant.now() + "] mail#" + m.id + " from=" + m.senderId + "(" + m.senderName.replace('\n', ' ')
+            + ") to=" + m.receiverId + "(" + m.receiverName.replace('\n', ' ') + ") title=" + m.title.replace('\n', ' ')
+            + " items=" + items + "]" + System.lineSeparator();
+        AsyncStoreIoExecutor.enqueueOrdered(() -> {
+            try {
+                if (logFile.getParent() != null) Files.createDirectories(logFile.getParent());
+                Files.write(logFile, line.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+            } catch (Throwable t) { System.err.println("[MailboxManager] Audit log error: " + t); }
+        });
     }
 
     private static void toast(PlayerAccount p, String msg) {

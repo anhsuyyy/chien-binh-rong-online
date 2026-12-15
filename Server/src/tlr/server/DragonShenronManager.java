@@ -229,7 +229,6 @@ public final class DragonShenronManager {
                                 break;
                         }
                         p.shenronCooldownUntilMs = now + SUMMON_COOLDOWN_MS;
-                        p.saveNow();
                     }
                 }
             }
@@ -240,6 +239,7 @@ public final class DragonShenronManager {
             if (reopenMenu) openWishMenu(p);
             return false;
         }
+        PlayerSaveScheduler.requestUrgentSave(p);
         if (sendPet) PetZoneSyncService.sendPetFullInfo(p.conn, p);
         PacketWriter.sendBagItems(p.conn, p);
         PacketWriter.sendItemShortcuts(p.conn, p);
@@ -300,8 +300,8 @@ public final class DragonShenronManager {
             }
         }
         for (PlayerAccount pl : TlrServerMain.getOnlinePlayers()) expireBuffIfDue(pl, now);
-        if (GameWorld.ZONES != null) {
-            for (GameWorld.ZoneInstance z : GameWorld.ZONES.values()) {
+        if (GameWorld.ACTIVE_ZONES != null) {
+            for (GameWorld.ZoneInstance z : GameWorld.ACTIVE_ZONES) {
                 if (z != null && !z.players.isEmpty()) for (PlayerAccount pl : z.players) expireBuffIfDue(pl, now);
             }
         }

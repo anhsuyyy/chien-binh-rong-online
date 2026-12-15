@@ -46,9 +46,13 @@ final class BossSkillExecutor {
 
         if (victim.shieldUntilMs > now) {
             if (dealt > victim.maxHp) {
-                victim.shieldUntilMs = 0L;
                 if (victim.petOwnerMaster != null && victim.petOwnerMaster.pet != null) {
-                    victim.petOwnerMaster.pet.shieldUntilMs = 0L;
+                    synchronized (victim.petOwnerMaster.pet) {
+                        victim.petOwnerMaster.pet.shieldUntilMs = 0L;
+                        victim.shieldUntilMs = 0L;
+                    }
+                } else {
+                    victim.shieldUntilMs = 0L;
                 }
                 GameWorld.ZoneInstance vz = GameWorld.getZone(victim.mapId, victim.zoneId);
                 if (vz != null) {

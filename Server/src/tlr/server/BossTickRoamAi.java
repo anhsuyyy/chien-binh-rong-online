@@ -17,9 +17,13 @@ final class BossTickRoamAi {
         BossDamagePassiveHandler.DrainPlan drain;
         PlayerAccount skillVictim;
         BossRuntime.BossSkillSlot skillSlot;
+        final List<BossPacketBroadcaster.PendingMove> pendingMoves = new ArrayList<>(2);
+        Set<String> checkedRespawnSquads;
+        Set<String> checkedIdleSquads;
 
         void reset() {
             zone = null; rt = null; drain = null; skillVictim = null; skillSlot = null;
+            pendingMoves.clear();
         }
     }
 
@@ -27,8 +31,6 @@ final class BossTickRoamAi {
 
     static void tickAllBosses(long now) {
         bossLoopTicks++;
-        Set<String> checkedRespawnSquads = null;
-        Set<String> checkedIdleSquads = null;
         PendingAction action = new PendingAction();
 
         List<BossAiManager.BossRuntime> snapshot;
@@ -49,50 +51,19 @@ final class BossTickRoamAi {
             action.reset();
             Runnable postLockTask = null;
             try {
-                synchronized (BossAiManager.BOSS_LOCK) {
-                    if (BossSpawnSyncService.RUNTIMES_BY_PLAYER_ID.get(rt.actor.playerId) != rt) continue;
-                    if (rt.state == BossRuntime.STATE_REST) {
-                        if (!rt.isDungeonBoss && !rt.isPrivateDuel()) {
-                            if (rt.spec.squadKey != null) {
-                                if (checkedRespawnSquads == null) checkedRespawnSquads = new HashSet<>();
-                                if (checkedRespawnSquads.add(rt.spec.squadKey)) {
-                                    checkSquadRespawnLocked(rt.spec.squadKey, now);
-                                }
-                            } else if (rt.mob.respawnAtMs > 0L && now >= rt.mob.respawnAtMs) {
-                                BossSpawnSyncService.spawnBossIntoWorldLocked(rt, now, true);
-                            }
-                        }
-                        continue;
+                BossPacketBroadcaster.setDeferredMoveCollector(action.pendingMoves);
+                try {
+                    synchronized (BossAiManager.BOSS_LOCK) {
+                        postLockTask = tickSingleBossLocked(rt, now, action);
                     }
-
-                    GameWorld.ZoneInstance z = GameWorld.getZone(rt.actor.mapId, rt.actor.zoneId);
-                    if (rt.state == BossRuntime.STATE_DYING) {
-                        if (now >= rt.stateUntilMs) postLockTask = BossPhaseDeathManager.finalizeBossDeathAndDespawnLocked(z, rt, now);
-                    } else {
-                        if (rt.isArenaBoss) {
-                            if (MartialArtsArenaManager.pickArenaTargetLocked(z, rt, now) == null) continue;
-                        } else if (rt.isPrivateDuel() && PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now) == null) continue;
-                        if (!rt.isDungeonBoss && !rt.isCellJrMinion && !rt.isPrivateDuel()) {
-                            if (rt.spec.squadKey != null) {
-                                if (checkedIdleSquads == null) checkedIdleSquads = new HashSet<>();
-                                if (checkedIdleSquads.add(rt.spec.squadKey) && checkSquadIdleResetLocked(rt.spec.squadKey, now)) {
-                                    continue;
-                                }
-                            } else if (rt.lastPlayerDamageAtMs > 0L && now - rt.lastPlayerDamageAtMs >= BossRuntime.BOSS_IDLE_RESET_MS) {
-                                BossSpawnSyncService.spawnBossIntoWorldLocked(rt, now, true);
-                                continue;
-                            }
-                        }
-                        if (rt.state == BossRuntime.STATE_SQUAD_STANDBY) {
-                            BossMovementAi.groundWhitePkBossLocked(z, rt, now);
-                            continue;
-                        }
-                        if (tickBuffsAndChannelsLocked(z, rt, now)) continue;
-                        tickStateMachineLocked(z, rt, now, action);
-                    }
+                } finally {
+                    BossPacketBroadcaster.clearDeferredMoveCollector();
                 }
 
-                // Execute external Pet/Player/Dungeon callbacks strictly OUTSIDE BOSS_LOCK (prevents deadlock)
+                // Execute KryoNet move broadcasts & external callbacks strictly OUTSIDE BOSS_LOCK
+                for (int mi = 0, mn = action.pendingMoves.size(); mi < mn; mi++) {
+                    BossPacketBroadcaster.flushPendingMove(action.pendingMoves.get(mi));
+                }
                 if (postLockTask != null) {
                     postLockTask.run();
                 }
@@ -106,6 +77,44 @@ final class BossTickRoamAi {
                 System.err.println("[BossAiManager] tick error on " + rt.actor.name + ": " + e);
             }
         }
+    }
+
+    private static Runnable tickSingleBossLocked(BossAiManager.BossRuntime rt, long now, PendingAction action) {
+        if (BossSpawnSyncService.RUNTIMES_BY_PLAYER_ID.get(rt.actor.playerId) != rt) return null;
+        if (rt.state == BossRuntime.STATE_REST) {
+            if (!rt.isDungeonBoss && !rt.isPrivateDuel()) {
+                if (rt.spec.squadKey != null) {
+                    if (action.checkedRespawnSquads == null) action.checkedRespawnSquads = new HashSet<>();
+                    if (action.checkedRespawnSquads.add(rt.spec.squadKey)) checkSquadRespawnLocked(rt.spec.squadKey, now);
+                } else if (rt.mob.respawnAtMs > 0L && now >= rt.mob.respawnAtMs) {
+                    BossSpawnSyncService.spawnBossIntoWorldLocked(rt, now, true);
+                }
+            }
+            return null;
+        }
+        GameWorld.ZoneInstance z = GameWorld.getZone(rt.actor.mapId, rt.actor.zoneId);
+        if (rt.state == BossRuntime.STATE_DYING) {
+            return (now >= rt.stateUntilMs) ? BossPhaseDeathManager.finalizeBossDeathAndDespawnLocked(z, rt, now) : null;
+        }
+        if (rt.isArenaBoss) {
+            if (MartialArtsArenaManager.pickArenaTargetLocked(z, rt, now) == null) return null;
+        } else if (rt.isPrivateDuel() && PrivateDuelBossManager.pickDuelTargetLocked(z, rt, now) == null) return null;
+        if (!rt.isDungeonBoss && !rt.isCellJrMinion && !rt.isPrivateDuel()) {
+            if (rt.spec.squadKey != null) {
+                if (action.checkedIdleSquads == null) action.checkedIdleSquads = new HashSet<>();
+                if (action.checkedIdleSquads.add(rt.spec.squadKey) && checkSquadIdleResetLocked(rt.spec.squadKey, now)) return null;
+            } else if (rt.lastPlayerDamageAtMs > 0L && now - rt.lastPlayerDamageAtMs >= BossRuntime.BOSS_IDLE_RESET_MS) {
+                BossSpawnSyncService.spawnBossIntoWorldLocked(rt, now, true);
+                return null;
+            }
+        }
+        if (rt.state == BossRuntime.STATE_SQUAD_STANDBY) {
+            BossMovementAi.groundWhitePkBossLocked(z, rt, now);
+            return null;
+        }
+        if (tickBuffsAndChannelsLocked(z, rt, now)) return null;
+        tickStateMachineLocked(z, rt, now, action);
+        return null;
     }
 
     private static void checkSquadRespawnLocked(String squadKey, long now) {

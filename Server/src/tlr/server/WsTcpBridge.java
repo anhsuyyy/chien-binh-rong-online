@@ -15,8 +15,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *  - Standard HTTP requests (/res/*, /update-version/*, /resources/*, /api/*) -> HTTP server (127.0.0.1:7551)
  */
 public final class WsTcpBridge {
-    public static final int MAX_TOTAL_CONNECTIONS = 500;
-    public static final int MAX_CONNECTIONS_PER_IP = 8;
+    public static final int MAX_TOTAL_CONNECTIONS = 1500;
+    public static final int MAX_CONNECTIONS_PER_IP = 32;
     public static final int MAX_WS_FRAME_BYTES = 65536;
 
     private static final String WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";

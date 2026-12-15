@@ -131,6 +131,7 @@ public final class RankingTitleRewardSmokeTest {
         check(zgBox.size() == 1 && zgBox.get(0).items.get(0).templateId == 383, "Acc 0 Vàng chỉ nhận #383, không nhận #385");
         List<MailboxDataStore.MailRecord> rBox = MailboxDataStore.getInbox(richLow.playerId);
         check(rBox.size() == 2 && rBox.stream().anyMatch(m -> m.items.get(0).templateId == 385), "Acc có Vàng phải nhận #385");
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         check(Files.exists(payoutFile), "Phải ghi ranking_title_payout.json ra temp file");
     }
 

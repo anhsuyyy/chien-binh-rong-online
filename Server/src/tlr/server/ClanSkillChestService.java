@@ -177,7 +177,7 @@ public final class ClanSkillChestService {
             }
         }
         if (takenFromBag > 0L) {
-            actor.saveNow();
+            PlayerSaveScheduler.requestUrgentSave(actor);
             PacketWriter.sendBagItems(actor.conn, actor);
             PacketWriter.sendItemShortcuts(actor.conn, actor);
         }

@@ -220,7 +220,7 @@ public final class ClanSmokeTest {
             "Cho đậu phải rút từ Rương & gửi toast gọn cho 2 bên");
 
         // Atomic save/reload giữ iconTier
-        Path savedFile = tmpDir.resolve("clan_" + c.id + ".json");
+        AsyncStoreIoExecutor.flushAllSync(3000L); Path savedFile = tmpDir.resolve("clan_" + c.id + ".json");
         check(Files.isRegularFile(savedFile) && !Files.exists(tmpDir.resolve("clan_" + c.id + ".json.tmp")), "Phải ghi atomic clan_<id>.json");
         int cidCheck = c.id; ClanDataStore.loadAll();
         ClanDataStore.ClanRecord reloaded = ClanDataStore.CLANS_BY_ID.get(cidCheck);

@@ -128,6 +128,7 @@ public final class DoanhTraiSmokeTest {
                 "Dùng #178 hợp lệ phải trừ 1 vé và đưa vào #38 đúng zone");
             check(instA.powerScale > 1.0f && DoanhTraiDailyStore.hasClanRunToday(cA.id) && DoanhTraiDailyStore.hasPlayerRunToday(a1.playerId),
                 "Phải ghi nhận lượt ngày và tính powerScale > 1.0f cho đội mạnh");
+            AsyncStoreIoExecutor.flushAllSync(3000L);
             check(Files.isRegularFile(dailyFile), "Phải lưu atomic doanh-trai-daily.json");
             DoanhTraiDailyStore.load();
             check(DoanhTraiDailyStore.hasClanRunToday(cA.id) && DoanhTraiDailyStore.hasPlayerRunToday(a1.playerId),

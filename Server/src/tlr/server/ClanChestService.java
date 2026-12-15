@@ -66,7 +66,7 @@ public final class ClanChestService {
                 clanJson = ClanDataStore.snapshotClanJsonLocked(c);
             }
         }
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
         ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         PacketWriter.sendBagItems(p.conn, p);
         PacketWriter.sendItemShortcuts(p.conn, p);
@@ -253,7 +253,7 @@ public final class ClanChestService {
                 }
             }
         }
-        if (saveReceiver) receiver.saveNow();
+        if (saveReceiver) PlayerSaveScheduler.requestUrgentSave(receiver);
         ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         if (activatedLogo) {
             ClanPacketWriter.broadcastChest(c);

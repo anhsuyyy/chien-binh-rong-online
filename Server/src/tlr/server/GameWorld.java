@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class GameWorld {
     public static final int ZONES_PER_MAP = 5; // 5 zones per map (Khu 0..4)
     static final AtomicInteger NEXT_DROP_ID = new AtomicInteger(1);
-    private static final ScheduledExecutorService SCHEDULER = Executors.newScheduledThreadPool(2, r -> {
+    private static final ScheduledExecutorService SCHEDULER = Executors.newScheduledThreadPool(4, r -> {
         Thread t = new Thread(r, "tlr-sched");
         t.setDaemon(true);
         return t;
@@ -67,12 +67,76 @@ public final class GameWorld {
         public int equipQuality = -1;
     }
 
+    public static final Set<ZoneInstance> ACTIVE_ZONES = ConcurrentHashMap.newKeySet();
+    public static final Set<ZoneInstance> DROP_ACTIVE_ZONES = ConcurrentHashMap.newKeySet();
+
+    static final class ZonePlayerList extends CopyOnWriteArrayList<PlayerAccount> {
+        private final ZoneInstance ownerZone;
+        ZonePlayerList(ZoneInstance ownerZone) { this.ownerZone = ownerZone; }
+        private void onAdded(PlayerAccount p) { if (p != null) p.currentZone = ownerZone; ACTIVE_ZONES.add(ownerZone); }
+        private void onRemoved(Object o) {
+            if (o instanceof PlayerAccount && ((PlayerAccount) o).currentZone == ownerZone) ((PlayerAccount) o).currentZone = null;
+            if (isEmpty()) ACTIVE_ZONES.remove(ownerZone);
+        }
+        @Override public synchronized boolean add(PlayerAccount p) { boolean ok = super.add(p); if (ok) onAdded(p); return ok; }
+        @Override public synchronized void add(int i, PlayerAccount p) { super.add(i, p); onAdded(p); }
+        @Override public synchronized boolean addIfAbsent(PlayerAccount p) { boolean ok = super.addIfAbsent(p); if (ok) onAdded(p); return ok; }
+        @Override public synchronized boolean addAll(Collection<? extends PlayerAccount> c) {
+            boolean ok = super.addAll(c);
+            if (ok && c != null) { for (PlayerAccount p : c) if (p != null) p.currentZone = ownerZone; if (!isEmpty()) ACTIVE_ZONES.add(ownerZone); }
+            return ok;
+        }
+        @Override public synchronized boolean addAll(int i, Collection<? extends PlayerAccount> c) {
+            boolean ok = super.addAll(i, c);
+            if (ok && c != null) { for (PlayerAccount p : c) if (p != null) p.currentZone = ownerZone; if (!isEmpty()) ACTIVE_ZONES.add(ownerZone); }
+            return ok;
+        }
+        @Override public synchronized boolean remove(Object o) { boolean ok = super.remove(o); if (ok) onRemoved(o); return ok; }
+        @Override public synchronized PlayerAccount remove(int i) { PlayerAccount old = super.remove(i); onRemoved(old); return old; }
+        @Override public synchronized boolean removeAll(Collection<?> c) {
+            boolean ok = super.removeAll(c);
+            if (ok && c != null) { for (Object o : c) onRemoved(o); if (isEmpty()) ACTIVE_ZONES.remove(ownerZone); }
+            return ok;
+        }
+        @Override public synchronized boolean retainAll(Collection<?> c) {
+            List<PlayerAccount> prev = new ArrayList<>(this); boolean ok = super.retainAll(c);
+            if (ok) { for (PlayerAccount p : prev) if (p != null && p.currentZone == ownerZone && !contains(p)) p.currentZone = null; if (isEmpty()) ACTIVE_ZONES.remove(ownerZone); }
+            return ok;
+        }
+        @Override public synchronized boolean removeIf(java.util.function.Predicate<? super PlayerAccount> f) {
+            List<PlayerAccount> prev = new ArrayList<>(this); boolean ok = super.removeIf(f);
+            if (ok) { for (PlayerAccount p : prev) if (p != null && p.currentZone == ownerZone && !contains(p)) p.currentZone = null; if (isEmpty()) ACTIVE_ZONES.remove(ownerZone); }
+            return ok;
+        }
+        @Override public synchronized void clear() {
+            for (PlayerAccount p : this) if (p != null && p.currentZone == ownerZone) p.currentZone = null;
+            super.clear(); ACTIVE_ZONES.remove(ownerZone);
+        }
+    }
+
+    static final class ZoneDropMap extends ConcurrentHashMap<Integer, GroundDrop> {
+        private final ZoneInstance ownerZone;
+        ZoneDropMap(ZoneInstance ownerZone) { this.ownerZone = ownerZone; }
+        private void syncRemove() { ownerZone.syncDropActive(); }
+        @Override public GroundDrop put(Integer k, GroundDrop v) { GroundDrop p = super.put(k, v); if (!DROP_ACTIVE_ZONES.contains(ownerZone)) DROP_ACTIVE_ZONES.add(ownerZone); return p; }
+        @Override public GroundDrop putIfAbsent(Integer k, GroundDrop v) { GroundDrop p = super.putIfAbsent(k, v); if (p == null && !DROP_ACTIVE_ZONES.contains(ownerZone)) DROP_ACTIVE_ZONES.add(ownerZone); return p; }
+        @Override public void putAll(Map<? extends Integer, ? extends GroundDrop> m) { super.putAll(m); if (!isEmpty() && !DROP_ACTIVE_ZONES.contains(ownerZone)) DROP_ACTIVE_ZONES.add(ownerZone); }
+        @Override public GroundDrop remove(Object k) { GroundDrop p = super.remove(k); syncRemove(); return p; }
+        @Override public boolean remove(Object k, Object v) { boolean ok = super.remove(k, v); if (ok) syncRemove(); return ok; }
+        @Override public void clear() { super.clear(); DROP_ACTIVE_ZONES.remove(ownerZone); if (!isEmpty()) DROP_ACTIVE_ZONES.add(ownerZone); }
+    }
+
     public static class ZoneInstance {
         public final int mapId;
         public final int zoneId;
-        public final List<PlayerAccount> players = new CopyOnWriteArrayList<>();
+        public final CopyOnWriteArrayList<PlayerAccount> players = new ZonePlayerList(this);
         public final List<LiveMob> mobs = new CopyOnWriteArrayList<>();
-        public final Map<Integer, GroundDrop> drops = new ConcurrentHashMap<>();
+        public final Map<Integer, GroundDrop> drops = new ZoneDropMap(this);
+
+        void syncDropActive() {
+            if (drops.isEmpty()) { DROP_ACTIVE_ZONES.remove(this); if (!drops.isEmpty()) DROP_ACTIVE_ZONES.add(this); }
+            else if (!DROP_ACTIVE_ZONES.contains(this)) DROP_ACTIVE_ZONES.add(this);
+        }
 
         public ZoneInstance(int mapId, int zoneId) {
             this.mapId = mapId;
@@ -149,7 +213,7 @@ public final class GameWorld {
     static long tickCounter = 0L;
 
     public static synchronized void init() {
-        ZONES.clear();
+        ZONES.clear(); ACTIVE_ZONES.clear(); DROP_ACTIVE_ZONES.clear();
         if (FeatureFlags.ENABLE_DOANH_TRAI) {
             DoanhTraiDungeon.resetAll();
         }
@@ -200,7 +264,7 @@ public final class GameWorld {
     private static void tickCellGamesCommentator() {
         try {
             String line = null;
-            for (ZoneInstance z : ZONES.values()) {
+            for (ZoneInstance z : ACTIVE_ZONES) {
                 if (z == null || z.mapId != 83 || z.players.isEmpty()) continue;
                 if (line == null) {
                     line = CELL_GAMES_COMMENTARY[Math.floorMod(cellGamesCommentIdx++, CELL_GAMES_COMMENTARY.length)];
@@ -226,7 +290,7 @@ public final class GameWorld {
             z.rebuildMobs();
         }
         spawnAllWorldBosses();
-        for (ZoneInstance z : ZONES.values()) {
+        for (ZoneInstance z : ACTIVE_ZONES) {
             for (PlayerAccount p : new ArrayList<>(z.players)) {
                 if (p.conn != null && p.conn.isConnected()) {
                     joinZoneAndSendMap(p, p.mapId, p.zoneId, p.x, p.y, false);
@@ -290,7 +354,8 @@ public final class GameWorld {
     /** Dọn sạch phòng riêng (Doanh Trại Độc Nhãn / Doanh Trại Bang Hội) khỏi RAM khi đóng hoặc trống. */
     public static void removePrivateZone(int mapId, int instanceId) {
         if (!WorldRegions.isNoZonePrivateMap(mapId)) return;
-        ZONES.remove(zoneKey(mapId, Math.max(0, instanceId)));
+        ZoneInstance rem = ZONES.remove(zoneKey(mapId, Math.max(0, instanceId)));
+        if (rem != null) { ACTIVE_ZONES.remove(rem); DROP_ACTIVE_ZONES.remove(rem); }
     }
 
     public static void cancelEnergyRecovery(PlayerAccount p) {
@@ -552,137 +617,37 @@ public final class GameWorld {
     // =========================================================================
     public static final int MAP_CHANGE_ZONE_CAPACITY = MapTransferManager.MAP_CHANGE_ZONE_CAPACITY;
 
-    public static void enterGame(PlayerAccount p, boolean isCapsuleLanding) {
-        MapTransferManager.enterGame(p, isCapsuleLanding);
-    }
-
-    public static byte pickZoneForMapChange(int mapId) {
-        return MapTransferManager.pickZoneForMapChange(mapId);
-    }
-
-    public static boolean isPlayerInsideWaypoint(PlayerAccount p, WorldConfig.WaypointSpec w, float px, float py, boolean clickRequest) {
-        return MapTransferManager.isPlayerInsideWaypoint(p, w, px, py, clickRequest);
-    }
-
-    public static boolean tryUseWaypoint(PlayerAccount p, WorldConfig.WaypointSpec w, boolean clickRequest) {
-        return MapTransferManager.tryUseWaypoint(p, w, clickRequest);
-    }
-
-    public static void joinZoneAndSendMap(PlayerAccount p, int targetMapId, int targetZoneId, float spawnX, float spawnY, boolean capsuleLanding) {
-        MapTransferManager.joinZoneAndSendMap(p, targetMapId, targetZoneId, spawnX, spawnY, capsuleLanding);
-    }
-
-    public static void sendMagicTreeInfo(Connection conn, PlayerAccount p, int npcTemplateId) {
-        MapTransferManager.sendMagicTreeInfo(conn, p, npcTemplateId);
-    }
-
-    public static void removeFromCurrentZone(PlayerAccount p, byte exitType) {
-        MapTransferManager.removeFromCurrentZone(p, exitType);
-    }
-
-    public static void handleAvoidBossEscape(PlayerAccount p) {
-        MapTransferManager.handleAvoidBossEscape(p);
-    }
-
-    public static void handleLearnOrUpgradeSkill(PlayerAccount p, int skillId) {
-        SkillLearnManager.handleLearnOrUpgradeSkill(p, skillId);
-    }
-
-    public static void handleUpgradePotential(PlayerAccount p, int rawCode) {
-        StatPointManager.handleUpgradePotential(p, rawCode);
-    }
-
-    public static void handleUseSkill(PlayerAccount p, int skillType, int skillId, int targetType, int targetId) {
-        SkillCastDispatcher.handleUseSkill(p, skillType, skillId, targetType, targetId);
-    }
-
-    public static boolean canPlayerAttackPlayer(PlayerAccount attacker, PlayerAccount victim, long now) {
-        return CombatDamageEngine.canPlayerAttackPlayer(attacker, victim, now);
-    }
-
-    public static PlayerAccount findPlayerInZone(ZoneInstance z, int playerId) {
-        return CombatDamageEngine.findPlayerInZone(z, playerId);
-    }
-
-    public static long applyActorHitToPlayer(ZoneInstance z, int attackerActorId, String attackerName,
-                                             PlayerAccount victim, long rawDmg, boolean isCrit, int syncDelayMs,
-                                             long now, boolean notifyVictimPetRevenge) {
-        return CombatDamageEngine.applyActorHitToPlayer(z, attackerActorId, attackerName, victim, rawDmg, isCrit, syncDelayMs, now, notifyVictimPetRevenge);
-    }
-
-    public static long computeNroHitTiemNangPublic(PlayerAccount p, LiveMob m, long dealt) {
-        return PlayerExpLevelManager.computeNroHitTiemNangPublic(p, m, dealt);
-    }
-
-    public static void applyPlayerLeechOnHit(PlayerAccount p, long dealt) {
-        CombatDamageEngine.applyPlayerLeechOnHit(p, dealt);
-    }
-
-    public static void addPlayerExp(PlayerAccount p, long gain) {
-        PlayerExpLevelManager.addPlayerExp(p, gain);
-    }
-
-    static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) {
-        MobDropPickupManager.onMobKilled(z, killer, m, null);
-    }
-
-    static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m, Set<Integer> bossDamagers) {
-        MobDropPickupManager.onMobKilled(z, killer, m, bossDamagers);
-    }
-
-    static void spawnDrop(ZoneInstance z, List<GroundDrop> list, int tplId, int qty, long goldAmt, float x, float y, int ownerId, long now) {
-        MobDropPickupManager.spawnDrop(z, list, tplId, qty, goldAmt, x, y, ownerId, now);
-    }
-
-    public static void handlePickItem(PlayerAccount p, int itemMapId) {
-        MobDropPickupManager.handlePickItem(p, itemMapId);
-    }
-
-    public static void handleInventoryAction(PlayerAccount p, byte sub, int idx1, int idx2) {
-        BagEquipManager.handleInventoryAction(p, sub, idx1, idx2);
-    }
-
-    public static void handleNpcTalk(PlayerAccount p, int npcTemplateId) {
-        NpcDialogueManager.handleNpcTalk(p, npcTemplateId);
-    }
-
-    public static void handleNpcMenuSelect(PlayerAccount p, int optionIndex) {
-        NpcDialogueManager.handleNpcMenuSelect(p, optionIndex);
-    }
-
-    public static void openSpaceshipMenu(PlayerAccount p) {
-        SpaceportCapsuleManager.openSpaceshipMenu(p);
-    }
-
-    public static void openStarterSpaceportMenu(PlayerAccount p) {
-        SpaceportCapsuleManager.openStarterSpaceportMenu(p);
-    }
-
-    public static void openCapsuleMenu(PlayerAccount p) {
-        SpaceportCapsuleManager.openCapsuleMenu(p);
-    }
-
-    public static void handleSpaceshipTravel(PlayerAccount p, int destIndex) {
-        SpaceportCapsuleManager.handleSpaceshipTravel(p, destIndex);
-    }
-
-    public static void openClassShop(PlayerAccount p) {
-        ShopManager.openClassShop(p);
-    }
-
-    public static void openBabaForgeShop(PlayerAccount p) {
-        ShopManager.openBabaForgeShop(p);
-    }
-
-    public static void openSatanShop(PlayerAccount p) {
-        ShopManager.openSatanShop(p);
-    }
-
-    public static void handleShopBuy(PlayerAccount p, int tabIndex, int itemTemplateId, int quantity) {
-        ShopManager.handleShopBuy(p, tabIndex, itemTemplateId, quantity);
-    }
-
-    public static boolean handleChatCommand(PlayerAccount p, String msg) {
-        return AdminChatCommandManager.handleChatCommand(p, msg);
-    }
+    public static void enterGame(PlayerAccount p, boolean isCapsuleLanding) { MapTransferManager.enterGame(p, isCapsuleLanding); }
+    public static byte pickZoneForMapChange(int mapId) { return MapTransferManager.pickZoneForMapChange(mapId); }
+    public static boolean isPlayerInsideWaypoint(PlayerAccount p, WorldConfig.WaypointSpec w, float px, float py, boolean clickRequest) { return MapTransferManager.isPlayerInsideWaypoint(p, w, px, py, clickRequest); }
+    public static boolean tryUseWaypoint(PlayerAccount p, WorldConfig.WaypointSpec w, boolean clickRequest) { return MapTransferManager.tryUseWaypoint(p, w, clickRequest); }
+    public static void joinZoneAndSendMap(PlayerAccount p, int targetMapId, int targetZoneId, float spawnX, float spawnY, boolean capsuleLanding) { MapTransferManager.joinZoneAndSendMap(p, targetMapId, targetZoneId, spawnX, spawnY, capsuleLanding); }
+    public static void sendMagicTreeInfo(Connection conn, PlayerAccount p, int npcTemplateId) { MapTransferManager.sendMagicTreeInfo(conn, p, npcTemplateId); }
+    public static void removeFromCurrentZone(PlayerAccount p, byte exitType) { MapTransferManager.removeFromCurrentZone(p, exitType); }
+    public static void handleAvoidBossEscape(PlayerAccount p) { MapTransferManager.handleAvoidBossEscape(p); }
+    public static void handleLearnOrUpgradeSkill(PlayerAccount p, int skillId) { SkillLearnManager.handleLearnOrUpgradeSkill(p, skillId); }
+    public static void handleUpgradePotential(PlayerAccount p, int rawCode) { StatPointManager.handleUpgradePotential(p, rawCode); }
+    public static void handleUseSkill(PlayerAccount p, int skillType, int skillId, int targetType, int targetId) { SkillCastDispatcher.handleUseSkill(p, skillType, skillId, targetType, targetId); }
+    public static boolean canPlayerAttackPlayer(PlayerAccount attacker, PlayerAccount victim, long now) { return CombatDamageEngine.canPlayerAttackPlayer(attacker, victim, now); }
+    public static PlayerAccount findPlayerInZone(ZoneInstance z, int playerId) { return CombatDamageEngine.findPlayerInZone(z, playerId); }
+    public static long applyActorHitToPlayer(ZoneInstance z, int attackerActorId, String attackerName, PlayerAccount victim, long rawDmg, boolean isCrit, int syncDelayMs, long now, boolean notifyVictimPetRevenge) { return CombatDamageEngine.applyActorHitToPlayer(z, attackerActorId, attackerName, victim, rawDmg, isCrit, syncDelayMs, now, notifyVictimPetRevenge); }
+    public static long computeNroHitTiemNangPublic(PlayerAccount p, LiveMob m, long dealt) { return PlayerExpLevelManager.computeNroHitTiemNangPublic(p, m, dealt); }
+    public static void applyPlayerLeechOnHit(PlayerAccount p, long dealt) { CombatDamageEngine.applyPlayerLeechOnHit(p, dealt); }
+    public static void addPlayerExp(PlayerAccount p, long gain) { PlayerExpLevelManager.addPlayerExp(p, gain); }
+    static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m) { MobDropPickupManager.onMobKilled(z, killer, m, null); }
+    static void onMobKilled(ZoneInstance z, PlayerAccount killer, LiveMob m, Set<Integer> bossDamagers) { MobDropPickupManager.onMobKilled(z, killer, m, bossDamagers); }
+    static void spawnDrop(ZoneInstance z, List<GroundDrop> list, int tplId, int qty, long goldAmt, float x, float y, int ownerId, long now) { MobDropPickupManager.spawnDrop(z, list, tplId, qty, goldAmt, x, y, ownerId, now); }
+    public static void handlePickItem(PlayerAccount p, int itemMapId) { MobDropPickupManager.handlePickItem(p, itemMapId); }
+    public static void handleInventoryAction(PlayerAccount p, byte sub, int idx1, int idx2) { BagEquipManager.handleInventoryAction(p, sub, idx1, idx2); }
+    public static void handleNpcTalk(PlayerAccount p, int npcTemplateId) { NpcDialogueManager.handleNpcTalk(p, npcTemplateId); }
+    public static void handleNpcMenuSelect(PlayerAccount p, int optionIndex) { NpcDialogueManager.handleNpcMenuSelect(p, optionIndex); }
+    public static void openSpaceshipMenu(PlayerAccount p) { SpaceportCapsuleManager.openSpaceshipMenu(p); }
+    public static void openStarterSpaceportMenu(PlayerAccount p) { SpaceportCapsuleManager.openStarterSpaceportMenu(p); }
+    public static void openCapsuleMenu(PlayerAccount p) { SpaceportCapsuleManager.openCapsuleMenu(p); }
+    public static void handleSpaceshipTravel(PlayerAccount p, int destIndex) { SpaceportCapsuleManager.handleSpaceshipTravel(p, destIndex); }
+    public static void openClassShop(PlayerAccount p) { ShopManager.openClassShop(p); }
+    public static void openBabaForgeShop(PlayerAccount p) { ShopManager.openBabaForgeShop(p); }
+    public static void openSatanShop(PlayerAccount p) { ShopManager.openSatanShop(p); }
+    public static void handleShopBuy(PlayerAccount p, int tabIndex, int itemTemplateId, int quantity) { ShopManager.handleShopBuy(p, tabIndex, itemTemplateId, quantity); }
+    public static boolean handleChatCommand(PlayerAccount p, String msg) { return AdminChatCommandManager.handleChatCommand(p, msg); }
 }

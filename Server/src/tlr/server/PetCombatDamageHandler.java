@@ -111,32 +111,44 @@ final class PetCombatDamageHandler {
         if (!PetZoneSyncService.isPetVisibleInWorld(master)) return null;
         PlayerAccount.PetData pet = master.pet;
         if (pet == null || pet.hp <= 0L) return null;
-        GameWorld.ZoneInstance z = GameWorld.ZONES != null ? GameWorld.getZone(master.mapId, master.zoneId) : null;
+        GameWorld.ZoneInstance z = (master.currentZone != null && master.currentZone.mapId == master.mapId && master.currentZone.zoneId == master.zoneId)
+            ? master.currentZone
+            : (GameWorld.ZONES != null ? GameWorld.getZone(master.mapId, master.zoneId) : null);
         if (PetNroParityHelper.isMasterInSoloMode(z, master, System.currentTimeMillis())) return null;
-        PlayerAccount c = new PlayerAccount();
-        c.playerId = -Math.abs(master.playerId);
-        c.petOwnerMaster = master;
-        String cleanName = (pet.name != null && !pet.name.trim().isEmpty())
-            ? pet.name.trim().replace("#", "")
-            : ("Đệ tử " + PetProfileGrowthService.getPetSpeciesName(pet));
-        c.name = cleanName;
-        c.mapId = master.mapId;
-        c.zoneId = master.zoneId;
-        c.x = pet.x != 0f ? pet.x : (master.x - PetAiLoopService.FOLLOW_STAND_GAP_X);
-        c.y = pet.y != 0f ? pet.y : master.y;
-        c.isFlying = pet.isFlying;
-        c.hp = pet.hp;
-        c.maxHp = Math.max(1L, pet.maxHp);
-        c.mp = pet.mp;
-        c.maxMp = Math.max(1L, pet.maxMp);
-        c.defense = Math.max(0L, pet.defense);
-        c.dodgePct = pet.dodgePct;
-        c.reflectPct = pet.reflectPct;
-        c.shieldUntilMs = pet.shieldUntilMs;
-        c.blindUntilMs = pet.blindUntilMs;
-        c.sleepUntilMs = pet.sleepUntilMs;
-        c.bindUntilMs = pet.bindUntilMs;
-        return c;
+        synchronized (pet) {
+            PlayerAccount c = pet.cachedCombatantView;
+            if (c == null) {
+                c = new PlayerAccount();
+                pet.cachedCombatantView = c;
+            }
+            c.playerId = -Math.abs(master.playerId);
+            c.petOwnerMaster = master;
+            String cleanName = (pet.name != null && !pet.name.trim().isEmpty())
+                ? pet.name.trim().replace("#", "")
+                : ("Đệ tử " + PetProfileGrowthService.getPetSpeciesName(pet));
+            c.name = cleanName;
+            c.mapId = master.mapId;
+            c.zoneId = master.zoneId;
+            c.x = pet.x != 0f ? pet.x : (master.x - PetAiLoopService.FOLLOW_STAND_GAP_X);
+            c.y = pet.y != 0f ? pet.y : master.y;
+            c.isFlying = pet.isFlying;
+            c.hp = pet.hp;
+            c.maxHp = Math.max(1L, pet.maxHp);
+            c.mp = pet.mp;
+            c.maxMp = Math.max(1L, pet.maxMp);
+            c.attack = Math.max(0L, pet.attack);
+            c.defense = Math.max(0L, pet.defense);
+            c.crit = pet.crit;
+            c.dodgePct = pet.dodgePct;
+            c.reflectPct = pet.reflectPct;
+            c.pkType = master.pkType;
+            c.clanId = master.clanId;
+            c.shieldUntilMs = pet.shieldUntilMs;
+            c.blindUntilMs = pet.blindUntilMs;
+            c.sleepUntilMs = pet.sleepUntilMs;
+            c.bindUntilMs = pet.bindUntilMs;
+            return c;
+        }
     }
 
     static boolean applyBossSkillDamageToPet(GameWorld.ZoneInstance z, PlayerAccount master,

@@ -307,7 +307,7 @@ public final class MartialArtsArenaManager {
         }
         PacketWriter.sendCurrencies(winner.conn, winner);
         if (r.round == 7 && !stoneToMail) PacketWriter.sendBagItems(winner.conn, winner);
-        winner.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(winner);
 
         if (r.round == 7 && stoneToMail) {
             PlayerAccount.ItemInst mailStone = new PlayerAccount.ItemInst(ITEM_PROTECT_STONE, 1);

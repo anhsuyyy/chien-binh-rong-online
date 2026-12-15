@@ -168,7 +168,7 @@ public final class ClanManager {
                 clanJson = ClanDataStore.snapshotClanJsonLocked(created);
             }
         }
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
         ClanDataStore.writeClanJsonAsyncOrDirect(created.id, clanJson);
         PacketWriter.sendCurrencies(p.conn, p);
         ClanPacketWriter.sendFullClanSync(p, created);
@@ -250,7 +250,7 @@ public final class ClanManager {
             ClanChatBeanService.appendNoticeLocked(c, p.name + " đã hiến " + String.format(Locale.US, "%,d", amount) + " Vàng vào Quỹ bang.");
             clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
         ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         PacketWriter.sendCurrencies(p.conn, p);
         ClanPacketWriter.broadcastMyClan(c);
@@ -280,7 +280,7 @@ public final class ClanManager {
             ClanChatBeanService.appendNoticeLocked(c, p.name + " đã hiến " + amount + " Ngọc vào Quỹ bang.");
             clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
         ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         PacketWriter.sendCurrencies(p.conn, p);
         ClanPacketWriter.broadcastMyClan(c);

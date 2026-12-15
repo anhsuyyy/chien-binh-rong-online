@@ -206,7 +206,7 @@ public final class BlackStarEventManager {
             }
         }
         if (errMsg != null) { PacketWriter.sendToast(p.conn, errMsg); return; }
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
         if (p.conn != null && p.conn.isConnected()) { PacketWriter.sendCurrencies(p.conn, p); PacketWriter.sendFullMyPlayerRefresh(p.conn, p); }
         int remSec = 0; boolean valid = false;
         synchronized (EVENT_LOCK) {

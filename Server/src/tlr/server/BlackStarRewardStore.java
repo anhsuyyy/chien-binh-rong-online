@@ -8,6 +8,7 @@ import java.nio.file.*;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Lưu/nạp JSON blackstar_rewards.json dưới IO_LOCK riêng & tính buff/hạn 24h Sao Đen (<= 160 dòng).
@@ -15,16 +16,12 @@ import java.util.concurrent.ConcurrentHashMap;
 final class BlackStarRewardStore {
     static final Object IO_LOCK = new Object();
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-    private static final String[] BUFF_NAMES = {
-        "", "+10% Sức đánh", "+15% HP tối đa", "+15% KI tối đa", "+20% TNSM & Vàng", "+10% Chí mạng", "+20% Phản sát thương", "+100 Ngọc xanh"
-    };
+    private static final String[] BUFF_NAMES = {"", "+10% Sức đánh", "+15% HP tối đa", "+15% KI tối đa", "+20% TNSM & Vàng", "+10% Chí mạng", "+20% Phản sát thương", "+100 Ngọc xanh"};
     private static volatile Path overrideStorePath = null;
     private static long lastWrittenSeq = 0L;
+    private static final AtomicReference<Snapshot> LATEST_SNAP = new AtomicReference<>();
 
-    static final class Snapshot {
-        final Path path; final long seq; final String json;
-        Snapshot(Path path, long seq, String json) { this.path = path; this.seq = seq; this.json = json; }
-    }
+    static final class Snapshot { final Path path; final long seq; final String json; Snapshot(Path p, long s, String j) { path = p; seq = s; json = j; } }
 
     static final class LoadedState {
         String lastScheduledDate = "", star7ClaimedDate = "";
@@ -35,7 +32,7 @@ final class BlackStarRewardStore {
 
     private BlackStarRewardStore() {}
 
-    static void setOverridePath(Path path) { overrideStorePath = path; }
+    static void setOverridePath(Path path) { AsyncStoreIoExecutor.flushAllSync(3000L); overrideStorePath = path; LATEST_SNAP.set(null); }
     static boolean hasOverride() { return overrideStorePath != null; }
     static String describeStarBuff(int star) { return (star >= 1 && star <= 7) ? BUFF_NAMES[star] : ""; }
     static String vnDateString(long now) { return Instant.ofEpochMilli(now).atZone(VN_ZONE).toLocalDate().toString(); }
@@ -94,17 +91,23 @@ final class BlackStarRewardStore {
 
     static void writeSnapshot(Snapshot snap) {
         if (snap == null || snap.path == null) return;
+        LATEST_SNAP.accumulateAndGet(snap, (c, n) -> (c == null || n.seq > c.seq) ? n : c);
+        AsyncStoreIoExecutor.enqueueCoalesced("blackstar", BlackStarRewardStore::flushLatest);
+    }
+
+    private static void flushLatest() {
+        Snapshot snap = LATEST_SNAP.get();
+        if (snap == null || snap.path == null) return;
         synchronized (IO_LOCK) {
             if (snap.seq <= lastWrittenSeq) return;
             lastWrittenSeq = snap.seq;
-            try {
-                if (snap.path.getParent() != null) Files.createDirectories(snap.path.getParent());
-                PlayerSaveScheduler.writeAtomicUtf8(snap.path, snap.json);
-            } catch (Exception e) { System.err.println("[BlackStarEvent] Failed to save: " + e.getMessage()); }
+            try { PlayerSaveScheduler.writeAtomicUtf8(snap.path, snap.json); }
+            catch (Exception e) { System.err.println("[BlackStarEvent] Failed to save: " + e.getMessage()); }
         }
     }
 
     static LoadedState readFromDisk(Path path, long now) {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         LoadedState st = new LoadedState();
         if (path != null && !hasOverride() && !PlayerAccount.hasSaveDir()) path = null;
         if (path == null) return st;
@@ -183,7 +186,7 @@ final class BlackStarRewardStore {
                 if (online != null && online.conn != null && online.conn.isConnected()) {
                     synchronized (online) { online.gem = MailboxManager.safeAdd(online.gem, 100L); }
                     PacketWriter.sendCurrencies(online.conn, online); PacketWriter.sendFullMyPlayerRefresh(online.conn, online);
-                    online.saveNow(); PacketWriter.sendToast(online.conn, "Nhận +100 Ngọc xanh từ Ngọc Rồng Sao Đen 7 sao!");
+                    PlayerSaveScheduler.requestUrgentSave(online); PacketWriter.sendToast(online.conn, "Nhận +100 Ngọc xanh từ Ngọc Rồng Sao Đen 7 sao!");
                 } else {
                     MailboxManager.sendSystemMail(pid, "Thưởng Ngọc Rồng Sao Đen 7 sao", "Chiến thắng Ngọc Rồng Sao Đen 7 sao! Nhận +100 Ngọc xanh.",
                         Collections.singletonList(new PlayerAccount.ItemInst(MailboxManager.ITEM_GEM, 100)));
