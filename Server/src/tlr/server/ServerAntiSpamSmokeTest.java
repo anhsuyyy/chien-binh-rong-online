@@ -62,6 +62,8 @@ public final class ServerAntiSpamSmokeTest {
         testWsTcpBridgeHardening();
         testPlayerSaveSchedulerAtomic();
         testSkillRebuildAndNoMutate();
+        PasswordAuthHelper.verifySmokeTests();
+        checks++;
         return checks;
     }
 

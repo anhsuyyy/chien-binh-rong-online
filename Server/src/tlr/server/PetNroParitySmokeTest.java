@@ -277,7 +277,7 @@ public final class PetNroParitySmokeTest {
                 "Đệ đánh Boss phải dùng piercePct của Đệ và hút HP/KI về Đệ (dealt=" + bossDealt + ")");
 
             pvpVic.defense = 1000L; pvpVic.dodgePct = 0; pvpVic.reflectPct = 20; pvpVic.hp = 50_000L; pvpVic.maxHp = 50_000L;
-            master.pet.skillSlots[0] = new int[]{1, 1}; master.pet.hp = 5_000L;
+            master.pet.skillSlots[0] = new int[]{1, 1}; master.pet.hp = 5_000L; master.pet.crit = 0L;
             long petHpBeforeRefl = master.pet.hp;
             PetSkillCastExecutor.executePetSkillCast(z, master, 1, null, pvpVic, null, now);
             DataMain.SkillLevelDef lv1 = DataMain.SKILLS.get(1).getLevel(1);

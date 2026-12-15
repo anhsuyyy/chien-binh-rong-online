@@ -5,9 +5,11 @@
 *.keystore
 tools/ngrok/
 tools/apk_tools/
+Server/data/admins.json
 
 # Live player runtime saves (NEVER COMMIT)
 Server/data/players/
+Server/backups/
 Server/data/clans/
 Server/data/friends-social.json
 Server/data/doanh-trai-daily.json

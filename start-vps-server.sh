@@ -7,6 +7,10 @@
 #   2. Chạy trực tiếp:
 #        bash start-vps-server.sh
 #   (Tùy chọn: truyền VPS_IP=103.x.x.x bash start-vps-server.sh nếu không qua Cloudflare Tunnel)
+#   3. Bảo mật & Vận hành Production (tùy chọn):
+#      - Admin HTTP token: export TLR_ADMIN_TOKEN="<random-secret>" trước khi chạy
+#      - Dịch vụ nền: cấu hình systemd unit gọi script này (Restart=always)
+#      - Sao lưu tự động mỗi giờ (cron): 0 * * * * bash /path/to/TLR/scripts/backup_vps_data.sh
 # ==============================================================================
 set -euo pipefail
 
