@@ -49,6 +49,7 @@ public final class MobAiNroParitySmokeTest {
         verifyEliteCapsAndSafeZone();
         verifyStandAndFightBehavior();
         verifyCharmPetMafubaDropAndContracts(root);
+        checks += MobSpawnLayoutSmokeTest.verifyAll(root);
         return checks;
     }
 
