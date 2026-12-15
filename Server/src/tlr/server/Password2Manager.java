@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Hệ thống Mật Khẩu Cấp 2 (cmd=29, <= 340 dòng):
@@ -35,6 +36,7 @@ public final class Password2Manager {
     private static volatile Path overrideStorageFile = null;
     private static long saveSeq = 0L;
     private static long lastWrittenSeq = 0L;
+    private static final AtomicReference<Snapshot> LATEST_SNAP = new AtomicReference<>();
 
     static final class Pass2Entry {
         final String saltHex, hashHex;
@@ -51,10 +53,11 @@ public final class Password2Manager {
     private Password2Manager() {}
 
     public static void setStorageFileForTest(Path file) {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         synchronized (STATE_LOCK) {
             overrideStorageFile = file; ramOnlyTestMode = (file == null);
             ENTRIES.clear(); FAIL_STATES.clear(); SESSION_UNLOCKED.clear();
-            saveSeq = 0L; lastWrittenSeq = 0L; loaded = true;
+            saveSeq = 0L; lastWrittenSeq = 0L; LATEST_SNAP.set(null); loaded = true;
         }
     }
 
@@ -69,6 +72,7 @@ public final class Password2Manager {
     }
 
     public static void load() {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         Path file = resolveStorageFile();
         Map<Integer, Pass2Entry> readMap = new HashMap<>();
         if (file != null) {
@@ -282,15 +286,18 @@ public final class Password2Manager {
 
     private static void writeAtomicOutsideLock(Snapshot snap) {
         if (snap == null || snap.path == null || snap.json == null) return;
+        LATEST_SNAP.accumulateAndGet(snap, (c, n) -> (c == null || n.seq > c.seq) ? n : c);
+        AsyncStoreIoExecutor.enqueueCoalesced("password2", Password2Manager::flushLatestSnap);
+    }
+
+    private static void flushLatestSnap() {
+        Snapshot snap = LATEST_SNAP.get();
+        if (snap == null || snap.path == null || snap.json == null) return;
         synchronized (IO_LOCK) {
             if (snap.seq <= lastWrittenSeq) return;
             lastWrittenSeq = snap.seq;
-            try {
-                if (snap.path.getParent() != null) Files.createDirectories(snap.path.getParent());
-                PlayerSaveScheduler.writeAtomicUtf8(snap.path, snap.json);
-            } catch (Exception e) {
-                System.err.println("[Password2Manager] Failed to save pass2_store.json: " + e.getMessage());
-            }
+            try { PlayerSaveScheduler.writeAtomicUtf8(snap.path, snap.json); }
+            catch (Exception e) { System.err.println("[Password2Manager] Failed to save pass2_store.json: " + e.getMessage()); }
         }
     }
 

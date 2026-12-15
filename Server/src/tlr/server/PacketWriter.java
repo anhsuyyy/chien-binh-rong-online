@@ -6,25 +6,59 @@ import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.*;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.*;
 
 public final class PacketWriter {
-    @FunctionalInterface
-    public interface PayloadBuilder {
-        void write(DataOutputStream out) throws IOException;
+    private static final int MAX_REUSABLE_BAOS_CAP = 8192;
+    private static final MethodHandle MH_CREATE_PACKET;
+    static {
+        try {
+            MH_CREATE_PACKET = MethodHandles.publicLookup().findStatic(
+                Class.forName("NetBridge"), "createPacket", MethodType.methodType(Object.class, int.class, byte[].class));
+        } catch (Throwable t) { throw new ExceptionInInitializerError(t); }
+    }
+    private static final class PacketDos extends DataOutputStream {
+        PacketDos(OutputStream out) { super(out); }
+        void resetCount() { written = 0; }
+    }
+    private static final class PacketBuf extends ByteArrayOutputStream {
+        final PacketDos dos = new PacketDos(this);
+        boolean inUse = false;
+        PacketBuf() { super(256); }
+        int capacity() { return buf.length; }
+        void clearForReuse() { super.reset(); dos.resetCount(); }
+    }
+    private static final ThreadLocal<PacketBuf> TL_PACKET_BUF = ThreadLocal.withInitial(PacketBuf::new);
+    private static final Integer[] PERSISTENT_BUFF_ITEM_BOXED;
+    static {
+        int[] raw = PlayerAccount.PERSISTENT_BUFF_ITEM_ORDER;
+        PERSISTENT_BUFF_ITEM_BOXED = new Integer[raw.length];
+        for (int i = 0; i < raw.length; i++) PERSISTENT_BUFF_ITEM_BOXED[i] = raw[i];
     }
 
+    @FunctionalInterface public interface PayloadBuilder { void write(DataOutputStream out) throws IOException; }
+
     public static Object build(int cmd, PayloadBuilder writer) {
+        PacketBuf pb = TL_PACKET_BUF.get();
+        boolean pooled = !pb.inUse;
+        if (pooled) { pb.inUse = true; pb.clearForReuse(); }
+        else pb = new PacketBuf();
         try {
-            ByteArrayOutputStream baos = new ByteArrayOutputStream(256);
-            DataOutputStream out = new DataOutputStream(baos);
-            if (writer != null) writer.write(out);
-            out.flush();
-            return Class.forName("NetBridge")
-                .getMethod("createPacket", int.class, byte[].class)
-                .invoke(null, cmd, baos.toByteArray());
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+            if (writer != null) writer.write(pb.dos);
+            pb.dos.flush();
+            return MH_CREATE_PACKET.invokeExact(cmd, pb.toByteArray());
+        } catch (Throwable t) {
+            if (t instanceof Error) throw (Error) t;
+            throw (t instanceof RuntimeException) ? (RuntimeException) t : new RuntimeException(t);
+        } finally {
+            if (pooled) {
+                pb.inUse = false;
+                if (pb.capacity() > MAX_REUSABLE_BAOS_CAP) TL_PACKET_BUF.remove();
+                else pb.clearForReuse();
+            }
         }
     }
 
@@ -170,25 +204,14 @@ public final class PacketWriter {
         out.writeInt(TitleWingEquipManager.getTitleRenderId(p));
     }
 
-    public static void sendToast(Connection conn, String msg) {
-        send(conn, 9, out -> out.writeUTF(msg));
-    }
+    public static void sendToast(Connection conn, String msg) { send(conn, 9, out -> out.writeUTF(msg)); }
 
     public static void sendPopupOk(Connection conn, String msg) {
-        send(conn, 87, out -> {
-            out.writeUTF(msg);
-            out.writeInt(0);
-            out.writeByte(1);
-        });
+        send(conn, 87, out -> { out.writeUTF(msg); out.writeInt(0); out.writeByte(1); });
     }
 
     public static void sendServerList(Connection conn, String host, int port) {
-        send(conn, 37, out -> {
-            out.writeByte(1);
-            out.writeUTF("Chiến Binh Rồng Online");
-            out.writeUTF(host);
-            out.writeInt(port);
-        });
+        send(conn, 37, out -> { out.writeByte(1); out.writeUTF("Chiến Binh Rồng Online"); out.writeUTF(host); out.writeInt(port); });
     }
 
     public static void sendCaptcha(Connection conn, String code) {
@@ -215,10 +238,7 @@ public final class PacketWriter {
     }
 
     public static void sendCurrencies(Connection conn, PlayerAccount p) {
-        send(conn, 69, out -> {
-            out.writeLong(p.gold);
-            out.writeLong(p.gem);
-        });
+        send(conn, 69, out -> { out.writeLong(p.gold); out.writeLong(p.gem); });
     }
 
     public static void sendBodyItems(Connection conn, PlayerAccount p) {
@@ -234,17 +254,11 @@ public final class PacketWriter {
     }
 
     public static void sendBagItems(Connection conn, PlayerAccount p) {
-        send(conn, 57, out -> {
-            out.writeInt(p.bagItems.length);
-            for (PlayerAccount.ItemInst it : p.bagItems) writeItem(out, it);
-        });
+        send(conn, 57, out -> { out.writeInt(p.bagItems.length); for (PlayerAccount.ItemInst it : p.bagItems) writeItem(out, it); });
     }
 
     public static void sendBoxItems(Connection conn, PlayerAccount p) {
-        send(conn, 74, out -> {
-            out.writeInt(p.boxItems.length);
-            for (PlayerAccount.ItemInst it : p.boxItems) writeItem(out, it);
-        });
+        send(conn, 74, out -> { out.writeInt(p.boxItems.length); for (PlayerAccount.ItemInst it : p.boxItems) writeItem(out, it); });
     }
 
     public static void sendItemShortcuts(Connection conn, PlayerAccount p) {
@@ -259,10 +273,7 @@ public final class PacketWriter {
     }
 
     public static void sendSkillPoints(Connection conn, PlayerAccount p) {
-        send(conn, 52, out -> {
-            out.writeByte(10);
-            out.writeInt(p.skillPoints);
-        });
+        send(conn, 52, out -> { out.writeByte(10); out.writeInt(p.skillPoints); });
     }
 
     public static void sendSkillBarAndCooldowns(Connection conn, PlayerAccount p) {
@@ -435,8 +446,14 @@ public final class PacketWriter {
         h = (h ^ (p.sleepUntilMs > now ? (p.sleepUntilMs / 250L) : 0L)) * 1099511628211L;
         h = (h ^ (p.bindUntilMs > now ? (p.bindUntilMs / 250L) : 0L)) * 1099511628211L;
         h = (h ^ (p.socolaUntilMs > now ? (p.socolaUntilMs / 250L) : 0L)) * 1099511628211L;
-        for (int iid : PlayerAccount.PERSISTENT_BUFF_ITEM_ORDER) {
-            long iu = p.itemBuffUntilMs.getOrDefault(iid, 0L);
+        boolean hasItemBuffs = !p.itemBuffUntilMs.isEmpty();
+        for (int i = 0; i < PERSISTENT_BUFF_ITEM_BOXED.length; i++) {
+            long iu = 0L;
+            if (hasItemBuffs) {
+                Long val = p.itemBuffUntilMs.get(PERSISTENT_BUFF_ITEM_BOXED[i]);
+                if (val != null) iu = val;
+            }
+            int iid = PlayerAccount.PERSISTENT_BUFF_ITEM_ORDER[i];
             h = (h ^ (iu > now ? (iid * 31L + iu / 500L) : 0L)) * 1099511628211L;
         }
         h = (h ^ (p.levelCapUnlockUntilMs > now ? (p.levelCapUnlockUntilMs / 1000L) : 0L)) * 1099511628211L;

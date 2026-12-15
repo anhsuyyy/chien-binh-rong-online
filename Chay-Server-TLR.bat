@@ -12,5 +12,5 @@ if errorlevel 1 (
     exit /b 1
 )
 echo [TLR] Đang khởi động KryoNet Server tại 127.0.0.1:7550...
-"..\Client\jre\bin\java.exe" "-Dfile.encoding=UTF-8" "-Dtlr.serverDir=%~dp0Server" -cp "classes;lib\game-proto.jar" tlr.server.TlrServerMain
+"..\Client\jre\bin\java.exe" -Xms512M -Xmx2G -XX:+UseG1GC -XX:MaxGCPauseMillis=50 "-Dfile.encoding=UTF-8" "-Dtlr.serverDir=%~dp0Server" -cp "classes;lib\game-proto.jar" tlr.server.TlrServerMain
 pause

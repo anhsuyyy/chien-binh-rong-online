@@ -241,6 +241,7 @@ public final class ConsignmentWheelPass2SmokeTest {
         ConsignmentManager.handlePacketAt(offSeller, 33, pkt((byte) 1, 10, 1, 20_000, 0), t0);
         check(ConsignmentDataStore.getListingsForMarket(33, t0).size() == 10 && offSeller.bagItems[10] != null,
             "Phải giới hạn tối đa 10 tin ký gửi/người chơi");
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         String curJson = Files.readString(conFile);
         Files.writeString(conFile, curJson.replace("]}\n", "")
             .replace("  ]\n}", ",{\"id\":998,\"mkt\":33,\"price\":0,\"cur\":170,\"at\":1,\"exp\":9999999999999,\"sid\":9803,\"sn\":\"X\",\"item\":{\"id\":1,\"q\":1}},{\"id\":999,\"mkt\":99,\"price\":100,\"cur\":170,\"at\":1,\"exp\":9999999999999,\"sid\":9803,\"sn\":\"X\",\"item\":{\"id\":1,\"q\":1}}\n  ]\n}"));
@@ -301,6 +302,7 @@ public final class ConsignmentWheelPass2SmokeTest {
         Password2Manager.handleCmd29At(p1, pkt((byte) 0, "Secret123", "123456", "123456"), t0);
         check(Password2Manager.hasPass2(p1.playerId) && !Password2Manager.isLocked(p1.playerId),
             "Tạo MK2 xong phải đánh dấu có MK2 và đang mở khóa trong phiên tạo");
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         String json = Files.readString(pass2File);
         check(!json.contains("123456") && json.contains("\"salt\"") && json.contains("\"hash\""),
             "pass2_store.json TUYỆT ĐỐI không được lưu plaintext MK2");

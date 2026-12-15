@@ -32,7 +32,7 @@ cd "$ROOT_DIR/Server"
 echo "==> [2/2] Khởi chạy Máy Chủ Chiến Binh Rồng Online (TCP :7550 | HTTP :7551 | WS :7552)..."
 if [ -n "${VPS_IP:-}" ]; then
     echo "    -> Public VPS IP detected: ${VPS_IP} (nhớ mở tường lửa port 7550, 7551, 7552)"
-    exec java -Xms512M -Xmx2G -Dfile.encoding=UTF-8 -Dtlr.serverMode="VPS Server" -Dtlr.publicHost="${VPS_IP}" -cp "$ROOT_DIR/Server/classes:$ROOT_DIR/Server/lib/*" tlr.server.TlrServerMain
+    exec java -Xms512M -Xmx2G -XX:+UseG1GC -XX:MaxGCPauseMillis=50 -Dfile.encoding=UTF-8 -Dtlr.serverMode="VPS Server" -Dtlr.publicHost="${VPS_IP}" -cp "$ROOT_DIR/Server/classes:$ROOT_DIR/Server/lib/*" tlr.server.TlrServerMain
 else
-    exec java -Xms512M -Xmx2G -Dfile.encoding=UTF-8 -Dtlr.serverMode="VPS Server" -cp "$ROOT_DIR/Server/classes:$ROOT_DIR/Server/lib/*" tlr.server.TlrServerMain
+    exec java -Xms512M -Xmx2G -XX:+UseG1GC -XX:MaxGCPauseMillis=50 -Dfile.encoding=UTF-8 -Dtlr.serverMode="VPS Server" -cp "$ROOT_DIR/Server/classes:$ROOT_DIR/Server/lib/*" tlr.server.TlrServerMain
 fi

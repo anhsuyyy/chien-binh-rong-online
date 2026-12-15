@@ -13,6 +13,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Kho lưu trữ tin Chợ Ký Gửi Offline (Server/data/consignment/listings.json, <= 390 dòng):
@@ -33,6 +34,7 @@ public final class ConsignmentDataStore {
     private static volatile Path overrideStorageFile = null;
     private static long saveSeq = 0L;
     private static long lastWrittenSeq = 0L;
+    private static final AtomicReference<Snapshot> LATEST_SNAP = new AtomicReference<>();
 
     public static final class Listing {
         public int id;
@@ -54,6 +56,7 @@ public final class ConsignmentDataStore {
     private ConsignmentDataStore() {}
 
     public static void setStorageFileForTest(Path file) {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         synchronized (MARKET_LOCK) {
             overrideStorageFile = file;
             ramOnlyTestMode = (file == null);
@@ -61,6 +64,7 @@ public final class ConsignmentDataStore {
             NEXT_LISTING_ID.set(1);
             saveSeq = 0L;
             lastWrittenSeq = 0L;
+            LATEST_SNAP.set(null);
             loaded = true;
         }
     }
@@ -81,6 +85,7 @@ public final class ConsignmentDataStore {
     }
 
     public static void load() {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         Path file = resolveStorageFile();
         LinkedHashMap<Integer, Listing> readMap = new LinkedHashMap<>();
         int maxId = 0;
@@ -217,6 +222,13 @@ public final class ConsignmentDataStore {
 
     static void saveSnapshotOutsideLock(Snapshot snap) {
         if (snap == null || snap.path == null || snap.json == null) return;
+        LATEST_SNAP.accumulateAndGet(snap, (cur, next) -> (cur == null || next.seq > cur.seq) ? next : cur);
+        AsyncStoreIoExecutor.enqueueCoalesced("consignment", ConsignmentDataStore::flushLatestSnap);
+    }
+
+    private static void flushLatestSnap() {
+        Snapshot snap = LATEST_SNAP.get();
+        if (snap == null || snap.path == null || snap.json == null) return;
         synchronized (IO_LOCK) {
             if (snap.seq <= lastWrittenSeq) return;
             lastWrittenSeq = snap.seq;
@@ -232,20 +244,22 @@ public final class ConsignmentDataStore {
     static void writeAuditLog(String action, Listing l, int actorId, String actorName, long netPayout) {
         Path logFile = resolveAuditLogPath();
         if (logFile == null || l == null || l.item == null) return;
-        try {
-            if (logFile.getParent() != null) Files.createDirectories(logFile.getParent());
-            String sName = l.sellerName != null ? l.sellerName.replace('\n', ' ') : "";
-            String aName = actorName != null ? actorName.replace('\n', ' ') : "";
-            String line = "[" + Instant.now() + "] " + action + " id=" + l.id + " mkt=" + l.marketType
-                + " item=" + l.item.templateId + "x" + l.item.quantity + " price=" + l.price
-                + " cur=" + l.currencyType + " net=" + netPayout
-                + " seller=" + l.sellerId + "(" + sName + ") actor=" + actorId + "(" + aName + ")"
-                + System.lineSeparator();
-            Files.write(logFile, line.getBytes(StandardCharsets.UTF_8),
-                StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
-        } catch (Throwable t) {
-            System.err.println("[ConsignmentDataStore] Audit log error: " + t.getMessage());
-        }
+        String sName = l.sellerName != null ? l.sellerName.replace('\n', ' ') : "";
+        String aName = actorName != null ? actorName.replace('\n', ' ') : "";
+        String line = "[" + Instant.now() + "] " + action + " id=" + l.id + " mkt=" + l.marketType
+            + " item=" + l.item.templateId + "x" + l.item.quantity + " price=" + l.price
+            + " cur=" + l.currencyType + " net=" + netPayout
+            + " seller=" + l.sellerId + "(" + sName + ") actor=" + actorId + "(" + aName + ")"
+            + System.lineSeparator();
+        AsyncStoreIoExecutor.enqueueOrdered(() -> {
+            try {
+                if (logFile.getParent() != null) Files.createDirectories(logFile.getParent());
+                Files.write(logFile, line.getBytes(StandardCharsets.UTF_8),
+                    StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+            } catch (Throwable t) {
+                System.err.println("[ConsignmentDataStore] Audit log error: " + t.getMessage());
+            }
+        });
     }
 
     private static String buildJsonLocked() {

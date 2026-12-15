@@ -6,11 +6,11 @@ import com.badlogic.gdx.utils.JsonValue;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Lưu trữ đồ thị Bạn bè & Lời mời kết bạn tại Server/data/friends-social.json:
@@ -23,21 +23,38 @@ final class FriendSocialStore {
         final LinkedHashSet<Integer> sent = new LinkedHashSet<>();
     }
 
+    private static final Object IO_LOCK = new Object();
     private static final Map<Integer, SocialRecord> RECORDS = new HashMap<>();
     private static boolean loaded = false;
     private static Path overrideStorePath = null;
+    private static long saveSeq = 0L, lastWrittenSeq = 0L;
+    private static final AtomicReference<Snapshot> LATEST_SNAP = new AtomicReference<>();
+
+    private static final class Snapshot {
+        final Path path; final long seq; final String json;
+        Snapshot(Path path, long seq, String json) { this.path = path; this.seq = seq; this.json = json; }
+    }
 
     private FriendSocialStore() {}
 
-    static synchronized void setStorePathForTest(Path path) {
-        overrideStorePath = path;
-        RECORDS.clear();
-        loaded = false;
+    static void setStorePathForTest(Path path) {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
+        synchronized (FriendSocialStore.class) {
+            overrideStorePath = path;
+            RECORDS.clear();
+            loaded = false;
+            saveSeq = 0L;
+            lastWrittenSeq = 0L;
+            LATEST_SNAP.set(null);
+        }
     }
 
-    static synchronized void clearCacheForTest() {
-        RECORDS.clear();
-        loaded = false;
+    static void clearCacheForTest() {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
+        synchronized (FriendSocialStore.class) {
+            RECORDS.clear();
+            loaded = false;
+        }
     }
 
     private static Path resolveStorePath() {
@@ -50,6 +67,7 @@ final class FriendSocialStore {
         if (loaded) {
             return;
         }
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         loaded = true;
         RECORDS.clear();
         Path store = resolveStorePath();
@@ -98,26 +116,18 @@ final class FriendSocialStore {
         }
     }
 
-    static synchronized void saveStore() {
-        Path store = resolveStorePath();
-        if (store == null) {
-            return;
-        }
-        try {
-            if (store.getParent() != null) {
-                Files.createDirectories(store.getParent());
-            }
+    static void saveStore() {
+        Snapshot snap;
+        synchronized (FriendSocialStore.class) {
+            Path store = resolveStorePath();
+            if (store == null) return;
             StringBuilder sb = new StringBuilder(1024);
             sb.append("{\n  \"players\": {\n");
             boolean firstPlayer = true;
             for (Map.Entry<Integer, SocialRecord> e : RECORDS.entrySet()) {
                 SocialRecord r = e.getValue();
-                if (r.friends.isEmpty() && r.received.isEmpty() && r.sent.isEmpty()) {
-                    continue;
-                }
-                if (!firstPlayer) {
-                    sb.append(",\n");
-                }
+                if (r.friends.isEmpty() && r.received.isEmpty() && r.sent.isEmpty()) continue;
+                if (!firstPlayer) sb.append(",\n");
                 firstPlayer = false;
                 sb.append("    \"").append(e.getKey()).append("\": {\"f\":[");
                 appendIntSet(sb, r.friends);
@@ -128,11 +138,23 @@ final class FriendSocialStore {
                 sb.append("]}");
             }
             sb.append("\n  }\n}\n");
-            Path tmp = store.resolveSibling(store.getFileName().toString() + ".tmp");
-            Files.writeString(tmp, sb.toString(), StandardCharsets.UTF_8);
-            Files.move(tmp, store, StandardCopyOption.REPLACE_EXISTING);
-        } catch (Exception e) {
-            System.err.println("[FriendSocialStore] Failed to save friends-social.json: " + e.getMessage());
+            snap = new Snapshot(store, ++saveSeq, sb.toString());
+        }
+        LATEST_SNAP.accumulateAndGet(snap, (c, n) -> (c == null || n.seq > c.seq) ? n : c);
+        AsyncStoreIoExecutor.enqueueCoalesced("friends", FriendSocialStore::flushLatestSnap);
+    }
+
+    private static void flushLatestSnap() {
+        Snapshot snap = LATEST_SNAP.get();
+        if (snap == null || snap.path == null || snap.json == null) return;
+        synchronized (IO_LOCK) {
+            if (snap.seq <= lastWrittenSeq) return;
+            lastWrittenSeq = snap.seq;
+            try {
+                PlayerSaveScheduler.writeAtomicUtf8(snap.path, snap.json);
+            } catch (Exception e) {
+                System.err.println("[FriendSocialStore] Failed to save friends-social.json: " + e.getMessage());
+            }
         }
     }
 

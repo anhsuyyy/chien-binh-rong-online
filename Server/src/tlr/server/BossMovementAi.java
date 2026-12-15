@@ -137,7 +137,7 @@ final class BossMovementAi {
             float surfaceY = md.findSurfaceBelow(stepX, a.y + 110f) + 68f;
             boolean hop = (surfaceY > a.y + 24f) || (ThreadLocalRandom.current().nextInt(100) < 12);
             if (hop && !a.isFlying) {
-                z.broadcast(47, out -> { out.writeInt(a.playerId); out.writeByte(0); });
+                BossPacketBroadcaster.broadcastBossHop(z, rt);
             }
             BossPacketBroadcaster.broadcastBossMove(z, rt, stepX, surfaceY, false, false, now);
         }
@@ -193,7 +193,7 @@ final class BossMovementAi {
             } else {
                 destY = nextSurf;
                 if (destY > a.y + 28f && !a.isFlying) {
-                    z.broadcast(47, out -> { out.writeInt(a.playerId); out.writeByte(0); });
+                    BossPacketBroadcaster.broadcastBossHop(z, rt);
                 }
                 outFlying = false;
             }

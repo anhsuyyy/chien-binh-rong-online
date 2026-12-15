@@ -2,8 +2,6 @@ package tlr.server;
 
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -131,31 +129,29 @@ public final class InGameRankingManager {
             for (PlayerAccount acc : PlayerAccount.ACCOUNTS.values()) {
                 if (acc == null || !acc.hasCharacter || acc.isBoss || acc.name == null || acc.name.trim().isEmpty()) continue;
                 String cleanName = acc.name.trim();
-                long totalPower = PlayerPowerRankingManager.computeTotalPower(acc);
-                long primary, secondary = totalPower, tertiary = 0L;
+                long primary, secondary, tertiary = 0L;
                 byte cls = clampClassId(acc.classId);
-                String scoreText;
                 switch (rankId) {
                     case RANK_LEVEL:
-                        primary = Math.max(1, acc.level); scoreText = "Lv." + primary; break;
+                        primary = Math.max(1, acc.level); secondary = PlayerPowerRankingManager.computeTotalPower(acc); break;
                     case RANK_ATTACK:
-                        primary = acc.attack > 0L ? acc.attack : Math.max(0L, acc.nroDameg); scoreText = formatVnNumber(primary); break;
+                        primary = acc.attack > 0L ? acc.attack : Math.max(0L, acc.nroDameg); secondary = PlayerPowerRankingManager.computeTotalPower(acc); break;
                     case RANK_HP:
-                        primary = Math.max(0L, acc.maxHp); scoreText = formatVnNumber(primary); break;
+                        primary = Math.max(0L, acc.maxHp); secondary = PlayerPowerRankingManager.computeTotalPower(acc); break;
                     case RANK_KI:
-                        primary = Math.max(0L, acc.maxMp); scoreText = formatVnNumber(primary); break;
+                        primary = Math.max(0L, acc.maxMp); secondary = PlayerPowerRankingManager.computeTotalPower(acc); break;
                     case RANK_GOLD:
-                        primary = Math.max(0L, acc.gold); scoreText = formatVnNumber(primary) + " Vàng"; break;
+                        primary = Math.max(0L, acc.gold); secondary = PlayerPowerRankingManager.computeTotalPower(acc); break;
                     case RANK_PET:
                         if (acc.pet == null || !acc.pet.exists) continue;
                         primary = Math.max(1, acc.pet.level); secondary = Math.max(0L, acc.pet.attack); tertiary = Math.max(0L, acc.pet.maxHp);
-                        cls = clampClassId(acc.pet.classId); scoreText = "Lv." + primary + " · SĐ " + formatVnNumber(secondary); break;
+                        cls = clampClassId(acc.pet.classId); break;
                     case RANK_BOSS:
-                        primary = Math.max(0, acc.bossKills); scoreText = formatVnNumber(primary) + " Boss"; break;
+                        primary = Math.max(0, acc.bossKills); secondary = PlayerPowerRankingManager.computeTotalPower(acc); break;
                     default:
                         return List.of();
                 }
-                raw.add(new RankEntry(0, acc.playerId, cleanName, scoreText, cls, primary, secondary, tertiary));
+                raw.add(new RankEntry(0, acc.playerId, cleanName, null, cls, primary, secondary, tertiary));
             }
         }
 
@@ -169,20 +165,45 @@ public final class InGameRankingManager {
         List<RankEntry> top = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             RankEntry src = raw.get(i);
-            top.add(new RankEntry(i + 1, src.playerId, src.name, src.scoreText, src.classId, src.sortPrimary, src.sortSecondary, src.sortTertiary));
+            String scoreText = src.scoreText != null ? src.scoreText : formatScoreText(rankId, src.sortPrimary, src.sortSecondary);
+            top.add(new RankEntry(i + 1, src.playerId, src.name, scoreText, src.classId, src.sortPrimary, src.sortSecondary, src.sortTertiary));
         }
         return java.util.Collections.unmodifiableList(top);
+    }
+
+    private static String formatScoreText(int rankId, long primary, long secondary) {
+        switch (rankId) {
+            case RANK_LEVEL: return "Lv." + primary;
+            case RANK_GOLD:  return formatDotNumber(primary) + " Vàng";
+            case RANK_PET:   return "Lv." + primary + " · SĐ " + formatDotNumber(secondary);
+            case RANK_BOSS:  return formatDotNumber(primary) + " Boss";
+            default:         return formatDotNumber(primary);
+        }
     }
 
     public static byte clampClassId(byte classId) {
         return (classId >= 1 && classId <= 5) ? classId : (byte) 1;
     }
 
+    public static String formatDotNumber(long val) {
+        if (val == 0L) return "0";
+        if (val == Long.MIN_VALUE) return "-9.223.372.036.854.775.808";
+        boolean neg = val < 0L;
+        long n = neg ? -val : val;
+        StringBuilder sb = new StringBuilder(26);
+        int digits = 0;
+        while (n > 0L) {
+            if (digits > 0 && digits % 3 == 0) sb.append('.');
+            sb.append((char) ('0' + (n % 10L)));
+            n /= 10L;
+            digits++;
+        }
+        if (neg) sb.append('-');
+        return sb.reverse().toString();
+    }
+
     public static String formatVnNumber(long val) {
-        DecimalFormatSymbols sym = new DecimalFormatSymbols(Locale.ROOT);
-        sym.setGroupingSeparator('.');
-        DecimalFormat df = new DecimalFormat("#,###", sym);
-        return df.format(val);
+        return formatDotNumber(val);
     }
 
     static void invalidateCacheForTest() {

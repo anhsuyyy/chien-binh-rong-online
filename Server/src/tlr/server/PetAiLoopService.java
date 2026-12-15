@@ -32,7 +32,7 @@ final class PetAiLoopService {
 
     static void tickAllPets(long now) {
         long seq = ++petTickSeq;
-        for (GameWorld.ZoneInstance z : GameWorld.ZONES.values()) {
+        for (GameWorld.ZoneInstance z : GameWorld.ACTIVE_ZONES) {
             if (z == null || z.players.isEmpty()) continue;
             for (PlayerAccount p : z.players) {
                 if (p == null || p.conn == null || !p.conn.isConnected()) continue;

@@ -5,6 +5,23 @@ package tlr.server;
  * Hard invariant: 5th boolean of cmd=82 (isSensor) is ALWAYS false.
  */
 final class BossPacketBroadcaster {
+    static final class PendingMove {
+        final GameWorld.ZoneInstance zone;
+        final BossRuntime rt;
+        final int bossPlayerId;
+        final float destX, destY;
+        final boolean flying, hop;
+        PendingMove(GameWorld.ZoneInstance zone, BossRuntime rt, int bossPlayerId, float destX, float destY, boolean flying, boolean hop) {
+            this.zone = zone; this.rt = rt; this.bossPlayerId = bossPlayerId; this.destX = destX; this.destY = destY;
+            this.flying = flying; this.hop = hop;
+        }
+    }
+
+    private static final ThreadLocal<java.util.List<PendingMove>> DEFERRED_MOVES = new ThreadLocal<>();
+
+    static void setDeferredMoveCollector(java.util.List<PendingMove> list) { DEFERRED_MOVES.set(list); }
+    static void clearDeferredMoveCollector() { DEFERRED_MOVES.remove(); }
+
     private BossPacketBroadcaster() {}
 
     static void broadcastBossSpawn(GameWorld.ZoneInstance z, BossRuntime rt, boolean capsuleLanding) {
@@ -74,6 +91,14 @@ final class BossPacketBroadcaster {
         });
     }
 
+    static void broadcastBossHop(GameWorld.ZoneInstance z, BossRuntime rt) {
+        if (z == null || rt == null || rt.actor == null || z.players.isEmpty()) return;
+        final int bossId = rt.actor.playerId;
+        java.util.List<PendingMove> batch = DEFERRED_MOVES.get();
+        if (batch != null) { batch.add(new PendingMove(z, rt, bossId, 0f, 0f, false, true)); return; }
+        z.broadcast(47, out -> { out.writeInt(bossId); out.writeByte(0); });
+    }
+
     static void broadcastBossMove(
         GameWorld.ZoneInstance z, BossRuntime rt, float destX, float destY, boolean flying, boolean isSensor, long now
     ) {
@@ -83,10 +108,36 @@ final class BossPacketBroadcaster {
         rt.lastMovePacketMs = now;
         BossRuntime.syncMetadataMirror(rt);
         if (z == null || z.players.isEmpty()) return;
+        java.util.List<PendingMove> batch = DEFERRED_MOVES.get();
+        if (batch != null) {
+            batch.add(new PendingMove(z, rt, rt.actor.playerId, destX, destY, flying, false));
+            return;
+        }
+        broadcastBossMovePacket(z, rt.actor.playerId, destX, destY, flying);
+    }
+
+    static void flushPendingMove(PendingMove pm) {
+        if (pm == null || pm.zone == null || pm.zone.players.isEmpty()) return;
+        BossRuntime rt = pm.rt;
+        synchronized (BossAiManager.BOSS_LOCK) {
+            if (rt == null || rt.actor == null || rt.actor.hp <= 0L
+                    || rt.state == BossRuntime.STATE_REST || rt.state == BossRuntime.STATE_DYING
+                    || rt.actor.mapId != pm.zone.mapId || rt.actor.zoneId != pm.zone.zoneId) {
+                return;
+            }
+        }
+        if (pm.hop) { pm.zone.broadcast(47, out -> { out.writeInt(pm.bossPlayerId); out.writeByte(0); }); return; }
+        broadcastBossMovePacket(pm.zone, pm.bossPlayerId, pm.destX, pm.destY, pm.flying);
+    }
+
+    static void broadcastBossMovePacket(
+        GameWorld.ZoneInstance z, int bossPlayerId, float destX, float destY, boolean flying
+    ) {
+        if (z == null || z.players.isEmpty()) return;
         // CRITICAL: 5th boolean of cmd=82 (Box2D setSensor) MUST ALWAYS be false on ground.
         final boolean safeSensor = false;
         z.broadcast(82, out -> {
-            out.writeInt(rt.actor.playerId);
+            out.writeInt(bossPlayerId);
             out.writeFloat(destX);
             out.writeFloat(destY);
             out.writeBoolean(flying);

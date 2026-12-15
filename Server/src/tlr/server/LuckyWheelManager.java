@@ -8,7 +8,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * Vòng Quay May Mắn 16 ô (cmd=19, <= 360 dòng):
  *  - Khớp agr / aor / ady.bw: 16 ô phần thưởng (0..15), sub=0 nạp bảng, sub=1 quay x1 (10 Ngọc), sub=2 quay x20 (180 Ngọc).
- *  - Khi quay: trừ Ngọc + p.saveNow() TRƯỚC khi trao quà; đầy hành trang fallback MailboxManager.sendSystemMail.
+ *  - Khi quay: trừ Ngọc trước khi trao quà, cuối lượt gọi PlayerSaveScheduler.requestUrgentSave(p); đầy túi fallback MailboxManager.sendSystemMail.
  */
 public final class LuckyWheelManager {
     public static final int SLOT_COUNT = 16;
@@ -108,7 +108,6 @@ public final class LuckyWheelManager {
             toast(p, "Cần đủ " + gemCost + " Ngọc để quay " + spinCount + " lần!");
             return;
         }
-        p.saveNow();
 
         int[] rolledIdx = new int[spinCount];
         for (int i = 0; i < spinCount; i++) rolledIdx[i] = rollSlotIndex();
@@ -133,7 +132,7 @@ public final class LuckyWheelManager {
             p.gold = MailboxManager.safeAdd(p.gold, addGold);
             p.gem = MailboxManager.safeAdd(p.gem, addGem);
         }
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
 
         if (!overflowMail.isEmpty()) {
             MailboxManager.sendSystemMail(

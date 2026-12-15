@@ -253,7 +253,7 @@ public final class FunctionTabsSmokeTest {
         for (MailboxDataStore.MailRecord r : MailboxDataStore.getInbox(recv.playerId)) if (r.claimed) claimedCnt++;
         check(claimedCnt == 1 && MailboxDataStore.getInbox(recv.playerId).size() == 2,
             "Nhận tất cả phải nhận đúng 1 thư vừa chỗ trống và dừng sạch ở thư đầy túi");
-        check(Files.exists(storePath), "Phải ghi mail_store.json");
+        AsyncStoreIoExecutor.flushAllSync(3000L); check(Files.exists(storePath), "Phải ghi mail_store.json");
 
         // Test trần signed byte 127 đính kèm trong sendSystemMail & writeMailEntry
         PlayerAccount bulk = mkPlayer(9813, "MailBulk127", (byte) 1, 20, 0L, 0L);

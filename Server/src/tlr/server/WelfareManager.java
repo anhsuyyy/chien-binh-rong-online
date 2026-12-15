@@ -278,7 +278,7 @@ public final class WelfareManager {
             p.gold = MailboxManager.safeAdd(p.gold, goldAdd); p.gem = MailboxManager.safeAdd(p.gem, gemAdd);
             for (PlayerAccount.ItemInst it : bagItems) p.addItemToBag(it);
         }
-        p.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(p);
         if (p.conn != null && p.conn.isConnected()) {
             PacketWriter.sendBagItems(p.conn, p); PacketWriter.sendCurrencies(p.conn, p); PacketWriter.sendItemShortcuts(p.conn, p);
         }

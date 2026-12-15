@@ -342,6 +342,7 @@ public final class ShenronBlackStarSmokeTest {
         p1.x = 420f; NpcDialogueManager.handleNpcTalk(p1, 32); NpcDialogueManager.handleNpcMenuSelect(p1, 0); NpcDialogueManager.handleNpcMenuSelect(p1, 0);
         BlackStarEventManager.tick(System.currentTimeMillis() + 300_500L);
         check(!BlackStarEventManager.isPlayerHoldingBall(p1.playerId) && BlackStarEventManager.getHoldProtectionMultiplier(p1.playerId) == 1, "Thắng ngọc xóa Phù hộ");
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         check(p1.attack == Math.round(p1BaseAtk * 1.10) && p2.attack == Math.round(p2BaseAtk * 1.10) && Files.isRegularFile(rewardFile), "Thắng 1★ +10% SĐ cho cả Bang");
         PlayerAccount.EquipBonus eb = new PlayerAccount.EquipBonus(); long fut = System.currentTimeMillis() + 60_000L;
         BlackStarRewardStore.applyBuffMap(Map.of(1, fut, 2, fut, 3, fut, 4, fut, 5, fut, 6, fut), eb, System.currentTimeMillis());

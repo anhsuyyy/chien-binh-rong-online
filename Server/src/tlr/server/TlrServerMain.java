@@ -7,6 +7,9 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 import java.io.*;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -25,6 +28,19 @@ public final class TlrServerMain {
     private static final Map<Integer, PlayerAccount> CONN_PLAYERS = new ConcurrentHashMap<>();
     private static final Map<Integer, String> CONN_CAPTCHA = new ConcurrentHashMap<>();
     private static final Object WORLD_RELOAD_LOCK = new Object();
+    private static final byte[] EMPTY_BYTES = new byte[0];
+    private static final MethodHandle MH_IS_PACKET, MH_GET_CMD, MH_GET_DATA;
+    static {
+        try {
+            Class<?> bridge = Class.forName("NetBridge");
+            MethodHandles.Lookup lk = MethodHandles.publicLookup();
+            MH_IS_PACKET = lk.findStatic(bridge, "isPacket", MethodType.methodType(boolean.class, Object.class));
+            MH_GET_CMD = lk.findStatic(bridge, "getCmd", MethodType.methodType(byte.class, Object.class));
+            MH_GET_DATA = lk.findStatic(bridge, "getData", MethodType.methodType(byte[].class, Object.class));
+        } catch (Throwable t) {
+            throw new ExceptionInInitializerError(t);
+        }
+    }
 
     static Collection<PlayerAccount> getOnlinePlayers() {
         return CONN_PLAYERS.values();
@@ -154,7 +170,7 @@ public final class TlrServerMain {
                     String connBaseHttp = resolveHttpRootForConnection(p.conn) + "/update-version/";
                     p.syncSkillsWithConfig();
                     p.recalcStats(false);
-                    p.saveNow();
+                    PlayerSaveScheduler.requestUrgentSave(p);
                     PacketWriter.send(p.conn, 21, out -> out.writeUTF(connBaseHttp + "version_skill"));
                     if (mapChanged) {
                         PacketWriter.send(p.conn, 36, out -> out.writeUTF(connBaseHttp + "version_map"));
@@ -278,18 +294,19 @@ public final class TlrServerMain {
                     return;
                 }
                 String key = user.toLowerCase(Locale.ROOT);
+                PlayerAccount acc;
                 synchronized (PlayerAccount.ACCOUNTS) {
                     if (PlayerAccount.ACCOUNTS.containsKey(key)) {
                         sendJson(ex, 409, "{\"ok\":false,\"error\":\"Tài khoản [" + user + "] đã có người đăng ký!\"}");
                         return;
                     }
-                    PlayerAccount acc = new PlayerAccount();
+                    acc = new PlayerAccount();
                     acc.username = key;
                     acc.password = pass;
                     acc.hasCharacter = false;
                     PlayerAccount.ACCOUNTS.put(key, acc);
-                    acc.saveNow();
                 }
+                PlayerSaveScheduler.requestUrgentSave(acc);
                 if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordRegisterSuccess(clientIp, now);
                 sendJson(ex, 200, "{\"ok\":true,\"username\":\"" + key + "\",\"totalAccounts\":" + PlayerAccount.ACCOUNTS.size() + ",\"message\":\"Đăng ký tài khoản [" + key + "] thành công! Vào game chọn SV Promax để đăng nhập.\"}");
             } catch (Exception e) {
@@ -316,16 +333,18 @@ public final class TlrServerMain {
                 if (newP == null || newP.length() < 4 || newP.length() > 32) { sendJson(ex, 400, "{\"ok\":false,\"error\":\"Mật khẩu mới phải từ 4-32 ký tự!\"}"); return; }
                 long lockSec = FeatureFlags.ENABLE_SERVER_ANTI_SPAM ? ServerRateLimiter.getLoginLockRemainingSec(clientIp, user, now) : 0L;
                 if (lockSec > 0L) { sendJson(ex, 429, "{\"ok\":false,\"error\":\"Nhập sai quá 5 lần! Thử lại sau " + lockSec + " giây.\"}"); return; }
+                PlayerAccount acc;
                 synchronized (PlayerAccount.ACCOUNTS) {
-                    PlayerAccount acc = PlayerAccount.ACCOUNTS.get(user);
+                    acc = PlayerAccount.ACCOUNTS.get(user);
                     if (acc == null || !acc.password.equals(oldP)) {
                         if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordLoginFailure(clientIp, user, now);
                         sendJson(ex, 401, "{\"ok\":false,\"error\":\"Tài khoản hoặc mật khẩu hiện tại không đúng!\"}");
                         return;
                     }
                     if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.clearLoginFailure(clientIp, user);
-                    acc.password = newP; acc.saveNow();
+                    acc.password = newP;
                 }
+                PlayerSaveScheduler.requestUrgentSave(acc);
                 sendJson(ex, 200, "{\"ok\":true,\"message\":\"Đổi mật khẩu tài khoản [" + user + "] thành công!\"}");
             } catch (Exception e) {
                 sendJson(ex, 500, "{\"ok\":false,\"error\":\"Lỗi đổi mật khẩu: " + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}");
@@ -545,15 +564,10 @@ public final class TlrServerMain {
     }
 
     private static void startKryoServer() throws Exception {
-        Server server = new Server(524288, 524288);
+        Server server = new Server(262144, 131072);
         Class.forName("NetBridge").getMethod("registerKryo", com.esotericsoftware.kryo.Kryo.class).invoke(null, server.getKryo());
         server.start();
         server.bind(TCP_PORT);
-
-        Class<?> bridge = Class.forName("NetBridge");
-        java.lang.reflect.Method isPkt = bridge.getMethod("isPacket", Object.class);
-        java.lang.reflect.Method getCmd = bridge.getMethod("getCmd", Object.class);
-        java.lang.reflect.Method getData = bridge.getMethod("getData", Object.class);
 
         server.addListener(new Listener() {
             @Override
@@ -580,7 +594,7 @@ public final class TlrServerMain {
                     if (FeatureFlags.ENABLE_PARTY_TEAM) PartyTeamManager.onPlayerDisconnect(p);
                     if (FeatureFlags.ENABLE_PASSWORD2) Password2Manager.onPlayerDisconnect(p);
                     GameWorld.removeFromCurrentZone(p, (byte) 0);
-                    p.recalcStats(false); p.conn = null; p.saveNow();
+                    p.recalcStats(false); p.conn = null; PlayerSaveScheduler.requestUrgentSave(p);
                     PickupAntiSpamGuard.onPlayerRemoved(p.playerId);
                     TerrainAntiUndergroundGuard.onPlayerRemoved(p.playerId);
                     if (FeatureFlags.ENABLE_SOCIAL_FRIENDS_PM) FriendSocialManager.onPlayerOffline(p);
@@ -593,12 +607,12 @@ public final class TlrServerMain {
             @Override
             public void received(Connection connection, Object object) {
                 try {
-                    if (!(Boolean) isPkt.invoke(null, object)) return;
-                    byte cmd = (Byte) getCmd.invoke(null, object);
-                    byte[] payload = (byte[]) getData.invoke(null, object);
+                    if (!(boolean) MH_IS_PACKET.invokeExact(object)) return;
+                    byte cmd = (byte) MH_GET_CMD.invokeExact(object);
+                    byte[] payload = (byte[]) MH_GET_DATA.invokeExact(object);
                     if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM && !ServerRateLimiter.allowKryoPacket(connection, cmd, payload)) return;
-                    handlePacket(connection, cmd, new DataInputStream(new ByteArrayInputStream(payload != null ? payload : new byte[0])));
-                } catch (Exception e) {
+                    handlePacket(connection, cmd, new DataInputStream(new ByteArrayInputStream(payload != null ? payload : EMPTY_BYTES)));
+                } catch (Throwable e) {
                     System.err.println("[KryoNet] Packet error from #" + connection.getID() + ": " + e);
                     e.printStackTrace();
                 }
@@ -724,6 +738,7 @@ public final class TlrServerMain {
                     if (!expected.isEmpty() && !expected.equalsIgnoreCase(cap)) { PacketWriter.sendToast(conn, "Mã xác nhận chưa đúng!"); return; }
                 }
                 String key = user.toLowerCase(Locale.ROOT);
+                PlayerAccount acc;
                 synchronized (PlayerAccount.ACCOUNTS) {
                     if (PlayerAccount.ACCOUNTS.containsKey(key)) {
                         PacketWriter.sendToast(conn, "Tài khoản đã tồn tại!");
@@ -732,9 +747,10 @@ public final class TlrServerMain {
                         }
                         return;
                     }
-                    PlayerAccount acc = new PlayerAccount(); acc.username = user; acc.password = pass; acc.hasCharacter = false;
-                    PlayerAccount.ACCOUNTS.put(key, acc); acc.saveNow();
+                    acc = new PlayerAccount(); acc.username = user; acc.password = pass; acc.hasCharacter = false;
+                    PlayerAccount.ACCOUNTS.put(key, acc);
                 }
+                PlayerSaveScheduler.requestUrgentSave(acc);
                 if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordRegisterSuccess(clientIp, now);
                 PacketWriter.sendPopupOk(conn, "Đăng ký tài khoản [" + user + "] thành công! Hãy đăng nhập.");
             } else if (sub == 2) { // Change password
@@ -747,7 +763,7 @@ public final class TlrServerMain {
                     PacketWriter.sendToast(conn, "Tài khoản hoặc mật khẩu cũ không đúng!"); return;
                 }
                 if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.clearLoginFailure(clientIp, user);
-                acc.password = newP; acc.saveNow();
+                acc.password = newP; PlayerSaveScheduler.requestUrgentSave(acc);
                 PacketWriter.sendPopupOk(conn, "Đổi mật khẩu thành công!");
             }
             return;
@@ -768,7 +784,7 @@ public final class TlrServerMain {
                 return;
             }
             p.initCharacter(charName, classId);
-            p.saveNow();
+            PlayerSaveScheduler.requestUrgentSave(p);
             GameWorld.enterGame(p, true);
             return;
         }

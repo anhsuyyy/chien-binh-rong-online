@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Lưu trữ lượt đi Phó bản Doanh Trại Độc Nhãn theo ngày giờ VN (Server/data/doanh-trai-daily.json):
@@ -22,27 +23,27 @@ public final class DoanhTraiDailyStore {
     private static final Map<Integer, String> PLAYER_LAST_RUN_DATE = new HashMap<>();
     private static boolean loaded = false;
     private static Path overrideStorePath = null;
+    private static long saveSeq = 0L, lastWrittenSeq = 0L;
+    private static final Object IO_LOCK = new Object();
+    private static final AtomicReference<Snapshot> LATEST_SNAP = new AtomicReference<>();
+    private static final class Snapshot { final Path path; final long seq; final String json; Snapshot(Path p, long s, String j) { path = p; seq = s; json = j; } }
 
     private DoanhTraiDailyStore() {}
 
-    public static synchronized void setStorageFileForTest(Path path) {
-        overrideStorePath = path;
-        CLAN_LAST_RUN_DATE.clear();
-        PLAYER_LAST_RUN_DATE.clear();
-        loaded = false;
+    public static void setStorageFileForTest(Path path) {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
+        synchronized (DoanhTraiDailyStore.class) {
+            overrideStorePath = path; CLAN_LAST_RUN_DATE.clear(); PLAYER_LAST_RUN_DATE.clear();
+            saveSeq = 0L; lastWrittenSeq = 0L; LATEST_SNAP.set(null); loaded = false;
+        }
     }
 
-    private static String todayStr() {
-        return LocalDate.now(VN_ZONE).toString();
-    }
+    private static String todayStr() { return LocalDate.now(VN_ZONE).toString(); }
 
-    private static Path resolveStorePath() {
-        if (overrideStorePath != null) return overrideStorePath;
-        if (!PlayerAccount.hasSaveDir()) return null;
-        return TlrServerMain.resolveDataFile("doanh-trai-daily.json");
-    }
+    private static Path resolveStorePath() { return overrideStorePath != null ? overrideStorePath : (PlayerAccount.hasSaveDir() ? TlrServerMain.resolveDataFile("doanh-trai-daily.json") : null); }
 
     public static synchronized void load() {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         loaded = true;
         CLAN_LAST_RUN_DATE.clear();
         PLAYER_LAST_RUN_DATE.clear();
@@ -72,9 +73,7 @@ public final class DoanhTraiDailyStore {
         }
     }
 
-    private static void loadIfNeeded() {
-        if (!loaded) load();
-    }
+    private static void loadIfNeeded() { if (!loaded) load(); }
 
     private static void saveLocked() {
         Path store = resolveStorePath();
@@ -88,35 +87,31 @@ public final class DoanhTraiDailyStore {
         sb.append(",\n  \"playerLastRunDate\": ");
         appendDateMap(sb, PLAYER_LAST_RUN_DATE);
         sb.append("\n}\n");
-        try {
-            PlayerSaveScheduler.writeAtomicUtf8(store, sb.toString());
-        } catch (Exception e) {
-            System.err.println("[DoanhTraiDailyStore] Failed to save: " + e.getMessage());
+        Snapshot snap = new Snapshot(store, ++saveSeq, sb.toString());
+        LATEST_SNAP.accumulateAndGet(snap, (c, n) -> (c == null || n.seq > c.seq) ? n : c);
+        AsyncStoreIoExecutor.enqueueCoalesced("doanh_trai_daily", DoanhTraiDailyStore::flushLatest);
+    }
+
+    private static void flushLatest() {
+        Snapshot snap = LATEST_SNAP.get();
+        if (snap == null || snap.path == null) return;
+        synchronized (IO_LOCK) {
+            if (snap.seq <= lastWrittenSeq) return;
+            lastWrittenSeq = snap.seq;
+            try { PlayerSaveScheduler.writeAtomicUtf8(snap.path, snap.json); }
+            catch (Exception e) { System.err.println("[DoanhTraiDailyStore] Failed to save: " + e.getMessage()); }
         }
     }
 
     private static void appendDateMap(StringBuilder sb, Map<Integer, String> map) {
         sb.append('{');
         boolean first = true;
-        for (Map.Entry<Integer, String> e : map.entrySet()) {
-            if (!first) sb.append(',');
-            first = false;
-            sb.append('"').append(e.getKey()).append("\":").append(PlayerAccount.q(e.getValue()));
-        }
+        for (Map.Entry<Integer, String> e : map.entrySet()) { if (!first) sb.append(','); first = false; sb.append('"').append(e.getKey()).append("\":").append(PlayerAccount.q(e.getValue())); }
         sb.append('}');
     }
 
-    public static synchronized boolean hasClanRunToday(int clanId) {
-        if (clanId <= 0) return false;
-        loadIfNeeded();
-        return todayStr().equals(CLAN_LAST_RUN_DATE.get(clanId));
-    }
-
-    public static synchronized boolean hasPlayerRunToday(int playerId) {
-        if (playerId <= 0) return false;
-        loadIfNeeded();
-        return todayStr().equals(PLAYER_LAST_RUN_DATE.get(playerId));
-    }
+    public static synchronized boolean hasClanRunToday(int clanId) { if (clanId <= 0) return false; loadIfNeeded(); return todayStr().equals(CLAN_LAST_RUN_DATE.get(clanId)); }
+    public static synchronized boolean hasPlayerRunToday(int playerId) { if (playerId <= 0) return false; loadIfNeeded(); return todayStr().equals(PLAYER_LAST_RUN_DATE.get(playerId)); }
 
     public static synchronized void markClanAndPlayerRunToday(int clanId, int playerId) {
         loadIfNeeded();
@@ -126,9 +121,7 @@ public final class DoanhTraiDailyStore {
         saveLocked();
     }
 
-    public static synchronized void markPlayerRunToday(int playerId) {
-        if (playerId > 0) markClanAndPlayerRunToday(0, playerId);
-    }
+    public static synchronized void markPlayerRunToday(int playerId) { if (playerId > 0) markClanAndPlayerRunToday(0, playerId); }
 
     public static synchronized void resetForClanAndPlayer(int clanId, int playerId) {
         loadIfNeeded();

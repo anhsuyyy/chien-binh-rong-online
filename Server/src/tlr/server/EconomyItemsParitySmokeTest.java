@@ -285,6 +285,7 @@ public final class EconomyItemsParitySmokeTest {
                 && p.attack == Math.round(baseAtk * 1.20), "Phải lưu buff & cooldown trực tiếp lên PlayerAccount");
 
             // Giả lập restart server: xóa toàn bộ RAM Rồng Thần & load lại từ JSON
+            AsyncStoreIoExecutor.flushAllSync(3000L);
             DragonShenronManager.resetAllForTest();
             Path jsonFile = tmpDir.resolve(p.username + ".json");
             loaded = PlayerAccount.loadFromJson(jsonFile);

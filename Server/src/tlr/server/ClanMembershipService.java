@@ -120,7 +120,7 @@ public final class ClanMembershipService {
             ClanChatBeanService.appendNoticeLocked(c, kickedName + " đã bị trục xuất khỏi bang hội.");
             clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
-        if (targetAcc != null) targetAcc.saveNow();
+        if (targetAcc != null) PlayerSaveScheduler.requestUrgentSave(targetAcc);
         ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastNotices(c);
@@ -164,7 +164,7 @@ public final class ClanMembershipService {
             disbandClan(actor);
             return;
         }
-        actor.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(actor);
         ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastNotices(c);
@@ -209,7 +209,7 @@ public final class ClanMembershipService {
                 }
             }
         }
-        for (PlayerAccount acc : updatedAccs) acc.saveNow();
+        for (PlayerAccount acc : updatedAccs) PlayerSaveScheduler.requestUrgentSave(acc);
         ClanDataStore.deleteClanFile(clanId);
         for (int pid : memberIds) {
             PlayerAccount acc = PlayerTradeExecutor.findOnlinePlayer(pid);

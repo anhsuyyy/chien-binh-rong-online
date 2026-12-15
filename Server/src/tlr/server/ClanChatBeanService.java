@@ -172,8 +172,8 @@ public final class ClanChatBeanService {
                 }
             }
         }
-        donor.saveNow();
-        receiver.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(donor);
+        PlayerSaveScheduler.requestUrgentSave(receiver);
         ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         PacketWriter.sendBoxItems(donor.conn, donor);
         PacketWriter.sendBagItems(receiver.conn, receiver);

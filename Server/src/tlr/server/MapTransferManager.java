@@ -319,7 +319,7 @@ public final class MapTransferManager {
         if (FeatureFlags.ENABLE_PETS) {
             PetManager.sendExistingPetsToJoiningPlayer(conn, z, p);
         }
-        z.players.add(p);
+        z.players.addIfAbsent(p);
         MobAiNroService.sendActiveChaseStatesToPlayer(z, p);
         z.broadcastExcept(p.playerId, 25, out -> PacketWriter.writePlayerDataDivery(out, p, false, (byte) (capsuleLanding ? 1 : 0)));
         if (FeatureFlags.ENABLE_CLAN_SYSTEM) {
@@ -399,57 +399,68 @@ public final class MapTransferManager {
     }
 
     public static void removeFromCurrentZone(PlayerAccount p, byte exitType) {
-        if (p != null) PetGearDropShopHelper.clearMenuSession(p.playerId);
-        if (FeatureFlags.ENABLE_PLAYER_TRADE && p != null) {
+        if (p == null) return;
+        PetGearDropShopHelper.clearMenuSession(p.playerId);
+        if (FeatureFlags.ENABLE_PLAYER_TRADE) {
             PlayerTradeManager.onPlayerChangeZoneOrMap(p);
         }
-        if (FeatureFlags.ENABLE_SHENRON && p != null) {
+        if (FeatureFlags.ENABLE_SHENRON) {
             DragonShenronManager.onPlayerLeaveMapOrDisconnect(p);
         }
-        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT && p != null) {
+        if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) {
             BlackStarEventManager.onPlayerLeaveOrDisconnect(p);
         }
-        if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS && p != null) {
+        if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) {
             PrivateDuelBossManager.despawnByOwner(p.playerId);
         }
-        if (FeatureFlags.ENABLE_PVP_DUEL && p != null) {
+        if (FeatureFlags.ENABLE_PVP_DUEL) {
             PlayerPvpDuelManager.onPlayerLeaveOrDisconnect(p);
         }
-        if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA && p != null) {
+        if (FeatureFlags.ENABLE_MARTIAL_ARTS_ARENA) {
             MartialArtsArenaManager.onPlayerLeaveOrDisconnect(p);
         }
-        if (p != null && p.holdingTroiUntilMs > 0L) {
+        if (p.holdingTroiUntilMs > 0L) {
             releaseCasterTroi(p);
         }
-        if (p != null && p.energyRecovUntilMs > 0L) {
+        if (p.energyRecovUntilMs > 0L) {
             cancelEnergyRecovery(p);
         }
-        for (ZoneInstance z : ZONES.values()) {
-            if (p != null && z.players.remove(p)) {
-                releaseTroiOnTarget(z, (byte) 1, p.playerId);
-                p.bindUntilMs = 0L;
-                p.sleepUntilMs = 0L;
-                p.blindUntilMs = 0L;
-                p.socolaUntilMs = 0L;
-                p.socolaBonusPct = 0;
-                p.clientStunLocked = false;
-                p.chargingBigSkillUntilMs = 0L;
-                p.skillLockUntilMs = 0L;
-                if (FeatureFlags.ENABLE_PETS) {
-                    if (p.pet != null) {
-                        ++p.pet.pendingFusionSeq;
-                        p.pet.pendingFusion = false;
-                    }
-                    PetManager.despawnPetFromZone(z, p, exitType);
-                }
-                z.broadcastExcept(p.playerId, 51, out -> {
-                    out.writeInt(p.playerId);
-                    out.writeByte(exitType);
-                });
-                if (WorldRegions.isClanHallMap(z.mapId) && z.players.isEmpty() && z.drops.isEmpty()) {
-                    GameWorld.removePrivateZone(z.mapId, z.zoneId);
-                }
+        ZoneInstance cur = p.currentZone;
+        if (cur != null && cur.players.remove(p)) {
+            onRemovedFromZone(cur, p, exitType);
+            if (exitType != 0) return;
+        }
+        for (ZoneInstance z : ACTIVE_ZONES) {
+            if (z != null && z.players.remove(p)) {
+                onRemovedFromZone(z, p, exitType);
             }
+        }
+    }
+
+    private static void onRemovedFromZone(ZoneInstance z, PlayerAccount p, byte exitType) {
+        if (p.currentZone == z) p.currentZone = null;
+        releaseTroiOnTarget(z, (byte) 1, p.playerId);
+        p.bindUntilMs = 0L;
+        p.sleepUntilMs = 0L;
+        p.blindUntilMs = 0L;
+        p.socolaUntilMs = 0L;
+        p.socolaBonusPct = 0;
+        p.clientStunLocked = false;
+        p.chargingBigSkillUntilMs = 0L;
+        p.skillLockUntilMs = 0L;
+        if (FeatureFlags.ENABLE_PETS) {
+            if (p.pet != null) {
+                ++p.pet.pendingFusionSeq;
+                p.pet.pendingFusion = false;
+            }
+            PetManager.despawnPetFromZone(z, p, exitType);
+        }
+        z.broadcastExcept(p.playerId, 51, out -> {
+            out.writeInt(p.playerId);
+            out.writeByte(exitType);
+        });
+        if (WorldRegions.isClanHallMap(z.mapId) && z.players.isEmpty() && z.drops.isEmpty()) {
+            GameWorld.removePrivateZone(z.mapId, z.zoneId);
         }
     }
 

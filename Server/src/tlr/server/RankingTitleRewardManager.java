@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Trao & gia hạn Danh hiệu leo Top BXH (HSD 30 ngày) và thu hồi vật phẩm hết hạn (<= 350 dòng):
@@ -55,6 +56,13 @@ public final class RankingTitleRewardManager {
     private static volatile long lastTickAtMs = 0L;
     private static volatile Path overrideStorePath = null;
     private static volatile boolean ramOnlyTestMode = false;
+    private static long saveSeq = 0L, lastWrittenSeq = 0L;
+    private static final AtomicReference<StateSnap> LATEST_SNAP = new AtomicReference<>();
+
+    private static final class StateSnap {
+        final Path path; final long seq; final String json;
+        StateSnap(Path path, long seq, String json) { this.path = path; this.seq = seq; this.json = json; }
+    }
 
     private RankingTitleRewardManager() {}
 
@@ -73,10 +81,12 @@ public final class RankingTitleRewardManager {
     }
 
     static void setStorageFileForTest(Path path) {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         synchronized (STATE_LOCK) {
             overrideStorePath = path;
             ramOnlyTestMode = (path == null);
             lastAutoPayoutDate = ""; lastPayoutMs = 0L; lastTickAtMs = 0L; autoPayoutEnabled = true;
+            saveSeq = 0L; lastWrittenSeq = 0L; LATEST_SNAP.set(null);
         }
     }
 
@@ -84,6 +94,7 @@ public final class RankingTitleRewardManager {
     static long getLastPayoutMsForTest() { synchronized (STATE_LOCK) { return lastPayoutMs; } }
 
     public static void load() {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         Path path = resolveStorePath();
         String loadedDate = ""; long loadedMs = 0L; boolean loadedAuto = true;
         if (path != null) {
@@ -110,17 +121,23 @@ public final class RankingTitleRewardManager {
         }
     }
 
-    private static void saveStateSnapshot(String dateStr, long payoutMs, boolean enabled) {
+    private static void saveStateSnapshot(String dateStr, long payoutMs, boolean enabled, long seq) {
         Path path = resolveStorePath();
         if (path == null) return;
         String json = "{\n  \"lastAutoPayoutDate\": " + PlayerAccount.q(dateStr != null ? dateStr : "")
             + ",\n  \"lastPayoutMs\": " + payoutMs + ",\n  \"autoPayoutEnabled\": " + enabled + "\n}\n";
+        LATEST_SNAP.accumulateAndGet(new StateSnap(path, seq, json), (c, n) -> (c == null || n.seq > c.seq) ? n : c);
+        AsyncStoreIoExecutor.enqueueCoalesced("ranking_title", RankingTitleRewardManager::flushLatestSnap);
+    }
+
+    private static void flushLatestSnap() {
+        StateSnap snap = LATEST_SNAP.get();
+        if (snap == null || snap.path == null) return;
         synchronized (IO_LOCK) {
-            try {
-                PlayerSaveScheduler.writeAtomicUtf8(path, json);
-            } catch (Exception e) {
-                System.err.println("[RankingTitleRewardManager] Failed to save state: " + e.getMessage());
-            }
+            if (snap.seq <= lastWrittenSeq) return;
+            lastWrittenSeq = snap.seq;
+            try { PlayerSaveScheduler.writeAtomicUtf8(snap.path, snap.json); }
+            catch (Exception e) { System.err.println("[RankingTitleRewardManager] Failed to save state: " + e.getMessage()); }
         }
     }
 
@@ -150,14 +167,14 @@ public final class RankingTitleRewardManager {
             return new PayoutResult(0, 0, false);
         }
         synchronized (PAYOUT_LOCK) {
-            String today = vnDateStr(nowMs), snapDate; long snapMs; boolean snapAuto;
+            String today = vnDateStr(nowMs), snapDate; long snapMs, snapSeq; boolean snapAuto;
             synchronized (STATE_LOCK) {
                 if (!manual && (!autoPayoutEnabled || today.equals(lastAutoPayoutDate))) return new PayoutResult(0, 0, false);
                 if (!manual) lastAutoPayoutDate = today;
                 lastPayoutMs = nowMs;
-                snapDate = lastAutoPayoutDate; snapMs = lastPayoutMs; snapAuto = autoPayoutEnabled;
+                snapDate = lastAutoPayoutDate; snapMs = lastPayoutMs; snapAuto = autoPayoutEnabled; snapSeq = ++saveSeq;
             }
-            saveStateSnapshot(snapDate, snapMs, snapAuto);
+            saveStateSnapshot(snapDate, snapMs, snapAuto, snapSeq);
 
             InGameRankingManager.invalidateCacheForTest();
             long newExpireMs = nowMs + TITLE_DURATION_MS;

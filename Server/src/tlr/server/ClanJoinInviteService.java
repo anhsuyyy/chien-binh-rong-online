@@ -138,7 +138,7 @@ public final class ClanJoinInviteService {
             return;
         }
         if (!accepted) return;
-        targetAcc.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(targetAcc);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.broadcastNotices(c);
         if (ClanPacketWriter.isOnline(targetAcc)) {
@@ -227,7 +227,7 @@ public final class ClanJoinInviteService {
             ClanChatBeanService.appendNoticeLocked(c, target.name + " đã nhận lời mời gia nhập bang!");
             clanJson = ClanDataStore.snapshotClanJsonLocked(c);
         }
-        target.saveNow();
+        PlayerSaveScheduler.requestUrgentSave(target);
         ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
         ClanPacketWriter.broadcastMyClan(c);
         ClanPacketWriter.sendFullClanSync(target, c);

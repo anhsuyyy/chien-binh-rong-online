@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Lưu trữ tiến độ thưởng hằng ngày của Đại Hội Võ Thuật (Server/data/arena_daily.json, <= 160 dòng):
@@ -30,6 +31,7 @@ final class ArenaDailyStore {
     private static volatile Path overrideStorePath = null;
     private static long saveSeq = 0L;
     private static long lastWrittenSeq = 0L;
+    private static final AtomicReference<Snapshot> LATEST_SNAP = new AtomicReference<>();
 
     private static final class Snapshot {
         final Path path; final long seq; final String json;
@@ -47,17 +49,20 @@ final class ArenaDailyStore {
     }
 
     static void setStorageFileForTest(Path path) {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         synchronized (STATE_LOCK) {
             overrideStorePath = path;
             ramOnlyTestMode = (path == null);
             DAILY_CLEARED_ROUND.clear();
             DAILY_REWARD_MASK.clear();
             activeDateStr = todayStr();
+            saveSeq = 0L; lastWrittenSeq = 0L; LATEST_SNAP.set(null);
             loaded = true;
         }
     }
 
     static void resetMemoryForTest() {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         synchronized (STATE_LOCK) {
             DAILY_CLEARED_ROUND.clear();
             DAILY_REWARD_MASK.clear();
@@ -67,6 +72,7 @@ final class ArenaDailyStore {
     }
 
     static void load() {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         Path store = resolveStorePath();
         String today = todayStr();
         Map<Integer, Integer> maxMap = new HashMap<>();
@@ -185,13 +191,18 @@ final class ArenaDailyStore {
 
     private static void writeAtomicOutsideLock(Snapshot snap) {
         if (snap == null || snap.path == null || snap.json == null) return;
+        LATEST_SNAP.accumulateAndGet(snap, (c, n) -> (c == null || n.seq > c.seq) ? n : c);
+        AsyncStoreIoExecutor.enqueueCoalesced("arena_daily", ArenaDailyStore::flushLatest);
+    }
+
+    private static void flushLatest() {
+        Snapshot snap = LATEST_SNAP.get();
+        if (snap == null || snap.path == null || snap.json == null) return;
         synchronized (IO_LOCK) {
             if (snap.seq <= lastWrittenSeq) return;
             lastWrittenSeq = snap.seq;
-            try {
-                if (snap.path.getParent() != null) Files.createDirectories(snap.path.getParent());
-                PlayerSaveScheduler.writeAtomicUtf8(snap.path, snap.json);
-            } catch (Exception e) { System.err.println("[ArenaDailyStore] Failed to save: " + e.getMessage()); }
+            try { PlayerSaveScheduler.writeAtomicUtf8(snap.path, snap.json); }
+            catch (Exception e) { System.err.println("[ArenaDailyStore] Failed to save: " + e.getMessage()); }
         }
     }
 }

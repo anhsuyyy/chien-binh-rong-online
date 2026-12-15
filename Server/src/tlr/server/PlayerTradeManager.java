@@ -312,8 +312,8 @@ public final class PlayerTradeManager {
             }
         }
         if (committed) {
-            p1.saveNow();
-            p2.saveNow();
+            PlayerSaveScheduler.requestUrgentSave(p1);
+            PlayerSaveScheduler.requestUrgentSave(p2);
             syncAfterCommit(p1, p2, changedTpls);
             writeTradeAuditLog(p1, p2, s1Snap, s2Snap);
         }

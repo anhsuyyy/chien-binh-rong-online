@@ -64,7 +64,7 @@ public final class StudioAccountApiHandler {
         final PlayerAccount pl = targetAcc;
         int transferMapId = -1;
         float transferX = 0f, transferY = 0f;
-        boolean isOnlineChar;
+        boolean isOnlineChar, saveUrgent = false;
         String accountJson = null;
 
         synchronized (pl) {
@@ -133,18 +133,19 @@ public final class StudioAccountApiHandler {
                 if (pl.addItemToBag(inst) < 0) return FULL_BAG_ERROR;
             }
             if (!isOnlineChar || transferMapId <= 0) {
-                pl.saveNow();
+                saveUrgent = true;
                 accountJson = buildAccountJson(pl);
             }
         }
+        if (saveUrgent) PlayerSaveScheduler.requestUrgentSave(pl);
 
         if (isOnlineChar) {
             if (transferMapId > 0) {
                 MapTransferManager.joinZoneAndSendMap(pl, transferMapId, (byte) 0, transferX, transferY, false);
                 synchronized (pl) {
-                    pl.saveNow();
                     accountJson = buildAccountJson(pl);
                 }
+                PlayerSaveScheduler.requestUrgentSave(pl);
             }
             PacketWriter.sendFullMyPlayerRefresh(pl.conn, pl);
             PacketWriter.sendCurrencies(pl.conn, pl);

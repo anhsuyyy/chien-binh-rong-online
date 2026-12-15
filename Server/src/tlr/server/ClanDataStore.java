@@ -149,6 +149,7 @@ public final class ClanDataStore {
     }
 
     static void setStoreDirForTest(Path dir, boolean ramOnly) {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         synchronized (CLAN_LOCK) {
             overrideStoreDir = dir;
             ramOnlyTestMode = ramOnly;
@@ -174,6 +175,7 @@ public final class ClanDataStore {
     }
 
     public static void loadAll() {
+        AsyncStoreIoExecutor.flushAllSync(3000L);
         synchronized (CLAN_LOCK) {
             CLANS_BY_ID.clear();
             CLAN_NAME_INDEX.clear();
@@ -219,16 +221,25 @@ public final class ClanDataStore {
     static void writeClanJsonAsyncOrDirect(int clanId, String json) {
         if (clanId <= 0 || json == null) return;
         Path dir = resolveClansDir();
-        if (dir == null) return;
-        Runnable task = () -> writeClanJsonDirect(dir, clanId, json);
-        if (!PlayerSaveScheduler.submitIoIfRunning(task)) task.run();
+        if (dir != null) AsyncStoreIoExecutor.enqueueCoalesced("clan:" + clanId, () -> writeLatestClanJsonDirect(dir, clanId));
     }
 
-    private static void writeClanJsonDirect(Path dir, int clanId, String json) {
+    private static void writeLatestClanJsonDirect(Path dir, int clanId) { writeOrDeleteClanLocked(dir, clanId, null); }
+    private static void writeClanJsonDirect(Path dir, int clanId, String json) { writeOrDeleteClanLocked(dir, clanId, json); }
+
+    private static void writeOrDeleteClanLocked(Path dir, int clanId, String expectedJson) {
         synchronized (CLAN_IO_LOCKS.computeIfAbsent(clanId, k -> new Object())) {
             String latest = LATEST_JSON_BY_CLAN.get(clanId);
-            if (latest != null && latest != json) return;
-            try { PlayerSaveScheduler.writeAtomicUtf8(dir.resolve("clan_" + clanId + ".json"), json); }
+            if (latest == null) return;
+            if ("".equals(latest)) {
+                try {
+                    Files.deleteIfExists(dir.resolve("clan_" + clanId + ".json"));
+                    Files.deleteIfExists(dir.resolve("clan_" + clanId + ".json.tmp"));
+                } catch (Exception e) { System.err.println("[ClanDataStore] Failed to delete clan #" + clanId + ": " + e.getMessage()); }
+                return;
+            }
+            if (expectedJson != null && latest != expectedJson) return;
+            try { PlayerSaveScheduler.writeAtomicUtf8(dir.resolve("clan_" + clanId + ".json"), latest); }
             catch (Exception e) { System.err.println("[ClanDataStore] Failed to save clan #" + clanId + ": " + e.getMessage()); }
         }
     }
@@ -269,15 +280,8 @@ public final class ClanDataStore {
     public static void deleteClanFile(int clanId) {
         Path dir = resolveClansDir();
         if (dir == null || clanId <= 0) return;
-        Runnable task = () -> {
-            synchronized (CLAN_IO_LOCKS.computeIfAbsent(clanId, k -> new Object())) {
-                try {
-                    Files.deleteIfExists(dir.resolve("clan_" + clanId + ".json"));
-                    Files.deleteIfExists(dir.resolve("clan_" + clanId + ".json.tmp"));
-                } catch (Exception e) { System.err.println("[ClanDataStore] Failed to delete clan #" + clanId + ": " + e.getMessage()); }
-            }
-        };
-        if (!PlayerSaveScheduler.submitIoIfRunning(task)) task.run();
+        synchronized (CLAN_LOCK) { if (!CLANS_BY_ID.containsKey(clanId)) markDeletedLocked(clanId); }
+        AsyncStoreIoExecutor.enqueueCoalesced("clan:" + clanId, () -> writeLatestClanJsonDirect(dir, clanId));
     }
 
     private static String toJson(ClanRecord c) {

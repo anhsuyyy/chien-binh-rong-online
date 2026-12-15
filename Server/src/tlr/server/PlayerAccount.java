@@ -124,6 +124,7 @@ public class PlayerAccount {
         public transient long pendingFusionSeq = 0L;
         public transient long stuckSinceMs = 0L; public transient int stuckTargetKey = 0; public transient double stuckBestDist = Double.MAX_VALUE;
         public transient final Map<Integer, Long> lastSkillUseMs = new ConcurrentHashMap<>();
+        public transient PlayerAccount cachedCombatantView = null;
     }
 
     public PetData pet = new PetData();
@@ -392,6 +393,7 @@ public class PlayerAccount {
     public transient int holdingTroiTargetId = -1;
     public transient float holdingTroiStartX = 0f;
     public transient float holdingTroiStartY = 0f;
+    public transient volatile GameWorld.ZoneInstance currentZone = null;
     public transient long lastHudBuffSig = Long.MIN_VALUE;
 
     public transient long blindUntilMs = 0L;
