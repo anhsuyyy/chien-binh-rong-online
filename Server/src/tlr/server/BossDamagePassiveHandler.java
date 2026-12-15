@@ -248,7 +248,7 @@ final class BossDamagePassiveHandler {
             final long finalDealt = Math.max(1L, returnDmg);
             if (impactDropDelayMs > 0) {
                 GameWorld.schedule(() -> {
-                    if (attacker.conn != null && attacker.conn.isConnected()) {
+                    if (z != null && z.players.contains(attacker) && attacker.conn != null && attacker.conn.isConnected()) {
                         ClanPartyFarmService.grantHitExpOnImpact(z, attacker, rt.mob, finalDealt, finalTn);
                     }
                 }, impactDropDelayMs);

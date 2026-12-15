@@ -434,7 +434,7 @@ public final class CombatDamageEngine {
     private static void dispatchMobHitExp(ZoneInstance z, PlayerAccount p, LiveMob m, long dealt, long tnGain, int impactDropDelayMs) {
         if (impactDropDelayMs > 0) {
             schedule(() -> {
-                if (p.conn != null && p.conn.isConnected()) ClanPartyFarmService.grantHitExpOnImpact(z, p, m, dealt, tnGain);
+                if (z != null && z.players.contains(p) && p.conn != null && p.conn.isConnected()) ClanPartyFarmService.grantHitExpOnImpact(z, p, m, dealt, tnGain);
             }, impactDropDelayMs);
         } else {
             ClanPartyFarmService.grantHitExpOnImpact(z, p, m, dealt, tnGain);

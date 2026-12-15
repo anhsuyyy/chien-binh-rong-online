@@ -20,7 +20,7 @@ public final class PetNroParitySmokeTest {
 
     private static final class SentPkt { final int cmd; final byte[] data; SentPkt(int cmd, byte[] data) { this.cmd = cmd; this.data = data; } }
     private static final class RecordingConn extends Connection {
-        final List<SentPkt> sent = new ArrayList<>(); private Method mCmd, mData;
+        final List<SentPkt> sent = Collections.synchronizedList(new ArrayList<>()); private Method mCmd, mData;
         @Override public boolean isConnected() { return true; }
         @Override public int sendTCP(Object obj) {
             try {
@@ -28,7 +28,8 @@ public final class PetNroParitySmokeTest {
                 sent.add(new SentPkt(((Byte) mCmd.invoke(null, obj)) & 0xFF, Optional.ofNullable((byte[]) mData.invoke(null, obj)).orElse(new byte[0])));
             } catch (Exception e) { throw new RuntimeException(e); } return 1;
         }
-        boolean hasCmd92Sub(int sub) { for (SentPkt p : sent) if (p.cmd == 92 && p.data.length > 0 && (p.data[0] & 0xFF) == sub) return true; return false; }
+        int indexOfCmdSub(int cmd, int sub) { synchronized (sent) { for (int i = 0; i < sent.size(); i++) { SentPkt p = sent.get(i); if (p.cmd == cmd && (sub < 0 || (p.data.length > 0 && (p.data[0] & 0xFF) == sub))) return i; } } return -1; }
+        boolean hasCmd92Sub(int sub) { return indexOfCmdSub(92, sub) >= 0; }
     }
 
     private static PlayerAccount mkMaster(int pid, String name, int cls, int mapId, int zoneId) {
@@ -50,6 +51,7 @@ public final class PetNroParitySmokeTest {
         verifyBeanHomeAndGreenApple373();
         verifyFusionRulesDeadUnfuseLevelUpPotaraAndCold();
         verifyRegenAndBossPvpPierceLeechReflect();
+        verifyV2BeamAndMeleeImpactDelaySync();
         verifyLineLimits(root);
         return checks;
     }
@@ -275,6 +277,14 @@ public final class PetNroParitySmokeTest {
             long bossDealt = BossAiManager.applyPlayerHitToBoss(z, master, -master.playerId, rt, 10_000L, false, 0, now, 1, false);
             check(bossDealt == 3750L && master.hp == 100L && master.pet.hp > 500L && master.pet.mp > 500L,
                 "Đệ đánh Boss phải dùng piercePct của Đệ và hút HP/KI về Đệ (dealt=" + bossDealt + ")");
+            RecordingConn bossRc = new RecordingConn(); master.conn = bossRc;
+            synchronized (BossAiManager.BOSS_LOCK) { rt.state = BossRuntime.STATE_ACTIVE; rt.actor.pkType = 3; rt.actor.hp = 1L; }
+            master.pet.mp = master.pet.maxMp; master.pet.lastSkillUseMs.clear();
+            PetSkillCastExecutor.executePetSkillCast(z, master, 1, rt, null, null, now + 10L);
+            waitUntil(400L, () -> bossRc.indexOfCmdSub(52, 5) >= 0);
+            int idx18 = bossRc.indexOfCmdSub(18, -1), idx52 = bossRc.indexOfCmdSub(52, 5);
+            check(idx18 >= 0 && idx52 > idx18 && rt.actor.hp == 0L, "Cận chiến #1 hạ Boss phải gửi cmd=18 trước cmd=52 sub=5 (idx18=" + idx18 + ", idx52=" + idx52 + ")");
+            master.conn = null; master.pet.lastSkillUseMs.clear();
 
             pvpVic.defense = 1000L; pvpVic.dodgePct = 0; pvpVic.reflectPct = 20; pvpVic.hp = 50_000L; pvpVic.maxHp = 50_000L;
             master.pet.skillSlots[0] = new int[]{1, 1}; master.pet.hp = 5_000L; master.pet.crit = 0L;
@@ -285,7 +295,93 @@ public final class PetNroParitySmokeTest {
             long expectedPvpDealt = Math.max(1L, Math.max(1L, Math.round(master.pet.attack * (pct1 / 100.0))) - 500L);
             long actualPvpDealt = 50_000L - pvpVic.hp, expectedRefl = Math.max(1L, (actualPvpDealt * 20L) / 100L);
             check(actualPvpDealt == expectedPvpDealt && master.pet.hp == petHpBeforeRefl - expectedRefl, "Đệ PvP phải xuyên giáp & phản ST về pet.hp");
-        } finally { z.players.remove(master); z.players.remove(pvpVic); }
+        } finally { z.players.remove(master); z.players.remove(pvpVic); z.drops.clear(); }
+    }
+
+    private static long waitUntil(long maxMs, java.util.function.BooleanSupplier cond) {
+        long t0 = System.currentTimeMillis();
+        while (!cond.getAsBoolean() && System.currentTimeMillis() - t0 < maxMs) {
+            try { Thread.sleep(15L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+        }
+        return System.currentTimeMillis() - t0;
+    }
+
+    private static void verifyV2BeamAndMeleeImpactDelaySync() throws Exception {
+        int ePb = BasicAttackBeamSkills.computeV2BeamImpactDelayMs(33, 1, false, 0f, 0f, 30f, 0f);
+        int eGnd5 = BasicAttackBeamSkills.computeV2BeamImpactDelayMs(33, 5, false, 0f, 0f, 100f, 0f);
+        int eAir5 = BasicAttackBeamSkills.computeV2BeamImpactDelayMs(33, 5, true, 0f, 0f, 100f, 0f);
+        int nGnd3 = BasicAttackBeamSkills.computeV2BeamImpactDelayMs(34, 3, false, 0f, 0f, 100f, 0f);
+        int nAir3 = BasicAttackBeamSkills.computeV2BeamImpactDelayMs(34, 3, true, 0f, 0f, 100f, 0f);
+        int xClose = BasicAttackBeamSkills.computeV2BeamImpactDelayMs(35, 1, false, 0f, 0f, 100f, 0f);
+        int xFar = BasicAttackBeamSkills.computeV2BeamImpactDelayMs(35, 7, false, 0f, 0f, 700f, 0f);
+        int xFarAir = BasicAttackBeamSkills.computeV2BeamImpactDelayMs(35, 7, true, 0f, 0f, 700f, 0f);
+        check(ePb == 133 && eGnd5 == 453 && eAir5 == 253 && nGnd3 == 273 && nAir3 == 133, "Công thức #33/#34 đất/bay phải khớp V2SkillEngine");
+        check(xClose == 173 && xClose < 260 && xFar == 760 && xFarAir == 580 && xFar > xClose, "Công thức #35 gần/xa đất/bay phải khớp V2SkillEngine");
+        check(BasicAttackBeamSkills.computeV2BeamImpactDelayMs(33, 0, false, 0f, 0f, 100f, 0f) == ePb
+                && BasicAttackBeamSkills.computeV2BeamImpactDelayMs(34, 99, true, 0f, 0f, 700f, 0f) == BasicAttackBeamSkills.computeV2BeamImpactDelayMs(34, 7, true, 0f, 0f, 700f, 0f), "Biên cấp 0/99");
+        check(BasicAttackBeamSkills.computeV2BeamImpactDelayMs(33, 7, true, 0f, 0f, Float.NaN, 0f) == 273
+                && BasicAttackBeamSkills.computeV2BeamImpactDelayMs(33, 7, true, 0f, 0f, Float.POSITIVE_INFINITY, 0f) == 273, "Chặn NaN/Infinity");
+
+        long now = System.currentTimeMillis();
+        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4);
+        PlayerAccount master = mkMaster(9610, "SyncMaster", 1, 11, 4), ally = mkMaster(9611, "SyncAlly", 3, 11, 4);
+        master.level = 20; master.nroDameg = 120L; master.skills.put(33, 7); master.recalcStats(true); master.hp = master.maxHp; master.mp = master.maxMp;
+        ally.level = 20; ally.recalcStats(true); ally.hp = ally.maxHp; ally.mp = ally.maxMp;
+        master.x = 460f; master.y = 300f; ally.x = 700f; ally.y = 300f;
+        master.conn = new RecordingConn(); ally.conn = new RecordingConn();
+        PetManager.grantOrReplaceDisciple(master, false, false);
+        master.pet.status = 0; master.pet.level = 20; master.pet.nroDameg = 100L; master.pet.crit = 0L;
+        master.pet.lastAttackMs = now + 10_000L; master.pet.lastIdleMoveMs = now + 60_000L;
+        master.pet.skillSlots[0] = new int[]{1, 1}; master.pet.skillSlots[1] = new int[]{35, 1}; master.pet.skillSlots[2] = new int[]{44, 1};
+        PlayerAccount.recalcInlinePetStats(master.pet);
+        master.pet.hp = master.pet.maxHp; master.pet.mp = master.pet.maxMp; master.pet.x = 430f; master.pet.y = 300f; master.pet.isFlying = false;
+        GameWorld.LiveMob mob = mkMob(89610, 1, 20, 530f, 300f, 50_000_000L);
+        ClanDataStore.setStoreDirForTest(null, true);
+        try {
+            z.players.add(master); z.players.add(ally); z.mobs.add(mob);
+            master.gem = 500L; ClanManager.createClan(master, "ExpSyncClan", 1);
+            ClanDataStore.ClanRecord clan = ClanManager.getPlayerClan(master);
+            ClanJoinInviteService.requestJoinClan(ally, clan.id); ClanJoinInviteService.reviewJoinRequest(master, ally.playerId, true);
+
+            master.exp = 0L; ally.exp = 0L;
+            BasicAttackBeamSkills.tryExecute(z, master, 1, 1, 1, DataMain.SKILLS.get(1) != null ? DataMain.SKILLS.get(1).getLevel(1) : null, 100, 0L, 0, mob.mobId, now);
+            check(master.exp > 0L && ally.exp > 0L, "Cận chiến #1 phải cộng Tiềm năng ngay (0ms) cho người đánh & đồng bang");
+            master.exp = 0L; ally.exp = 0L; master.pet.exp = 0L;
+            PetSkillCastExecutor.executePetSkillCast(z, master, 1, null, null, mob, now + 10L);
+            check(master.pet.exp > 0L && master.exp > 0L && ally.exp > 0L, "Đệ cận chiến #1 phải cộng EXP ngay (0ms) cho Đệ, Sư phụ & đồng bang");
+
+            int petCloseBeamMs = BasicAttackBeamSkills.computeV2BeamImpactDelayMs(35, 1, false, master.pet.x, master.pet.y, mob.x, mob.y);
+            check(petCloseBeamMs > 0 && petCloseBeamMs < 260, "Đệ bắn #35 Lv.1 gần < 260ms (got " + petCloseBeamMs + ")");
+            check(PetSkillCastExecutor.computePetSkillImpactDelayMs(44, 1, false, 0f, 0f, 50f, 0f) == 220
+                    && PetSkillCastExecutor.computePetSkillImpactDelayMs(40, 1, false, 0f, 0f, 50f, 0f) == 240
+                    && PetSkillCastExecutor.computePetSkillImpactDelayMs(1, 1, false, 0f, 0f, 50f, 0f) == 0
+                    && PetSkillCastExecutor.computePetSkillImpactDelayMs(35, 1, false, 430f, 300f, 530f, 300f) == petCloseBeamMs, "Delay 44/40/1/35");
+            master.exp = 0L; ally.exp = 0L; master.pet.exp = 0L;
+            PetSkillCastExecutor.executePetSkillCast(z, master, 35, null, null, mob, now + 20L);
+            long elapsed35 = waitUntil(450L, () -> { synchronized (master) { return master.pet.exp > 0L && master.exp > 0L && ally.exp > 0L; } });
+            synchronized (master) { check(master.pet.exp > 0L && master.exp > 0L && ally.exp > 0L && elapsed35 < 440L, "Đệ #35 gần < 440ms (elapsed=" + elapsed35 + ")"); }
+
+            master.exp = 0L; ally.exp = 0L; master.pet.exp = 0L;
+            PetSkillCastExecutor.executePetSkillCast(z, master, 35, null, null, mob, now + 30L);
+            z.players.remove(master);
+            Thread.sleep(petCloseBeamMs + 90L);
+            synchronized (master) { check(master.pet.exp == 0L && master.exp == 0L && ally.exp == 0L, "Rời khu/disconnect trước khi nổ đòn Đệ không cộng EXP"); }
+            z.players.add(master);
+            master.exp = 0L; ally.exp = 0L; master.pet.exp = 0L;
+            PetSkillCastExecutor.executePetSkillCast(z, master, 44, null, null, mob, now + 40L);
+            check(master.pet.exp == 0L, "Đệ #44 không cộng EXP ở 0ms");
+            long elapsed44 = waitUntil(480L, () -> { synchronized (master) { return master.pet.exp > 0L && master.exp > 0L && ally.exp > 0L; } });
+            synchronized (master) { check(master.pet.exp > 0L && master.exp > 0L && ally.exp > 0L && elapsed44 < 460L, "Đệ #44 sau ~220ms (elapsed=" + elapsed44 + ")"); }
+            master.exp = 0L; ally.exp = 0L; master.isFlying = true;
+            BasicAttackBeamSkills.tryExecute(z, master, 33, 7, 7, DataMain.SKILLS.get(33).getLevel(7), 180, 0L, 0, mob.mobId, now + 50L);
+            check(master.exp == 0L, "Player #33 Lv.7 bay không cộng EXP ở 0ms");
+            long elapsed33 = waitUntil(520L, () -> master.exp > 0L && ally.exp > 0L);
+            check(master.exp > 0L && ally.exp > 0L && elapsed33 < 500L, "Player #33 Lv.7 bay gần sau ~273ms (<500ms, elapsed=" + elapsed33 + ")");
+            master.exp = 0L; ally.exp = 0L; master.pet.exp = 0L;
+            synchronized (master) { PetSkillCastExecutor.executePetSkillCast(z, master, 1, null, null, mob, now + 60L); }
+            long elapsedLock = waitUntil(350L, () -> ally.exp > 0L);
+            check(master.pet.exp > 0L && master.exp > 0L && ally.exp > 0L, "Giữ lock master gọi #1 vẫn an toàn & chia EXP (elapsed=" + elapsedLock + ")");
+        } finally { z.players.remove(master); z.players.remove(ally); z.mobs.remove(mob); ClanDataStore.setStoreDirForTest(null, false); ClanDataStore.loadAll(); }
     }
 
     private static void verifyLineLimits(Path root) throws Exception {
@@ -294,7 +390,7 @@ public final class PetNroParitySmokeTest {
         check(Files.readAllLines(srv.resolve("PetNroParityHelper.java"), StandardCharsets.UTF_8).size() <= 380, "PetNroParityHelper <= 380");
         for (String fn : new String[]{"PetAiLoopService.java", "PetItemGearFusionService.java", "PetSkillCastExecutor.java",
                 "PetProfileGrowthService.java", "PetStatusCommandService.java", "PetCombatDamageHandler.java",
-                "PetZoneSyncService.java", "BossDamagePassiveHandler.java", "PetNroParitySmokeTest.java"}) {
+                "PetZoneSyncService.java", "BossDamagePassiveHandler.java", "BasicAttackBeamSkills.java", "PetNroParitySmokeTest.java"}) {
             check(Files.readAllLines(srv.resolve(fn), StandardCharsets.UTF_8).size() <= 400, fn + " vượt 400 dòng");
         }
     }

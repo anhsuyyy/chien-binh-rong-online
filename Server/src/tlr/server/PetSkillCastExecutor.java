@@ -87,32 +87,28 @@ final class PetSkillCastExecutor {
         final boolean hitActor = (hitBoss || hitPlayer);
         final byte primType = (byte) (hitActor ? 1 : 0);
         final int primId = hitBoss ? targetBoss.actor.playerId : (hitPlayer ? targetPlayer.playerId : targetMob.mobId);
-        boolean isBeamCast = (skillId == 33 || skillId == 34 || skillId == 35);
+        final float targetX = hitBoss ? targetBoss.actor.x : (hitPlayer ? targetPlayer.x : targetMob.x);
+        final float targetY = hitBoss ? targetBoss.actor.y : (hitPlayer ? targetPlayer.y : targetMob.y);
+        final int impactDelayMs = computePetSkillImpactDelayMs(skillId, clampedLv, pet.isFlying, pet.x, pet.y, targetX, targetY);
+        final int mobMeDelayMs = (impactDelayMs > 0) ? (impactDelayMs + 60) : 60;
+        final int bossImpactDelayMs = Math.max(100, impactDelayMs);
         boolean hasMobMe = (pet.mobMeUntilMs > now && pet.mobMeLevel > 0);
         long mobMeRaw = hasMobMe ? Math.max(1L, Math.round(pet.attack * (NroSkillPvpHelper.getMobMeDamagePct(pet.mobMeLevel) / 100.0))) : 0L;
         long dealt, mobMeDmg = 0L;
         if (hitBoss) {
             if (!PrivateDuelBossManager.canPlayerDamageBoss(targetBoss, master, false, false)) return;
-            dealt = BossAiManager.applyPlayerHitToBoss(z, master, petId, targetBoss, rawDmg, false, 120, now, skillId, false);
+            dealt = BossAiManager.applyPlayerHitToBoss(z, master, petId, targetBoss, rawDmg, false, bossImpactDelayMs, now, skillId, false);
             if (hasMobMe && BossAiManager.isBossAttackableInZone(targetBoss, z)) {
-                mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, master, petId, targetBoss, mobMeRaw, false, isBeamCast ? 580 : 180, now, 43, false);
+                mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, master, petId, targetBoss, mobMeRaw, false, mobMeDelayMs, now, 43, false);
             }
             long totalBossDealt = dealt + mobMeDmg;
             long petBossExp = Math.max(30L, Math.min(totalBossDealt / 2L, 25_000L));
-            if (isBeamCast) {
-                GameWorld.schedule(() -> {
-                    synchronized (master) { PetProfileGrowthService.addPetExp(z, master, petBossExp); }
-                    ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetBoss.mob, totalBossDealt, petBossExp);
-                }, 520L);
-            } else {
-                PetProfileGrowthService.addPetExp(z, master, petBossExp);
-                ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetBoss.mob, totalBossDealt, petBossExp);
-            }
+            dispatchPetCombatExp(z, master, targetBoss.mob, totalBossDealt, petBossExp, false, impactDelayMs);
         } else if (hitPlayer) {
             int petPierce = PetNroParityHelper.getPetSkillPiercePct(pet, skillId);
-            dealt = CombatDamageEngine.applyActorHitToPlayer(z, petId, pet.name, targetPlayer, rawDmg, isCrit, isBeamCast ? 420 : 160, now, false, false, petPierce);
+            dealt = CombatDamageEngine.applyActorHitToPlayer(z, petId, pet.name, targetPlayer, rawDmg, isCrit, impactDelayMs, now, false, false, petPierce);
             if (hasMobMe && targetPlayer.hp > 0L) {
-                mobMeDmg = CombatDamageEngine.applyActorHitToPlayer(z, petId, pet.name, targetPlayer, mobMeRaw, false, isBeamCast ? 480 : 220, now, false, false, PetNroParityHelper.getPetSkillPiercePct(pet, 43));
+                mobMeDmg = CombatDamageEngine.applyActorHitToPlayer(z, petId, pet.name, targetPlayer, mobMeRaw, false, mobMeDelayMs, now, false, false, PetNroParityHelper.getPetSkillPiercePct(pet, 43));
             }
             if (targetPlayer.hp <= 0L && pet.revengeTargetActorId == targetPlayer.playerId) {
                 pet.revengeTargetActorId = 0;
@@ -121,25 +117,17 @@ final class PetSkillCastExecutor {
         } else {
             final boolean fromFieldMob = CharmShopManager.isFieldMobForWisdom(targetMob);
             if (hasDiscipleCharm && fromFieldMob) rawDmg *= 2L;
-            dealt = GameWorld.applyDirectPetDamageToMob(z, master, targetMob, rawDmg, now, isBeamCast ? 520 : 0);
+            dealt = GameWorld.applyDirectPetDamageToMob(z, master, targetMob, rawDmg, now, impactDelayMs);
             if (hasMobMe && targetMob.hp > 0L) {
                 long mRaw = (hasDiscipleCharm && fromFieldMob) ? (mobMeRaw * 2L) : mobMeRaw;
-                mobMeDmg = GameWorld.applyDirectPetDamageToMob(z, master, targetMob, mRaw, now, isBeamCast ? 580 : 60);
+                mobMeDmg = GameWorld.applyDirectPetDamageToMob(z, master, targetMob, mRaw, now, mobMeDelayMs);
             }
             if (targetMob.hp <= 0L && pet.lastTargetMobId == targetMob.mobId) {
                 pet.lastTargetMobId = 0;
             }
             final long mobDealt = dealt + mobMeDmg;
             final long finalTn = PetNroParityHelper.computePetSelfCombatTiemNang(master, targetMob, mobDealt, now);
-            if (isBeamCast) {
-                GameWorld.schedule(() -> {
-                    synchronized (master) { PetProfileGrowthService.addPetExp(z, master, finalTn, fromFieldMob); }
-                    ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetMob, mobDealt, finalTn);
-                }, 520L);
-            } else {
-                PetProfileGrowthService.addPetExp(z, master, finalTn, fromFieldMob);
-                ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, targetMob, mobDealt, finalTn);
-            }
+            dispatchPetCombatExp(z, master, targetMob, mobDealt, finalTn, fromFieldMob, impactDelayMs);
         }
 
         final int castSid = skillId;
@@ -187,6 +175,40 @@ final class PetSkillCastExecutor {
             });
         }
         PetZoneSyncService.syncPetHpMpToZone(z, master);
+    }
+
+    static int computePetSkillImpactDelayMs(int skillId, int clampedLv, boolean isFlying,
+                                            float petX, float petY, float targetX, float targetY) {
+        if (skillId == 33 || skillId == 34 || skillId == 35) {
+            return BasicAttackBeamSkills.computeV2BeamImpactDelayMs(skillId, clampedLv, isFlying, petX, petY, targetX, targetY);
+        }
+        return (skillId == 44) ? 220 : (skillId == 40 ? 240 : 0);
+    }
+
+    private static void dispatchPetCombatExp(GameWorld.ZoneInstance z, PlayerAccount master, GameWorld.LiveMob mob,
+                                             long dealt, long petExp, boolean fromFieldMob, int delayMs) {
+        if (delayMs > 0) {
+            GameWorld.schedule(() -> {
+                if (z == null || master == null || !z.players.contains(master)) return;
+                if (master.conn != null && !master.conn.isConnected()) return;
+                synchronized (master) {
+                    if (master.pet == null || !master.pet.exists || master.pet.hp <= 0L) return;
+                    PetProfileGrowthService.addPetExp(z, master, petExp, fromFieldMob);
+                }
+                ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, mob, dealt, petExp);
+            }, delayMs);
+        } else {
+            PetProfileGrowthService.addPetExp(z, master, petExp, fromFieldMob);
+            if (Thread.holdsLock(master)) {
+                GameWorld.schedule(() -> {
+                    if (z != null && z.players.contains(master) && (master.conn == null || master.conn.isConnected())) {
+                        ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, mob, dealt, petExp);
+                    }
+                }, 0L);
+            } else {
+                ClanPartyFarmService.sharePetHitExpToClanAllies(z, master, mob, dealt, petExp);
+            }
+        }
     }
 
     private static boolean tryExecuteSelfOrUtilitySkill(GameWorld.ZoneInstance z, PlayerAccount master,

@@ -15,6 +15,37 @@ import static tlr.server.CombatDamageEngine.*;
 public final class BasicAttackBeamSkills {
     private BasicAttackBeamSkills() {}
 
+    private static final int[] EARTH_PREP_GROUND_MS = {120, 160, 260, 280, 440, 380, 450};
+    private static final int[] EARTH_PREP_AIR_MS    = {120, 160, 200, 280, 240, 220, 260};
+    private static final int[] NAMEK_PREP_GROUND_MS = {110, 260, 260, 280, 280, 280, 240};
+    private static final int[] NAMEK_PREP_AIR_MS    = {110, 160, 120, 160, 210, 240, 240};
+    private static final int[] XAYDA_PREP_GROUND_MS = {160, 190, 240, 220, 220, 300, 420};
+    private static final int[] XAYDA_PREP_AIR_MS    = {160, 190, 170, 170, 220, 220, 240};
+
+    /** Đồng bộ thời điểm nổ sát thương Chưởng V2 với Client V2SkillEngine (trừ 20ms đệm 1 frame/ping). */
+    static int computeV2BeamImpactDelayMs(int skillId, int clampedLv, boolean isFlying,
+                                          float casterX, float casterY, float targetX, float targetY) {
+        int lv = Math.max(1, Math.min(7, clampedLv));
+        int idx = lv - 1;
+        int prepMs;
+        if (skillId == 34) {
+            prepMs = isFlying ? NAMEK_PREP_AIR_MS[idx] : NAMEK_PREP_GROUND_MS[idx];
+        } else if (skillId == 35) {
+            prepMs = isFlying ? XAYDA_PREP_AIR_MS[idx] : XAYDA_PREP_GROUND_MS[idx];
+        } else {
+            prepMs = isFlying ? EARTH_PREP_AIR_MS[idx] : EARTH_PREP_GROUND_MS[idx];
+        }
+        float dartScale = (lv <= 3) ? 0.40f : (lv <= 6 ? 0.70f : 1.00f);
+        double launchPx = 142.0 * dartScale;
+        double distPx = Math.hypot(targetX - casterX, targetY - casterY);
+        if (!Double.isFinite(distPx)) return Math.max(0, prepMs + 33 - 20);
+        int flightMs = (launchPx >= distPx - 15.0)
+            ? 33
+            : (int) Math.round(((distPx - launchPx) / 1550.0) * 1000.0);
+        flightMs = Math.max(33, Math.min(600, flightMs));
+        return Math.max(0, prepMs + flightMs - 20);
+    }
+
     static boolean tryExecute(ZoneInstance z, PlayerAccount p, int skillId, int learnedLv, int clampedLv,
                                DataMain.SkillLevelDef lvDef, int dmgPct, long mpCost, int targetType, int targetId, long now) {
         switch (skillId) {
@@ -34,7 +65,7 @@ public final class BasicAttackBeamSkills {
                         effPct = 90 + clampedLv * 10;
                     }
                     splashRadius = 0f; // Authentic NRO: Biến khỉ đấm đơn mục tiêu, không lan sang mục tiêu cạnh bên!
-                    impactDropDelayMs = 180;
+                    impactDropDelayMs = 0;
                 } else if (skillId == 2) {
                     // Kamejoko: reads live Studio-configured damagePercent from version_skill!
                     effPct = dmgPct;
@@ -61,19 +92,7 @@ public final class BasicAttackBeamSkills {
             case 33: case 34: case 35: {
                 // V2 Energy Waves (#33 Kamejoko V2, #34 Masenko V2, #35 Antomic V2):
                 // Reads live damage %, MP, cooldown, and range directly from Studio-editable version_skill!
-                int v2Pct = dmgPct;
-                int v2ImpactDelayMs;
-                if (skillId == 33) {
-                    int[] prepMs = {120, 160, 260, 280, 440, 380, 450};
-                    v2ImpactDelayMs = prepMs[clampedLv - 1] + 240;
-                } else if (skillId == 34) {
-                    int[] prepMs = {110, 260, 260, 280, 280, 280, 240};
-                    v2ImpactDelayMs = prepMs[clampedLv - 1] + 220;
-                } else {
-                    int[] prepMs = {160, 190, 240, 220, 220, 300, 420};
-                    v2ImpactDelayMs = prepMs[clampedLv - 1] + 240;
-                }
-                executeV2WaveAttack(z, p, skillId, clampedLv, targetType, targetId, v2Pct, v2ImpactDelayMs);
+                executeV2WaveAttack(z, p, skillId, clampedLv, targetType, targetId, dmgPct);
                 break;
             }
 
@@ -110,17 +129,18 @@ public final class BasicAttackBeamSkills {
 
         List<long[]> mobResults = new ArrayList<>();
         List<long[]> playerResults = new ArrayList<>();
+        final int bossImpactDelayMs = Math.max(100, impactDropDelayMs);
 
         if (useBossPrimary) {
             boolean isCrit = NroSkillPvpHelper.rollPlayerSkillCrit(p, bossPrimary.actor.bindUntilMs, now);
             long raw = computeRawPlayerSkillDamage(p, dmgPct, isCrit);
-            long dealt = BossAiManager.applyPlayerHitToBoss(z, p, bossPrimary, raw, false, impactDropDelayMs, now, skillId, false);
+            long dealt = BossAiManager.applyPlayerHitToBoss(z, p, bossPrimary, raw, false, bossImpactDelayMs, now, skillId, false);
             playerResults.add(new long[]{bossPrimary.actor.playerId, dealt, isCrit ? 1L : 0L});
 
             if (p.mobMeUntilMs > now && p.mobMeLevel > 0 && BossAiManager.isBossAttackableInZone(bossPrimary, z)) {
                 int mobMePct = NroSkillPvpHelper.getMobMeDamagePct(p.mobMeLevel);
                 long mRaw = computeRawPlayerSkillDamage(p, mobMePct, false);
-                long mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, p, bossPrimary, mRaw, false, impactDropDelayMs, now, 43, false);
+                long mobMeDmg = BossAiManager.applyPlayerHitToBoss(z, p, bossPrimary, mRaw, false, bossImpactDelayMs, now, 43, false);
                 if (mobMeDmg > 0L) {
                     playerResults.add(new long[]{bossPrimary.actor.playerId, mobMeDmg, 0L});
                 }
@@ -168,7 +188,7 @@ public final class BasicAttackBeamSkills {
                 if (useBossPrimary && br.actor.playerId == bossPrimary.actor.playerId) continue;
                 boolean isCrit = ThreadLocalRandom.current().nextInt(1000) < p.crit;
                 long raw = computeRawPlayerSkillDamage(p, dmgPct, isCrit);
-                long dealt = BossAiManager.applyPlayerHitToBoss(z, p, br, raw, false, impactDropDelayMs, now, skillId, false);
+                long dealt = BossAiManager.applyPlayerHitToBoss(z, p, br, raw, false, bossImpactDelayMs, now, skillId, false);
                 playerResults.add(new long[]{br.actor.playerId, dealt, isCrit ? 1L : 0L});
             }
         }
@@ -213,7 +233,7 @@ public final class BasicAttackBeamSkills {
         });
     }
 
-    static void executeV2WaveAttack(ZoneInstance z, PlayerAccount p, int skillId, int clampedLv, int targetType, int targetId, int dmgPct, int impactDropDelayMs) {
+    static void executeV2WaveAttack(ZoneInstance z, PlayerAccount p, int skillId, int clampedLv, int targetType, int targetId, int dmgPct) {
         long now = System.currentTimeMillis();
         BossAiManager.BossRuntime bossPrimary = resolveTargetBossInRange(z, p, skillId, clampedLv, targetType, targetId);
         PlayerAccount pvpPrimary = (bossPrimary == null && targetType == 1)
@@ -223,6 +243,10 @@ public final class BasicAttackBeamSkills {
         boolean useBossPrimary = (bossPrimary != null && (targetType == 1 || mobPrimary == null));
         boolean usePvpPrimary = (!useBossPrimary && pvpPrimary != null && (targetType == 1 || mobPrimary == null));
         if (!useBossPrimary && !usePvpPrimary && mobPrimary == null) return;
+
+        float targetX = useBossPrimary ? bossPrimary.actor.x : (usePvpPrimary ? pvpPrimary.x : mobPrimary.x);
+        float targetY = useBossPrimary ? bossPrimary.actor.y : (usePvpPrimary ? pvpPrimary.y : mobPrimary.y);
+        int impactDropDelayMs = computeV2BeamImpactDelayMs(skillId, clampedLv, p.isFlying, p.x, p.y, targetX, targetY);
 
         List<long[]> mobResults = new ArrayList<>();
         List<long[]> playerResults = new ArrayList<>();
