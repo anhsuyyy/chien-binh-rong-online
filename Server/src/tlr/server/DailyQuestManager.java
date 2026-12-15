@@ -3,12 +3,15 @@ package tlr.server;
 import com.esotericsoftware.kryonet.Connection;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
 
 /**
  * Quản lý 5 Nhiệm Vụ Hàng Ngày (cmd=48), tự reset theo ngày & thích ứng NV #5 theo ENABLE_WORLD_BOSSES.
  */
 public final class DailyQuestManager {
+    public static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
     private DailyQuestManager() {}
 
     public static final class DailyDef {
@@ -72,7 +75,7 @@ public final class DailyQuestManager {
 
     public static void ensureDailyReset(PlayerAccount p) {
         if (p == null) return;
-        long today = LocalDate.now().toEpochDay();
+        long today = LocalDate.now(VN_ZONE).toEpochDay();
         if (p.dailyQuestEpochDay != today) {
             p.dailyQuestEpochDay = today;
             Arrays.fill(p.dailyProgress, 0);

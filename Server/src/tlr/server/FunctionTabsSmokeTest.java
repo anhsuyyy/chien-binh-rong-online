@@ -194,7 +194,8 @@ public final class FunctionTabsSmokeTest {
         recv.conn = null;
         MailboxManager.handlePacketAt(sender, pktSendMail("MailReceiver", "[red]Quà gửi bạn", "Nội dung [gold]test",
             new int[][]{{0, 1, 1}, {1, 175, 3}}), 10_000L);
-        check(sender.bagItems[0] == null && sender.bagItems[1].quantity == 2, "Gửi thư phải trừ đúng vật phẩm khỏi túi");
+        check(sender.bagItems[0] == null && sender.bagItems[1].quantity == 2 && sender.gold == 950_000L,
+            "Gửi thư phải trừ đúng vật phẩm khỏi túi và 50.000 Vàng phí đính kèm");
 
         // Kiểm tra wire sub=1 Sent KHÔNG chứa 2 boolean read/claimed
         SentPkt sentPkt = ((MockConn) sender.conn).last(60, 1);

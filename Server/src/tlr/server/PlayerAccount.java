@@ -252,6 +252,9 @@ public class PlayerAccount {
     public final Map<Integer, Long> savedItemBuffRemMs = new LinkedHashMap<>();
     public final Map<Integer, Long> charmExpireMs = new ConcurrentHashMap<>();
     public volatile String lastFreeCharmDate = "";
+    public String goldBarUsedDate = ""; public int goldBarUsedCount = 0;
+    public volatile long shenronCooldownUntilMs = 0L; public volatile int shenronBuffType = 0; public volatile long shenronBuffUntilMs = 0L;
+    public transient long lastFlightKiDrainMs = 0L; public transient long lastFlightToastMs = 0L;
 
     public static final int[] PERSISTENT_BUFF_ITEM_ORDER = new int[]{
         320, 317, 306, 318, 307, 308, 319, 238, 254, 222, 223, 237, 316, 418, 419, 420, 421, 422, 423
@@ -262,10 +265,7 @@ public class PlayerAccount {
     }
 
     public int getItemDamageReductionPct(long now) {
-        int pct = 0;
-        if (hasActiveItemBuff(319, now)) pct += 50; // Thần giáp Cell Max (-50%)
-        if (hasActiveItemBuff(308, now)) pct += 25; // Giáp Xên Bọ Hung (-25%)
-        return Math.min(65, pct);
+        return Math.max(hasActiveItemBuff(319, now) ? 50 : 0, hasActiveItemBuff(308, now) ? 50 : 0);
     }
 
     public double getItemExpMultiplier(long now) {
@@ -1108,12 +1108,10 @@ public class PlayerAccount {
         int itemBuffPctHp = 0, itemBuffPctMp = 0, itemBuffPctAtk = 0;
         long now = System.currentTimeMillis();
         if (!this.itemBuffUntilMs.isEmpty()) {
-            if (hasActiveItemBuff(317, now)) itemBuffPctHp += 50;  // Bổ huyết
-            if (hasActiveItemBuff(306, now)) itemBuffPctHp += 100; // Cuồng huyết
-            if (hasActiveItemBuff(318, now)) itemBuffPctMp += 50;  // Bổ khí
-            if (hasActiveItemBuff(307, now)) itemBuffPctMp += 100; // Nộ khí
+            itemBuffPctHp += Math.max(hasActiveItemBuff(317, now) ? 100 : 0, hasActiveItemBuff(306, now) ? 100 : 0);
+            itemBuffPctMp += Math.max(hasActiveItemBuff(318, now) ? 100 : 0, hasActiveItemBuff(307, now) ? 100 : 0);
             if (hasActiveItemBuff(254, now)) itemBuffPctAtk += 10; // Cà rốt
-            if (hasActiveItemBuff(320, now)) itemBuffPctAtk += 25; // Cuồng nộ
+            if (hasActiveItemBuff(320, now)) itemBuffPctAtk += 100; // Cuồng nộ (+100% SĐ gốc)
             if (hasActiveItemBuff(238, now)) {                     // Siêu thần thuỷ
                 itemBuffPctHp += 30;
                 itemBuffPctMp += 30;
@@ -1443,6 +1441,7 @@ public class PlayerAccount {
             }
             sb.append("},\n");
             CharmShopManager.appendJsonFields(sb, this, saveNow);
+            EconomyFlightHelper.appendJsonFields(sb, this);
             long lvCapUnlockRemToSave = 0L;
             if (getEffectiveLevelCap() < 80) {
                 lvCapUnlockRemToSave = (this.conn != null && this.levelCapUnlockUntilMs > 0L)
@@ -1603,6 +1602,7 @@ public class PlayerAccount {
             }
             long loadNow = System.currentTimeMillis();
             CharmShopManager.loadJsonFields(a, r, loadNow);
+            EconomyFlightHelper.loadJsonFields(a, r);
             a.magicTreeLevel = Math.max(1, Math.min(8, r.getInt("magicTreeLevel", 1)));
             a.magicTreeLastHarvestMs = Math.min(loadNow, r.getLong("magicTreeLastHarvestMs", loadNow - 600_000L));
             a.magicTreeUpgradeStartMs = Math.max(0L, r.getLong("magicTreeUpgradeStartMs", 0L));

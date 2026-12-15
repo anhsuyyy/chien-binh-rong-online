@@ -20,6 +20,7 @@ public final class MailboxManager {
     public static final int ITEM_GOLD = 170;
     public static final int ITEM_GEM = 174;
     public static final long SEND_FEE_GOLD = 0L;
+    public static final long MAIL_ATTACH_FEE_GOLD = 50_000L;
     public static final long SEND_COOLDOWN_MS = 5_000L;
     public static final int MAX_ATTACH_ITEMS = 5;
     public static final int MAX_TITLE_LEN = 60;
@@ -123,6 +124,7 @@ public final class MailboxManager {
         if (target.playerId == p.playerId) { toast(p, "Không thể tự gửi thư cho chính mình!"); return; }
 
         MailboxDataStore.MailRecord created;
+        long fee;
         synchronized (MailboxDataStore.MAIL_LOCK) {
             if (!MailboxDataStore.canAcceptInboxMailLocked(target.playerId)) { toast(p, "Hộp thư của đối phương đã đầy!"); return; }
             List<PlayerAccount.ItemInst> attached = new ArrayList<>(refs.size());
@@ -130,7 +132,8 @@ public final class MailboxManager {
                 String err = validateAndCloneAttachmentsLocked(p, refs, attached);
                 if (err != null) { toast(p, err); return; }
                 if (!MailboxDataStore.prepareInboxSlotLocked(target.playerId)) { toast(p, "Hộp thư của đối phương đã đầy!"); return; }
-                p.gold -= SEND_FEE_GOLD;
+                fee = attached.isEmpty() ? SEND_FEE_GOLD : MAIL_ATTACH_FEE_GOLD;
+                p.gold -= fee;
                 for (AttachRef r : refs) {
                     PlayerAccount.ItemInst cur = p.bagItems[r.bagSlot];
                     if (r.quantity >= cur.quantity) p.bagItems[r.bagSlot] = null;
@@ -144,16 +147,15 @@ public final class MailboxManager {
         LAST_SEND_AT.put(p.playerId, nowMs);
         p.saveNow(); MailboxDataStore.saveNow(); writeMailAuditLog(created);
         PacketWriter.sendBagItems(p.conn, p); PacketWriter.sendItemShortcuts(p.conn, p);
-        if (SEND_FEE_GOLD > 0L) PacketWriter.sendCurrencies(p.conn, p);
+        if (fee > 0L) PacketWriter.sendCurrencies(p.conn, p);
         sendSent(p);
-        toast(p, "Đã gửi thư tới " + created.receiverName + "!");
-        if (target.conn != null && target.conn.isConnected()) {
-            sendInbox(target); toast(target, "Bạn có thư mới từ " + created.senderName + "!");
-        }
+        toast(p, fee > 0L ? "Đã gửi thư tới " + created.receiverName + " (phí " + (fee / 1_000L) + ".000 Vàng)!" : "Đã gửi thư tới " + created.receiverName + "!");
+        if (target.conn != null && target.conn.isConnected()) { sendInbox(target); toast(target, "Bạn có thư mới từ " + created.senderName + "!"); }
     }
 
     private static String validateAndCloneAttachmentsLocked(PlayerAccount p, List<AttachRef> refs, List<PlayerAccount.ItemInst> out) {
-        if (p.gold < SEND_FEE_GOLD) return "Không đủ Vàng để trả phí gửi thư!";
+        if (!refs.isEmpty() && p.gold < MAIL_ATTACH_FEE_GOLD) return "Cần 50.000 Vàng phí gửi thư kèm vật phẩm!";
+        if (refs.isEmpty() && p.gold < SEND_FEE_GOLD) return "Không đủ Vàng để trả phí gửi thư!";
         boolean[] usedSlots = new boolean[p.bagItems.length];
         for (AttachRef r : refs) {
             if (r.bagSlot < 0 || r.bagSlot >= p.bagItems.length || usedSlots[r.bagSlot] || r.quantity <= 0) return "Danh sách vật phẩm đính kèm không hợp lệ!";
@@ -357,16 +359,12 @@ public final class MailboxManager {
     }
 
     private static PlayerAccount findAccountByName(String cleanName) {
-        for (PlayerAccount a : PlayerAccount.ACCOUNTS.values()) {
-            if (a != null && a.hasCharacter && !a.isBoss && a.name != null && a.name.trim().equalsIgnoreCase(cleanName)) return a;
-        }
+        for (PlayerAccount a : PlayerAccount.ACCOUNTS.values()) if (a != null && a.hasCharacter && !a.isBoss && a.name != null && a.name.trim().equalsIgnoreCase(cleanName)) return a;
         return null;
     }
 
     private static PlayerAccount findAccountByPlayerId(int pid) {
-        for (PlayerAccount a : PlayerAccount.ACCOUNTS.values()) {
-            if (a != null && a.hasCharacter && !a.isBoss && a.playerId == pid) return a;
-        }
+        for (PlayerAccount a : PlayerAccount.ACCOUNTS.values()) if (a != null && a.hasCharacter && !a.isBoss && a.playerId == pid) return a;
         return null;
     }
 

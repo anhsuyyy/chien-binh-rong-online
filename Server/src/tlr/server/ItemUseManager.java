@@ -37,7 +37,7 @@ public final class ItemUseManager {
 
         if (tpl.type == 14) { // Đậu thần (#193..200)
             MagicTreeManager.tryUseSenzuBean(p, bagIdx, false);
-        } else if (tpl.id == 273) { // Bùa bảo vệ #273 không còn dùng theo cơ chế NRO mới
+        } else if (tpl.id == 273 || tpl.id == 243 || tpl.id == 244 || tpl.id == 242 || tpl.id == 252 || tpl.id == 260) {
             PacketWriter.sendToast(p.conn, "Vật phẩm này hiện chưa hỗ trợ sử dụng.");
         } else if (tpl.id == 207) { // Sách kỹ năng (type=18, counted in afv.be for learning/upgrading skills!)
             PacketWriter.sendToast(p.conn, "Hãy mở mục Kỹ Năng để dùng Sách kỹ năng học và nâng cấp chiêu thức!");
@@ -49,14 +49,8 @@ public final class ItemUseManager {
             PacketWriter.sendBagItems(p.conn, p);
             PacketWriter.sendToast(p.conn, "Đã lĩnh hội " + tpl.name + ": +5 Điểm kỹ năng!");
             p.save();
-        } else if (tpl.id == 175) { // Thỏi vàng (+1,000,000 Vàng)
-            it.quantity -= 1;
-            if (it.quantity <= 0) p.bagItems[bagIdx] = null;
-            p.gold += 1_000_000L;
-            PacketWriter.sendCurrencies(p.conn, p);
-            PacketWriter.sendBagItems(p.conn, p);
-            PacketWriter.sendToast(p.conn, "+1.000.000 Vàng!");
-            p.save();
+        } else if (tpl.id == EconomyFlightHelper.ITEM_GOLD_BAR) {
+            EconomyFlightHelper.useGoldBar(p, bagIdx);
         } else if (tpl.id == 203 || tpl.id == 204 || tpl.id == 205) { // Rương hoạt động / Rương báu vật xanh / tím
             it.quantity -= 1;
             if (it.quantity <= 0) p.bagItems[bagIdx] = null;
@@ -173,8 +167,10 @@ public final class ItemUseManager {
             p.save();
         } else if (tpl.id == MysteryCapsuleManager.ITEM_MYSTERY_CAPSULE) {
             MysteryCapsuleManager.openMysteryCapsule(p, bagIdx);
-        } else if (tpl.id == 250 && !FeatureFlags.ENABLE_DOANH_TRAI) {
-            PacketWriter.sendToast(p.conn, "Phó bản Doanh Trại Độc Nhãn hiện chưa mở!");
+        } else if (tpl.id == 250) {
+            PacketWriter.sendToast(p.conn, FeatureFlags.ENABLE_DOANH_TRAI
+                ? "Hãy mang đến gặp Lính canh (#35) tại Rừng Karin (#19) để vào Doanh Trại!"
+                : "Phó bản Doanh Trại Độc Nhãn hiện chưa mở!");
         } else if (tpl.id == 177 || tpl.id == 180 || tpl.id == 181 || tpl.type == 75) {
             PacketWriter.sendToast(p.conn, "Vật phẩm nhiệm vụ - hãy thu thập đủ số lượng rồi giao cho NPC!");
         } else if (isPersistentTimedBuffItem(tpl.id)) {

@@ -1,6 +1,7 @@
 package tlr.server;
 
 import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.text.NumberFormat;
 import java.util.*;
@@ -77,20 +78,23 @@ public final class ConsignmentManager {
                 }
             });
         }
-        List<ConsignmentDataStore.Listing> list = ConsignmentDataStore.getListingsForMarket(cmd, nowMs);
+        List<ConsignmentDataStore.Listing> active = ConsignmentDataStore.getListingsForMarket(cmd, nowMs);
+        List<ConsignmentDataStore.Listing> list = ConsignmentDataStore.selectSafePacketListings(active, p.playerId);
         PacketWriter.send(p.conn, cmd, out -> {
             out.writeByte(0);
             out.writeInt(list.size());
-            for (ConsignmentDataStore.Listing l : list) {
-                out.writeInt(l.id);
-                PacketWriter.writeItem(out, l.item);
-                out.writeLong(l.price);
-                out.writeInt((int) Math.min(Integer.MAX_VALUE, Math.max(0L, l.price)));
-                out.writeLong(l.expireMs);
-                out.writeInt(l.sellerId);
-                out.writeUTF(l.sellerName != null ? l.sellerName : "");
-            }
+            for (ConsignmentDataStore.Listing l : list) writeListingEntry(out, l);
         });
+    }
+
+    static void writeListingEntry(DataOutputStream out, ConsignmentDataStore.Listing l) throws IOException {
+        out.writeInt(l.id);
+        PacketWriter.writeItem(out, l.item);
+        out.writeLong(l.price);
+        out.writeInt((int) Math.min(Integer.MAX_VALUE, Math.max(0L, l.price)));
+        out.writeLong(l.expireMs);
+        out.writeInt(l.sellerId);
+        out.writeUTF(l.sellerName != null ? l.sellerName : "");
     }
 
     private static void handleList(PlayerAccount p, int cmd, int bagSlot, int qty, int rawPrice, int optId, long nowMs) {

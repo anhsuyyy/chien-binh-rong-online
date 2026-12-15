@@ -139,16 +139,19 @@ public final class MailboxDataStore {
         }
     }
 
+    static boolean hasUnclaimedGift(MailRecord m) { return m != null && !m.claimed && m.items != null && !m.items.isEmpty(); }
+
     static List<MailRecord> getInbox(int playerId) {
         synchronized (MAIL_LOCK) {
             List<MailRecord> list = new ArrayList<>();
-            for (MailRecord m : MAILS_BY_ID.values()) {
-                if (m.receiverId == playerId && !m.deletedByReceiver) list.add(m);
-            }
-            list.sort(Comparator.comparingLong((MailRecord m) -> m.createdAtMs).reversed()
-                .thenComparing(Comparator.comparingInt((MailRecord m) -> m.id).reversed()));
-            if (list.size() > MAX_MAIL_PER_BOX) return new ArrayList<>(list.subList(0, MAX_MAIL_PER_BOX));
-            return list;
+            for (MailRecord m : MAILS_BY_ID.values()) if (m.receiverId == playerId && !m.deletedByReceiver) list.add(m);
+            list.sort((a, b) -> {
+                boolean aGift = hasUnclaimedGift(a), bGift = hasUnclaimedGift(b);
+                if (aGift != bGift) return aGift ? -1 : 1;
+                int cmp = Long.compare(b.createdAtMs, a.createdAtMs);
+                return cmp != 0 ? cmp : Integer.compare(b.id, a.id);
+            });
+            return list.size() > MAX_MAIL_PER_BOX ? new ArrayList<>(list.subList(0, MAX_MAIL_PER_BOX)) : list;
         }
     }
 
@@ -175,7 +178,7 @@ public final class MailboxDataStore {
         for (MailRecord m : MAILS_BY_ID.values()) {
             if (m.receiverId == receiverId && !m.deletedByReceiver) {
                 active++;
-                if (m.read && (m.claimed || m.items.isEmpty())) hasPrunable = true;
+                if (m.read && !hasUnclaimedGift(m)) hasPrunable = true;
             }
         }
         return active < MAX_MAIL_PER_BOX || hasPrunable;
@@ -191,10 +194,8 @@ public final class MailboxDataStore {
         int currentCount = inbox.size();
         for (MailRecord old : inbox) {
             if (currentCount < MAX_MAIL_PER_BOX) break;
-            if (old.read && (old.claimed || old.items.isEmpty())) {
-                old.deletedByReceiver = true;
-                purgeIfBothDeletedLocked(old);
-                currentCount--;
+            if (old.read && !hasUnclaimedGift(old)) {
+                old.deletedByReceiver = true; purgeIfBothDeletedLocked(old); currentCount--;
             }
         }
         return currentCount < MAX_MAIL_PER_BOX;
