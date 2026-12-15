@@ -63,6 +63,7 @@ public final class NpcDialogueManager {
             opts8.add("Mở giới hạn");
             if (FeatureFlags.ENABLE_FORGE) Collections.addAll(opts8, "Linh hồn hóa", "Linh hồn rồng");
             if (FeatureFlags.ENABLE_PETS) opts8.add("Nâng bậc đồ Đệ tử");
+            if (FeatureFlags.ENABLE_COSTUME_SOUL) opts8.add("Linh hồn cải trang");
             opts8.add("Đóng");
             String msg8 = (FeatureFlags.ENABLE_FORGE ? "Ta giữ bí thuật khai phá giới hạn và linh hồn trang bị. " : "Ta giữ bí thuật khai phá giới hạn sức mạnh. ") + capNote;
             openNpcMenu(p, npcTemplateId, portraitStr, npcName, msg8, withOptionalQuest(isQuest8, opts8.toArray(new String[0])));
@@ -200,6 +201,10 @@ public final class NpcDialogueManager {
                     String reply = QuestManager.handleQuestStepOrTurnIn(p, npcId);
                     if (reply != null) openNpcMenu(p, npcId, portraitStr, npcName, reply, new String[]{"Đóng"});
                 }
+                return;
+            }
+            if (FeatureFlags.ENABLE_COSTUME_SOUL && "Linh hồn cải trang".equals(chosen)) {
+                CostumeSoulManager.openPanel(p);
                 return;
             }
             if (FeatureFlags.ENABLE_PETS && PetGearTierManager.tryHandleGuruMenuSelect(p, chosen)) return;

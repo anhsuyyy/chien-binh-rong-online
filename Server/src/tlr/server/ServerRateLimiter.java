@@ -4,14 +4,10 @@ import com.esotericsoftware.kryonet.Connection;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
+import java.io.*;
+import java.net.*;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
+import java.security.*;
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -198,9 +194,7 @@ public final class ServerRateLimiter {
         cleanupIfNeeded(nowMs);
         String safeIp = normalizeIpKey(ip);
         recordFailureKey("ip:" + safeIp, nowMs);
-        if (userKey != null && !userKey.trim().isEmpty()) {
-            recordFailureKey("pair:" + safeIp + ":" + userKey.trim().toLowerCase(), nowMs);
-        }
+        if (userKey != null && !userKey.trim().isEmpty()) recordFailureKey("pair:" + safeIp + ":" + userKey.trim().toLowerCase(), nowMs);
     }
 
     public static void clearLoginFailure(String ip, String userKey) {
@@ -340,13 +334,13 @@ public final class ServerRateLimiter {
             case 91: return (sub == 2) ? 0L : 100L;
             case 95: return (sub == 1 || sub == 26 || sub == 29) ? 0L : 150L;
             case 96: case 98: return 150L;
-            case 40: case 60: case 75: case 39: return (sub == 0) ? 0L : 300L;
+            case 40: case 60: case 75: case 39: case 33: case 111: return (sub == 0) ? 0L : 300L;
             case 59: return 300L;
             case 44: return (sub == 0) ? 0L : 500L;
             case 66: case 97: case 106: return 250L;
             case 7: return 300L;
             case 10: return (sub == 1 || sub == 2) ? 0L : 200L;
-            case 33: case 111: return (sub == 0) ? 0L : 300L;
+            case 35: case 112: return (sub == 0 || sub == 1) ? 80L : 250L;
             case 19: return (sub == 0) ? 0L : 400L;
             case 29: return 500L;
             default: return 0L;

@@ -81,7 +81,11 @@ public final class BagForgeFilterHelper {
                 break;
             }
             case m: atq.a().a(atq.bf, (Actor) slot, item, amc.ATQ_MODE_C, atq.bf); break;
-            case n: atq.a().a(atq.ag, (Actor) slot, item, amc.ATQ_MODE_C, atq.ag); break;
+            case n: {
+                if (tplId == 457) atq.a().a((Actor) slot, item, amc.ATQ_MODE_C, new atq.a[0]);
+                else atq.a().a(atq.ag, (Actor) slot, item, amc.ATQ_MODE_C, atq.ag);
+                break;
+            }
             case o: {
                 if (tplId == 457) atq.a().a((Actor) slot, item, amc.ATQ_MODE_C, new atq.a[0]);
                 else atq.a().a(atq.ah, (Actor) slot, item, amc.ATQ_MODE_C, atq.ah);
@@ -111,7 +115,7 @@ public final class BagForgeFilterHelper {
                 };
             case n:
                 return new amc.a() {
-                    @Override public boolean a(agh it) { return it != null && !it.b() && it.c != null && (it.c.b == 34 || it.c.b == 6); }
+                    @Override public boolean a(agh it) { return it != null && !it.b() && it.c != null && (it.c.a == 176 || it.c.a == 457 || it.c.b == 6); }
                 };
             case o:
                 return new amc.a() {

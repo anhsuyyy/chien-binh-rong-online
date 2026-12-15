@@ -109,6 +109,7 @@ public final class MobDropPickupManager {
                 else if (m.variantId == 1) dropEliteLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
                 else dropRegularLoot(z, spawned, killer, m, finalGold, dropScale, dropX, dropY, now, rng);
                 if (FeatureFlags.ENABLE_PETS) PetGearTierManager.tryDropPetGearAndStones(z, spawned, killer, m, dropScale, dMult, dropX, dropY, now);
+                if (FeatureFlags.ENABLE_COSTUME_SOUL) CostumeSoulManager.tryDropSoulStone(z, spawned, killer, m, dropScale, dMult, dropX, dropY, now);
                 MysteryCapsuleManager.tryDropMysteryCapsule(z, spawned, killer, m, dropX, dropY, now);
                 if (FeatureFlags.ENABLE_DOANH_TRAI) DoanhTraiDungeon.onDungeonMobKilled(z, killer, m, spawned, now);
             }

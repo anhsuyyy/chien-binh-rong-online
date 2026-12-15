@@ -153,6 +153,7 @@ public final class EconomyFlightHelper {
                 return;
             }
             if (PetManager.rejectIfLastPotaraInFusion(p, soldItem)) return;
+            if (CostumeSoulManager.rejectIfHasEmbeddedCostumes(p, soldItem, "bán")) return;
             int soldTplId = soldItem.templateId;
             int soldQty = soldItem.quantity;
             if (soldTplId == ITEM_GOLD_BAR && !tryConsumeGoldBarQuota(p, soldQty)) {

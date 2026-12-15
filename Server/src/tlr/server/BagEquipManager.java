@@ -45,25 +45,30 @@ public final class BagEquipManager {
                             failToast = "Vật phẩm này không thể sử dụng!";
                         } else {
                             int rawSlot = resolveRawEquipSlot(tpl.type);
-                            if (rawSlot >= FeatureFlags.ACTIVE_EQUIP_SLOTS && !TitleWingEquipManager.isSupportedSlot(rawSlot)) {
+                            if (rawSlot == CostumeSoulManager.SLOT_COSTUME_SOUL) {
+                                if (!FeatureFlags.ENABLE_COSTUME_SOUL) failToast = "Ô trang bị này hiện chưa mở!";
+                                else if (item.templateId == CostumeSoulManager.ITEM_PET_SOUL) failToast = "Linh hồn cải trang đệ tử chỉ dùng cho Đệ tử!";
+                                else if (!CostumeSoulManager.isMasterCostumeSoul(item)) failToast = "Vật phẩm này không hợp lệ!";
+                                else bodySlot = CostumeSoulManager.SLOT_COSTUME_SOUL;
+                            } else if (rawSlot >= FeatureFlags.ACTIVE_EQUIP_SLOTS && !TitleWingEquipManager.isSupportedSlot(rawSlot)) {
                                 failToast = "Ô trang bị này hiện chưa mở!";
                             } else if (TitleWingEquipManager.isSupportedSlot(rawSlot) && !TitleWingEquipManager.isAllowedTemplateId(item.templateId)) {
                                 failToast = "Vật phẩm này không hợp lệ!";
                             } else {
                                 bodySlot = resolveEquipSlot(tpl.type);
-                                if (bodySlot >= 0 && bodySlot < p.bodyItems.length) {
-                                    wasFrozen = ExtendedEquipManager.isColdDebuffActive(p);
-                                    PlayerAccount.ItemInst old = p.bodyItems[bodySlot];
-                                    p.bodyItems[bodySlot] = item;
-                                    p.bagItems[idx1] = old;
-                                    if (bodySlot == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR) {
-                                        TrainingArmorManager.onEquipTrainingArmor(p);
-                                    }
-                                    p.recalcStats(false);
-                                    mountId = p.getMountTemplateId();
-                                    advanceTut = FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
-                                        && p.mainQuestStep >= 1 && p.mainQuestStep <= 3 && bodySlot == 0;
+                            }
+                            if (failToast == null && bodySlot >= 0 && bodySlot < p.bodyItems.length) {
+                                wasFrozen = ExtendedEquipManager.isColdDebuffActive(p);
+                                PlayerAccount.ItemInst old = p.bodyItems[bodySlot];
+                                p.bodyItems[bodySlot] = item;
+                                p.bagItems[idx1] = old;
+                                if (bodySlot == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR) {
+                                    TrainingArmorManager.onEquipTrainingArmor(p);
                                 }
+                                p.recalcStats(false);
+                                mountId = p.getMountTemplateId();
+                                advanceTut = FeatureFlags.ENABLE_STORY_QUESTS && p.mainQuestId == 3
+                                    && p.mainQuestStep >= 1 && p.mainQuestStep <= 3 && bodySlot == 0;
                             }
                         }
                     }
@@ -117,6 +122,7 @@ public final class BagEquipManager {
                 synchronized (p) {
                     if (idx1 >= 0 && idx1 < p.bagItems.length) {
                         if (PetManager.rejectIfLastPotaraInFusion(p, p.bagItems[idx1])) break;
+                        if (CostumeSoulManager.rejectIfHasEmbeddedCostumes(p, p.bagItems[idx1], "vứt bỏ")) break;
                         int removedTplId = p.bagItems[idx1] != null ? p.bagItems[idx1].templateId : -1;
                         boolean wasArmor = removedTplId > 0 && TrainingArmorManager.isTrainingArmorId(removedTplId);
                         TrainingArmorManager.onRemoveFromActiveBag(p.bagItems[idx1]);
@@ -145,6 +151,7 @@ public final class BagEquipManager {
                 PacketWriter.sendBagItems(p.conn, p);
                 PacketWriter.sendBoxItems(p.conn, p);
                 PacketWriter.sendItemShortcuts(p.conn, p);
+                if (sub == 4 && FeatureFlags.ENABLE_COSTUME_SOUL) CostumeSoulManager.onBagSorted(p);
                 break;
             }
             case 6: { // Bag -> Box

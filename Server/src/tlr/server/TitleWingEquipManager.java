@@ -92,7 +92,8 @@ public final class TitleWingEquipManager {
     }
 
     public static boolean isBodySlotExposed(int slot) {
-        return (slot >= 0 && slot < FeatureFlags.ACTIVE_EQUIP_SLOTS) || isSupportedSlot(slot);
+        return (slot >= 0 && slot < FeatureFlags.ACTIVE_EQUIP_SLOTS) || isSupportedSlot(slot)
+            || (FeatureFlags.ENABLE_COSTUME_SOUL && slot == CostumeSoulManager.SLOT_COSTUME_SOUL);
     }
 
     public static boolean isAllowedType(int itemType) {

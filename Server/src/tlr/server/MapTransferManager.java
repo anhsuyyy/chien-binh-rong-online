@@ -401,6 +401,7 @@ public final class MapTransferManager {
     public static void removeFromCurrentZone(PlayerAccount p, byte exitType) {
         if (p == null) return;
         PetGearDropShopHelper.clearMenuSession(p.playerId);
+        if (FeatureFlags.ENABLE_COSTUME_SOUL) CostumeSoulManager.clearSession(p.playerId);
         if (FeatureFlags.ENABLE_PLAYER_TRADE) {
             PlayerTradeManager.onPlayerChangeZoneOrMap(p);
         }

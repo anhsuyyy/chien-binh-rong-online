@@ -52,8 +52,22 @@ public final class ExtendedEquipTooltipHelper {
         }
     }
 
+    private static boolean containsItemRef(com.badlogic.gdx.utils.Array<agh> arr, agh item) {
+        if (arr == null) return false;
+        for (int i = 0; i < arr.size; i++) {
+            if (arr.get(i) == item) return true;
+        }
+        return false;
+    }
+
+    private static boolean isEmbeddedCostumePreview(agh item) {
+        if (item == null) return false;
+        return (afz.at != null && containsItemRef(afz.at.c, item))
+            || (afz.au != null && containsItemRef(afz.au.c, item));
+    }
+
     public static boolean isColdResistEquip(agh item) {
-        if (item == null || item.c == null) return false;
+        if (item == null || item.c == null || isEmbeddedCostumePreview(item)) return false;
         int type = item.c.b;
         int tplId = item.c.a;
         return (type == 6 && isColdResistCostumeId(tplId))

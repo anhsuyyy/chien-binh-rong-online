@@ -39,7 +39,8 @@ public final class ShopManager {
             || templateId == ForgeSystem.ITEM_REMOVE_CHARM
             || templateId == 192
             || templateId == 235
-            || templateId == 374;
+            || templateId == 374
+            || CostumeSoulManager.isCostumeSoulId(templateId);
     }
 
     public static boolean isGemShopItem(int templateId) {
@@ -73,8 +74,12 @@ public final class ShopManager {
     }
 
     static List<PlayerAccount.ItemInst> buildSatanPrivilegeTab() {
-        List<PlayerAccount.ItemInst> list = new ArrayList<>(1);
+        List<PlayerAccount.ItemInst> list = new ArrayList<>(3);
         if (FeatureFlags.ENABLE_PETS) list.add(new PlayerAccount.ItemInst(374, 1));
+        if (FeatureFlags.ENABLE_COSTUME_SOUL) {
+            list.add(new PlayerAccount.ItemInst(CostumeSoulManager.ITEM_MASTER_SOUL, 1));
+            list.add(new PlayerAccount.ItemInst(CostumeSoulManager.ITEM_PET_SOUL, 1));
+        }
         return list;
     }
 
@@ -191,6 +196,7 @@ public final class ShopManager {
 
     static long getBaseItemShopPrice(int templateId, int currencyTplId) {
         if (currencyTplId == 174) {
+            if (CostumeSoulManager.isCostumeSoulId(templateId)) return CostumeSoulManager.SOUL_SHOP_GEM_PRICE;
             if (TitleWingEquipManager.isShopItemId(templateId)) {
                 return TitleWingEquipManager.getGemPrice(templateId);
             }
@@ -264,6 +270,10 @@ public final class ShopManager {
         if (itemTemplateId == 374 && FeatureFlags.ENABLE_PETS) {
             return TitleWingEquipManager.isSatanShopMap(p.mapId) && !FeatureFlags.STRICT_4_EQUIP_SLOTS;
         }
+        if (CostumeSoulManager.isCostumeSoulId(itemTemplateId)) {
+            return FeatureFlags.ENABLE_COSTUME_SOUL && !FeatureFlags.STRICT_4_EQUIP_SLOTS
+                && TitleWingEquipManager.isSatanShopMap(p.mapId);
+        }
         for (PlayerAccount.ItemInst it : buildSupportTab(p.classId, !FeatureFlags.STRICT_4_EQUIP_SLOTS)) {
             if (it.templateId == itemTemplateId) return true;
         }
@@ -307,6 +317,7 @@ public final class ShopManager {
                 || PetGearTierManager.isPetUpgradeStone(itemTemplateId)
                 || itemTemplateId == ForgeConfig.ITEM_AURORA_SHARD
                 || itemTemplateId == ForgeConfig.ITEM_AURORA_STONE
+                || itemTemplateId == CostumeSoulManager.ITEM_SOUL_STONE
                 || ForgeConfig.getStoneColor(itemTemplateId) >= 0
                 || (itemTemplateId >= 103 && itemTemplateId <= 109)) {
             PacketWriter.sendToast(p.conn, "Vật phẩm này không bán trong cửa hàng - hãy săn Quái hoặc Boss để thu thập!");
@@ -340,7 +351,7 @@ public final class ShopManager {
         boolean isTrainingArmor = TrainingArmorManager.isTrainingArmorId(itemTemplateId);
         boolean isWinterCoat = ExtendedEquipManager.isWinterCoatId(itemTemplateId);
         boolean isSingleEquip = isTrainingArmor || isWinterCoat || isTitleWing || (tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17
-            || itemTemplateId == 192 || itemTemplateId == 374;
+            || tpl.type == 34 || itemTemplateId == 192 || itemTemplateId == 374;
         int qty = isSingleEquip ? 1 : Math.max(1, Math.min(9999, quantity));
         boolean gemTab = isGemShopItem(itemTemplateId);
         long unitPrice = getItemShopPrice(itemTemplateId, gemTab ? 174 : 170);
@@ -357,6 +368,7 @@ public final class ShopManager {
             : (PetGearTierManager.isPetDedicatedEquip(itemTemplateId)
                 ? PetGearTierManager.createShopPetEquip(itemTemplateId)
                 : (isSingleEquip ? PlayerAccount.createStandardEquipItem(itemTemplateId) : new PlayerAccount.ItemInst(itemTemplateId, qty)));
+        if (CostumeSoulManager.isCostumeSoulId(itemTemplateId)) bought.locked = true;
         if (p.addItemToBag(bought) < 0) {
             if (gemTab) p.gem += total;
             else p.gold += total;

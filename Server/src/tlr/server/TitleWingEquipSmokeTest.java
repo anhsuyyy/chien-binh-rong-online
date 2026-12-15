@@ -51,9 +51,10 @@ public final class TitleWingEquipSmokeTest {
         for (int s : new int[]{9, 10, 12}) {
             check(TitleWingEquipManager.isSupportedSlot(s) && TitleWingEquipManager.isBodySlotExposed(s), "Slot #" + s + " phải mở");
         }
-        for (int s : new int[]{-1, 8, 11, 13, 14}) {
+        for (int s : new int[]{-1, 11, 13, 14}) {
             check(!TitleWingEquipManager.isSupportedSlot(s) && !TitleWingEquipManager.isBodySlotExposed(s), "Slot #" + s + " phải giữ khóa");
         }
+        check(!TitleWingEquipManager.isSupportedSlot(8) && TitleWingEquipManager.isBodySlotExposed(8) == FeatureFlags.ENABLE_COSTUME_SOUL, "Slot #8 phải khớp ENABLE_COSTUME_SOUL");
         check(TitleWingEquipManager.isAllowedType(36) && TitleWingEquipManager.isAllowedType(37)
             && TitleWingEquipManager.isAllowedType(46) && !TitleWingEquipManager.isAllowedType(48),
             "Chỉ cho phép type 36/37/46 và khóa type 48 (#412)");
@@ -262,8 +263,8 @@ public final class TitleWingEquipSmokeTest {
             check(dis.readInt() == 2 && dis.available() == 0, "wire titleRenderId=2 & available=0");
         }
 
-        // Kiểm tra cmd=49/53 giữ null ở slot 8/11/13 nhưng mở 9/10/12
-        p.bodyItems[8] = PlayerAccount.createStandardEquipItem(458);
+        // Kiểm tra cmd=49/53 giữ null ở slot 11/13 (và slot 8 nếu tắt ENABLE_COSTUME_SOUL), mở 9/10/12 (+ slot 8 #176 khi bật)
+        p.bodyItems[8] = PlayerAccount.createStandardEquipItem(FeatureFlags.ENABLE_COSTUME_SOUL ? 176 : 458);
         p.bodyItems[11] = new PlayerAccount.ItemInst(201, 1);
         p.bodyItems[13] = new PlayerAccount.ItemInst(412, 1);
         p.recalcStats(false);
@@ -278,7 +279,8 @@ public final class TitleWingEquipSmokeTest {
             check(in.readByte() == 14, "bodyItems.length=14");
             for (int i = 0; i < 14; i++) {
                 int tid = readItemIdAndSkip(in);
-                if (i == 8 || i == 11 || i == 13) check(tid == -1, "Slot " + i + " phải ẩn (-1)");
+                if (i == 8) check(tid == (FeatureFlags.ENABLE_COSTUME_SOUL ? 176 : -1), "Slot 8 sai trạng thái ẩn/hiện");
+                if (i == 11 || i == 13) check(tid == -1, "Slot " + i + " phải ẩn (-1)");
                 if (i == 9) check(tid == 464, "Slot 9=#464");
                 if (i == 10) check(tid == 267, "Slot 10=#267");
                 if (i == 12) check(tid == 385, "Slot 12=#385");
@@ -362,10 +364,10 @@ public final class TitleWingEquipSmokeTest {
         String bossSrc = Files.readString(cli.resolve("BossEngine.java"), StandardCharsets.UTF_8);
         String twMgrSrc = Files.readString(root.resolve("Server/src/tlr/server/TitleWingEquipManager.java"), StandardCharsets.UTF_8);
 
-        check(aogSrc.contains("MASTER_11_SLOT_INDICES") && aogSrc.contains("9, 10, 12")
+        check(aogSrc.contains("MASTER_12_SLOT_INDICES") && aogSrc.contains("8, 9, 10, 12")
             && !aogSrc.contains("9, 10, 12, 13") && aogSrc.contains("avb.d(this.e, true)")
             && aogSrc.contains("sp.setScrollingDisabled(true, false)") && aogSrc.contains("width(282.0f)"),
-            "aog.java phải dùng 11 ô ScrollPane 2x6 (bỏ ô 13)");
+            "aog.java phải dùng 12 ô ScrollPane 2x6 (mở ô 8, bỏ ô 13)");
         check(abzSrc.contains("this.j = 0;") && abzSrc.contains("this.i.b.length"), "abz.java thiếu guard frame");
         check(!twMgrSrc.contains("sendOrBroadcast(z, p, 107"), "TitleWingEquipManager không gửi trùng cmd=107");
         check(amcSrc.contains("tplId != 201") && amcSrc.contains("cat.c == 9") && amcSrc.contains("cat.c == 10")
