@@ -260,7 +260,7 @@ final class BossDamagePassiveHandler {
             if (attackerActorId < 0) PetNroParityHelper.applyPetLeechOnHit(z, attacker, leechDealt);
             else GameWorld.applyPlayerLeechOnHit(attacker, leechDealt);
         }
-        if (reflectToAttacker > 0L && attacker != null && attacker.hp > 1L) {
+        if (reflectToAttacker > 0L && attacker != null && attacker.hp > 1L && !SurvivalPkGuardHelper.isReviveImmune(attacker, now)) {
             attacker.hp = Math.max(1L, attacker.hp - reflectToAttacker);
             if (attacker.conn != null) PacketWriter.sendHpMpUpdate(attacker.conn, attacker);
         }
@@ -314,7 +314,8 @@ final class BossDamagePassiveHandler {
 
         List<PlayerAccount> drainPool = new ArrayList<>();
         for (PlayerAccount cand : BossMovementAi.collectCombatantsForBoss(z, rt)) {
-            if (cand.hp > 1L && Math.hypot(cand.x - rt.actor.x, cand.y - rt.actor.y) <= 850.0) drainPool.add(cand);
+            if (cand.hp > 1L && (cand.petOwnerMaster != null || !SurvivalPkGuardHelper.isReviveImmune(cand, now))
+                    && Math.hypot(cand.x - rt.actor.x, cand.y - rt.actor.y) <= 850.0) drainPool.add(cand);
         }
         if (drainPool.isEmpty()) return null;
         PlayerAccount picked = drainPool.get(ThreadLocalRandom.current().nextInt(drainPool.size()));
@@ -338,6 +339,7 @@ final class BossDamagePassiveHandler {
                 PetManager.sendPetStatsOnly(m.conn, m);
             }
         } else {
+            if (SurvivalPkGuardHelper.isReviveImmune(picked, System.currentTimeMillis())) return;
             picked.hp = Math.max(1L, picked.hp - plan.amount);
             PacketWriter.sendHpMpUpdate(picked.conn, picked);
             PacketWriter.sendToast(picked.conn, rt.actor.name + " vừa hấp thụ " + plan.pct + "% máu của bạn (-" + plan.amount + " HP)!");

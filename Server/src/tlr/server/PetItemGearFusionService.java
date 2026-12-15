@@ -107,13 +107,22 @@ final class PetItemGearFusionService {
     }
 
     static void onMasterEatSenzuBean(PlayerAccount master) {
+        onMasterEatSenzuBean(master, Long.MAX_VALUE / 4L, 100);
+    }
+
+    static void onMasterEatSenzuBean(PlayerAccount master, long healAmount, int staminaPct) {
         if (master == null || master.pet == null || !master.pet.exists) return;
         PlayerAccount.PetData pet = master.pet;
         if (pet.status == 3) return;
+        long safeHeal = Math.max(0L, healAmount);
+        int safePct = Math.max(0, Math.min(100, staminaPct));
         boolean wasDead = (pet.hp <= 0L);
-        pet.hp = pet.maxHp;
-        pet.mp = pet.maxMp;
-        pet.stamina = pet.maxStamina;
+        long curHp = Math.max(0L, pet.hp);
+        long curMp = Math.max(0L, pet.mp);
+        pet.hp = curHp + Math.min(Math.max(0L, pet.maxHp - curHp), safeHeal);
+        pet.mp = curMp + Math.min(Math.max(0L, pet.maxMp - curMp), safeHeal);
+        int addStam = safePct >= 100 ? pet.maxStamina : Math.max(1, (int) ((long) pet.maxStamina * safePct / 100L));
+        pet.stamina = Math.min(pet.maxStamina, Math.max(0, pet.stamina) + addStam);
         pet.reviveAtMs = 0L;
         GameWorld.ZoneInstance z = GameWorld.getZone(master.mapId, master.zoneId);
         if (PetZoneSyncService.isPetVisibleInWorld(master)) {

@@ -97,8 +97,11 @@ public final class FeatureFlags {
     /** Đại Hội Võ Thuật 7 Vòng tại Trọng Tài (#26, Map #35). */
     public static final boolean ENABLE_MARTIAL_ARTS_ARENA = true;
 
-    /** Hệ thống Tổ Đội tối đa 5 người (cmd=10 & cmd=5 sub=3). */
-    public static final boolean ENABLE_PARTY_TEAM = true;
+    /** Hệ thống Tổ Đội tối đa 5 người (tạm khóa theo quyết định thiết kế, ưu tiên Tổ đội Bang). */
+    public static final boolean ENABLE_PARTY_TEAM = false;
+
+    /** Công tắc quyền lệnh chat Quản trị (/vang, /ngoc, /boss...): true lúc dev, đặt false khi mở thật để chỉ cho nick trong Server/data/admins.json. */
+    public static final boolean ENABLE_ADMIN_COMMANDS_FOR_ALL = true;
 
     /** Chợ Ký Gửi Offline trang bị/vật phẩm (cmd=33) & cải trang/phụ kiện/thú cưỡi (cmd=111). */
     public static final boolean ENABLE_CONSIGNMENT = true;

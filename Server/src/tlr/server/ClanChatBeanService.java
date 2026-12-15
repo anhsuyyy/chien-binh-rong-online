@@ -8,14 +8,12 @@ import static tlr.server.ClanDataStore.*;
 /**
  * Chat Bang hội, Nhật ký Thông báo Bang (<= 30 dòng) & Xin/Cho Đậu thần (<= 400 dòng):
  *  - Xin đậu: cooldown 5 phút/lượt theo playerId (chống thoát/vào lại reset), xin tối đa 5 đậu/lượt.
- *  - Cho đậu: lấy 1 Đậu thần từ hành trang (hoặc thu hoạch 1 hạt từ Cây đậu thần nếu có), không cộng EXP Bang và không spam Chat bang.
+ *  - Cho đậu: CHỈ rút 1 Đậu thần từ Rương nhà (donor.boxItems, ưu tiên cấp cao nhất), không cộng EXP Bang và không spam Chat bang.
  */
 public final class ClanChatBeanService {
     public static final long BEAN_REQUEST_COOLDOWN_MS = 5L * 60_000L;
     public static final long BEAN_REQUEST_TTL_MS = 30L * 60_000L;
     public static final int MAX_BEANS_PER_REQUEST = 5;
-    private static final long MAGIC_TREE_UNIT_MS = 60_000L;
-    private static final int MAGIC_TREE_MAX_PEAS = 5;
     private static final ConcurrentHashMap<Integer, Long> LAST_BEAN_REQUEST_AT_MS = new ConcurrentHashMap<>();
 
     private ClanChatBeanService() {}
@@ -147,25 +145,22 @@ public final class ClanChatBeanService {
 
             synchronized (firstLock) {
                 synchronized (secondLock) {
-                    int nextBeanTpl = peekNextBeanTemplateLocked(donor, nowMs);
-                    if (nextBeanTpl <= 0) {
-                        PacketWriter.sendToast(donor.conn, "Bạn không có Đậu thần trong hành trang hoặc trên Cây đậu!");
+                    int boxSlot = findHighestBoxBeanSlotLocked(donor);
+                    if (boxSlot < 0) {
+                        PacketWriter.sendToast(donor.conn, "Rương nhà bạn không còn Đậu thần để cho Bang!");
                         return;
                     }
-                    if (!receiver.canFitInBag(nextBeanTpl)) {
+                    PlayerAccount.ItemInst src = donor.boxItems[boxSlot];
+                    int donatedBeanTplId = src.templateId;
+                    if (!receiver.canFitInBag(donatedBeanTplId)) {
                         PacketWriter.sendToast(donor.conn, "Hành trang của " + receiver.name + " đã đầy!");
                         return;
                     }
-                    long prevHarvestMs = donor.magicTreeLastHarvestMs;
-                    int[] takeInfo = takeOneBeanFromBagOrTreeLocked(donor, nowMs);
-                    int donatedBeanTplId = takeInfo[0];
-                    if (donatedBeanTplId <= 0) {
-                        PacketWriter.sendToast(donor.conn, "Bạn không có Đậu thần trong hành trang hoặc trên Cây đậu!");
-                        return;
-                    }
+                    src.quantity--;
+                    if (src.quantity <= 0) donor.boxItems[boxSlot] = null;
                     if (receiver.addItemToBag(new PlayerAccount.ItemInst(donatedBeanTplId, 1)) < 0) {
-                        if (takeInfo[1] == 1) donor.magicTreeLastHarvestMs = prevHarvestMs;
-                        else donor.addItemToBag(new PlayerAccount.ItemInst(donatedBeanTplId, 1));
+                        if (donor.boxItems[boxSlot] == null) donor.boxItems[boxSlot] = new PlayerAccount.ItemInst(donatedBeanTplId, 1);
+                        else donor.boxItems[boxSlot].quantity++;
                         PacketWriter.sendToast(donor.conn, "Hành trang của " + receiver.name + " đã đầy!");
                         return;
                     }
@@ -180,8 +175,7 @@ public final class ClanChatBeanService {
         donor.saveNow();
         receiver.saveNow();
         ClanDataStore.writeClanJsonAsyncOrDirect(c.id, clanJson);
-        PacketWriter.sendBagItems(donor.conn, donor);
-        PacketWriter.sendItemShortcuts(donor.conn, donor);
+        PacketWriter.sendBoxItems(donor.conn, donor);
         PacketWriter.sendBagItems(receiver.conn, receiver);
         PacketWriter.sendItemShortcuts(receiver.conn, receiver);
         PacketWriter.sendToast(donor.conn, "Đã tặng " + receiver.name + " 1 Đậu thần!");
@@ -189,41 +183,20 @@ public final class ClanChatBeanService {
         ClanPacketWriter.broadcastBeanRequests(c);
     }
 
-    private static int peekNextBeanTemplateLocked(PlayerAccount donor, long nowMs) {
-        if (donor.bagItems != null) {
-            for (PlayerAccount.ItemInst it : donor.bagItems) {
-                if (it == null || it.quantity <= 0) continue;
-                DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(it.templateId);
-                if (tpl != null && tpl.type == 14) return it.templateId;
+    private static int findHighestBoxBeanSlotLocked(PlayerAccount donor) {
+        if (donor.boxItems == null) return -1;
+        int bestIdx = -1;
+        int bestTpl = -1;
+        for (int i = 0; i < donor.boxItems.length; i++) {
+            PlayerAccount.ItemInst it = donor.boxItems[i];
+            if (it == null || it.quantity <= 0) continue;
+            DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(it.templateId);
+            if (tpl != null && tpl.type == 14 && it.templateId > bestTpl) {
+                bestTpl = it.templateId;
+                bestIdx = i;
             }
         }
-        long elapsed = Math.max(0L, nowMs - donor.magicTreeLastHarvestMs);
-        int ready = (int) Math.min(MAGIC_TREE_MAX_PEAS, elapsed / MAGIC_TREE_UNIT_MS);
-        return ready >= 1 ? 193 : -1;
-    }
-
-    private static int[] takeOneBeanFromBagOrTreeLocked(PlayerAccount donor, long nowMs) {
-        if (donor.bagItems != null) {
-            for (int i = 0; i < donor.bagItems.length; i++) {
-                PlayerAccount.ItemInst it = donor.bagItems[i];
-                if (it == null || it.quantity <= 0) continue;
-                DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(it.templateId);
-                if (tpl != null && tpl.type == 14) {
-                    int tid = it.templateId;
-                    it.quantity--;
-                    if (it.quantity <= 0) donor.bagItems[i] = null;
-                    return new int[]{tid, 0};
-                }
-            }
-        }
-        long elapsed = Math.max(0L, nowMs - donor.magicTreeLastHarvestMs);
-        int ready = (int) Math.min(MAGIC_TREE_MAX_PEAS, elapsed / MAGIC_TREE_UNIT_MS);
-        if (ready >= 1) {
-            long base = nowMs - (long) ready * MAGIC_TREE_UNIT_MS;
-            donor.magicTreeLastHarvestMs = base + MAGIC_TREE_UNIT_MS;
-            return new int[]{193, 1}; // Đậu thần cấp 1 từ Cây đậu
-        }
-        return new int[]{-1, 0};
+        return bestIdx;
     }
 
     private static void cleanupExpiredBeansLocked(ClanRecord c, long nowMs) {

@@ -112,6 +112,7 @@ public final class SkillCastDispatcher {
             if (!anyNeed && targetType == 1 && targetId > 0) {
                 for (PlayerAccount other : z.players) {
                     if (other.playerId == targetId && !NroSkillPvpHelper.isHostilePk(p, other, now)
+                            && !(FeatureFlags.ENABLE_PVP_DUEL && PlayerPvpDuelManager.isInActiveDuel(other.playerId))
                             && (other.hp <= 0L || other.hp < other.maxHp || other.mp < other.maxMp)) {
                         anyNeed = true;
                         break;
@@ -121,6 +122,7 @@ public final class SkillCastDispatcher {
             if (!anyNeed) {
                 for (PlayerAccount other : z.players) {
                     if (other.playerId != p.playerId && !NroSkillPvpHelper.isHostilePk(p, other, now)
+                            && !(FeatureFlags.ENABLE_PVP_DUEL && PlayerPvpDuelManager.isInActiveDuel(other.playerId))
                             && Math.hypot(other.x - p.x, other.y - p.y) <= healRadius
                             && (other.hp <= 0L || other.hp < other.maxHp || other.mp < other.maxMp)) {
                         anyNeed = true;
@@ -151,6 +153,7 @@ public final class SkillCastDispatcher {
             PacketWriter.sendToast(p.conn, "Không đủ KI để sử dụng!");
             return;
         }
+        SurvivalPkGuardHelper.clearReviveImmunity(p);
         // Chuẩn NRO: đang giữ #47 Trói mà thi triển BẤT KỲ kỹ năng nào khác đều cắt dây Trói ngay!
         if (p.holdingTroiUntilMs > 0L) {
             releaseCasterTroi(p);

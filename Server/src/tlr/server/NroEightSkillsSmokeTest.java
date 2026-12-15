@@ -17,7 +17,7 @@ public final class NroEightSkillsSmokeTest {
     private static PlayerAccount makeTester(String name, int classId, int pid, float x, float y) {
         PlayerAccount p = new PlayerAccount();
         p.username = "__smoke_" + pid + "__"; p.initCharacter(name, classId);
-        p.playerId = pid; p.mapId = 3; p.zoneId = 0; p.x = x; p.y = y; p.level = 50;
+        p.playerId = pid; p.mapId = 2; p.zoneId = 0; p.x = x; p.y = y; p.level = 50;
         for (int sid : WorldConfig.defaultSkillsForClass(classId)) {
             DataMain.SkillTemplateDef st = DataMain.SKILLS.get(sid);
             if (st != null) p.skills.put(sid, st.maxLevel());
@@ -88,7 +88,7 @@ public final class NroEightSkillsSmokeTest {
     }
 
     private static int verifyInstantSkillMechanics() {
-        GameWorld.ZoneInstance z = GameWorld.getZone(3, (byte) 0);
+        GameWorld.ZoneInstance z = GameWorld.getZone(2, (byte) 0);
         List<GameWorld.LiveMob> savedMobs = new ArrayList<>(z.mobs);
         z.mobs.clear();
         PlayerAccount earth = makeTester("EarthTest", 4, 8201, 500f, 300f);
@@ -207,7 +207,7 @@ public final class NroEightSkillsSmokeTest {
     }
 
     private static int verifyScheduledAndPvpSkills() throws Exception {
-        GameWorld.ZoneInstance z = GameWorld.getZone(3, (byte) 0);
+        GameWorld.ZoneInstance z = GameWorld.getZone(2, (byte) 0);
         List<GameWorld.LiveMob> savedMobs = new ArrayList<>(z.mobs);
         z.mobs.clear();
             PlayerAccount earth = makeTester("QckkTester", 4, 8301, 500f, 300f), namek = makeTester("MakanTester", 3, 8302, 500f, 300f), namek2 = makeTester("MakanShield", 3, 8307, 1250f, 300f),
@@ -290,7 +290,7 @@ public final class NroEightSkillsSmokeTest {
     }
 
     private static int verifyQaRegressionGuards(Path rootDir) throws Exception {
-        GameWorld.ZoneInstance z = GameWorld.getZone(3, (byte) 0);
+        GameWorld.ZoneInstance z = GameWorld.getZone(2, (byte) 0);
         BossAiManager.BossRuntime rt = BossAiManager.getRuntimeByWorldBossId(WorldConfig.WORLD_BOSSES.get(0).id);
         PlayerAccount vic = makeTester("BossShieldVic", 1, 8401, 500f, 300f);
         long oldDame = rt.currentDame, oldBossHp = rt.actor.hp, oldBossMaxHp = rt.actor.maxHp, oldShield = rt.shieldUntilMs;
@@ -348,7 +348,7 @@ public final class NroEightSkillsSmokeTest {
             bp.sleepUntilMs = 0L; bp.bindUntilMs = t + 5000L; ItemUseManager.useConsumable(bp, 0, 1);
             check(bp.hp == 100L && bp.mp == 100L && bp.countItemInBag(193) == 2 && mc.lastToast().contains("khống chế"), "Cấm ăn Đậu #193 khi CC");
             bp.bindUntilMs = 0L; ItemUseManager.useConsumable(bp, 0, 1);
-            check(bp.hp == bp.maxHp && bp.mp == bp.maxMp && bp.countItemInBag(193) == 1, "Ăn Đậu hợp lệ phải hồi đầy");
+            check(bp.hp == 300L && bp.mp == 300L && bp.countItemInBag(193) == 1, "Ăn Đậu #193 hợp lệ phải hồi +200 HP/KI");
             bp.bindUntilMs = t + 5000L; mc.sent.clear();
             check(NroSkillPvpHelper.rejectMoveWhileCc(bp, 520f, 300f, t) && mc.sent.isEmpty(), "Lệch <=48px bỏ qua");
             check(NroSkillPvpHelper.rejectMoveWhileCc(bp, 620f, 300f, t + 10L) && mc.lastCmd(82) != null && mc.lastCmd(16) != null, "Lệch >48px snap cmd=82/16");

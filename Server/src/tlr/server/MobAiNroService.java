@@ -337,6 +337,7 @@ public final class MobAiNroService {
     }
 
     private static void executeMobAttackOnPlayer(ZoneInstance z, LiveMob m, PlayerAccount victim, long now) {
+        if (SurvivalPkGuardHelper.isReviveImmune(victim, now)) return;
         m.lastAttackMs = now;
         if (victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
             z.broadcast(92, out -> { out.writeByte(4); out.writeInt(m.mobId); out.writeInt(victim.playerId); out.writeLong(0L); }); return;

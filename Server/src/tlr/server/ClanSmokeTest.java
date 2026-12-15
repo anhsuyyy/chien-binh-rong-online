@@ -206,7 +206,7 @@ public final class ClanSmokeTest {
         check(c.beanRequests.size() == 1 && c.beanRequests.get(0).requestedCount == 5, "Xin đậu phải cap tối đa 5");
         ClanChatBeanService.requestBeanAt(mem, 2, t0 + 60_000L);
         check(c.beanRequests.size() == 1, "Phải chặn xin đậu < 5 phút");
-        ld.addItemToBag(new PlayerAccount.ItemInst(193, 1));
+        ld.boxItems[0] = new PlayerAccount.ItemInst(193, 1);
         long contribBefore = c.contributionPoints, memContribBefore = c.findMember(ld.playerId).contribution;
         int noticesBefore = c.notices.size(), chatCountBefore = c.chatHistory.size();
         ClanChatBeanService.donateBeanAt(ld, mem.playerId, t0 + 10_000L);
@@ -214,10 +214,10 @@ public final class ClanSmokeTest {
             "Cho đậu không được cộng contributionPoints");
         check(c.notices.size() == noticesBefore && c.chatHistory.size() == chatCountBefore,
             "Cho đậu không được spam notices/chatHistory");
-        check(mem.countItemInBag(193) >= 1
+        check(mem.countItemInBag(193) >= 1 && ld.boxItems[0] == null
             && ((MockConn) mem.conn).lastToast().equals("+1 Đậu thần từ " + ld.name)
             && ((MockConn) ld.conn).lastToast().equals("Đã tặng " + mem.name + " 1 Đậu thần!"),
-            "Cho đậu phải gửi toast gọn cho 2 bên");
+            "Cho đậu phải rút từ Rương & gửi toast gọn cho 2 bên");
 
         // Atomic save/reload giữ iconTier
         Path savedFile = tmpDir.resolve("clan_" + c.id + ".json");
@@ -304,9 +304,11 @@ public final class ClanSmokeTest {
 
         long tBean = 9_000_000L; ClanChatBeanService.requestBeanAt(reg, 2, tBean);
         for (int i = 0; i < 40; i++) { reg.bagItems[i] = PlayerAccount.createStandardEquipItem(1); ld.bagItems[i] = PlayerAccount.createStandardEquipItem(1); }
+        ld.boxItems[0] = new PlayerAccount.ItemInst(193, 1);
         long treeBefore = tBean - 300_000L; ld.magicTreeLastHarvestMs = treeBefore;
         ClanChatBeanService.donateBeanAt(ld, reg.playerId, tBean + 1000L);
-        check(ld.magicTreeLastHarvestMs == treeBefore && c1.beanRequests.get(0).receivedCount == 0, "Đầy túi 40/40 không được mất đậu trên Cây đậu");
+        check(ld.magicTreeLastHarvestMs == treeBefore && ld.boxItems[0] != null && ld.boxItems[0].quantity == 1
+            && c1.beanRequests.get(0).receivedCount == 0, "Đầy túi 40/40 không được mất đậu trong Rương hay trên Cây đậu");
         ClanMembershipService.leaveClan(reg); ClanJoinInviteService.requestJoinClan(reg, c1.id); ClanJoinInviteService.reviewJoinRequest(ld, reg.playerId, true);
         int reqSzBefore = c1.beanRequests.size(); ClanChatBeanService.requestBeanAt(reg, 2, tBean + 60_000L);
         check(c1.beanRequests.size() == reqSzBefore, "Thoát bang vào lại không được reset cooldown xin đậu 5 phút");

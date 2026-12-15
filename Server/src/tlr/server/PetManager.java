@@ -114,7 +114,11 @@ public final class PetManager {
     }
 
     public static void onMasterEatSenzuBean(PlayerAccount master) {
-        PetItemGearFusionService.onMasterEatSenzuBean(master);
+        onMasterEatSenzuBean(master, Long.MAX_VALUE / 4L, 100);
+    }
+
+    public static void onMasterEatSenzuBean(PlayerAccount master, long healAmount, int staminaPct) {
+        PetItemGearFusionService.onMasterEatSenzuBean(master, healAmount, staminaPct);
     }
 
     public static void performFusion(PlayerAccount master, byte fusionType, long fusionUntilMs) {

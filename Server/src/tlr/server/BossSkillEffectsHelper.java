@@ -65,7 +65,8 @@ final class BossSkillEffectsHelper {
         List<PlayerAccount> stunnedActors = new ArrayList<>();
         for (PlayerAccount pl : BossMovementAi.collectCombatantsForBoss(z, rt)) {
             if (Math.hypot(pl.x - bossX, pl.y - bossY) > radPx) continue;
-            if (pl.shieldUntilMs > now || pl.isChargingBigSkill(now)) continue;
+            if (pl.shieldUntilMs > now || pl.isChargingBigSkill(now)
+                    || (pl.petOwnerMaster == null && SurvivalPkGuardHelper.isReviveImmune(pl, now))) continue;
             if (pl.petOwnerMaster != null) {
                 PlayerAccount master = pl.petOwnerMaster;
                 synchronized (master) {
@@ -156,8 +157,10 @@ final class BossSkillEffectsHelper {
                 bx = rt.actor.x;
                 by = rt.actor.y;
             }
+            long hitNow = System.currentTimeMillis();
             List<long[]> playerHits = new ArrayList<>();
             for (PlayerAccount pl : BossMovementAi.collectCombatantsForBoss(z, rt)) {
+                if (pl.petOwnerMaster == null && SurvivalPkGuardHelper.isReviveImmune(pl, hitNow)) continue;
                 if (Math.hypot(pl.x - bx, pl.y - by) <= 420.0) {
                     long[] res = BossSkillExecutor.computeBossHitDamage(rt, pl, dmgPercent, false);
                     BossSkillExecutor.applyCommittedDamageToPlayer(z, rt, pl, res[0], 180, res[2] == 1L);
@@ -184,8 +187,10 @@ final class BossSkillEffectsHelper {
                     bx = rt.actor.x;
                     by = rt.actor.y;
                 }
+                long hitNow = System.currentTimeMillis();
                 List<long[]> playerHits = new ArrayList<>();
                 for (PlayerAccount pl : BossMovementAi.collectCombatantsForBoss(z, rt)) {
+                    if (pl.petOwnerMaster == null && SurvivalPkGuardHelper.isReviveImmune(pl, hitNow)) continue;
                     if (Math.hypot(pl.x - bx, pl.y - by) <= 460.0) {
                         long[] res = BossSkillExecutor.computeBossHitDamage(rt, pl, perWavePct, false);
                         BossSkillExecutor.applyCommittedDamageToPlayer(z, rt, pl, res[0], 200, res[2] == 1L);
