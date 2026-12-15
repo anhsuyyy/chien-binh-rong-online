@@ -115,9 +115,9 @@ Thực hiện tại **Quốc Vương Namek (`#8` — `#4 Đảo Guru`)** với `
    - **19 Kỹ năng độc quyền Boss**: Cô lập hoàn toàn trong cụm module `BossAiManager` (`BossRuntime`, `BossSkillExecutor`, `BossSkillEffectsHelper`), không bao giờ xuất hiện trong bảng kỹ năng người chơi.
 2. **Luật Chênh lệch Cấp độ (`ΔLv ±5`) khi luyện quái**:
    - Đánh quái trong khoảng `|Lv_Người - Lv_Quái| <= 5` nhận `100%` EXP/Tiềm năng tối ưu; đánh quái quá thấp hoặc vượt quá xa cấp bị giảm hiệu suất nhằm định hướng người chơi di chuyển đúng bãi luyện theo cấp.
-3. **Phân hạng & AI Quái chuẩn NRO (`MobAiNroService`, `aay.java`)**:
+3. **Phân hạng & AI Quái chuẩn NRO (`MobAiNroService`, `aay.java`, `aaw.java`)**:
    - **Quái Thường** (`variantId = 0`) · **Quái Tinh Anh** (`variantId = 1`, tỉ lệ `1.5%`: `×4` Vàng, rớt đá/đồ cao) · **Quái Thủ Lĩnh** (`variantId = 2`, tỉ lệ `0.4%`: `×8` Vàng, cơ hội rớt Ngọc `#174`). Trần tối đa **`2` Tinh Anh / Thủ Lĩnh** mỗi khu (cấm tại **Doanh Trại** & **Sao Đen**).
-   - **Tuần tra, Đuổi & Safe Zone**: Tốc độ chuẩn `155 px/s`, tuần tra `360px` (`version_map v135`), đuổi người/đệ trong leash `600px`, **`0` hồi HP ngoài giao tranh** và khóa **Safe Zone NPC `>= 500px`**. Chỉ chủ động tấn công ở `4` vùng nguy hiểm (**Tương Lai, Cold, Ma Giới, Doanh Trại**); các map khác `100%` thụ động tới khi bị đánh. Đứng im `0 px/s` khi dính CC (`TDHS, Stun, Trói, Mafuba #15, Thôi miên, Sôcôla`), kẹp rơi đồ trên bục + nhặt tay `120×120px` (`MoveThenPickItem`).
+   - **Tuần tra, Stand-and-Fight & Safe Zone**: Tốc độ gốc `100 px/s`, tuần tra nhẹ `200px` (`version_map v136`), animation `"run"` `8 FPS` (`aaw.java`, Boss giữ `15 FPS`), đánh tại bãi spawn (**stand-and-fight**, không chạy rượt đuổi/teleport), **`0` hồi HP ngoài giao tranh** và khóa **Safe Zone NPC `>= 500px`**. Chỉ chủ động tấn công ở `4` vùng nguy hiểm (**Tương Lai, Cold, Ma Giới, Doanh Trại**); các map khác `100%` thụ động tới khi bị đánh. Đứng im `0 px/s` khi dính CC (`TDHS, Stun, Trói, Mafuba #15, Thôi miên, Sôcôla`), kẹp rơi đồ trên bục + nhặt tay `120×120px` (`MoveThenPickItem`).
 
 ---
 

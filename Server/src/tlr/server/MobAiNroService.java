@@ -7,21 +7,15 @@ import static tlr.server.GameWorld.*;
 
 /**
  * Điều phối AI Quái chuẩn NRO (<= 400 dòng):
- *  - Di chuyển 155 px/s (38.75 px/tick 250ms), tuần tra 360px, đuổi mục tiêu trong leash 600px.
+ *  - Di chuyển gốc 100 px/s, tuần tra nhẹ 200px quanh spawn, Server giữ stand-and-fight tại bãi spawn.
  *  - Quái thường chủ động CHỈ ở 4 vùng nguy hiểm (Tương Lai, Cold, Ma Giới, Doanh Trại); các vùng khác 100% thụ động.
  *  - Tối đa 2 Tinh Anh / Thủ Lĩnh đồng thời mỗi khu (cấm tại Doanh Trại & Sao Đen); 0 hồi HP ngoài giao tranh.
  *  - Bảo vệ NPC Safe Zone >= 500px; vá Mafuba #15 không NPE, Bùa #509 cho Đệ tử, làm mới khu trống & kẹp rơi đồ rìa bục.
  */
 public final class MobAiNroService {
-    public static final float MOB_MOVE_SPEED_PX = 155.0f;
-    public static final float MOB_PATROL_RANGE = 360.0f;
-    public static final float MOB_CHASE_LEASH_PX = 600.0f;
-    public static final float MOB_MAX_CHASE_DY_GROUND = 360.0f;
-    public static final float MOB_AGGRO_SCAN_RANGE = 450.0f;
-    public static final float MOB_SYNC_POS_THRESHOLD_PX = 120.0f;
-    public static final int SUB_MOB_AI_SYNC = 91;
+    public static final float MOB_MOVE_SPEED_PX = 100.0f;
+    public static final float MOB_PATROL_RANGE = 200.0f;
     public static final int MAX_ACTIVE_ELITES_PER_ZONE = 2;
-    private static final float TICK_STEP_PX = MOB_MOVE_SPEED_PX * 0.25f;
 
     private MobAiNroService() {}
 
@@ -156,20 +150,15 @@ public final class MobAiNroService {
     }
 
     public static void sendActiveChaseStatesToPlayer(ZoneInstance z, PlayerAccount p) {
-        if (z == null || p == null || p.conn == null || !p.conn.isConnected()) return;
-        for (LiveMob m : z.mobs) {
-            if (!m.isWorldBoss && m.hp > 0L && (m.chaseMode != 0 || Math.hypot(m.x - m.spawnX, m.y - m.spawnY) > 24.0)) {
-                PacketWriter.send(p.conn, 92, out -> { out.writeByte(SUB_MOB_AI_SYNC); out.writeInt(m.mobId); out.writeByte(m.chaseMode); out.writeInt(m.chaseTargetId); out.writeFloat(m.x); out.writeFloat(m.y); });
-            }
-        }
+        // Stand-and-fight around spawn: keep signature for MapTransferManager compatibility (no-op).
     }
 
     static void tickZoneMobs(ZoneInstance z, long now, long tickCounter) {
-        DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
         boolean dangerMap = isDangerAggressiveMap(z.mapId);
         for (LiveMob m : z.mobs) {
             if (m.isWorldBoss) continue;
             ensureSpawnAnchor(m);
+            m.x = m.spawnX; m.y = m.spawnY; m.chaseMode = 0; m.chaseTargetId = 0;
             boolean respawned = false;
             if (!m.noRespawn && m.hp <= 0L && m.respawnAtMs > 0L && now >= m.respawnAtMs) {
                 synchronized (z) {
@@ -184,7 +173,7 @@ public final class MobAiNroService {
             if (now < m.blindUntilMs || now < m.bindUntilMs || now < m.sleepUntilMs || now < m.socolaUntilMs || now < m.mafubaUntilMs) continue;
 
             DataMain.MobTemplateDef tpl = DataMain.MOBS.get(m.templateId);
-            boolean isFlying = (tpl != null && tpl.moveType == 2);
+            float patrolSpan = (tpl != null && tpl.wanderRange > 0) ? Math.min(MOB_PATROL_RANGE, tpl.wanderRange) : 0f;
             boolean aggressive = (m.variantId >= 1 && m.variantId <= 8) || dangerMap;
             double atkRange = aggressive ? 240.0 : 210.0;
 
@@ -192,49 +181,41 @@ public final class MobAiNroService {
             if (m.aggroPlayerId != -1 && now < m.aggroUntilMs) {
                 if (m.aggroPlayerId > 0) {
                     PlayerAccount cand = findPlayer(z, m.aggroPlayerId, true);
-                    if (cand != null && isValidTargetPos(z.mapId, m, cand.x, cand.y, isFlying)) target = cand;
+                    if (cand == null) { m.aggroPlayerId = -1; m.aggroUntilMs = 0L; }
+                    else if (isInStandFightRange(z.mapId, m, cand.x, cand.y, patrolSpan, atkRange)) target = cand;
                 } else {
                     PlayerAccount owner = findPetMaster(z, m.aggroPlayerId, now);
-                    if (owner != null && isValidTargetPos(z.mapId, m, owner.pet.x, owner.pet.y, isFlying)) targetPetMaster = owner;
+                    if (owner == null) { m.aggroPlayerId = -1; m.aggroUntilMs = 0L; }
+                    else if (isInStandFightRange(z.mapId, m, owner.pet.x, owner.pet.y, patrolSpan, atkRange)) targetPetMaster = owner;
                 }
-                if (target == null && targetPetMaster == null) { m.aggroPlayerId = -1; m.aggroUntilMs = 0L; }
             }
             if (target == null && targetPetMaster == null && aggressive) {
                 double bestD = Double.MAX_VALUE;
                 for (PlayerAccount p : z.players) {
-                    if (p.hp > 0L && isValidTargetPos(z.mapId, m, p.x, p.y, isFlying)) {
+                    if (p.hp > 0L && isInStandFightRange(z.mapId, m, p.x, p.y, patrolSpan, atkRange)) {
                         double d = Math.hypot(p.x - m.x, p.y - m.y);
-                        if ((d <= MOB_AGGRO_SCAN_RANGE || (m.chaseMode == 1 && m.chaseTargetId == p.playerId)) && d < bestD) {
-                            bestD = d; target = p; targetPetMaster = null;
-                        }
+                        if (d < bestD) { bestD = d; target = p; targetPetMaster = null; }
                     }
-                    if (PetManager.isPetVisibleInWorld(p) && p.pet.hp > 0L && !PetNroParityHelper.isMasterInSoloMode(z, p, now) && isValidTargetPos(z.mapId, m, p.pet.x, p.pet.y, isFlying)) {
+                    if (PetManager.isPetVisibleInWorld(p) && p.pet.hp > 0L && !PetNroParityHelper.isMasterInSoloMode(z, p, now)
+                            && isInStandFightRange(z.mapId, m, p.pet.x, p.pet.y, patrolSpan, atkRange)) {
                         double dPet = Math.hypot(p.pet.x - m.x, p.pet.y - m.y);
-                        if ((dPet <= MOB_AGGRO_SCAN_RANGE || (m.chaseMode == 2 && m.chaseTargetId == PetZoneSyncService.petActorId(p.playerId))) && dPet < bestD) {
-                            bestD = dPet; target = null; targetPetMaster = p;
-                        }
+                        if (dPet < bestD) { bestD = dPet; target = null; targetPetMaster = p; }
                     }
                 }
             }
-            if (target == null && targetPetMaster == null) { handleReturnToSpawn(z, md, tpl, m, isFlying); continue; }
+            if (target == null && targetPetMaster == null) continue;
 
-            float tx = (targetPetMaster != null) ? targetPetMaster.pet.x : target.x;
-            float ty = (targetPetMaster != null) ? targetPetMaster.pet.y : target.y;
-            byte nextMode = (targetPetMaster != null) ? (byte) 2 : (byte) 1;
-            int nextTargetId = (targetPetMaster != null) ? PetZoneSyncService.petActorId(targetPetMaster.playerId) : target.playerId;
-
-            double dist = Math.hypot(tx - m.x, ty - m.y);
-            if (dist > atkRange) {
-                stepTowards(z, md, tpl, m, tx, ty, isFlying, true);
-                dist = Math.hypot(tx - m.x, ty - m.y);
-            }
-            syncMobChaseIfNeeded(z, m, nextMode, nextTargetId);
-
-            if (dist <= atkRange && now - m.lastAttackMs >= 2500L) {
+            if (now - m.lastAttackMs >= 2500L) {
                 if (targetPetMaster != null) { m.lastAttackMs = now; PetManager.applyMobHitToPet(z, targetPetMaster, m, computeBaseMobAtk(m, targetPetMaster, now), now); }
                 else executeMobAttackOnPlayer(z, m, target, now);
             }
         }
+    }
+
+    private static boolean isInStandFightRange(int mapId, LiveMob m, float tx, float ty, float patrolSpan, double atkRange) {
+        if (isInsideNpcSafeZone(mapId, tx)) return false;
+        double dx = Math.max(0.0, Math.abs(tx - m.x) - patrolSpan);
+        return Math.hypot(dx, ty - m.y) <= atkRange;
     }
 
     private static boolean tickStatusAndMafuba(ZoneInstance z, LiveMob m, long now, long tickCounter) {
@@ -257,78 +238,6 @@ public final class MobAiNroService {
             broadcastMobHpVariant(z, m);
         }
         return false;
-    }
-
-    private static void handleReturnToSpawn(ZoneInstance z, DataMain.MapDef md, DataMain.MobTemplateDef tpl, LiveMob m, boolean isFlying) {
-        double distSpawn = isFlying ? Math.hypot(m.x - m.spawnX, m.y - m.spawnY) : Math.abs(m.x - m.spawnX);
-        if (distSpawn > 24.0 || (isFlying && Math.abs(m.y - m.spawnY) > 24.0)) {
-            boolean moved = stepTowards(z, md, tpl, m, m.spawnX, m.spawnY, isFlying, false);
-            double after = isFlying ? Math.hypot(m.x - m.spawnX, m.y - m.spawnY) : Math.abs(m.x - m.spawnX);
-            if (!moved || after <= 24.0) { m.x = m.spawnX; m.y = m.spawnY; syncMobChaseIfNeeded(z, m, (byte) 0, 0); }
-            else syncMobChaseIfNeeded(z, m, (byte) 3, 0);
-        } else if (m.x != m.spawnX || m.y != m.spawnY || m.chaseMode != 0 || m.chaseTargetId != 0) {
-            m.x = m.spawnX; m.y = m.spawnY; syncMobChaseIfNeeded(z, m, (byte) 0, 0);
-        }
-    }
-
-    private static boolean stepTowards(ZoneInstance z, DataMain.MapDef md, DataMain.MobTemplateDef tpl,
-                                       LiveMob m, float destX, float destY, boolean isFlying, boolean chasing) {
-        if (isFlying) {
-            double dx = destX - m.x, dy = destY - m.y, d = Math.hypot(dx, dy);
-            if (d <= 1.0) return false;
-            float ratio = Math.min(1.0f, TICK_STEP_PX / (float) d);
-            float candX = m.x + (float) dx * ratio, candY = m.y + (float) dy * ratio;
-            if (md != null) { candX = Math.max(40f, Math.min(md.pixelW - 40f, candX)); candY = Math.max(60f, Math.min(md.pixelH - 80f, candY)); }
-            candX = clampXOutsideNpcSafeZone(z.mapId, m.x, candX);
-            if (chasing) {
-                double sx = candX - m.spawnX, sy = candY - m.spawnY, sd = Math.hypot(sx, sy);
-                if (sd > MOB_CHASE_LEASH_PX) {
-                    float s = (float) (MOB_CHASE_LEASH_PX / sd);
-                    candX = m.spawnX + (float) sx * s; candY = m.spawnY + (float) sy * s;
-                    if (isInsideNpcSafeZone(z.mapId, candX)) candX = m.x;
-                }
-            }
-            if (md != null && md.hasSolidObstacleBetween(m.x, m.y, candX, candY)) {
-                if (!md.hasSolidObstacleBetween(m.x, m.y, m.x, candY)) candX = m.x;
-                else if (!md.hasSolidObstacleBetween(m.x, m.y, candX, m.y)) candY = m.y;
-                else return false;
-            }
-            boolean moved = Math.abs(candX - m.x) > 0.5f || Math.abs(candY - m.y) > 0.5f;
-            m.x = candX; m.y = candY;
-            return moved;
-        }
-        float dx = destX - m.x;
-        if (Math.abs(dx) <= 1.0f) return false;
-        float candX = m.x + (Math.abs(dx) <= TICK_STEP_PX ? dx : Math.copySign(TICK_STEP_PX, dx));
-        if (md != null) candX = Math.max(40f, Math.min(md.pixelW - 40f, candX));
-        candX = clampXOutsideNpcSafeZone(z.mapId, m.x, candX);
-        if (chasing && Math.abs(candX - m.spawnX) > MOB_CHASE_LEASH_PX) candX = m.spawnX + Math.copySign(MOB_CHASE_LEASH_PX, candX - m.spawnX);
-        if (Math.abs(candX - m.x) <= 0.5f) return false;
-        if (md != null) {
-            if (md.hasSolidObstacleBetween(m.x, m.y, candX, m.y)) return false;
-            float defFoot = (tpl != null) ? Math.max(38f, tpl.bodySize / 2f + 3f) : 45f;
-            float diff = m.spawnY - md.findSurfaceBelow(m.spawnX, m.spawnY);
-            float footOff = (diff >= 18f && diff <= 110f) ? diff : defFoot;
-            float nextSurf = findSurfaceWithInset(md, candX, m.y + 45f, 0f);
-            if (nextSurf <= 0f) {
-                if (!md.bounds.isEmpty()) return false;
-                nextSurf = md.findSurfaceBelow(candX, m.y + 45f);
-            }
-            float nextY = nextSurf + footOff;
-            if (nextY < m.y - 75f || Math.abs(nextY - m.y) > 75f) return false;
-            m.x = candX; m.y = nextY;
-        } else {
-            m.x = candX;
-        }
-        return true;
-    }
-
-    private static void syncMobChaseIfNeeded(ZoneInstance z, LiveMob m, byte mode, int targetActorId) {
-        boolean changed = (m.chaseMode != mode) || (m.chaseTargetId != targetActorId) || Math.hypot(m.x - m.lastSyncX, m.y - m.lastSyncY) >= MOB_SYNC_POS_THRESHOLD_PX;
-        m.chaseMode = mode; m.chaseTargetId = targetActorId;
-        if (!changed) return;
-        m.lastSyncX = m.x; m.lastSyncY = m.y;
-        z.broadcast(92, out -> { out.writeByte(SUB_MOB_AI_SYNC); out.writeInt(m.mobId); out.writeByte(mode); out.writeInt(targetActorId); out.writeFloat(m.x); out.writeFloat(m.y); });
     }
 
     private static long computeBaseMobAtk(LiveMob m, PlayerAccount charmOwner, long now) {
@@ -365,12 +274,6 @@ public final class MobAiNroService {
         z.broadcast(92, out -> { out.writeByte(4); out.writeInt(m.mobId); out.writeInt(victim.playerId); out.writeLong(dealt); });
         if (immortalSaved && victim.conn != null) PacketWriter.sendHpMpUpdate(victim.conn, victim);
         if (wasAlive && victim.hp == 0L) MobZoneAiLoop.onMobKilledPlayer(z, m, victim);
-    }
-
-    private static boolean isValidTargetPos(int mapId, LiveMob m, float tx, float ty, boolean isFlying) {
-        if (isInsideNpcSafeZone(mapId, tx)) return false;
-        if (isFlying) return Math.hypot(tx - m.spawnX, ty - m.spawnY) <= MOB_CHASE_LEASH_PX;
-        return Math.abs(tx - m.spawnX) <= MOB_CHASE_LEASH_PX && Math.abs(ty - m.spawnY) <= MOB_MAX_CHASE_DY_GROUND;
     }
 
     private static void ensureSpawnAnchor(LiveMob m) {
