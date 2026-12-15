@@ -117,4 +117,7 @@ public final class FeatureFlags {
 
     /** Hệ thống Cửa Hàng Bùa chuẩn NRO (#506..#515: 1h / 8h / 1 tháng & Bùa 1h miễn phí hằng ngày tại Bà Hạt Mít #10). */
     public static final boolean ENABLE_CHARM_SHOP = true;
+
+    /** Hệ thống Linh Hồn Cải Trang (#176 Nhân vật, #458 Đệ tử, #457 Đá linh hồn tại Quốc Vương Namek #8). */
+    public static final boolean ENABLE_COSTUME_SOUL = true;
 }

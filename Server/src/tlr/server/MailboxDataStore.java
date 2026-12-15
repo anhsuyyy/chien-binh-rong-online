@@ -300,6 +300,7 @@ public final class MailboxDataStore {
         appendOptPairList(sb, "base", it.baseOpts);
         appendSubItemList(sb, "stones", it.socketStones);
         appendSubItemList(sb, "souls", it.socketSouls);
+        CostumeSoulManager.appendEmbeddedJson(sb, it);
         sb.append('}');
     }
 
@@ -392,6 +393,7 @@ public final class MailboxDataStore {
                 if (sub != null) it.socketSouls.add(sub);
             }
         }
+        CostumeSoulManager.readEmbeddedJson(v, it);
         return it;
     }
 }

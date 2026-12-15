@@ -35,12 +35,26 @@ public class PlayerAccount {
         public volatile List<ItemOpt> baseOpts = new CopyOnWriteArrayList<>();      // Chỉ số gốc hiện tại của trang bị (khi bị phạt -10%)
         public volatile List<ItemInst> socketStones = new CopyOnWriteArrayList<>(); // agd.i: 5-color stones
         public volatile List<ItemInst> socketSouls = new CopyOnWriteArrayList<>();  // agd.k: 7 Dragon Souls
+        public volatile List<ItemInst> embeddedCostumes;                           // agh.p: Linh hồn cải trang (lazy)
         public boolean activeTrainingArmor = false;             // Đánh dấu chiếc Giáp LT cuối cùng được cởi ra
 
         public ItemInst() {}
         public ItemInst(int templateId, int quantity) {
             this.templateId = templateId;
             this.quantity = quantity;
+        }
+        public ItemInst copy() {
+            ItemInst c = new ItemInst(templateId, quantity);
+            c.expireMs = expireMs; c.locked = locked; c.activeTrainingArmor = activeTrainingArmor;
+            for (ItemOpt op : options) if (op != null) c.options.add(new ItemOpt(op.id, op.param));
+            if (baseOpts != null) for (ItemOpt op : baseOpts) if (op != null) c.baseOpts.add(new ItemOpt(op.id, op.param));
+            if (socketStones != null) for (ItemInst st : socketStones) if (st != null) c.socketStones.add(st.copy());
+            if (socketSouls != null) for (ItemInst sl : socketSouls) if (sl != null) c.socketSouls.add(sl.copy());
+            if (embeddedCostumes != null && !embeddedCostumes.isEmpty()) {
+                c.embeddedCostumes = new CopyOnWriteArrayList<>();
+                for (ItemInst ec : embeddedCostumes) if (ec != null) c.embeddedCostumes.add(ec.copy());
+            }
+            return c;
         }
     }
 
@@ -984,12 +998,18 @@ public class PlayerAccount {
             return;
         }
 
+        applyOptionListToEquipBonus(it.options, isCostume, eb);
+        CostumeSoulManager.accumulateEmbeddedBonus(it, eb);
+    }
+
+    static void applyOptionListToEquipBonus(List<ItemOpt> opts, boolean isCostume, EquipBonus eb) {
+        if (opts == null || opts.isEmpty() || eb == null) return;
         long rawItemHp = 0L, rawItemMp = 0L, rawItemAtk = 0L, rawItemDef = 0L, rawItemDodge = 0L;
         long rawItemHpRegen = 0L, rawItemMpRegen = 0L;
-        int rawItemCritPct = 0;
-        int costumePctHp = 0, costumePctMp = 0, costumePctAtk = 0;
+        int rawItemCritPct = 0, costumePctHp = 0, costumePctMp = 0, costumePctAtk = 0;
 
-        for (ItemOpt op : it.options) {
+        for (ItemOpt op : opts) {
+            if (op == null) continue;
             switch (op.id) {
                 case 11: rawItemHp += op.param; break;
                 case 12: rawItemMp += op.param; break;
@@ -1066,6 +1086,10 @@ public class PlayerAccount {
                 continue; // Giáp LT tính riêng qua TrainingArmorManager bên dưới!
             }
             accumulateEquippedItem(bodyItems[sIdx], eb);
+        }
+        if (FeatureFlags.ENABLE_COSTUME_SOUL && bodyItems.length > CostumeSoulManager.SLOT_COSTUME_SOUL
+                && CostumeSoulManager.isMasterCostumeSoul(bodyItems[CostumeSoulManager.SLOT_COSTUME_SOUL])) {
+            accumulateEquippedItem(bodyItems[CostumeSoulManager.SLOT_COSTUME_SOUL], eb);
         }
         if (FeatureFlags.ENABLE_TITLES_WINGS) TitleWingEquipManager.accumulateExtraSlots(this, eb);
         if (FeatureFlags.ENABLE_FORGE && (bodyItems.length <= TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR
@@ -1266,7 +1290,7 @@ public class PlayerAccount {
         for (int sIdx : allowedSlots) {
             if (sIdx < 0 || sIdx >= pet.bodyItems.length) continue;
             ItemInst eq = pet.bodyItems[sIdx];
-            if (sIdx == 8 && (eq == null || eq.templateId != 458)) continue;
+            if (sIdx == 8 && !CostumeSoulManager.isPetCostumeSoul(eq)) continue;
             accumulateEquippedItem(eq, eb);
         }
 
@@ -1548,6 +1572,7 @@ public class PlayerAccount {
             appendOptsJson(sb, "base", it.baseOpts, true);
             appendItemIdsJson(sb, "stones", it.socketStones);
             appendItemIdsJson(sb, "souls", it.socketSouls);
+            CostumeSoulManager.appendEmbeddedJson(sb, it);
             if (it.activeTrainingArmor) sb.append(",\"taActive\":true");
             if (it.locked) sb.append(",\"locked\":true");
             if (it.expireMs > 0L) sb.append(",\"exp\":").append(it.expireMs);
@@ -1713,6 +1738,7 @@ public class PlayerAccount {
                 it.activeTrainingArmor = v.getBoolean("taActive", false) && TrainingArmorManager.isTrainingArmorId(it.templateId);
                 it.locked = v.getBoolean("locked", false);
                 it.expireMs = v.getLong("exp", -1L);
+                CostumeSoulManager.readEmbeddedJson(v, it);
                 ForgeSystem.repairLegacyForgedOptions(it);
                 ExtendedEquipManager.normalizeLegacyEquipStats(it); TitleWingEquipManager.normalizeLoadedItem(it);
                 if (it.templateId > 0) into[i] = it;

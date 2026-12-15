@@ -95,17 +95,22 @@ public class amc extends aly {
                                 if (cat == null) break;
                                 boolean hasPet = (afz.d != null && afz.d.f < 0);
                                 boolean isPetGear = (iType >= 1 && iType <= 4 && item.c.c >= 6 && item.c.c <= 11);
-                                boolean canEquip = !isPetGear && tplId != 201 && ((cat.c >= 0 && cat.c < 8) || cat.c == 9 || cat.c == 10 || cat.c == 12);
+                                boolean canEquip = !isPetGear && tplId != 201 && ((cat.c >= 0 && cat.c < 8) || (cat.c == 8 && tplId == 176) || cat.c == 9 || cat.c == 10 || cat.c == 12);
                                 boolean canPetEquip = hasPet && (isPetGear || iType == 6 || tplId == 458);
                                 boolean canUseConsumable = !canEquip && !isPetGear && tplId != 458 && (iType == 13 || iType == 14 || iType == 15 || iType == 18 || iType == 19 || iType == 31 || iType == 38 || iType == 43 || iType == 44 || tplId == 162 || tplId == 235 || tplId == 275 || tplId == 373 || tplId == 374 || tplId == 428);
+                                boolean blockDrop = (tplId == 176 || tplId == 458) && item.p != null && item.p.length > 0;
                                 if (canEquip) {
                                     if (canPetEquip) {
-                                        atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e, atq.f, atq.i);
+                                        if (blockDrop) atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e, atq.f);
+                                        else atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e, atq.f, atq.i);
+                                    } else if (blockDrop) {
+                                        atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e);
                                     } else {
                                         atq.a().a(atq.e, (Actor) slot, slot.a(), ATQ_MODE_C, atq.e, atq.i);
                                     }
                                 } else if (canPetEquip) {
-                                    atq.a().a(atq.f, (Actor) slot, slot.a(), ATQ_MODE_C, atq.f, atq.i);
+                                    if (blockDrop) atq.a().a(atq.f, (Actor) slot, slot.a(), ATQ_MODE_C, atq.f);
+                                    else atq.a().a(atq.f, (Actor) slot, slot.a(), ATQ_MODE_C, atq.f, atq.i);
                                 } else if (canUseConsumable) {
                                     if (tplId == 162 || tplId == 275 || iType == 38) {
                                         atq.a useOne = new atq.a(ATQ_BTN_ORANGE, "Sử dụng"){
@@ -122,6 +127,8 @@ public class amc extends aly {
                                     } else {
                                         atq.a().a(atq.c, (Actor) slot, slot.a(), ATQ_MODE_C, atq.c, atq.i);
                                     }
+                                } else if (blockDrop) {
+                                    atq.a().a(atq.m, (Actor) slot, slot.a(), ATQ_MODE_C, atq.m);
                                 } else {
                                     atq.a().a(atq.m, (Actor) slot, slot.a(), ATQ_MODE_C, atq.m, atq.i);
                                 }

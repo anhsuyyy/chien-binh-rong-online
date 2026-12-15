@@ -587,6 +587,7 @@ public final class TlrServerMain {
                     p.freezeItemBuffTimersOnLogout(logoutNow); p.clearAllSkillBuffFieldsOnly();
                     if (FeatureFlags.ENABLE_PLAYER_TRADE) PlayerTradeManager.onPlayerDisconnect(p);
                     if (FeatureFlags.ENABLE_SHENRON) { DragonShenronManager.onPlayerLeaveMapOrDisconnect(p); DragonBallFusionManager.clearSession(p.playerId); }
+                    if (FeatureFlags.ENABLE_COSTUME_SOUL) CostumeSoulManager.clearSession(p.playerId);
                     if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.onPlayerLeaveOrDisconnect(p);
                     if (FeatureFlags.ENABLE_PRIVATE_DUEL_BOSS) PrivateDuelBossManager.despawnByOwner(p.playerId);
                     if (FeatureFlags.ENABLE_PVP_DUEL) PlayerPvpDuelManager.onPlayerLeaveOrDisconnect(p);
@@ -712,6 +713,7 @@ public final class TlrServerMain {
                     PlayerAccount oldP = CONN_PLAYERS.remove(oldConn.getID());
                     if (acc.hasCharacter) acc.freezeItemBuffTimersOnLogout(now);
                     if (FeatureFlags.ENABLE_SHENRON) { DragonShenronManager.onPlayerLeaveMapOrDisconnect(acc); DragonBallFusionManager.clearSession(acc.playerId); }
+                    if (FeatureFlags.ENABLE_COSTUME_SOUL) CostumeSoulManager.clearSession(acc.playerId);
                     if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.onPlayerLeaveOrDisconnect(acc);
                     if (FeatureFlags.ENABLE_PARTY_TEAM) PartyTeamManager.onPlayerDisconnect(acc);
                     if (FeatureFlags.ENABLE_PASSWORD2) Password2Manager.onPlayerDisconnect(acc);
@@ -1218,6 +1220,7 @@ public final class TlrServerMain {
                 break;
             }
             case 33: case 111: { if (FeatureFlags.ENABLE_CONSIGNMENT) ConsignmentManager.handlePacket(p, cmd, in); break; }
+            case 35: case 112: { if (FeatureFlags.ENABLE_COSTUME_SOUL) CostumeSoulManager.handlePacket(p, cmd, in); break; }
             case 46: {
                 if (FeatureFlags.ENABLE_FORGE) ForgeSystem.handleCmd46(p, in);
                 break;

@@ -103,7 +103,7 @@ public final class PacketWriter {
         }
         out.writeByte(soulList.size());
         for (PlayerAccount.ItemInst sl : soulList) writeItem(out, sl);
-        out.writeByte(0);
+        CostumeSoulManager.writeEmbeddedCostumesWire(out, item);
         out.writeByte(0);
         out.writeByte(0);
     }

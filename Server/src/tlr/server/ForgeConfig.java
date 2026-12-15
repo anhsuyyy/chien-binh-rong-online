@@ -234,14 +234,14 @@ public final class ForgeConfig {
         if (templateId >= 163 && templateId <= 169) return true;
         if (templateId == 364 || templateId == 367 || templateId == 369) return true;
         return templateId == 214 || templateId == 215 || templateId == 218 || templateId == 278
-            || templateId == 437 || templateId == 457;
+            || templateId == 437;
     }
 
     public static int convertDeprecatedForgeItemId(int templateId) {
         if (templateId >= 110 && templateId <= 116) return 145 + (templateId - 110);
         if (templateId >= 163 && templateId <= 169) return 124 + (templateId - 163);
         if (templateId == 214 || templateId == 215) return ITEM_PROTECT_STONE;
-        if (templateId == 218 || templateId == 457) return ITEM_AURORA_STONE;
+        if (templateId == 218) return ITEM_AURORA_STONE;
         if (templateId == 364) return 134;
         if (templateId == 367) return 120;
         if (templateId == 369) return 141;

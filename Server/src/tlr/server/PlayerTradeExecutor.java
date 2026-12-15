@@ -145,6 +145,10 @@ final class PlayerTradeExecutor {
         if (it.baseOpts != null) for (PlayerAccount.ItemOpt o : it.baseOpts) sb.append(";b").append(o.id).append(':').append(o.param);
         if (it.socketStones != null) for (PlayerAccount.ItemInst s : it.socketStones) sb.append(";st").append(s != null ? s.templateId : 0);
         if (it.socketSouls != null) for (PlayerAccount.ItemInst s : it.socketSouls) sb.append(";sl").append(s != null ? s.templateId : 0);
+        if (it.embeddedCostumes != null) {
+            sb.append(";ec").append(it.embeddedCostumes.size());
+            for (PlayerAccount.ItemInst ec : it.embeddedCostumes) sb.append(':').append(ec != null ? ec.templateId : 0);
+        }
         return sb.toString();
     }
 
@@ -176,14 +180,9 @@ final class PlayerTradeExecutor {
     }
 
     static PlayerAccount.ItemInst cloneItem(PlayerAccount.ItemInst src, int qty) {
-        PlayerAccount.ItemInst copy = new PlayerAccount.ItemInst(src.templateId, Math.max(1, qty));
-        copy.expireMs = src.expireMs;
-        copy.locked = src.locked;
-        copy.activeTrainingArmor = src.activeTrainingArmor;
-        for (PlayerAccount.ItemOpt op : src.options) copy.options.add(new PlayerAccount.ItemOpt(op.id, op.param));
-        for (PlayerAccount.ItemOpt op : src.baseOpts) copy.baseOpts.add(new PlayerAccount.ItemOpt(op.id, op.param));
-        for (PlayerAccount.ItemInst st : src.socketStones) copy.socketStones.add(cloneItem(st, st.quantity));
-        for (PlayerAccount.ItemInst sl : src.socketSouls) copy.socketSouls.add(cloneItem(sl, sl.quantity));
+        if (src == null) return null;
+        PlayerAccount.ItemInst copy = src.copy();
+        copy.quantity = Math.max(1, qty);
         return copy;
     }
 

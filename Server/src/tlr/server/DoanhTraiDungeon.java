@@ -234,12 +234,12 @@ public final class DoanhTraiDungeon {
         if (roomIdx >= 2 && roomIdx <= 5 && FeatureFlags.ENABLE_CLAN_SYSTEM
                 && DataMain.ITEMS.containsKey(ClanManager.ITEM_CLAN_FLAG)
                 && ThreadLocalRandom.current().nextInt(100) < 20) {
-            DataMain.MapDef curMd = DataMain.MAPS.get(z.mapId);
-            float dropX = bossMob != null ? bossMob.x : 1400f;
+            DataMain.MapDef curMd = DataMain.MAPS.get(z.mapId); float dropX = bossMob != null ? bossMob.x : 1400f;
             float dropY = resolveDropY(curMd, dropX, bossMob != null ? bossMob.y : 300f);
             GameWorld.spawnDrop(z, spawned, ClanManager.ITEM_CLAN_FLAG, 1, 0L, dropX + 22f, dropY, killer != null ? killer.playerId : -1, now);
         }
         if (FeatureFlags.ENABLE_PETS) PetGearTierManager.tryDropDungeonBossPetLoot(z, spawned, killer, bossMob, roomIdx == WorldRegions.DOANH_TRAI_ROOMS.length - 1, now);
+        if (FeatureFlags.ENABLE_COSTUME_SOUL) CostumeSoulManager.tryDropSoulStoneFromDungeonBoss(z, spawned, killer, bossMob, now);
         handleRoomEnemyCleared(z, roomIdx, killer, bossMob, spawned, now);
         if (!spawned.isEmpty()) MobDropPickupManager.broadcastSpawnedDrops(z, bossMob != null ? bossMob : new GameWorld.LiveMob(), spawned, now);
     }
