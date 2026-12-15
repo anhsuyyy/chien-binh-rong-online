@@ -151,7 +151,7 @@ public class PlayerAccount {
     public transient PlayerAccount petOwnerMaster = null;
 
     public String username;
-    public String password;
+    public volatile String password;
     public String password2 = "";
     public boolean hasCharacter = false;
 
@@ -1397,7 +1397,7 @@ public class PlayerAccount {
         }
         PlayerAccount acc = new PlayerAccount();
         acc.username = user;
-        acc.password = pass;
+        acc.password = PasswordAuthHelper.hashPassword(pass);
         acc.initCharacter(charName, clsId);
         ACCOUNTS.put(key, acc);
         acc.save();

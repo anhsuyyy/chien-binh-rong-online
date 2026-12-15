@@ -154,7 +154,7 @@ public final class Password2Manager {
             sendStatus(p, true, isLocked(p.playerId));
             return;
         }
-        if (accPass == null || p.password == null || !constantTimeEquals(p.password, accPass)) {
+        if (!PasswordAuthHelper.verifyPassword(accPass, p.password)) {
             toast(p, "Mật khẩu tài khoản hiện tại không chính xác!"); return;
         }
         String clean2 = newPass2 != null ? newPass2.trim() : "";

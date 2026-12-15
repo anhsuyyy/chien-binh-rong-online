@@ -294,6 +294,11 @@ public final class TlrServerMain {
                     return;
                 }
                 String key = user.toLowerCase(Locale.ROOT);
+                if (PlayerAccount.ACCOUNTS.containsKey(key)) {
+                    sendJson(ex, 409, "{\"ok\":false,\"error\":\"Tài khoản [" + user + "] đã có người đăng ký!\"}");
+                    return;
+                }
+                String hashedPass = PasswordAuthHelper.hashPassword(pass);
                 PlayerAccount acc;
                 synchronized (PlayerAccount.ACCOUNTS) {
                     if (PlayerAccount.ACCOUNTS.containsKey(key)) {
@@ -302,7 +307,7 @@ public final class TlrServerMain {
                     }
                     acc = new PlayerAccount();
                     acc.username = key;
-                    acc.password = pass;
+                    acc.password = hashedPass;
                     acc.hasCharacter = false;
                     PlayerAccount.ACCOUNTS.put(key, acc);
                 }
@@ -333,17 +338,22 @@ public final class TlrServerMain {
                 if (newP == null || newP.length() < 4 || newP.length() > 32) { sendJson(ex, 400, "{\"ok\":false,\"error\":\"Mật khẩu mới phải từ 4-32 ký tự!\"}"); return; }
                 long lockSec = FeatureFlags.ENABLE_SERVER_ANTI_SPAM ? ServerRateLimiter.getLoginLockRemainingSec(clientIp, user, now) : 0L;
                 if (lockSec > 0L) { sendJson(ex, 429, "{\"ok\":false,\"error\":\"Nhập sai quá 5 lần! Thử lại sau " + lockSec + " giây.\"}"); return; }
-                PlayerAccount acc;
-                synchronized (PlayerAccount.ACCOUNTS) {
-                    acc = PlayerAccount.ACCOUNTS.get(user);
-                    if (acc == null || !acc.password.equals(oldP)) {
-                        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordLoginFailure(clientIp, user, now);
+                PlayerAccount acc = PlayerAccount.ACCOUNTS.get(user);
+                String curHash = (acc != null) ? acc.password : null;
+                if (acc == null || !PasswordAuthHelper.verifyPassword(oldP, curHash)) {
+                    if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordLoginFailure(clientIp, user, now);
+                    sendJson(ex, 401, "{\"ok\":false,\"error\":\"Tài khoản hoặc mật khẩu hiện tại không đúng!\"}");
+                    return;
+                }
+                String newHash = PasswordAuthHelper.hashPassword(newP);
+                synchronized (acc) {
+                    if (!Objects.equals(acc.password, curHash)) {
                         sendJson(ex, 401, "{\"ok\":false,\"error\":\"Tài khoản hoặc mật khẩu hiện tại không đúng!\"}");
                         return;
                     }
-                    if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.clearLoginFailure(clientIp, user);
-                    acc.password = newP;
+                    acc.password = newHash;
                 }
+                if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.clearLoginFailure(clientIp, user);
                 PlayerSaveScheduler.requestUrgentSave(acc);
                 sendJson(ex, 200, "{\"ok\":true,\"message\":\"Đổi mật khẩu tài khoản [" + user + "] thành công!\"}");
             } catch (Exception e) {
@@ -703,7 +713,7 @@ public final class TlrServerMain {
                 if (acc == null) {
                     if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordLoginFailure(clientIp, key, now);
                     PacketWriter.sendToast(conn, "Tài khoản chưa tồn tại! Hãy đăng ký trên Trang chủ hoặc bấm Đăng ký."); return;
-                } else if (!acc.password.equals(pass)) {
+                } else if (!PasswordAuthHelper.verifyAndMigrate(acc, pass)) {
                     if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordLoginFailure(clientIp, key, now);
                     PacketWriter.sendToast(conn, "Tài khoản hoặc mật khẩu không chính xác!"); return;
                 }
@@ -727,7 +737,7 @@ public final class TlrServerMain {
             } else if (sub == 1) { // Register
                 String user = in.readUTF().trim(), pass = in.readUTF(), cap = in.readUTF().trim();
                 if (user.length() < 2) { PacketWriter.sendToast(conn, "Tên tài khoản quá ngắn!"); return; }
-                if (pass.isEmpty()) { PacketWriter.sendToast(conn, "Vui lòng nhập mật khẩu!"); return; }
+                if (pass.length() < 4 || pass.length() > 32) { PacketWriter.sendToast(conn, "Mật khẩu phải từ 4-32 ký tự!"); return; }
                 if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) {
                     if (!ServerRateLimiter.checkRegisterQuotaAllowed(clientIp, now)) { PacketWriter.sendToast(conn, "IP này đã đạt giới hạn đăng ký (3 tài khoản/10 phút)!"); return; }
                     if (!ServerRateLimiter.verifyAndConsumeCaptcha(conn.getID(), cap, now)) {
@@ -740,16 +750,20 @@ public final class TlrServerMain {
                     if (!expected.isEmpty() && !expected.equalsIgnoreCase(cap)) { PacketWriter.sendToast(conn, "Mã xác nhận chưa đúng!"); return; }
                 }
                 String key = user.toLowerCase(Locale.ROOT);
+                if (PlayerAccount.ACCOUNTS.containsKey(key)) {
+                    PacketWriter.sendToast(conn, "Tài khoản đã tồn tại!");
+                    if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) PacketWriter.sendCaptcha(conn, ServerRateLimiter.issueCaptcha(conn.getID(), now));
+                    return;
+                }
+                String hashedPass = PasswordAuthHelper.hashPassword(pass);
                 PlayerAccount acc;
                 synchronized (PlayerAccount.ACCOUNTS) {
                     if (PlayerAccount.ACCOUNTS.containsKey(key)) {
                         PacketWriter.sendToast(conn, "Tài khoản đã tồn tại!");
-                        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) {
-                            PacketWriter.sendCaptcha(conn, ServerRateLimiter.issueCaptcha(conn.getID(), now));
-                        }
+                        if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) PacketWriter.sendCaptcha(conn, ServerRateLimiter.issueCaptcha(conn.getID(), now));
                         return;
                     }
-                    acc = new PlayerAccount(); acc.username = user; acc.password = pass; acc.hasCharacter = false;
+                    acc = new PlayerAccount(); acc.username = user; acc.password = hashedPass; acc.hasCharacter = false;
                     PlayerAccount.ACCOUNTS.put(key, acc);
                 }
                 PlayerSaveScheduler.requestUrgentSave(acc);
@@ -757,15 +771,22 @@ public final class TlrServerMain {
                 PacketWriter.sendPopupOk(conn, "Đăng ký tài khoản [" + user + "] thành công! Hãy đăng nhập.");
             } else if (sub == 2) { // Change password
                 String user = in.readUTF().trim().toLowerCase(Locale.ROOT), oldP = in.readUTF(), newP = in.readUTF();
+                if (newP.length() < 4 || newP.length() > 32) { PacketWriter.sendToast(conn, "Mật khẩu mới phải từ 4-32 ký tự!"); return; }
                 long lockSec = FeatureFlags.ENABLE_SERVER_ANTI_SPAM ? ServerRateLimiter.getLoginLockRemainingSec(clientIp, user, now) : 0L;
                 if (lockSec > 0L) { PacketWriter.sendToast(conn, "Bạn nhập sai quá 5 lần! Thử lại sau " + lockSec + " giây."); return; }
                 PlayerAccount acc = PlayerAccount.ACCOUNTS.get(user);
-                if (acc == null || !acc.password.equals(oldP)) {
+                String curHash = (acc != null) ? acc.password : null;
+                if (acc == null || !PasswordAuthHelper.verifyPassword(oldP, curHash)) {
                     if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordLoginFailure(clientIp, user, now);
                     PacketWriter.sendToast(conn, "Tài khoản hoặc mật khẩu cũ không đúng!"); return;
                 }
+                String newHash = PasswordAuthHelper.hashPassword(newP);
+                synchronized (acc) {
+                    if (!Objects.equals(acc.password, curHash)) { PacketWriter.sendToast(conn, "Tài khoản hoặc mật khẩu cũ không đúng!"); return; }
+                    acc.password = newHash;
+                }
                 if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.clearLoginFailure(clientIp, user);
-                acc.password = newP; PlayerSaveScheduler.requestUrgentSave(acc);
+                PlayerSaveScheduler.requestUrgentSave(acc);
                 PacketWriter.sendPopupOk(conn, "Đổi mật khẩu thành công!");
             }
             return;

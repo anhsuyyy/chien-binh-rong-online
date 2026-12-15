@@ -40,7 +40,13 @@ public final class FpsThermalPerfSmokeTest {
 
         String ajySrc = Files.readString(cli.resolve("ajy.java"), StandardCharsets.UTF_8);
         check(ajySrc.contains("0.033333335f") && !ajySrc.contains("0.013333334f"), "ajy.java phải nâng trần dt lên 0.033333335f");
-        checks++;
+        check(ajySrc.contains("computeAndroidWorldUnitsPerPixel")
+            && ajySrc.contains("PC_REF_WORLD_W = 1280.0f")
+            && ajySrc.contains("PC_REF_WORLD_H = 720.0f")
+            && ajySrc.contains("ANDROID_MIN_WORLD_H = 560.0f")
+            && ajySrc.contains("Application.ApplicationType.Android"),
+            "ajy.java phải chuẩn hóa tỉ lệ zoom camera Android khớp khung PC 1280x720 (sàn cao 560px)");
+        checks += 2;
 
         String patchPy = Files.readString(rootDir.resolve("scripts").resolve("patch_ady_v2.py"), StandardCharsets.UTF_8);
         check(patchPy.contains("0.033333335") && patchPy.contains("avc") && patchPy.contains("0xB8"),
@@ -143,6 +149,8 @@ public final class FpsThermalPerfSmokeTest {
         Path gameJar = rootDir.resolve("Client").resolve("game.jar");
         if (Files.isRegularFile(gameJar)) {
             checks += verifyBuiltClientJar(rootDir, gameJar);
+        } else {
+            checks += verifyAndroidCameraZoom(FpsThermalPerfSmokeTest.class.getClassLoader());
         }
         checks += verifyResourceWatchServiceRuntime();
         return checks;
@@ -179,11 +187,29 @@ public final class FpsThermalPerfSmokeTest {
             check(miss == null && missMs < 5.0,
                 "auy miss phải trả null và < 5 ms (thực tế: " + missMs + " ms)");
             verifyOffscreenAnimCallbacksRuntime(cl);
+            verifyAndroidCameraZoom(cl);
         } finally {
             if (prevProp == null) System.clearProperty("tlr.assetsGame");
             else System.setProperty("tlr.assetsGame", prevProp);
         }
-        return 7;
+        return 8;
+    }
+
+    private static int verifyAndroidCameraZoom(ClassLoader cl) throws Exception {
+        Method m = Class.forName("ajy", true, cl).getMethod("computeAndroidWorldUnitsPerPixel", int.class, int.class, float.class);
+        checkNear((float) m.invoke(null, 1920, 1080, 100.0f), (720.0f / 1080.0f) / 100.0f, "1920x1080 phải khớp 1280x720");
+        checkNear((float) m.invoke(null, 2400, 1080, 100.0f), (1280.0f / 2400.0f) / 100.0f, "2400x1080 phải khớp 1280x576");
+        checkNear((float) m.invoke(null, 2520, 1080, 100.0f), (560.0f / 1080.0f) / 100.0f, "2520x1080 phải kẹp sàn cao 560");
+        checkNear((float) m.invoke(null, 2048, 1536, 100.0f), (720.0f / 1536.0f) / 100.0f, "2048x1536 phải giữ chiều cao 720");
+        float fallback = 2.0f / 300.0f;
+        checkNear((float) m.invoke(null, 0, 1080, 100.0f), fallback, "width=0 phải fallback");
+        checkNear((float) m.invoke(null, 1920, -1, 100.0f), fallback, "height=-1 phải fallback");
+        checkNear((float) m.invoke(null, -1, 0, -5.0f), fallback, "ppm<=0 & w/h<=0 phải fallback về ppm=100");
+        return 1;
+    }
+
+    private static void checkNear(float actual, float expected, String msg) {
+        check(Math.abs(actual - expected) < 1e-5f, msg + " (expected=" + expected + ", actual=" + actual + ")");
     }
 
     private static void verifyOffscreenAnimCallbacksRuntime(URLClassLoader cl) throws Exception {
