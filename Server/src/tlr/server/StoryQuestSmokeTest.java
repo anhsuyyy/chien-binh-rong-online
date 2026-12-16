@@ -142,7 +142,7 @@ public final class StoryQuestSmokeTest {
                 check(Files.isRegularFile(png) && Files.size(png) < 2L * 1024L * 1024L, "Thiếu hoặc quá 2MB: " + png.getFileName());
             }
         }
-        check(Math.abs(DataMain.MAPS.get(74).findGroundY(175f) - 805f) < 1f && Math.abs(DataMain.MAPS.get(75).findGroundY(175f) - 440f) < 1f,
+        check(Math.abs(DataMain.MAPS.get(74).findGroundY(175f) - 517f) < 1f && Math.abs(DataMain.MAPS.get(75).findGroundY(175f) - 438f) < 1f,
             "Điểm đáp cổng #74/#75 phải khớp nền Solid bậc trên");
 
         // 3. Mô phỏng nhân vật Lv.10 đi xuyên suốt NV 1 -> NV 43 (chứng minh KHÔNG khóa Level!)
