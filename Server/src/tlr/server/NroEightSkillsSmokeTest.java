@@ -1,5 +1,6 @@
 package tlr.server;
 
+import java.io.*;
 import java.lang.reflect.Method;
 import java.nio.file.*;
 import java.util.*;
@@ -356,30 +357,41 @@ public final class NroEightSkillsSmokeTest {
             check(NroSkillPvpHelper.rejectMoveWhileCc(bp, 700f, 300f, t + 20L) && mc.sent.size() == snapCount, "Snap cmd=82 chống flood");
             bp.bindUntilMs = 0L;
             check(!NroSkillPvpHelper.rejectMoveWhileCc(bp, 620f, 300f, t + 500L), "Hết CC cho phép di chuyển");
-            String mainSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/TlrServerMain.java"));
-            String mobLoopSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/MobZoneAiLoop.java"));
-            String xaydaSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/XaydaSkillExecutor.java"));
-            String namekSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/NamekSkillExecutor.java"));
-            String cmdSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/AdminChatCommandManager.java"));
-            String aiiSrc = Files.readString(rootDir.resolve("Client/patch_src/aii.java"));
-            String v2Src = Files.readString(rootDir.resolve("Client/patch_src/V2SkillEngine.java"));
-            String abjSrc = Files.readString(rootDir.resolve("Client/patch_src/abj.java"));
-            String abxSrc = Files.readString(rootDir.resolve("Client/patch_src/abx.java"));
-            String mtaSrc = Files.readString(rootDir.resolve("Client/patch_src/MoveThenAttackAbh.java"));
-            String annSrc = Files.readString(rootDir.resolve("Client/patch_src/ann.java"));
-            String angSrc = Files.readString(rootDir.resolve("Client/patch_src/ang.java"));
-            check(mainSrc.contains("NroSkillPvpHelper.rejectMoveWhileCc") && mainSrc.contains("isCrowdControlled("), "TlrServerMain thiếu khóa CC");
-            check(mobLoopSrc.contains("!p.isCrowdControlled(now) && (needMasterBean || needPetBean)"), "MobZoneAiLoop Auto-Bean thiếu khóa CC");
+            bp.stamina = 100; bp.mp = bp.maxMp; bp.lastSkillUseMs.clear(); bp.energyRecovUntilMs = 0L; bp.shieldUntilMs = 0L;
+            long t2 = System.currentTimeMillis(), sigOff = PacketWriter.computeHudBuffSignature(bp, t2);
+            SkillCastDispatcher.handleUseSkill(bp, 0, 37, 0, 0);
+            long t3 = System.currentTimeMillis();
+            check(bp.energyRecovUntilMs > t3 && PacketWriter.computeHudBuffSignature(bp, t3) == sigOff, "TTNL không đổi HUD signature");
+            mc.sent.clear(); PacketWriter.sendHudBuffTimers(bp);
+            try (DataInputStream hin = new DataInputStream(new ByteArrayInputStream(mc.lastCmdSub(92, 99).data))) {
+                hin.readByte();
+                for (int hi = 0, hn = hin.readUnsignedByte(); hi < hn; hi++) { check(hin.readInt() != 503700, "HUD không hiện icon #503700"); hin.readInt(); }
+            }
+            SkillCastDispatcher.handleUseSkill(bp, 0, 37, 0, 0);
+            check(bp.energyRecovUntilMs == 0L && bp.energyRecovStartedAtMs == 0L, "Bấm lại #37 đang CD phải hủy TTNL ngay");
+            bp.lastSkillUseMs.clear(); bp.mp = bp.maxMp; bp.stamina = 100;
+            SkillCastDispatcher.handleUseSkill(bp, 0, 37, 0, 0);
+            SkillCastDispatcher.handleUseSkill(bp, 0, 16, 0, 0);
+            check(bp.energyRecovUntilMs == 0L && bp.shieldUntilMs > t3, "Bấm #16 khi đang TTNL phải hủy TTNL ngay");
+            String mainSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/TlrServerMain.java")), mobLoopSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/MobZoneAiLoop.java"));
+            String xaydaSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/XaydaSkillExecutor.java")), namekSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/NamekSkillExecutor.java"));
+            String cmdSrc = Files.readString(rootDir.resolve("Server/src/tlr/server/AdminChatCommandManager.java")), aiiSrc = Files.readString(rootDir.resolve("Client/patch_src/aii.java"));
+            String v2Src = Files.readString(rootDir.resolve("Client/patch_src/V2SkillEngine.java")), abjSrc = Files.readString(rootDir.resolve("Client/patch_src/abj.java"));
+            String abxSrc = Files.readString(rootDir.resolve("Client/patch_src/abx.java")), mtaSrc = Files.readString(rootDir.resolve("Client/patch_src/MoveThenAttackAbh.java"));
+            String annSrc = Files.readString(rootDir.resolve("Client/patch_src/ann.java")), angSrc = Files.readString(rootDir.resolve("Client/patch_src/ang.java"));
+            check(mainSrc.contains("NroSkillPvpHelper.rejectMoveWhileCc") && mainSrc.contains("isCrowdControlled(") && mainSrc.contains("energyRecovStartedAtMs"), "TlrServerMain thiếu khóa CC/TTNL");
+            check(mobLoopSrc.contains("!p.isCrowdControlled(now) && (needMasterBean || needPetBean)") && mobLoopSrc.contains("if (p.hp >= p.maxHp && p.mp >= p.maxMp)"), "MobZoneAiLoop thiếu khóa CC Auto-Bean hoặc tự ngắt TTNL 100%");
             check(!xaydaSrc.contains("if (p.chargingBigSkillUntilMs == 0L)") && !xaydaSrc.contains("writeByte(12); out.writeByte(1); out.writeByte(0);"), "Xayda #12 hủy tụ 0 broadcast nổ giả");
             check(!namekSrc.contains("if (p.chargingBigSkillUntilMs == 0L)") && namekSrc.indexOf("writeByte(22); out.writeByte(2);") != -1 && namekSrc.indexOf("writeByte(22); out.writeByte(2);") == namekSrc.lastIndexOf("writeByte(22); out.writeByte(2);"), "Namek #22 hủy tụ 0 broadcast hủy pose");
             check(cmdSrc.contains("p.chargingBigSkillUntilMs = 0L;"), "AdminChatCommandManager thiếu xóa chargingBigSkillUntilMs");
             check(aiiSrc.contains("this.e && !avc.b(this.f, this.g)"), "aii.java thiếu khóa Thôi miên");
             check(v2Src.contains("ov.isSleepActive(now)") && v2Src.contains("ov.isTroiBoundActive(now)") && !v2Src.contains("isCoCastSelfBuffPose") && v2Src.contains("QCKK_CHARGE_MS = 4000") && v2Src.contains("MAKANKOSAPPO_CHARGE_MS = 3000") && v2Src.contains("boolean stillSleeping = !target.q()") && v2Src.contains("if (!bossNonPk && stillSleeping)"), "V2SkillEngine thiếu CC/4s/3s/stillSleeping");
-            check(abjSrc.contains("me.v.e") && abjSrc.contains("me.v.k") && abjSrc.contains("QCKK_CHARGE_MS") && abjSrc.contains("MAKANKOSAPPO_CHARGE_MS") && abjSrc.contains("isChargingBigSkillPose(me)"), "abj.java thiếu khóa CC/Auto tụ lực");
-            check(abxSrc.contains("isMoveBlocked(pl)") && abxSrc.contains("isChargingBigSkillPose(pl)") && mtaSrc.contains("isPlayerStunned(me)"), "abx/MoveThenAttackAbh thiếu khóa CC");
-            check(annSrc.contains("isChargingBigSkillPose(me)") && !annSrc.contains("case at:") && !annSrc.contains("case be:") && !annSrc.contains("case bf:") && annSrc.contains("dismissTroiIfReady"), "ann.java thiếu khóa tụ lực/Trói");
-            check(angSrc.contains("isChargingBigSkillPose(me)") && angSrc.contains("dismissTroiIfReady"), "ang.java thiếu khóa tụ lực/Trói");
+            check(abjSrc.contains("me.v.e") && abjSrc.contains("me.v.k") && abjSrc.contains("QCKK_CHARGE_MS") && abjSrc.contains("MAKANKOSAPPO_CHARGE_MS") && abjSrc.contains("isChargingBigSkillPose(me)") && abjSrc.contains("isChannelingTtnl(me)") && !abjSrc.contains("case cl:") && !abjSrc.contains("case cm:"), "abj.java thiếu khóa CC/Auto tụ lực/TTNL");
+            check(abxSrc.contains("isMoveBlocked(pl)") && abxSrc.contains("isChargingBigSkillPose(pl)") && abxSrc.contains("dismissLocalTtnl") && !abxSrc.substring(abxSrc.indexOf("private boolean p()"), abxSrc.indexOf("private void q()")).contains("case cm:") && mtaSrc.contains("isPlayerStunned(me)"), "abx/MoveThenAttackAbh thiếu khóa CC/TTNL");
+            check(annSrc.contains("isChargingBigSkillPose(me)") && !annSrc.contains("case at:") && !annSrc.contains("case be:") && !annSrc.contains("case bf:") && annSrc.contains("dismissTroiIfReady") && annSrc.contains("dismissTtnlOnCast"), "ann.java thiếu khóa tụ lực/Trói/TTNL");
+            check(angSrc.contains("isChargingBigSkillPose(me)") && angSrc.contains("dismissTroiIfReady") && angSrc.contains("dismissTtnlOnCast"), "ang.java thiếu khóa tụ lực/Trói/TTNL");
         } finally {
+            bp.energyRecovUntilMs = 0L; bp.energyRecovStartedAtMs = 0L; bp.shieldUntilMs = 0L;
             TerrainAntiUndergroundGuard.onPlayerRemoved(bp.playerId);
         }
         return 10;

@@ -245,6 +245,7 @@ public class PlayerAccount {
     public byte monkeySkillLevel = 1;
     public long hugeUntilMs = 0L;
     public long energyRecovUntilMs = 0L;
+    public long energyRecovStartedAtMs = 0L;
     public byte energyRecovSkillLevel = 1;
     public byte energyRecovTicks = 0;
     public float energyRecovStartX = 0f;
@@ -301,6 +302,7 @@ public class PlayerAccount {
         this.kaiokenUntilMs = 0L;
         this.shieldUntilMs = 0L;
         this.energyRecovUntilMs = 0L;
+        this.energyRecovStartedAtMs = 0L;
         this.energyRecovTicks = 0;
         this.huytSaoUntilMs = 0L;
         this.huytSaoHpBonusPct = 0;

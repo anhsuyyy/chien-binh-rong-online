@@ -361,6 +361,7 @@ public final class GameWorld {
     public static void cancelEnergyRecovery(PlayerAccount p) {
         if (p == null || p.energyRecovUntilMs <= 0L) return;
         p.energyRecovUntilMs = 0L;
+        p.energyRecovStartedAtMs = 0L;
         p.energyRecovTicks = 0;
         ZoneInstance z = getZone(p.mapId, p.zoneId);
         z.broadcast(18, out -> {
@@ -368,7 +369,6 @@ public final class GameWorld {
             out.writeByte(21);
             out.writeByte(1);
         });
-        PacketWriter.sendHudBuffTimers(p);
     }
 
     public static void releaseCasterTroi(PlayerAccount p) {

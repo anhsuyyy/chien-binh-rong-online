@@ -78,6 +78,16 @@ public final class ann extends akz {
         }
     }
 
+    static void dismissTtnlOnCast(abh me, aje sk) {
+        if (me == null || sk == null || sk.at == null || !abx.isChannelingTtnl(me)) {
+            return;
+        }
+        int sid = sk.at.a;
+        if (sid != 46 && sid != 17) {
+            abx.dismissLocalTtnl(me);
+        }
+    }
+
     private void d() {
         abh me = abh.aa();
         if (me == null || me.u == null || me.q() || V2SkillEngine.isPlayerStunned(me) || V2SkillEngine.isChargingBigSkillPose(me)) {
@@ -127,6 +137,7 @@ public final class ann extends akz {
                 case 9: {
                     // NRO rule: casting any ready skill while holding #47 Trói breaks the rope immediately!
                     dismissTroiIfReady(me, this.g);
+                    dismissTtnlOnCast(me, this.g);
                     // Self-buff / Non-target AoE: cast right in place without moving to NPC or Boss!
                     adz.a().a(this.g.at.c, sid, -1, -1);
                     break;
@@ -135,9 +146,11 @@ public final class ann extends akz {
                     dismissTroiIfReady(me, this.g);
                     // Heal (#18 Trị Thương): only walk to heal a real friendly human player; otherwise heal self in place!
                     if (screen != null && cur != null && cur.f() && !cur.q() && cur.k == xq.a && cur instanceof abh && ((abh) cur).a < 100_000) {
+                        dismissTtnlOnCast(me, this.g);
                         screen.b();
                         screen.a(new MoveThenAttackAbh((abh) cur));
                     } else if (me.u.c()) {
+                        dismissTtnlOnCast(me, this.g);
                         adz.a().a(this.g.at.c, sid, 1, me.a);
                     }
                     break;
@@ -150,6 +163,7 @@ public final class ann extends akz {
                     // If pressing #47 Trói again while already holding Trói, send toggle-cancel directly!
                     if (sid == 47 && V2SkillEngine.isHoldingTroi(me)) {
                         V2SkillEngine.dismissLocalTroi(me);
+                        dismissTtnlOnCast(me, this.g);
                         adz.a().a(this.g.at.c, 47, -1, -1);
                         break;
                     }
@@ -157,6 +171,7 @@ public final class ann extends akz {
                     if (screen != null && canUseOffensiveSkillOnTarget(me, cur)) {
                         NroTargetingHelper.markCombatAction();
                         dismissTroiIfReady(me, this.g);
+                        dismissTtnlOnCast(me, this.g);
                         if (cur.k == xq.a && cur instanceof abh) {
                             screen.b();
                             if (!MoveThenAttackAbh.isTrackingTarget((abh) cur)) {

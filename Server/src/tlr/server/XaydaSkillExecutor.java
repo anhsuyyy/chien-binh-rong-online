@@ -264,6 +264,7 @@ public final class XaydaSkillExecutor {
                 p.energyRecovTicks = 0;
                 p.energyRecovStartX = p.x;
                 p.energyRecovStartY = p.y;
+                p.energyRecovStartedAtMs = now;
                 p.energyRecovUntilMs = now + baseDurMs;
                 z.broadcast(18, out -> {
                     out.writeInt(p.playerId);
@@ -271,7 +272,6 @@ public final class XaydaSkillExecutor {
                     out.writeByte(0);
                     out.writeInt(durMs);
                 });
-                PacketWriter.sendHudBuffTimers(p);
                 break;
             }
             case 28: case 29: case 30: case 31: case 32: {

@@ -195,7 +195,7 @@ public final class MobZoneAiLoop {
                     });
                 }
                 if (p.energyRecovUntilMs > 0L) {
-                    // Authentic NRO request: channel FULL duration even when 100% HP & KI; normal damage does NOT interrupt, ONLY CC or death!
+                    // Authentic NRO: auto-stop as soon as BOTH HP & KI reach 100%; normal damage does NOT interrupt, ONLY CC or death!
                     if (now >= p.energyRecovUntilMs || p.hp <= 0L || p.isCrowdControlled(now)) {
                         cancelEnergyRecovery(p);
                     } else if (tickCounter % 4 == 0) {
@@ -217,6 +217,9 @@ public final class MobZoneAiLoop {
                         });
                         int curTick = p.energyRecovTicks & 0xFF;
                         p.energyRecovTicks = (byte) Math.min(120, curTick + 1);
+                        if (p.hp >= p.maxHp && p.mp >= p.maxMp) {
+                            cancelEnergyRecovery(p);
+                        }
                     }
                 }
                 if (FeatureFlags.ENABLE_FORGE) {

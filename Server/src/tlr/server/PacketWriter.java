@@ -436,7 +436,6 @@ public final class PacketWriter {
         h = (h ^ fuseSig) * 1099511628211L;
         h = (h ^ (p.ssjLevel > 0 ? (100L + p.classId * 10L + p.ssjLevel) : 0L)) * 1099511628211L;
         h = (h ^ (p.isMonkey && p.monkeyUntilMs > now ? (p.monkeyUntilMs / 500L) : 0L)) * 1099511628211L;
-        h = (h ^ (p.energyRecovUntilMs > now ? (p.energyRecovUntilMs / 500L) : 0L)) * 1099511628211L;
         h = (h ^ (p.shieldUntilMs > now ? (p.shieldUntilMs / 500L) : 0L)) * 1099511628211L;
         h = (h ^ (p.huytSaoUntilMs > now ? (p.huytSaoUntilMs / 500L) : 0L)) * 1099511628211L;
         h = (h ^ (p.mobMeUntilMs > now && p.mobMeLevel > 0 ? (p.mobMeUntilMs / 500L) : 0L)) * 1099511628211L;
@@ -498,10 +497,6 @@ public final class PacketWriter {
         // 2. Hóa Khỉ (#7)
         if (p.isMonkey && p.monkeyUntilMs > now && p.hp > 0) {
             entries.add(new int[]{500700, (int) Math.max(500L, p.monkeyUntilMs - now)});
-        }
-        // 3. Tái Tạo Năng Lượng (#37)
-        if (p.energyRecovUntilMs > now && p.hp > 0) {
-            entries.add(new int[]{503700, (int) Math.max(500L, p.energyRecovUntilMs - now)});
         }
         // 4. Khiên Năng Lượng (#16)
         if (p.shieldUntilMs > now && p.hp > 0) {

@@ -862,8 +862,13 @@ public final class TlrServerMain {
                 p.x = px;
                 p.y = py;
                 p.isFlying = EconomyFlightHelper.filterCmd82Flying(p, flying, nowMove);
-                if (p.energyRecovUntilMs > 0 && Math.hypot(px - p.energyRecovStartX, py - p.energyRecovStartY) > 14.0) {
-                    GameWorld.cancelEnergyRecovery(p);
+                if (p.energyRecovUntilMs > 0) {
+                    if (nowMove - p.energyRecovStartedAtMs < 180L && Math.hypot(px - p.energyRecovStartX, py - p.energyRecovStartY) <= 18.0) {
+                        p.energyRecovStartX = px;
+                        p.energyRecovStartY = py;
+                    } else if (Math.hypot(px - p.energyRecovStartX, py - p.energyRecovStartY) > 6.0) {
+                        GameWorld.cancelEnergyRecovery(p);
+                    }
                 }
                 if (p.holdingTroiUntilMs > 0) {
                     if (nowMove - p.holdingTroiStartedAtMs < 180L && Math.hypot(px - p.holdingTroiStartX, py - p.holdingTroiStartY) <= 18.0) {
