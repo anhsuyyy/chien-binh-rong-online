@@ -41,11 +41,18 @@ final class PetMovementHelper {
         return Math.max(80f, Math.min(maxX, x));
     }
 
+    /** Probes from foot level (+16px + 35px = +51px ceil) so curbs <= 50px step cleanly without snapping onto overhead OneWay platforms. */
+    static float findFootSurfaceY(DataMain.MapDef md, float x, float actorCenterY) {
+        if (md == null) return actorCenterY;
+        float fromY = Math.max(0f, actorCenterY - 68f + 16f);
+        return md.findSurfaceBelow(x, fromY) + 68f;
+    }
+
     static float resolveSafeFollowX(DataMain.MapDef md, PlayerAccount master, int preferDir, float desiredGap) {
         int dir = (preferDir >= 0) ? 1 : -1;
         if (md == null) return master.x + dir * desiredGap;
-        float masterSurfY = md.findSurfaceBelow(master.x, master.y + 60f) + 68f;
-        if (master.isFlying && (master.y - masterSurfY) > 75f) {
+        float masterSurfY = findFootSurfaceY(md, master.x, master.y);
+        if (master.isFlying && (master.y - masterSurfY) > 90f) {
             float c1 = clampMapX(md, master.x + dir * desiredGap);
             if (Math.abs(c1 - master.x) < desiredGap * 0.5f) {
                 float c2 = clampMapX(md, master.x - dir * desiredGap);
@@ -53,13 +60,13 @@ final class PetMovementHelper {
             }
             return c1;
         }
-        float[] offsets = {dir * desiredGap, -dir * desiredGap, dir * desiredGap * 0.5f, -dir * desiredGap * 0.5f, 0f};
+        float[] offsets = {dir * desiredGap, -dir * desiredGap, dir * desiredGap * 0.65f, dir * desiredGap * 0.35f, -dir * desiredGap * 0.65f, 0f};
         for (float off : offsets) {
             float candX = clampMapX(md, master.x + off);
             if (off != 0f && Math.abs(candX - master.x) < Math.abs(off) * 0.5f) continue;
-            float candSurfY = md.findSurfaceBelow(candX, master.y + 60f) + 68f;
+            float candSurfY = findFootSurfaceY(md, candX, master.y);
             if (Math.abs(candSurfY - masterSurfY) <= 65f
-                    && !md.hasSolidObstacleBetween(master.x, masterSurfY - 25f, candX, candSurfY - 25f)) {
+                    && !md.hasSolidObstacleBetween(master.x, masterSurfY - 6f, candX, candSurfY - 6f)) {
                 return candX;
             }
         }
@@ -154,7 +161,7 @@ final class PetMovementHelper {
         info.mob = targetMob;
         info.tx = targetBoss != null ? targetBoss.actor.x : (targetPlayer != null ? targetPlayer.x : targetMob.x);
         info.rawTy = targetBoss != null ? targetBoss.actor.y : (targetPlayer != null ? targetPlayer.y : targetMob.y);
-        info.groundAtTargetY = md != null ? (md.findSurfaceBelow(info.tx, info.rawTy + 65f) + 68f) : info.rawTy;
+        info.groundAtTargetY = md != null ? findFootSurfaceY(md, info.tx, info.rawTy) : info.rawTy;
         boolean airborne = false;
         if (targetMob != null) {
             DataMain.MobTemplateDef mtpl = DataMain.MOBS.get(targetMob.templateId);
@@ -191,12 +198,12 @@ final class PetMovementHelper {
                 float g = gaps[i];
                 if (i > 0 && Math.abs(g - gaps[i - 1]) < 0.5f) continue;
                 float c1 = Math.max(minX, Math.min(maxX, tx + sideSign * g));
-                float s1 = md.findSurfaceBelow(c1, rawTy + 55f) + 68f;
+                float s1 = findFootSurfaceY(md, c1, rawTy);
                 if (Math.abs(s1 - groundSurfY) <= 58f && !md.hasSolidObstacleBetween(c1, s1 - 25f, tx, groundSurfY - 25f)) {
                     foundX = c1; foundY = s1; break;
                 }
                 float c2 = Math.max(minX, Math.min(maxX, tx - sideSign * g));
-                float s2 = md.findSurfaceBelow(c2, rawTy + 55f) + 68f;
+                float s2 = findFootSurfaceY(md, c2, rawTy);
                 if (Math.abs(s2 - groundSurfY) <= 58f && !md.hasSolidObstacleBetween(c2, s2 - 25f, tx, groundSurfY - 25f)) {
                     foundX = c2; foundY = s2; break;
                 }
@@ -217,7 +224,7 @@ final class PetMovementHelper {
             double ratio = (maxMasterRadius + 10.0) / dMaster;
             destX = Math.max(minX, Math.min(maxX, (float) (master.x + (destX - master.x) * ratio)));
             if (!flyToTarget && md != null) {
-                destY = md.findSurfaceBelow(destX, rawTy + 55f) + 68f;
+                destY = findFootSurfaceY(md, destX, rawTy);
             }
         }
         teleportPetToExactPos(z, master, md, destX, destY, flyToTarget, contactKey, now);
@@ -269,9 +276,9 @@ final class PetMovementHelper {
         DataMain.MapDef mapDef = (md != null) ? md : DataMain.MAPS.get(z.mapId);
         if (mapDef == null) return;
         PlayerAccount.PetData pet = master.pet;
-        float masterSurfY = mapDef.findSurfaceBelow(master.x, master.y + 60f) + 68f;
+        float masterSurfY = findFootSurfaceY(mapDef, master.x, master.y);
         if (master.isFlying && (master.y - masterSurfY) > 95f) return;
-        float surfY = mapDef.findSurfaceBelow(pet.x, pet.y + 75f) + 68f;
+        float surfY = findFootSurfaceY(mapDef, pet.x, pet.y);
         float[] safeXY = clampPetPos(mapDef, pet.x, surfY);
         if (pet.isFlying || Math.abs(pet.x - safeXY[0]) > 4f || Math.abs(pet.y - safeXY[1]) > 12f) {
             pet.x = safeXY[0];
@@ -286,7 +293,7 @@ final class PetMovementHelper {
         DataMain.MapDef mapDef = (md != null) ? md : (z != null ? DataMain.MAPS.get(z.mapId) : null);
         PlayerAccount.PetData pet = master.pet;
         float goalX = mapDef != null ? Math.max(70f, Math.min(mapDef.pixelW - 70f, rawX)) : rawX;
-        float goalGroundY = mapDef != null ? (mapDef.findSurfaceBelow(goalX, targetY + 65f) + 68f) : targetY;
+        float goalGroundY = mapDef != null ? findFootSurfaceY(mapDef, goalX, targetY) : targetY;
         boolean engageInAir = allowAirEngagement && (targetY - goalGroundY) > 52f;
         float goalY = engageInAir ? Math.max(goalGroundY, targetY) : goalGroundY;
 
@@ -308,23 +315,51 @@ final class PetMovementHelper {
         float speedPxPerSec = Math.max(420.0f, (engageInAir ? master.flySpeed : master.moveSpeed) * 10.0f);
         float maxStride = speedPxPerSec * dtSec;
         float stepX = dist > maxStride ? (pet.x + (vecX / dist) * maxStride) : goalX;
-        float stepY = dist > maxStride ? (pet.y + (vecY / dist) * maxStride) : goalY;
 
-        float curSurfY = mapDef != null ? (mapDef.findSurfaceBelow(stepX, Math.max(pet.y, goalY) + 65f) + 68f) : stepY;
-        boolean blockedWall = mapDef != null && mapDef.hasSolidObstacleBetween(pet.x, pet.y - 30f, stepX, curSurfY - 30f);
-        boolean climbHighLedge = !engageInAir && (goalGroundY - curSurfY) > 115f;
-        if ((blockedWall || climbHighLedge) && dist > 20f) {
-            stepY = Math.max(pet.y, goalY) + 68f;
+        float curSurfY = mapDef != null ? findFootSurfaceY(mapDef, stepX, pet.y) : goalY;
+        float probeY1 = pet.y - 6f;
+        float probeY2 = pet.y - 6f;
+        boolean blockedWall = mapDef != null && mapDef.hasSolidObstacleBetween(pet.x, probeY1, stepX, probeY2);
+        boolean needClimb = !engageInAir && (goalGroundY - curSurfY) > 95f;
+        boolean stillAirborne = !engageInAir && (pet.y - curSurfY) > (pet.isFlying ? 42f : 56f);
+        boolean flying = engageInAir || blockedWall || needClimb || stillAirborne;
+
+        float stepY;
+        if (engageInAir) {
+            stepY = dist > maxStride ? (pet.y + (vecY / dist) * maxStride) : goalY;
+            if (blockedWall) {
+                float wallClear = BossSkillTierConfig.findSolidObstacleClearTop(mapDef, pet.x, stepX, probeY1, probeY2);
+                if (wallClear > stepY) {
+                    stepY = Math.min(wallClear, pet.y + maxStride);
+                    if (pet.y < wallClear - 40f) stepX = pet.x;
+                }
+            }
+        } else if (blockedWall || needClimb) {
+            float wallClear = blockedWall && mapDef != null
+                ? BossSkillTierConfig.findSolidObstacleClearTop(mapDef, pet.x, stepX, probeY1, probeY2) : -1f;
+            float maxCeil = mapDef != null ? Math.max(120f, mapDef.pixelH - 90f) : Math.max(goalGroundY, curSurfY + 120f);
+            float clearY = Math.min(maxCeil, Math.max(goalGroundY, Math.max(curSurfY + 90f, wallClear)));
+            float climbDy = clearY - pet.y;
+            stepY = Math.abs(climbDy) <= maxStride ? clearY : (pet.y + Math.signum(climbDy) * maxStride);
+            if (blockedWall && pet.y < clearY - 40f) stepX = pet.x;
+        } else if (stillAirborne) {
+            stepY = dist > maxStride ? (pet.y + (vecY / dist) * maxStride) : goalY;
+            if (stepY <= curSurfY + 38f) {
+                stepY = curSurfY;
+                flying = false;
+            }
+        } else {
+            stepY = curSurfY;
         }
 
-        boolean flying = engageInAir || blockedWall || climbHighLedge;
         float[] safeXY = clampPetPos(mapDef, stepX, flying ? Math.max(curSurfY, stepY) : curSurfY);
         final float destX = safeXY[0];
         final float destY = safeXY[1];
+        final boolean outFlying = flying;
 
         pet.x = destX;
         pet.y = destY;
-        pet.isFlying = flying;
+        pet.isFlying = outFlying;
         pet.lastMoveMs = now;
         final int petId = -Math.abs(master.playerId);
         // INVARIANT: 5th boolean of cmd=82 MUST be false so Box2D never drops actor through ground.
@@ -332,7 +367,7 @@ final class PetMovementHelper {
             out.writeInt(petId);
             out.writeFloat(destX);
             out.writeFloat(destY);
-            out.writeBoolean(flying);
+            out.writeBoolean(outFlying);
             out.writeBoolean(false);
         });
     }

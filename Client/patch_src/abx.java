@@ -460,9 +460,12 @@ public class abx extends xv<abh> {
         if (holdAirSkill && (!pl.equals(abh.aa()) || (!this.hasManualMoveInput() && this.p.epsilonEquals(-1.0f, -1.0f)))) {
             pl.k().setLinearVelocity(0.0f, 0.0f);
             pl.k().setGravityScale(0.0f);
-        } else if (isDiscipleActor(pl) && !this.p.epsilonEquals(-1.0f, -1.0f)) {
-            // Zero gravity tug-of-war while gliding Disciple along server path!
+        } else if (isDiscipleActor(pl)) {
+            // Keep living Disciple completely Server-authoritative (no Box2D gravity drop/xp.o flicker on ground)!
             pl.k().setGravityScale(0.0f);
+            if (!pl.x && pl.k().getLinearVelocity().y != 0.0f) {
+                pl.k().setLinearVelocity(0.0f, 0.0f);
+            }
         } else if (!pl.x) {
             if (this.p() || (isServerGlidedActor(pl) && !this.p.epsilonEquals(-1.0f, -1.0f) && Math.abs(this.p.y - pl.e().y) > 0.04f)) {
                 pl.k().setGravityScale(0.0f);
@@ -746,18 +749,19 @@ public class abx extends xv<abh> {
             boss.i = dx < 0.0f;
         }
 
-        float minSpd = isDiscipleActor(boss) ? 6.8f : 2.2f;
+        float minSpd = isDiscipleActor(boss) ? 4.4f : 2.2f;
         float spd = Math.max(minSpd, boss.x ? this.s : this.r);
-        // Catch up briskly if Disciple ever trails > 110px behind authoritative server position!
-        if (isDiscipleActor(boss) && dist > 1.1f) {
-            spd = Math.max(spd, Math.min(14.0f, dist * 5.5f));
+        // Catch up briskly if Disciple ever trails > 85px behind authoritative server position!
+        if (isDiscipleActor(boss) && dist > 0.85f) {
+            spd = Math.max(spd, Math.min(14.0f, dist * 4.8f));
         }
         float maxStep = spd * Math.min(0.05f, Math.max(0.004f, dt));
         if (dist <= maxStep || dist < 0.02f) {
             this.l = false;
             boss.a(this.p.x, this.p.y, 0.0f);
-            boss.k().setGravityScale(boss.x ? 0.0f : 1.0f);
-            boss.k().setLinearVelocity(0.0f, boss.x ? 0.0f : boss.k().getLinearVelocity().y);
+            boolean zeroG = boss.x || isDiscipleActor(boss);
+            boss.k().setGravityScale(zeroG ? 0.0f : 1.0f);
+            boss.k().setLinearVelocity(0.0f, zeroG ? 0.0f : boss.k().getLinearVelocity().y);
             this.b(3);
             return;
         }
@@ -767,7 +771,7 @@ public class abx extends xv<abh> {
         float ny = cur.y + dy * inv;
         this.l = (dy < -0.06f); // Smoothly pass down through one-way ledges only while descending!
         boss.a(nx, ny, 0.0f);
-        if (boss.x || Math.abs(dy) > 0.03f) {
+        if (boss.x || isDiscipleActor(boss) || Math.abs(dy) > 0.03f) {
             boss.k().setGravityScale(0.0f);
             boss.k().setLinearVelocity(0.0f, 0.0f);
         } else {

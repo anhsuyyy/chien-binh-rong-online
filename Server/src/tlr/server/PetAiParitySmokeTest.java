@@ -17,42 +17,26 @@ public final class PetAiParitySmokeTest {
     private static int checks = 0;
 
     private PetAiParitySmokeTest() {}
-
-    private static void check(boolean cond, String msg) {
-        if (!cond) throw new IllegalStateException("PET_AI_PARITY_SMOKE_FAIL: " + msg);
-        checks++;
-    }
+    private static void check(boolean cond, String msg) { if (!cond) throw new IllegalStateException("PET_AI_PARITY_SMOKE_FAIL: " + msg); checks++; }
 
     private static Connection onlineConn() {
-        return new Connection() {
-            @Override public boolean isConnected() { return true; }
-            @Override public int sendTCP(Object obj) { return 1; }
-        };
+        return new Connection() { @Override public boolean isConnected() { return true; } @Override public int sendTCP(Object obj) { return 1; } };
     }
 
     private static PlayerAccount mkMaster(int pid, String name, int cls, int mapId, int zoneId) {
-        PlayerAccount p = new PlayerAccount();
-        p.initCharacter(name, cls);
-        p.playerId = pid; p.mapId = mapId; p.zoneId = zoneId; p.level = 80; p.hasCharacter = true;
-        p.recalcStats(true);
-        return p;
+        PlayerAccount p = new PlayerAccount(); p.initCharacter(name, cls);
+        p.playerId = pid; p.mapId = mapId; p.zoneId = zoneId; p.level = 80; p.hasCharacter = true; p.recalcStats(true); return p;
     }
 
     private static GameWorld.LiveMob mkMob(int mobId, int tplId, int lv, float x, float y, long hp) {
-        GameWorld.LiveMob m = new GameWorld.LiveMob();
-        m.mobId = mobId; m.templateId = tplId; m.level = lv; m.x = x; m.y = y; m.hp = hp; m.maxHp = hp;
-        return m;
+        GameWorld.LiveMob m = new GameWorld.LiveMob(); m.mobId = mobId; m.templateId = tplId; m.level = lv; m.x = x; m.y = y; m.hp = hp; m.maxHp = hp; return m;
     }
 
     private static DataMain.BoundRect mkRect(float cx, float cy, float w, float h, boolean oneWay) {
-        DataMain.BoundRect r = new DataMain.BoundRect();
-        r.type = 0; r.oneWay = oneWay; r.cx = cx; r.cy = cy; r.w = w; r.h = h;
-        return r;
+        DataMain.BoundRect r = new DataMain.BoundRect(); r.type = 0; r.oneWay = oneWay; r.cx = cx; r.cy = cy; r.w = w; r.h = h; return r;
     }
 
-    private static float surfAt(DataMain.MapDef md, float x, float fromY, float defY) {
-        return md != null ? (md.findSurfaceBelow(x, fromY) + 68f) : defY;
-    }
+    private static float surfAt(DataMain.MapDef md, float x, float fromY, float defY) { return md != null ? (md.findSurfaceBelow(x, fromY) + 68f) : defY; }
 
     private static Path resolveRepoRoot() {
         Path p = Paths.get(".").toAbsolutePath().normalize();
@@ -65,6 +49,7 @@ public final class PetAiParitySmokeTest {
     public static int runAll(Path root) throws Exception {
         checks = 0;
         verifyFollowDistanceEdgeFlipAndAntiDrop();
+        verifyFollowOneWayStepDescentCliffAndIdle();
         verifyBeam800GroundNoYoYoAndWallTeleport();
         verifyProtectFixedRadiusAndMasterDeadStop();
         verifyAutoBeanStaminaDodgeAndReflect();
@@ -109,6 +94,58 @@ public final class PetAiParitySmokeTest {
         ledge.w = 40f; p.x = 1000f; p.y = 498f; p.isFlying = false;
         float narrowX = PetMovementHelper.resolveSafeFollowX(ledgeMap, p, -1, 130f);
         check(Math.abs(narrowX - 1000f) < 1f && Math.abs(surfAt(ledgeMap, narrowX, p.y + 60f, 0f) - 498f) < 1f, "Bục siêu hẹp giữ nguyên trên bục");
+    }
+
+    private static void verifyFollowOneWayStepDescentCliffAndIdle() {
+        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4);
+        PlayerAccount p = mkMaster(9509, "MoveFixMaster", 1, 11, 4);
+        PetManager.grantOrReplaceDisciple(p, false, false);
+        p.pet.status = 0; p.pet.hp = p.pet.maxHp;
+        DataMain.MapDef m1 = new DataMain.MapDef(); m1.pixelW = 2400; m1.pixelH = 1200;
+        m1.bounds.add(mkRect(1200f, 100f, 2400f, 40f, false)); m1.bounds.add(mkRect(1200f, 240f, 1600f, 20f, true));
+        long t = System.currentTimeMillis();
+        p.x = 900f; p.y = 188f; p.isFlying = false; p.pet.x = 620f; p.pet.y = 188f; p.pet.isFlying = false;
+        for (int i = 0; i < 8; i++) {
+            p.x += 35f; PetMovementHelper.movePetSmoothly(z, p, m1, PetMovementHelper.resolveSafeFollowX(m1, p, -1, 130f), p.y, false, t + i * 100L);
+            check(!p.pet.isFlying && p.pet.y < 220f, "Đi dưới bục OneWay +130px không được hút bay lên bục");
+        }
+        DataMain.MapDef m2 = new DataMain.MapDef(); m2.pixelW = 2400; m2.pixelH = 1200;
+        m2.bounds.add(mkRect(500f, 100f, 1000f, 40f, false)); m2.bounds.add(mkRect(1300f, 115f, 600f, 70f, false));
+        p.x = 1200f; p.y = 218f; p.pet.x = 940f; p.pet.y = 188f; p.pet.isFlying = false; p.pet.lastMoveMs = 0L;
+        for (int i = 0; i < 8; i++) {
+            PetMovementHelper.movePetSmoothly(z, p, m2, 1070f, p.y, false, t + 2000L + i * 100L);
+            check(!p.pet.isFlying && p.pet.y <= 225f, "Leo bậc thềm +30px phải giữ đi bộ & không vọt +68px/tick");
+        }
+        DataMain.MapDef m3 = new DataMain.MapDef(); m3.pixelW = 2400; m3.pixelH = 1200;
+        m3.bounds.add(mkRect(1200f, 100f, 2400f, 40f, false)); m3.bounds.add(mkRect(720f, 190f, 60f, 140f, false));
+        p.x = 900f; p.y = 188f; p.pet.x = 670f; p.pet.y = 188f; p.pet.isFlying = false; p.pet.lastMoveMs = 0L;
+        float maxY = 0f;
+        for (int i = 0; i < 10; i++) {
+            PetMovementHelper.movePetSmoothly(z, p, m3, 770f, p.y, false, t + 4000L + i * 100L);
+            if (p.pet.y > maxY) maxY = p.pet.y;
+        }
+        check(maxY > 260f && maxY <= 350f, "Vượt vách đá cao >120px phải bay qua & giữ trần cố định (maxY=" + maxY + ")");
+        DataMain.MapDef m4 = new DataMain.MapDef(); m4.pixelW = 2400; m4.pixelH = 1200;
+        m4.bounds.add(mkRect(500f, 120f, 1000f, 240f, false)); m4.bounds.add(mkRect(1700f, 60f, 1400f, 120f, false));
+        p.x = 1250f; p.y = 188f; p.pet.x = 980f; p.pet.y = 308f; p.pet.isFlying = false; p.pet.lastMoveMs = 0L;
+        for (int i = 0; i < 8; i++) {
+            PetMovementHelper.movePetSmoothly(z, p, m4, 1120f, 188f, false, t + 5200L + i * 100L);
+            check(p.pet.y <= 310f, "Bước xuống dốc 120px không được nhảy ngược lên trời (y=" + p.pet.y + ")");
+        }
+        check(!p.pet.isFlying && Math.abs(p.pet.y - 188f) <= 6f, "Bước xuống dốc 120px phải lướt đáp đất mượt");
+        DataMain.MapDef md11 = DataMain.MAPS.get(11);
+        float g11 = md11 != null ? (md11.findGroundY(900f) + 68f) : 188f;
+        try {
+            z.players.add(p); p.x = 900f; p.y = g11; p.isFlying = false;
+            p.pet.x = 800f; p.pet.y = g11 + 120f; p.pet.isFlying = true; p.pet.followingMaster = false; p.pet.lastIdleMoveMs = t + 60_000L;
+            for (int i = 0; i < 6; i++) PetAiLoopService.tickPlayerPet(z, p, t + 6000L + i * 100L, i + 1L);
+            check(!p.pet.isFlying && Math.abs(p.pet.y - g11) <= 6f, "Đệ bay gần Sư phụ <=175px phải đáp đất mượt");
+            for (int i = 0; i < 5; i++) {
+                p.pet.lastIdleMoveMs = 0L;
+                PetAiLoopService.tickPlayerPet(z, p, t + 10_000L + i * 9000L, 10L + i);
+                check(!p.pet.isFlying && p.pet.x <= p.x && Math.abs(p.pet.y - g11) <= 6f, "Idle wander đất không được bay & giữ phía");
+            }
+        } finally { z.players.remove(p); }
     }
 
     private static void verifyBeam800GroundNoYoYoAndWallTeleport() {
@@ -157,32 +194,22 @@ public final class PetAiParitySmokeTest {
             wallL.cx = 1175f; wallL.w = 30f; wallR.cx = 1225f; wallR.w = 30f;
             PetMovementHelper.teleportPetNearTarget(z, p, wallMap, 1200f, 188f, 188f, false, 1300f, 0, 520f, t0 + 9000L);
             check(Math.abs(p.pet.x - 1200f) < 1f && !wallMap.hasSolidObstacleBetween(p.pet.x, p.pet.y - 25f, 1200f, 163f), "Tường kẹp kín +-36px đáp cùng phía tường");
-        } finally {
-            z.players.remove(p); z.mobs.clear(); z.mobs.addAll(savedMobs);
-        }
+        } finally { z.players.remove(p); z.mobs.clear(); z.mobs.addAll(savedMobs); }
     }
 
     private static void verifyProtectFixedRadiusAndMasterDeadStop() {
-        PlayerAccount p = mkMaster(9503, "LeashMaster", 1, 11, 4);
-        PetManager.grantOrReplaceDisciple(p, false, false);
-        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4);
-        List<GameWorld.LiveMob> savedMobs = new ArrayList<>(z.mobs);
-        z.mobs.clear();
-        DataMain.MapDef md11 = DataMain.MAPS.get(11);
-        float surfY = surfAt(md11, 300f, 750f, WorldConfig.homeSpawnYForClass(1));
+        PlayerAccount p = mkMaster(9503, "LeashMaster", 1, 11, 4); PetManager.grantOrReplaceDisciple(p, false, false);
+        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4); List<GameWorld.LiveMob> savedMobs = new ArrayList<>(z.mobs); z.mobs.clear();
+        DataMain.MapDef md11 = DataMain.MAPS.get(11); float surfY = surfAt(md11, 300f, 750f, WorldConfig.homeSpawnYForClass(1));
         p.x = 300f; p.y = surfY; p.pet.level = 30; p.pet.nroDameg = 500L; PlayerAccount.recalcInlinePetStats(p.pet);
-        p.pet.hp = p.pet.maxHp; p.pet.mp = p.pet.maxMp;
-        p.pet.skillSlots[0] = new int[]{39, 1}; p.pet.skillSlots[1] = new int[]{35, 1};
-        GameWorld.LiveMob mob = mkMob(89502, 1, 10, 1900f, surfY, 500_000L);
-        long now = System.currentTimeMillis();
+        p.pet.hp = p.pet.maxHp; p.pet.mp = p.pet.maxMp; p.pet.skillSlots[0] = new int[]{39, 1}; p.pet.skillSlots[1] = new int[]{35, 1};
+        GameWorld.LiveMob mob = mkMob(89502, 1, 10, 1900f, surfY, 500_000L); long now = System.currentTimeMillis();
         try {
             z.players.add(p); z.mobs.add(mob);
-            p.charmExpireMs.put(CharmShopManager.CHARM_DISCIPLE, now + 60_000L);
-            p.pet.status = 2; p.pet.x = 320f; p.pet.y = surfY; p.pet.lastAttackMs = 0L;
+            p.charmExpireMs.put(CharmShopManager.CHARM_DISCIPLE, now + 60_000L); p.pet.status = 2; p.pet.x = 320f; p.pet.y = surfY; p.pet.lastAttackMs = 0L;
             PetManager.tickPlayerPet(z, p, now + 100L, 1L);
             check(mob.hp == 500_000L, "Bảo vệ dù có Bùa #513 cũng KHÔNG đánh quái xa 1600px");
-            p.pet.x = 1000f; p.pet.lastTeleportMs = now;
-            PetManager.tickPlayerPet(z, p, now + 200L, 2L);
+            p.pet.x = 1000f; p.pet.lastTeleportMs = now; PetManager.tickPlayerPet(z, p, now + 200L, 2L);
             check(p.pet.x < 1000f, "Bảo vệ vượt leash 620px phải quay về Sư phụ kể cả khi có #513");
             mob.x = 800f; mob.y = surfAt(md11, 800f, 750f, surfY); p.pet.x = 550f; p.pet.y = mob.y; p.pet.lastAttackMs = 0L; p.pet.lastSkillUseMs.clear();
             PetManager.tickPlayerPet(z, p, now + 2000L, 3L);
@@ -203,9 +230,7 @@ public final class PetAiParitySmokeTest {
             p.hp = 0L; p.x = 1200f; p.pet.x = 500f; p.pet.y = surfY; p.pet.lastIdleMoveMs = 0L; p.pet.lastAttackMs = 0L; mob.x = 530f; mob.y = surfY; mob.hp = 500_000L;
             PetManager.tickPlayerPet(z, p, now + 10_000L, 7L);
             check(mob.hp == 500_000L && Math.abs(p.pet.x - 500f) < 0.5f && p.pet.lastTargetMobId == 0, "Khi Sư phụ chết Đệ phải đứng yên");
-        } finally {
-            z.players.remove(p); z.mobs.clear(); z.mobs.addAll(savedMobs);
-        }
+        } finally { z.players.remove(p); z.mobs.clear(); z.mobs.addAll(savedMobs); }
     }
 
     private static void verifyAutoBeanStaminaDodgeAndReflect() {
@@ -334,45 +359,25 @@ public final class PetAiParitySmokeTest {
             master.pet.sleepUntilMs = tSoc + 5000L; master.pet.blindUntilMs = tSoc + 5000L;
             PetCombatDamageHandler.handlePetKilledByEnemy(z, master, tSoc, null);
             check(master.pet.sleepUntilMs == 0L && master.pet.blindUntilMs == 0L, "Đệ chết phải dọn sạch CC");
-        } finally {
-            rt.state = oldSt; rt.actor.pkType = oldPk; rt.actor.hp = oldHp;
-            rt.actor.mapId = oldMap; rt.actor.zoneId = oldZone; rt.actor.x = oldBx; rt.actor.y = oldBy;
-            z.players.remove(master); z.players.remove(caster); z.players.remove(ally);
-            z.mobs.clear(); z.mobs.addAll(savedMobs);
-        }
+        } finally { rt.state = oldSt; rt.actor.pkType = oldPk; rt.actor.hp = oldHp; rt.actor.mapId = oldMap; rt.actor.zoneId = oldZone; rt.actor.x = oldBx; rt.actor.y = oldBy; z.players.remove(master); z.players.remove(caster); z.players.remove(ally); z.mobs.clear(); z.mobs.addAll(savedMobs); }
     }
 
     private static void verifyRevive60sAndLineCaps(Path root) throws Exception {
         check(PetManager.PET_REVIVE_DELAY_MS == 60_000L, "PET_REVIVE_DELAY_MS phải là 60_000L");
-        PlayerAccount p = mkMaster(9508, "ReviveMaster", 1, 11, 4);
-        PetManager.grantOrReplaceDisciple(p, false, false);
-        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4);
-        long t0 = System.currentTimeMillis();
+        PlayerAccount p = mkMaster(9508, "ReviveMaster", 1, 11, 4); PetManager.grantOrReplaceDisciple(p, false, false);
+        GameWorld.ZoneInstance z = GameWorld.getZone(11, 4); long t0 = System.currentTimeMillis();
         try {
-            z.players.add(p);
-            p.pet.status = 0; p.pet.hp = 0L;
-            PetCombatDamageHandler.handlePetKilledByEnemy(z, p, t0, null);
+            z.players.add(p); p.pet.status = 0; p.pet.hp = 0L; PetCombatDamageHandler.handlePetKilledByEnemy(z, p, t0, null);
             check(p.pet.reviveAtMs == t0 + 60_000L, "handlePetKilledByEnemy đặt hồi sinh +60_000L");
-            PetManager.tickPlayerPet(z, p, t0 + 30_000L, 1L);
-            check(p.pet.hp == 0L, "Ngoài map 30s chưa hồi sinh");
-            PetManager.tickPlayerPet(z, p, t0 + 60_000L, 2L);
-            check(p.pet.hp == p.pet.maxHp && p.pet.reviveAtMs == 0L, "Ngoài map đủ 60s phải tự hồi sinh");
-
-            p.hp = 0L; p.pet.hp = 0L;
-            PetCombatDamageHandler.handlePetKilledByEnemy(z, p, t0 + 100_000L, null);
-            PetManager.tickPlayerPet(z, p, t0 + 160_000L, 3L);
-            check(p.pet.hp == 0L && p.pet.reviveAtMs == t0 + 160_000L, "Cả Sư phụ & Đệ chết ở mốc 60s giữ Đệ chưa hồi sinh");
-            p.hp = p.maxHp;
-            PetManager.tickPlayerPet(z, p, t0 + 160_100L, 4L);
-            check(p.pet.hp == p.pet.maxHp && p.pet.reviveAtMs == 0L, "Khi master.hp > 0L Đệ phải hồi sinh ngay");
-
-            p.pet.status = 3; p.pet.hp = 0L; p.pet.reviveAtMs = 0L;
-            PetManager.tickPlayerPet(null, p, t0, 5L);
+            PetManager.tickPlayerPet(z, p, t0 + 30_000L, 1L); check(p.pet.hp == 0L, "Ngoài map 30s chưa hồi sinh");
+            PetManager.tickPlayerPet(z, p, t0 + 60_000L, 2L); check(p.pet.hp == p.pet.maxHp && p.pet.reviveAtMs == 0L, "Ngoài map đủ 60s phải tự hồi sinh");
+            p.hp = 0L; p.pet.hp = 0L; PetCombatDamageHandler.handlePetKilledByEnemy(z, p, t0 + 100_000L, null);
+            PetManager.tickPlayerPet(z, p, t0 + 160_000L, 3L); check(p.pet.hp == 0L && p.pet.reviveAtMs == t0 + 160_000L, "Cả Sư phụ & Đệ chết ở mốc 60s giữ Đệ chưa hồi sinh");
+            p.hp = p.maxHp; PetManager.tickPlayerPet(z, p, t0 + 160_100L, 4L); check(p.pet.hp == p.pet.maxHp && p.pet.reviveAtMs == 0L, "Khi master.hp > 0L Đệ phải hồi sinh ngay");
+            p.pet.status = 3; p.pet.hp = 0L; p.pet.reviveAtMs = 0L; PetManager.tickPlayerPet(null, p, t0, 5L);
             check(p.pet.reviveAtMs == t0 + 60_000L, "Về nhà khi chết đặt hồi sinh +60_000L");
-            PetManager.tickPlayerPet(null, p, t0 + 30_000L, 6L);
-            check(p.pet.hp == 0L, "Về nhà 30s chưa hồi sinh");
-            PetManager.tickPlayerPet(null, p, t0 + 60_000L, 7L);
-            check(p.pet.hp == p.pet.maxHp && p.pet.reviveAtMs == 0L, "Về nhà đủ 60s phải tự hồi sinh");
+            PetManager.tickPlayerPet(null, p, t0 + 30_000L, 6L); check(p.pet.hp == 0L, "Về nhà 30s chưa hồi sinh");
+            PetManager.tickPlayerPet(null, p, t0 + 60_000L, 7L); check(p.pet.hp == p.pet.maxHp && p.pet.reviveAtMs == 0L, "Về nhà đủ 60s phải tự hồi sinh");
         } finally { z.players.remove(p); }
 
         Path srvDir = root.resolve("Server/src/tlr/server");

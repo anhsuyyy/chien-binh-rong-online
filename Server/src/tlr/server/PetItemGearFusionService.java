@@ -178,7 +178,7 @@ final class PetItemGearFusionService {
             DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
             float sideX = (pet.x <= master.x) ? -30f : 30f;
             float destX = md != null ? Math.max(70f, Math.min(md.pixelW - 70f, master.x + sideX)) : (master.x + sideX);
-            float surfY = md != null ? (md.findSurfaceBelow(destX, master.y + 65f) + 68f) : master.y;
+            float surfY = PetMovementHelper.findFootSurfaceY(md, destX, master.y);
             boolean masterAir = master.isFlying && (master.y - surfY) > 52f;
             float[] safeXY = PetMovementHelper.clampPetPos(md, destX, masterAir ? master.y : surfY);
             pet.x = safeXY[0];

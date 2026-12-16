@@ -105,7 +105,7 @@ public class PlayerAccount {
 
         public transient float x = 0f;
         public transient float y = 0f;
-        public transient boolean isFlying = false;
+        public transient boolean isFlying = false, followingMaster = false;
         public transient boolean isMonkey = false;
         public transient byte ssjLevel = 0;
         public transient long monkeyUntilMs = 0L;

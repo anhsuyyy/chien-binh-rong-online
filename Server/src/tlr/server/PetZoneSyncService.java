@@ -169,11 +169,12 @@ final class PetZoneSyncService {
         despawnPetFromZone(z, master, (byte) 0);
         DataMain.MapDef md = DataMain.MAPS.get(z.mapId);
         float px = PetMovementHelper.resolveSafeFollowX(md, master, -1, PetAiLoopService.FOLLOW_STAND_GAP_X);
-        float gy = md != null ? (md.findSurfaceBelow(px, master.y + 60f) + 68f) : master.y;
+        float gy = PetMovementHelper.findFootSurfaceY(md, px, master.y);
         float[] safeXY = PetMovementHelper.clampPetPos(md, px, gy);
         pet.x = safeXY[0];
         pet.y = safeXY[1];
         pet.isFlying = false;
+        pet.followingMaster = false;
         PetCombatDamageHandler.clearAllPetCc(z, master, false);
         pet.meleeContactTargetKey = 0;
         pet.lastTargetMobId = 0;
