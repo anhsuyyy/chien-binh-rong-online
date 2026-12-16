@@ -380,7 +380,7 @@ public final class NroEightSkillsSmokeTest {
             String abxSrc = Files.readString(rootDir.resolve("Client/patch_src/abx.java")), mtaSrc = Files.readString(rootDir.resolve("Client/patch_src/MoveThenAttackAbh.java"));
             String annSrc = Files.readString(rootDir.resolve("Client/patch_src/ann.java")), angSrc = Files.readString(rootDir.resolve("Client/patch_src/ang.java"));
             check(mainSrc.contains("NroSkillPvpHelper.rejectMoveWhileCc") && mainSrc.contains("isCrowdControlled(") && mainSrc.contains("energyRecovStartedAtMs"), "TlrServerMain thiếu khóa CC/TTNL");
-            check(mobLoopSrc.contains("!p.isCrowdControlled(now) && (needMasterBean || needPetBean)"), "MobZoneAiLoop Auto-Bean thiếu khóa CC");
+            check(mobLoopSrc.contains("!p.isCrowdControlled(now) && (needMasterBean || needPetBean)") && mobLoopSrc.contains("if (p.hp >= p.maxHp && p.mp >= p.maxMp)"), "MobZoneAiLoop thiếu khóa CC Auto-Bean hoặc tự ngắt TTNL 100%");
             check(!xaydaSrc.contains("if (p.chargingBigSkillUntilMs == 0L)") && !xaydaSrc.contains("writeByte(12); out.writeByte(1); out.writeByte(0);"), "Xayda #12 hủy tụ 0 broadcast nổ giả");
             check(!namekSrc.contains("if (p.chargingBigSkillUntilMs == 0L)") && namekSrc.indexOf("writeByte(22); out.writeByte(2);") != -1 && namekSrc.indexOf("writeByte(22); out.writeByte(2);") == namekSrc.lastIndexOf("writeByte(22); out.writeByte(2);"), "Namek #22 hủy tụ 0 broadcast hủy pose");
             check(cmdSrc.contains("p.chargingBigSkillUntilMs = 0L;"), "AdminChatCommandManager thiếu xóa chargingBigSkillUntilMs");
