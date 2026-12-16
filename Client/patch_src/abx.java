@@ -456,7 +456,8 @@ public class abx extends xv<abh> {
         this.g(dt);
         this.s();
         this.k(dt);
-        if (V2SkillEngine.isHoldingTroi(pl) && (!pl.equals(abh.aa()) || !this.hasManualMoveInput())) {
+        boolean holdAirSkill = V2SkillEngine.isHoldingTroi(pl) || (pl.x && isChannelingTtnl(pl));
+        if (holdAirSkill && (!pl.equals(abh.aa()) || (!this.hasManualMoveInput() && this.p.epsilonEquals(-1.0f, -1.0f)))) {
             pl.k().setLinearVelocity(0.0f, 0.0f);
             pl.k().setGravityScale(0.0f);
         } else if (isDiscipleActor(pl) && !this.p.epsilonEquals(-1.0f, -1.0f)) {
@@ -532,7 +533,6 @@ public class abx extends xv<abh> {
             case ci:
             case cj:
             case ck:
-            case cm:
             case cq:
             case co:
             case cr:
@@ -615,9 +615,16 @@ public class abx extends xv<abh> {
                 if (V2SkillEngine.isHoldingTroi(pl)) {
                     V2SkillEngine.dismissLocalTroi(pl);
                 }
-            } else if (V2SkillEngine.isHoldingTroi(pl)
-                    && (aeq.a().a(aek.l.a) || aeq.a().b(aek.m.a))) {
-                V2SkillEngine.dismissLocalTroi(pl);
+                dismissLocalTtnl(pl);
+            } else {
+                if (V2SkillEngine.isHoldingTroi(pl)
+                        && (aeq.a().a(aek.l.a) || aeq.a().b(aek.m.a))) {
+                    V2SkillEngine.dismissLocalTroi(pl);
+                }
+                if (isChannelingTtnl(pl)
+                        && (aeq.a().a(aek.l.a) || aeq.a().b(aek.m.a) || aeq.a().a(aek.m.a))) {
+                    dismissLocalTtnl(pl);
+                }
             }
         }
     }
@@ -685,8 +692,9 @@ public class abx extends xv<abh> {
             if (this.m.y > 0.0f && vel.y < -5.0f && canLocalPlayerFly(pl)) {
                 pl.c(true);
             }
-        } else if (V2SkillEngine.isHoldingTroi(pl) || V2SkillEngine.isChargingBigSkillPose(pl)) {
-            // Keep mid-air hover during #47 Trói hold and #9 QCKK (4s) / #22 Makankosappo (3s) / #12 Bom (2s) charge!
+        } else if (V2SkillEngine.isHoldingTroi(pl) || V2SkillEngine.isChargingBigSkillPose(pl)
+                || (isChannelingTtnl(pl) && !this.hasManualMoveInput() && this.p.epsilonEquals(-1.0f, -1.0f))) {
+            // Keep mid-air hover during #47 Trói hold, #9/#22/#12 charge, and stationary #37 TTNL!
             this.k();
         } else if (this.m.epsilonEquals(Vector2.Zero)) {
             this.u += dt;
@@ -1136,6 +1144,21 @@ public class abx extends xv<abh> {
         }
     }
 
+    public static boolean isChannelingTtnl(abh pl) {
+        if (pl == null || pl.q()) return false;
+        return (pl.v != null && pl.v.al) || pl.h() == xp.cl || pl.h() == xp.cm;
+    }
+
+    public static void dismissLocalTtnl(abh pl) {
+        if (pl == null || !pl.equals(abh.aa()) || !isChannelingTtnl(pl)) return;
+        if (pl.v != null) {
+            pl.v.al = false;
+        }
+        if (pl.h() == xp.cl || pl.h() == xp.cm) {
+            pl.a(pl.x ? xp.de : xp.db);
+        }
+    }
+
     private static boolean isMoveBlocked(abh pl) {
         if (pl == null || isCharacterBoss(pl)) {
             return false;
@@ -1188,8 +1211,11 @@ public class abx extends xv<abh> {
             }
             MoveThenPickItem.cancelIfActive();
         }
-        if (pl.equals(abh.aa()) && destX != -1.0f && destY != -1.0f && V2SkillEngine.isHoldingTroi(pl)) {
-            V2SkillEngine.dismissLocalTroi(pl);
+        if (pl.equals(abh.aa()) && destX != -1.0f && destY != -1.0f) {
+            if (V2SkillEngine.isHoldingTroi(pl)) {
+                V2SkillEngine.dismissLocalTroi(pl);
+            }
+            dismissLocalTtnl(pl);
         }
         if (allowAfterImage && destX != -1.0f && destY != -1.0f && pl.equals(abh.aa()) && (pl.b instanceof ajx)) {
             this.tmpTarget.set(destX, destY);
@@ -1221,8 +1247,11 @@ public class abx extends xv<abh> {
             }
             MoveThenPickItem.cancelIfActive();
         }
-        if (pl.equals(abh.aa()) && dest != null && dest.x != -1.0f && dest.y != -1.0f && V2SkillEngine.isHoldingTroi(pl)) {
-            V2SkillEngine.dismissLocalTroi(pl);
+        if (pl.equals(abh.aa()) && dest != null && dest.x != -1.0f && dest.y != -1.0f) {
+            if (V2SkillEngine.isHoldingTroi(pl)) {
+                V2SkillEngine.dismissLocalTroi(pl);
+            }
+            dismissLocalTtnl(pl);
         }
         float dx = dest.x;
         float dy = dest.y;

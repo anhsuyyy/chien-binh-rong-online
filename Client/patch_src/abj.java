@@ -266,6 +266,7 @@ public class abj extends xv {
         abh me = (abh) this.b;
         if (me == null || me.q() || me.t == null || me.u == null
                 || isCrowdControlled(me) || V2SkillEngine.isChargingBigSkillPose(me)
+                || abx.isChannelingTtnl(me)
                 || !(me.b instanceof ajx)) {
             return;
         }
@@ -653,8 +654,6 @@ public class abj extends xv {
             case ci:
             case cj:
             case ck:
-            case cl:
-            case cm:
             case cn:
             case co:
             case cp:
