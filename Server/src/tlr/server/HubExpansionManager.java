@@ -63,7 +63,7 @@ public final class HubExpansionManager {
         WorldConfig.addFixedMobs(MAP_BEERUS_PLANET, 95, 1, new float[]{1660f, 2060f});
 
         // 7. #88 Doanh Trại Bang Hội (Vào qua #29 Quản Lý Bang ở #79 Siêu Thị; cổng trái đi bộ về #79)
-        WorldConfig.linkCustomPortal(MAP_CLAN_HALL, 180f, EXPANSION_FLOOR_Y,
+        WorldConfig.linkCustomPortal(MAP_CLAN_HALL, 180f, 207f,
             HubWorldManager.MAP_SUPERMARKET, 2890f, 250f, false);
         List<WorldConfig.WaypointSpec> clanHallWps = WorldConfig.MAP_WAYPOINTS.get(MAP_CLAN_HALL);
         if (clanHallWps != null && !clanHallWps.isEmpty()) {
