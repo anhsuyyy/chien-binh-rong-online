@@ -318,6 +318,7 @@ public final class CharmShopSmokeTest {
             PetSkillCastExecutor.executePetSkillCast(z, master, 1, null, null, mob, now + 10_000L);
             check(master.pet.stamina == 99, "Đòn thứ 10 với Bùa Đệ Tử mới trừ 1 thể lực");
 
+            master.pet.level = 20; master.pet.exp = 0L; PlayerAccount.recalcInlinePetStats(master.pet); master.pet.crit = 0L;
             long hp1 = mob.hp, exp1 = master.pet.exp;
             PetSkillCastExecutor.executePetSkillCast(z, master, 1, null, null, mob, now + 11_000L);
             check((hp1 - mob.hp) == dmgNo * 2L && (master.pet.exp - exp1) >= expNo * 2L - 2L, "Bùa Đệ Tử phải x2 sát thương & x2 TNSM quái");

@@ -69,7 +69,7 @@ public final class HubExpansionManager {
         if (clanHallWps != null && !clanHallWps.isEmpty()) {
             clanHallWps.get(clanHallWps.size() - 1).destX = ClanHallInstanceManager.EXIT_SUPERMARKET_X;
         }
-        WorldConfig.addNpcOnSurface(MAP_CLAN_HALL, HubWorldManager.NPC_CLAN_ADMIN, 680f, EXPANSION_FLOOR_Y);
+        WorldConfig.addNpcOnGround(MAP_CLAN_HALL, HubWorldManager.NPC_CLAN_ADMIN, 680f);
         WorldConfig.addFixedMobs(MAP_CLAN_HALL, 95, 1, new float[]{1360f, 1740f, 2120f});
     }
 
