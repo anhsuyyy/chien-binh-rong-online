@@ -90,23 +90,24 @@ final class PetAiLoopService {
         if (now - pet.lastAttackMs < pet.lastCastAnimLockMs) return;
         float masterSurfY = PetMovementHelper.findFootSurfaceY(md, master.x, master.y);
         boolean masterHigh = master.isFlying && (master.y - masterSurfY) > 90f;
-        boolean petAirMismatch = !masterHigh && (pet.isFlying || (Math.abs(pet.y - masterSurfY) > 48f && masterDist > 40f));
-        if (masterDist > FOLLOW_TRIGGER_DIST || petAirMismatch) pet.followingMaster = true;
+        float petSurfY = PetMovementHelper.findFootSurfaceY(md, pet.x, pet.y);
+        boolean tierDiff = !masterHigh && !master.isFlying && Math.abs(master.y - masterSurfY) <= 52f && Math.abs(masterSurfY - petSurfY) > 65f;
+        if (masterDist > FOLLOW_TRIGGER_DIST || tierDiff || (!masterHigh && (pet.isFlying || Math.abs(pet.y - masterSurfY) > 48f))) pet.followingMaster = true;
         if (pet.followingMaster) {
             moveOrTeleportToMaster(z, master, pet, md, masterDist, masterHigh, now);
             double postDist = Math.hypot(master.x - pet.x, master.y - pet.y);
-            if (postDist <= FOLLOW_STAND_GAP_X + 12f && (masterHigh || !pet.isFlying)) pet.followingMaster = false;
+            boolean heightOk = masterHigh ? (Math.abs(master.y - pet.y) <= 65f) : (!pet.isFlying && Math.abs(pet.y - masterSurfY) <= 45f);
+            if (postDist <= FOLLOW_STAND_GAP_X + 12f && heightOk) pet.followingMaster = false;
         } else if (now >= pet.lastIdleMoveMs && !masterHigh && !master.isFlying && !pet.isFlying) {
             pet.lastIdleMoveMs = now + ThreadLocalRandom.current().nextLong(5000L, 8000L);
-            int dir = (pet.x <= master.x) ? -1 : 1;
             float gap = IDLE_MIN_GAP_X + ThreadLocalRandom.current().nextFloat() * 30f;
-            float curPetSurfY = PetMovementHelper.findFootSurfaceY(md, pet.x, pet.y);
-            float candX = md != null ? Math.max(80f, Math.min(Math.max(80f, md.pixelW - 80f), master.x + dir * gap)) : (master.x + dir * gap);
+            float candX = master.x + ((pet.x <= master.x) ? -1 : 1) * gap;
             if (md != null) {
+                candX = Math.max(80f, Math.min(Math.max(80f, md.pixelW - 80f), candX));
                 float candSurfY = PetMovementHelper.findFootSurfaceY(md, candX, pet.y);
-                if (Math.abs(candSurfY - curPetSurfY) > 30f || md.hasSolidObstacleBetween(pet.x, curPetSurfY - 6f, candX, candSurfY - 6f)) return;
+                if (Math.abs(candSurfY - petSurfY) > 30f || md.hasSolidObstacleBetween(pet.x, petSurfY - 6f, candX, candSurfY - 6f)) return;
             }
-            PetMovementHelper.movePetSmoothly(z, master, md, candX, curPetSurfY, false, now);
+            PetMovementHelper.movePetSmoothly(z, master, md, candX, petSurfY, false, now);
         }
     }
 
@@ -114,7 +115,10 @@ final class PetAiLoopService {
                                                DataMain.MapDef md, double masterDist, boolean masterHigh, long now) {
         float followX = PetMovementHelper.resolveSafeFollowX(md, master, pet.x <= master.x ? -1 : 1, FOLLOW_STAND_GAP_X);
         float followSurfY = PetMovementHelper.findFootSurfaceY(md, followX, master.y);
-        if (masterDist > TELEPORT_DIST_THRESH && now - pet.lastTeleportMs >= PET_TELEPORT_CD_MS) {
+        float petSurfY = PetMovementHelper.findFootSurfaceY(md, pet.x, pet.y);
+        boolean wallBetween = md != null && !masterHigh && md.hasSolidObstacleBetween(pet.x, pet.y - 6f, followX, followSurfY - 6f);
+        boolean needTierTele = !masterHigh && !master.isFlying && Math.abs(master.y - followSurfY) <= 68f && (Math.abs(followSurfY - petSurfY) > 65f || wallBetween);
+        if ((masterDist > TELEPORT_DIST_THRESH || needTierTele) && now - pet.lastTeleportMs >= (needTierTele ? 600L : PET_TELEPORT_CD_MS)) {
             PetMovementHelper.teleportPetToExactPos(z, master, md, followX, masterHigh ? master.y : followSurfY, masterHigh, 0, now);
         } else {
             PetMovementHelper.movePetSmoothly(z, master, md, followX, masterHigh ? master.y : followSurfY, masterHigh, now);
