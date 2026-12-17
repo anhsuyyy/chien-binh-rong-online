@@ -307,7 +307,6 @@ public final class StoryQuestProgressHandler {
         int q = p.mainQuestId;
         p.gem += (q == 3 ? 25L : (q >= 37 ? 100L : q >= 32 ? 80L : q >= 24 ? 50L : q >= 12 ? 30L : (q >= 4 ? 15L : 0L)));
         p.gold += v.goldReward;
-        p.skillPoints += (nextQuestId >= 20 ? 3 : 2);
         GameWorld.addPlayerExp(p, v.expReward);
         giveRewardItem(p, v.bonusItemId, v.bonusItemQty);
         if (q == 42) giveRewardItem(p, 205, 2);

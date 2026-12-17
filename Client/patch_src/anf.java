@@ -122,7 +122,7 @@ public class anf extends Table {
 
     private void s() {
         this.z = new anw(this.d.m);
-        this.z.setSize(60.0f, 180.0f);
+        this.z.setSize(192.0f, 192.0f);
         this.z.setPosition(514.0f, (float) ye.j, 12);
         this.addActor(this.z);
 

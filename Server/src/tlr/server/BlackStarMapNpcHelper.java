@@ -139,6 +139,10 @@ public final class BlackStarMapNpcHelper {
             }
             synchronized (p) {
                 if (!WorldRegions.isBlackStarMap(p.mapId)) return true;
+                if (p.isCrowdControlled(System.currentTimeMillis())) {
+                    PacketWriter.sendToast(p.conn, "Đang bị khống chế, không thể rời bản đồ!");
+                    return true;
+                }
                 if (p.energyRecovUntilMs > 0L) GameWorld.cancelEnergyRecovery(p);
                 int destMap = returnMapFor(p);
                 MapTransferManager.joinZoneAndSendMap(
@@ -260,10 +264,12 @@ public final class BlackStarMapNpcHelper {
                 toastMsg = FeatureFlags.ENABLE_HUB_MAPS ? "Hãy gặp Omega Shenron tại Trạm tàu vũ trụ!" : "Hãy gặp Omega Shenron tại Đảo Kame!";
             } else if (Math.abs(p.x - KAME_NPC_X) > 550f) {
                 toastMsg = FeatureFlags.ENABLE_HUB_MAPS ? "Hãy lại gần Omega Shenron tại Trạm tàu vũ trụ!" : "Hãy lại gần Omega Shenron tại Đảo Kame!";
-            } else if (now - p.lastMapChangeMs < 1200L || now < p.skillLockUntilMs) {
-                return;
             } else if (p.hp <= 0L) {
                 toastMsg = "Không thể vào Hành tinh Sao Đen khi đang kiệt sức!";
+            } else if (p.isCrowdControlled(now)) {
+                toastMsg = "Đang bị khống chế, không thể di chuyển!";
+            } else if (now - p.lastMapChangeMs < 1200L || now < p.skillLockUntilMs) {
+                return;
             } else if (FeatureFlags.ENABLE_PLAYER_TRADE && PlayerTradeManager.isInActiveTrade(p.playerId)) {
                 toastMsg = "Đang giao dịch, không thể vào Hành tinh Sao Đen!";
             } else if (FeatureFlags.ENABLE_PVP_DUEL && PlayerPvpDuelManager.isInActiveDuel(p.playerId)) {

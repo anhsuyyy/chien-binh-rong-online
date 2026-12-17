@@ -313,7 +313,7 @@ public final class TlrServerMain {
                 }
                 PlayerSaveScheduler.requestUrgentSave(acc);
                 if (FeatureFlags.ENABLE_SERVER_ANTI_SPAM) ServerRateLimiter.recordRegisterSuccess(clientIp, now);
-                sendJson(ex, 200, "{\"ok\":true,\"username\":\"" + key + "\",\"totalAccounts\":" + PlayerAccount.ACCOUNTS.size() + ",\"message\":\"Đăng ký tài khoản [" + key + "] thành công! Vào game chọn SV Promax để đăng nhập.\"}");
+                sendJson(ex, 200, "{\"ok\":true,\"username\":\"" + key + "\",\"totalAccounts\":" + PlayerAccount.ACCOUNTS.size() + ",\"message\":\"Đăng ký tài khoản [" + key + "] thành công! Vào game chọn máy chủ Chiến Binh Rồng để đăng nhập.\"}");
             } catch (Exception e) {
                 sendJson(ex, 500, "{\"ok\":false,\"error\":\"Lỗi xử lý đăng ký: " + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}");
             }
@@ -1365,6 +1365,7 @@ public final class TlrServerMain {
         Connection conn = p.conn;
         synchronized (p) {
             if (p.hp <= 0L) { PacketWriter.sendToast(conn, "Không thể đổi khu khi đang kiệt sức!"); return; }
+            if (p.isCrowdControlled(System.currentTimeMillis())) { PacketWriter.sendToast(conn, "Đang bị khống chế, không thể đổi khu!"); return; }
             if (WorldRegions.isDoanhTraiMap(p.mapId)) { PacketWriter.sendToast(conn, "Không thể đổi khu bên trong Phó bản Trại Độc Nhãn!"); return; }
             if (WorldRegions.isClanHallMap(p.mapId)) { PacketWriter.sendToast(conn, "Doanh Trại Bang Hội là bản đồ riêng của Bang, không có khu!"); return; }
             if (WorldRegions.isBlackStarMap(p.mapId) && !BlackStarEventManager.isEventActive()) {

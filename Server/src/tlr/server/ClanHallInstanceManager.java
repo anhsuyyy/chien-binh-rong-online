@@ -23,6 +23,10 @@ public final class ClanHallInstanceManager {
             PacketWriter.sendToast(p.conn, "Không thể vào Doanh Trại Bang Hội khi đang kiệt sức!");
             return false;
         }
+        if (p.isCrowdControlled(System.currentTimeMillis())) {
+            PacketWriter.sendToast(p.conn, "Đang bị khống chế, không thể vào Doanh Trại Bang!");
+            return false;
+        }
         String gateReason = QuestManager.checkMapGateReason(p, HubExpansionManager.MAP_CLAN_HALL);
         if (gateReason != null) {
             PacketWriter.sendToast(p.conn, gateReason);

@@ -42,12 +42,24 @@ public final class ItemUseManager {
         } else if (tpl.id == 207) { // Sách kỹ năng (type=18, counted in afv.be for learning/upgrading skills!)
             PacketWriter.sendToast(p.conn, "Hãy mở mục Kỹ Năng để dùng Sách kỹ năng học và nâng cấp chiêu thức!");
         } else if (tpl.id == 428) { // Sách tiềm năng
-            it.quantity -= 1;
-            if (it.quantity <= 0) p.bagItems[bagIdx] = null;
-            p.skillPoints += 5;
+            int freeAfter;
+            synchronized (p) {
+                PlayerAccount.ItemInst cur = p.bagItems[bagIdx];
+                if (cur == null || cur.templateId != 428 || cur.quantity <= 0) {
+                    if (cur != null && cur.quantity <= 0) p.bagItems[bagIdx] = null;
+                    return;
+                }
+                cur.quantity -= 1;
+                if (cur.quantity <= 0) p.bagItems[bagIdx] = null;
+                p.bonusStatPoints = Math.min(PlayerAccount.MAX_BONUS_STAT_POINTS, Math.max(0, p.bonusStatPoints) + 5);
+                p.ensureNroStatsMigrated();
+                freeAfter = p.getFreeStatPoints();
+            }
             PacketWriter.sendSkillPoints(p.conn, p);
+            PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
             PacketWriter.sendBagItems(p.conn, p);
-            PacketWriter.sendToast(p.conn, "Đã lĩnh hội " + tpl.name + ": +5 Điểm kỹ năng!");
+            PacketWriter.sendItemShortcuts(p.conn, p);
+            PacketWriter.sendToast(p.conn, "Đã lĩnh hội " + tpl.name + ": +5 Điểm chỉ số tự do vĩnh viễn! (Hiện có: " + freeAfter + " điểm)");
             p.save();
         } else if (tpl.id == EconomyFlightHelper.ITEM_GOLD_BAR) {
             EconomyFlightHelper.useGoldBar(p, bagIdx);
@@ -91,6 +103,10 @@ public final class ItemUseManager {
         } else if (tpl.type == 13 || tpl.id == 178 || tpl.id == 315 || tpl.id == 378) { // Phi thuyền / Viên Capsule bay nhanh (chuẩn NRO + setup102!)
             if (p.hp <= 0) {
                 PacketWriter.sendToast(p.conn, "Không thể sử dụng Capsule / Phi thuyền khi đang kiệt sức!");
+                return;
+            }
+            if (p.isCrowdControlled(System.currentTimeMillis())) {
+                PacketWriter.sendToast(p.conn, "Đang bị khống chế, không thể dùng Tàu / Capsule!");
                 return;
             }
             if (tpl.id == 178 || tpl.id == 315 || tpl.id == 378) {
@@ -148,6 +164,10 @@ public final class ItemUseManager {
             }
             if (p.hp <= 0) {
                 PacketWriter.sendToast(p.conn, "Không thể sử dụng Vé chiến trường khi đang kiệt sức!");
+                return;
+            }
+            if (p.isCrowdControlled(System.currentTimeMillis())) {
+                PacketWriter.sendToast(p.conn, "Đang bị khống chế, không thể sử dụng Vé chiến trường!");
                 return;
             }
             String gateMsg = QuestManager.checkMapGateReason(p, 49);

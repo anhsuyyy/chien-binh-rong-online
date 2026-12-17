@@ -145,6 +145,7 @@ public final class MapTransferManager {
         long now = System.currentTimeMillis();
         if (p == null || p.conn == null || w == null) return false;
         if (p.hp <= 0) return false;
+        if (p.isCrowdControlled(now)) return false;
         if (now - p.lastMapChangeMs < 1200L) return false;
         if (now < p.skillLockUntilMs) return false;
         if (p.energyRecovUntilMs > 0L) cancelEnergyRecovery(p);
@@ -202,6 +203,13 @@ public final class MapTransferManager {
             } else if (wasBlackStar) {
                 p.pkType = 0;
             }
+        }
+        boolean resetSafeMapPk = false;
+        if (!nowBlackStar && SurvivalPkGuardHelper.isPkSafeMap(targetMapId) && p.pkType != 0
+                && !(FeatureFlags.ENABLE_PVP_DUEL && PlayerPvpDuelManager.isInActiveDuel(p.playerId))
+                && !(FeatureFlags.ENABLE_BLACK_STAR_EVENT && BlackStarEventManager.isPlayerHoldingBall(p.playerId))) {
+            p.pkType = 0;
+            resetSafeMapPk = true;
         }
         p.x = Math.max(80f, Math.min(md.pixelW - 80f, spawnX));
         float destGroundY = md.findGroundY(p.x);
@@ -370,6 +378,9 @@ public final class MapTransferManager {
                 BlackStarEventManager.syncPkToPlayerAndZone(z, p, p.pkType);
             }
         }
+        if (resetSafeMapPk) {
+            PacketWriter.send(conn, 79, out -> { out.writeByte(3); out.writeInt(p.playerId); out.writeByte((byte) 0); });
+        }
         p.save();
 
         // Region arrival banner & Hành tinh Cold freezing debuff notice
@@ -470,6 +481,7 @@ public final class MapTransferManager {
         if (p == null || p.conn == null || !p.conn.isConnected() || p.hp <= 0L) return;
         if (WorldRegions.isNoZonePrivateMap(p.mapId)) return;
         long now = System.currentTimeMillis();
+        if (p.isCrowdControlled(now)) return;
         if (now - p.lastMapChangeMs < 1500L) return;
         if (!BossAiManager.hasAnyBossInZone(p.mapId, p.zoneId)) return;
 

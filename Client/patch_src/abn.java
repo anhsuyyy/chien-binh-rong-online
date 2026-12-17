@@ -127,23 +127,13 @@ public class abn extends xv<abh> {
         GlyphLayout drawn = g.a(this.j, disp, this.k.x, this.k.y, acv.e, 34.0f, this.l);
         float textW = (drawn != null) ? drawn.width : (this.m != null ? this.m.width : 80.0f);
 
-        switch (pl.t.d.f) {
-            case 2: {
-                g.b(acx.a(11212), this.k.x - textW / 2.0f - 10.0f, this.k.y, 35.0f, 35.0f, 0.0f, acv.f);
-                break;
-            }
-            case 3: {
-                if (pl.a < 100_000) {
-                    g.b(acx.a(11214), this.k.x - textW / 2.0f - 10.0f, this.k.y, 35.0f, 35.0f, 0.0f, acv.f);
+        if (pl.a > 0 && pl.a < 100_000) {
+            int flagIcon = NroPkFlagHelper.overheadIconId(pl.t.d.f);
+            if (flagIcon > 0) {
+                acx flagTex = NroPkFlagHelper.getIconById(flagIcon);
+                if (flagTex != null) {
+                    g.b(flagTex, this.k.x - textW / 2.0f - 10.0f, this.k.y, 36.0f, 36.0f, 0.0f, acv.f);
                 }
-                break;
-            }
-            case 4: {
-                g.b(acx.a(14335), this.k.x - textW / 2.0f - 10.0f, this.k.y, 35.0f, 35.0f, 0.0f, acv.f);
-                break;
-            }
-            default: {
-                break;
             }
         }
         if (pl.a > 0 && pl.a < 100_000) {

@@ -17,6 +17,12 @@ public final class ExtendedEquipTooltipHelper {
         "\n" + UiPalette.DESC_SCALE_TAG + UiPalette.TAG_ICE + "Bay không tốn KI" + UiPalette.RESET_SCALE_TAG;
     private static final String LOCKED_TRADE_LINE =
         "\n" + UiPalette.DESC_SCALE_TAG + UiPalette.TAG_RED + "Không thể giao dịch" + UiPalette.RESET_SCALE_TAG;
+    private static final String CONSIGNMENT_SKIN_ONLY_LINE =
+        "\n" + UiPalette.DESC_SCALE_TAG + UiPalette.TAG_ICE + "Không thể GD trực tiếp (Ký gửi Ngọc tại Siêu Thị)" + UiPalette.RESET_SCALE_TAG;
+
+    private static boolean isSkinConsignmentOnly(agh item) {
+        return item != null && item.h && item.c != null && (item.c.b == 5 || item.c.b == 6 || item.c.b == 17) && item.g <= 0L;
+    }
 
     private ExtendedEquipTooltipHelper() {}
 
@@ -377,7 +383,7 @@ public final class ExtendedEquipTooltipHelper {
                 else if (len >= 2 && sb.charAt(len - 2) == '\n') sb.deleteCharAt(len - 1);
             }
             appendEquipNotes(item, sb);
-            if (item != null && item.h) sb.append(LOCKED_TRADE_LINE);
+            if (item != null && item.h) sb.append(isSkinConsignmentOnly(item) ? CONSIGNMENT_SKIN_ONLY_LINE : LOCKED_TRADE_LINE);
         }
         sb.append('\n');
         return sb.toString();

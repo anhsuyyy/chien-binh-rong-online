@@ -266,13 +266,13 @@ public final class SurvivalPkMagicTreeSmokeTest {
             MartialArtsArenaManager.resetAllForTest();
             for (int safe : new int[]{1, 3, 6, 8, 11, 13, 79}) {
                 a.mapId = safe; b.mapId = safe; a.pkType = 0; b.pkType = 0; a.lastPkFlagChangeMs = 0L;
-                SurvivalPkGuardHelper.handlePkTypeChange(a, 2);
-                check(a.pkType == 0, "Safe Map #" + safe + " phải chặn bật cờ PK=2");
-                SurvivalPkGuardHelper.handlePkTypeChange(a, 3);
+                SurvivalPkGuardHelper.handlePkTypeChange(a, NroPkFlagHelper.FLAG_BLUE);
+                check(a.pkType == 0, "Safe Map #" + safe + " phải chặn bật cờ PK=4");
+                SurvivalPkGuardHelper.handlePkTypeChange(a, NroPkFlagHelper.FLAG_BLACK);
                 check(a.pkType == 0, "Safe Map #" + safe + " phải chặn bật Cờ Đen=3");
-                a.pkType = 3; b.pkType = 3;
+                a.pkType = NroPkFlagHelper.FLAG_BLACK; b.pkType = NroPkFlagHelper.FLAG_BLACK;
                 check(!CombatDamageEngine.canPlayerAttackPlayer(a, b, 1000L) && !NroSkillPvpHelper.isHostilePk(a, b, 1000L),
-                    "Safe Map #" + safe + " phải chặn PK cờ 2/3");
+                    "Safe Map #" + safe + " phải chặn PK cờ 4/3");
             }
             // PvP Duel 1v1 vẫn đánh được trong Safe Map #8 & chặn người thứ 3 bơm #18
             a.mapId = 8; b.mapId = 8; a.pkType = 0; b.pkType = 0;
@@ -298,17 +298,18 @@ public final class SurvivalPkMagicTreeSmokeTest {
 
             // Ngoài Safe Map (#2, #7, #28) cho PK bình thường + CD đổi/hạ cờ PK 60s
             z35.players.remove(a); z35.players.remove(b);
-            a.mapId = 2; b.mapId = 2; a.pkType = 0; b.pkType = 3; a.lastPkFlagChangeMs = 0L;
+            a.mapId = 2; b.mapId = 2; a.pkType = NroPkFlagHelper.FLAG_OFF; b.pkType = NroPkFlagHelper.FLAG_BLACK; a.lastPkFlagChangeMs = 0L;
             z2.players.add(a); z2.players.add(b);
-            SurvivalPkGuardHelper.handlePkTypeChange(a, 2);
-            check(a.pkType == 2 && CombatDamageEngine.canPlayerAttackPlayer(b, a, System.currentTimeMillis()),
-                "Ngoài Safe Map #2 phải bật cờ PK & đánh nhau bình thường");
-            SurvivalPkGuardHelper.handlePkTypeChange(a, 0);
-            check(a.pkType == 2 && ((ClanSmokeTest.MockConn) a.conn).lastToast().contains("giây"),
+            check(!CombatDamageEngine.canPlayerAttackPlayer(b, a, System.currentTimeMillis()), "Cờ Đen 3 không đánh được người Tắt cờ 0");
+            SurvivalPkGuardHelper.handlePkTypeChange(a, NroPkFlagHelper.FLAG_BLUE);
+            check(a.pkType == NroPkFlagHelper.FLAG_BLUE && CombatDamageEngine.canPlayerAttackPlayer(b, a, System.currentTimeMillis()),
+                "Ngoài Safe Map #2 phải bật cờ màu 4 & Cờ Đen đánh được cờ màu");
+            SurvivalPkGuardHelper.handlePkTypeChange(a, NroPkFlagHelper.FLAG_OFF);
+            check(a.pkType == NroPkFlagHelper.FLAG_BLUE && ((ClanSmokeTest.MockConn) a.conn).lastToast().contains("giây"),
                 "Đổi/hạ cờ PK < 60s phải bị chặn cooldown");
             a.lastPkFlagChangeMs = System.currentTimeMillis() - SurvivalPkGuardHelper.PK_FLAG_COOLDOWN_MS - 1_000L;
-            SurvivalPkGuardHelper.handlePkTypeChange(a, 0);
-            check(a.pkType == 0, "Sau 60s phải hạ cờ PK=0 thành công");
+            SurvivalPkGuardHelper.handlePkTypeChange(a, NroPkFlagHelper.FLAG_OFF);
+            check(a.pkType == NroPkFlagHelper.FLAG_OFF, "Sau 60s phải hạ cờ PK=0 thành công");
 
             // #18 hồi sinh đồng đội phải reset isFlying = false
             a.hp = 0L; a.isFlying = true; a.x = 500f; healer.mapId = 2; healer.x = 520f;

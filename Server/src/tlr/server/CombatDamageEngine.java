@@ -51,10 +51,9 @@ public final class CombatDamageEngine {
         if (FeatureFlags.ENABLE_CLAN_SYSTEM && ClanPartyFarmService.isSameClanAlly(attacker, victim)) return false;
         if (FeatureFlags.ENABLE_PARTY_TEAM && PartyTeamManager.areSameParty(attacker.playerId, victim.playerId)
                 && attacker.pkType != 3 && victim.pkType != 3) return false;
-        if (attacker.pkType == 3 || victim.pkType == 3) return true; // PK Đồ sát
-        if ((attacker.pkType == 2 || attacker.pkType == 4) && (victim.pkType == 2 || victim.pkType == 4)) return true; // Cờ PK
-        if (attacker.pkType == 1 && victim.pkType == 1) return true; // Thách đấu
-        return attacker.lastPvpAttackerId == victim.playerId && now < attacker.lastPvpAttackedUntilMs;
+        if (NroPkFlagHelper.canFlagsAttack(attacker.mapId, attacker.pkType, victim.pkType)) return true;
+        return attacker.pkType != 0 && victim.pkType != 0
+                && attacker.lastPvpAttackerId == victim.playerId && now < attacker.lastPvpAttackedUntilMs;
     }
 
     public static PlayerAccount findPlayerInZone(ZoneInstance z, int playerId) {

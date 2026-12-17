@@ -36,7 +36,6 @@ public final class DoanhTraiDungeon {
     private static final Object DUNGEON_LOCK = new Object();
     private static final Map<Integer, Instance> ACTIVE_BY_ID = new LinkedHashMap<>();
     private DoanhTraiDungeon() {}
-
     public static int activeInstanceCount() { synchronized (DUNGEON_LOCK) { return ACTIVE_BY_ID.size(); } }
     private static int allocateInstanceIdLocked() {
         for (int id = 1; id <= MAX_ACTIVE_INSTANCES; id++) if (!ACTIVE_BY_ID.containsKey(id)) return id;
@@ -110,6 +109,7 @@ public final class DoanhTraiDungeon {
         if (!FeatureFlags.ENABLE_DOANH_TRAI || p == null) return false;
         if (FeatureFlags.ENABLE_PLAYER_TRADE && PlayerTradeManager.rejectIfTrading(p)) return false;
         if (p.hp <= 0L) { PacketWriter.sendToast(p.conn, "Không thể vào Phó bản Trại Độc Nhãn khi đang kiệt sức!"); return false; }
+        if (p.isCrowdControlled(System.currentTimeMillis())) { PacketWriter.sendToast(p.conn, "Đang bị khống chế, không thể vào Phó bản!"); return false; }
         String gateReason = QuestManager.checkMapGateReason(p, WorldRegions.DOANH_TRAI_ROOMS[0]);
         if (gateReason != null) { PacketWriter.sendToast(p.conn, gateReason); return false; }
         ClanDataStore.ClanRecord clan = (p.clanId > 0) ? ClanManager.getClanById(p.clanId) : null;
