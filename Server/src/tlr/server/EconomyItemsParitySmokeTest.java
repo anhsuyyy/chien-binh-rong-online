@@ -187,7 +187,8 @@ public final class EconomyItemsParitySmokeTest {
         check(p.isFlying && p.mp == 0L, "Thú cưỡi bay không tốn KI và không bị hạ cánh");
 
         MockConn mc = (MockConn) p.conn;
-        for (int deadId : new int[]{250, 243, 244, 242, 252, 260}) {
+        int[] deadIds = FeatureFlags.ENABLE_BAG_EXPANSION ? new int[]{250, 242, 252, 260} : new int[]{250, 243, 244, 242, 252, 260};
+        for (int deadId : deadIds) {
             p.bagItems[0] = new PlayerAccount.ItemInst(deadId, 2);
             mc.sent.clear();
             ItemUseManager.useConsumable(p, 0, 1);

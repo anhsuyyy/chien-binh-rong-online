@@ -79,10 +79,11 @@ public final class ClanChestService {
         if (!FeatureFlags.ENABLE_CLAN_SYSTEM || p == null || !ClanPacketWriter.isOnline(p) || PlayerTradeManager.rejectIfTrading(p)) return;
         if (ClanManager.getPlayerClan(p) == null) { PacketWriter.sendToast(p.conn, "Bạn chưa gia nhập bang hội!"); return; }
         List<PlayerAccount.ItemInst> pickerItems = new ArrayList<>();
-        int[] rawSlots = new int[40];
+        int[] rawSlots = new int[0];
         synchronized (p) {
             if (p.bagItems != null) {
-                for (int i = 0; i < p.bagItems.length && pickerItems.size() < 40; i++) {
+                rawSlots = new int[p.bagItems.length];
+                for (int i = 0; i < p.bagItems.length; i++) {
                     PlayerAccount.ItemInst it = p.bagItems[i];
                     if (it != null && !ItemTradePolicy.isNonTradable(it)) {
                         rawSlots[pickerItems.size()] = i;

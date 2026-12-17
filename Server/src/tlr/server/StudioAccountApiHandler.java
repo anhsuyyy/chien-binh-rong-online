@@ -12,8 +12,10 @@ import java.util.*;
  * Xử lý API Admin Studio cập nhật & hot-reload tài khoản (POST /api/account/hot-reload, <= 380 dòng).
  */
 public final class StudioAccountApiHandler {
-    private static final String FULL_BAG_ERROR =
-        "{\"ok\":false,\"error\":\"Hành trang đã đầy (40/40 ô), không thể buff thêm vật phẩm!\"}";
+    private static String fullBagError(PlayerAccount pl) {
+        int cap = (pl != null && pl.bagItems != null) ? pl.bagItems.length : BagExpansionManager.DEFAULT_BAG_SLOTS;
+        return "{\"ok\":false,\"error\":\"Hành trang đã đầy (" + cap + "/" + cap + " ô), không thể buff thêm vật phẩm!\"}";
+    }
 
     private StudioAccountApiHandler() {}
 
@@ -74,7 +76,7 @@ public final class StudioAccountApiHandler {
             }
             List<PlayerAccount.ItemInst> pendingItems = prepareAddItemsLocked(pl, jv.get("addItems"));
             if (pendingItems == null) {
-                return FULL_BAG_ERROR;
+                return fullBagError(pl);
             }
             long newGold = Math.max(0L, optLong(jv, "gold", pl.gold));
             long newGem = Math.max(0L, optLong(jv, "gem", pl.gem));
@@ -130,7 +132,7 @@ public final class StudioAccountApiHandler {
             pl.hp = pl.maxHp;
             pl.mp = pl.maxMp;
             for (PlayerAccount.ItemInst inst : pendingItems) {
-                if (pl.addItemToBag(inst) < 0) return FULL_BAG_ERROR;
+                if (pl.addItemToBag(inst) < 0) return fullBagError(pl);
             }
             if (!isOnlineChar || transferMapId <= 0) {
                 saveUrgent = true;

@@ -164,7 +164,7 @@ public final class MagicTreeManager {
     private static void harvestTree(PlayerAccount p, int npcId) {
         long now = System.currentTimeMillis();
         refreshUpgradeState(p, now);
-        int lv, ready = 0, toBag = 0, toBox = 0, harvested = 0, bagSpace = 0, boxSpace = 0;
+        int lv, ready = 0, toBag = 0, toBox = 0, harvested = 0, bagSpace = 0, boxSpace = 0, maxBagBeans = MAX_BEANS_IN_BAG;
         long remToNextMs = 0L;
         boolean upgrading = false;
         synchronized (p) {
@@ -181,7 +181,8 @@ public final class MagicTreeManager {
                     remToNextMs = Math.max(1000L, msPerPea - (elapsed % msPerPea));
                 } else {
                     int beanTplId = getBeanTemplateId(lv);
-                    bagSpace = Math.max(0, MAX_BEANS_IN_BAG - countBeans(p.bagItems));
+                    maxBagBeans = BagExpansionManager.getMaxBeansInBag(p);
+                    bagSpace = Math.max(0, maxBagBeans - countBeans(p.bagItems));
                     boxSpace = Math.max(0, MAX_BEANS_IN_BOX - countBeans(p.boxItems));
                     if (bagSpace > 0) {
                         int want = Math.min(ready, bagSpace);
@@ -212,8 +213,8 @@ public final class MagicTreeManager {
         }
         if (harvested <= 0) {
             PacketWriter.sendToast(p.conn, (bagSpace <= 0 && boxSpace <= 0)
-                ? "Hành trang và Rương đậu đã đầy (tối đa 20 viên mỗi nơi)!"
-                : "Hành trang và Rương đậu không còn ô trống (tối đa 20 viên mỗi nơi)!");
+                ? "Hành trang và Rương đậu đã đầy (tối đa " + maxBagBeans + " Túi / " + MAX_BEANS_IN_BOX + " Rương)!"
+                : "Hành trang và Rương đậu không còn ô trống (tối đa " + maxBagBeans + " Túi / " + MAX_BEANS_IN_BOX + " Rương)!");
             return;
         }
         PacketWriter.sendBagItems(p.conn, p);

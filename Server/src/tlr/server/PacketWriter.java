@@ -254,22 +254,30 @@ public final class PacketWriter {
     }
 
     public static void sendBagItems(Connection conn, PlayerAccount p) {
-        send(conn, 57, out -> { out.writeInt(p.bagItems.length); for (PlayerAccount.ItemInst it : p.bagItems) writeItem(out, it); });
+        if (conn == null || !conn.isConnected() || p == null) return;
+        final PlayerAccount.ItemInst[] snap;
+        synchronized (p) { snap = p.bagItems.clone(); }
+        send(conn, 57, out -> { out.writeInt(snap.length); for (PlayerAccount.ItemInst it : snap) writeItem(out, it); });
     }
 
     public static void sendBoxItems(Connection conn, PlayerAccount p) {
-        send(conn, 74, out -> { out.writeInt(p.boxItems.length); for (PlayerAccount.ItemInst it : p.boxItems) writeItem(out, it); });
+        if (conn == null || !conn.isConnected() || p == null) return;
+        final PlayerAccount.ItemInst[] snap;
+        synchronized (p) { snap = p.boxItems.clone(); }
+        send(conn, 74, out -> { out.writeInt(snap.length); for (PlayerAccount.ItemInst it : snap) writeItem(out, it); });
     }
 
     public static void sendItemShortcuts(Connection conn, PlayerAccount p) {
-        send(conn, 41, out -> {
-            out.writeByte(0);
+        if (conn == null || !conn.isConnected() || p == null) return;
+        final PlayerAccount.ItemInst[] sc = new PlayerAccount.ItemInst[3];
+        synchronized (p) {
+            PlayerAccount.ItemInst[] bag = p.bagItems;
             for (int i = 0; i < 3; i++) {
                 int idx = p.itemShortcuts[i];
-                PlayerAccount.ItemInst it = (idx >= 0 && idx < p.bagItems.length) ? p.bagItems[idx] : null;
-                writeItem(out, it);
+                sc[i] = (idx >= 0 && idx < bag.length) ? bag[idx] : null;
             }
-        });
+        }
+        send(conn, 41, out -> { out.writeByte(0); for (int i = 0; i < 3; i++) writeItem(out, sc[i]); });
     }
 
     public static void sendSkillPoints(Connection conn, PlayerAccount p) {

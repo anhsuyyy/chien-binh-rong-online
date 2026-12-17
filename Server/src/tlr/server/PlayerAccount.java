@@ -215,7 +215,7 @@ public class PlayerAccount {
     public static final int MAX_BONUS_STAT_POINTS = 100_000;
     public int bonusStatPoints = 0;
     public int masterPotBooksUsed = 0;
-    public transient boolean pendingPetChangeConfirm = false;
+    public transient boolean pendingPetChangeConfirm = false, pendingBagExpandMenu = false;
     public boolean statSystemV80 = false;
     public long nroHpg = 400L;     // Base HP (auto + allocated)
     public long nroMpg = 400L;     // Base KI (auto + allocated)
@@ -467,8 +467,9 @@ public class PlayerAccount {
     // - 40 Bag slots ("Số lượng: 0/40")
     // - 40 Box slots
     public final ItemInst[] bodyItems = new ItemInst[14];
-    public final ItemInst[] bagItems = new ItemInst[40];
-    public final ItemInst[] boxItems = new ItemInst[40];
+    public volatile ItemInst[] bagItems = new ItemInst[40];
+    public volatile ItemInst[] boxItems = new ItemInst[40];
+    public volatile boolean hasBeanPouch99 = false;
     public final int[] itemShortcuts = new int[]{-1, -1, -1};
 
     // Exact CÀI ĐẶT Settings & Default Keybinds verified 1:1 from live setup102!
@@ -1344,7 +1345,7 @@ public class PlayerAccount {
         if (pet.mp > pet.maxMp) pet.mp = pet.maxMp;
     }
 
-    public boolean canFitInBag(int templateId) {
+    public synchronized boolean canFitInBag(int templateId) {
         if (PlayerTradeExecutor.isStackableItem(templateId)) {
             for (int i = 0; i < bagItems.length; i++) {
                 if (bagItems[i] != null && bagItems[i].templateId == templateId && !bagItems[i].locked && bagItems[i].quantity < Integer.MAX_VALUE) return true;
@@ -1354,7 +1355,7 @@ public class PlayerAccount {
         return false;
     }
 
-    public int addItemToBag(ItemInst item) {
+    public synchronized int addItemToBag(ItemInst item) {
         if (item == null || item.templateId <= 0 || item.quantity <= 0) return -1;
         if (PlayerTradeExecutor.isStackableItem(item.templateId)) {
             for (int i = 0; i < bagItems.length; i++) {
@@ -1370,7 +1371,7 @@ public class PlayerAccount {
         return -1;
     }
 
-    public int countItemInBag(int templateId) {
+    public synchronized int countItemInBag(int templateId) {
         int total = 0;
         for (ItemInst it : bagItems) {
             if (it != null && it.templateId == templateId) total += Math.max(1, it.quantity);
@@ -1378,7 +1379,7 @@ public class PlayerAccount {
         return total;
     }
 
-    public boolean consumeItemFromBag(int templateId, int needed) {
+    public synchronized boolean consumeItemFromBag(int templateId, int needed) {
         if (countItemInBag(templateId) < needed) return false;
         int rem = needed;
         for (int i = 0; i < bagItems.length && rem > 0; i++) {
@@ -1495,7 +1496,7 @@ public class PlayerAccount {
             }
             sb.append("},\n");
             CharmShopManager.appendJsonFields(sb, this, saveNow);
-            EconomyFlightHelper.appendJsonFields(sb, this);
+            EconomyFlightHelper.appendJsonFields(sb, this); BagExpansionManager.appendExpansionJson(this, sb);
             long lvCapUnlockRemToSave = 0L;
             if (getEffectiveLevelCap() < 80) {
                 lvCapUnlockRemToSave = (this.conn != null && this.levelCapUnlockUntilMs > 0L)
@@ -1693,6 +1694,7 @@ public class PlayerAccount {
             if (sk != null) {
                 for (JsonValue v = sk.child; v != null; v = v.next) a.skills.put(Integer.parseInt(v.name), v.asInt());
             }
+            BagExpansionManager.prepareCapacitiesBeforeLoad(a, r);
             readItemsJson(r.get("bodyItems"), a.bodyItems);
             readItemsJson(r.get("bagItems"), a.bagItems);
             readItemsJson(r.get("boxItems"), a.boxItems);
