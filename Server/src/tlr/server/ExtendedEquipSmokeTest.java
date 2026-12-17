@@ -55,19 +55,19 @@ public final class ExtendedEquipSmokeTest {
             && ExtendedEquipManager.getColdDebuffIconId() == 427432,
             "Sentinel Cold HUD phải là -2 với icon 427432");
 
-        // 3 bậc Cải trang (HP/KI = 1.5x..2x SĐ: 15/10, 25/15, 30/20, 35/22; 80 / 200 / 400..500 Ngọc)
+        // 3 bậc Cải trang theo 5 Archetype (80 / 200 / 400..500 Ngọc)
         ExtendedEquipManager.CostumeSpec t1 = ExtendedEquipManager.getCostumeSpec(157);
         ExtendedEquipManager.CostumeSpec t2 = ExtendedEquipManager.getCostumeSpec(152);
         ExtendedEquipManager.CostumeSpec t3a = ExtendedEquipManager.getCostumeSpec(404);
         ExtendedEquipManager.CostumeSpec t3b = ExtendedEquipManager.getCostumeSpec(485);
-        check(t1.tier == 1 && t1.atkPct == 10 && t1.hpKiPct == 15 && t1.gemPrice == 80 && !t1.coldResist, "Sai Bậc 1 #157");
-        check(t2.tier == 2 && t2.atkPct == 15 && t2.hpKiPct == 25 && t2.gemPrice == 200 && t2.coldResist, "Sai Bậc 2 #152");
-        check(t3a.tier == 3 && t3a.atkPct == 20 && t3a.hpKiPct == 30 && t3a.gemPrice == 400 && t3a.coldResist, "Sai Bậc 3A #404");
-        check(t3b.tier == 3 && t3b.atkPct == 22 && t3b.hpKiPct == 35 && t3b.gemPrice == 500 && t3b.coldResist, "Sai Bậc 3B #485");
-        check(ExtendedEquipManager.getCostumePct(485) == 22 && ExtendedEquipManager.getCostumeHpKiPct(485) == 35, "Getter cải trang sai");
+        check(t1.tier == 1 && t1.atkPct == 10 && t1.hpKiPct == 10 && t1.gemPrice == 80 && !t1.coldResist, "Sai Bậc 1 #157");
+        check(t2.tier == 2 && t2.atkPct == 14 && t2.hpKiPct == 28 && t2.gemPrice == 200 && t2.coldResist, "Sai Bậc 2 #152");
+        check(t3a.tier == 3 && t3a.atkPct == 22 && t3a.hpKiPct == 20 && t3a.gemPrice == 400 && t3a.coldResist, "Sai Bậc 3A #404");
+        check(t3b.tier == 3 && t3b.atkPct == 17 && t3b.hpKiPct == 38 && t3b.gemPrice == 500 && t3b.coldResist, "Sai Bậc 3B #485");
+        check(ExtendedEquipManager.getCostumePct(485) == 17 && ExtendedEquipManager.getCostumeHpKiPct(485) == 38, "Getter cải trang sai");
 
-        // 4 bậc Phụ kiện (60..350 Ngọc: +2/4/6/8% CM, +3/5/8/10% SĐ & +6/10/12/15% HP/KI)
-        int[][] accExpected = {{248, 60, 2, 3, 6}, {249, 120, 4, 5, 10}, {274, 220, 6, 8, 12}, {309, 350, 8, 10, 15}};
+        // 4 bậc Phụ kiện (60..350 Ngọc: +3/5/7/9% CM, +0/5/8/10% SĐ & +5/10/12/15% HP/KI)
+        int[][] accExpected = {{248, 60, 3, 0, 5}, {249, 120, 5, 5, 10}, {274, 220, 7, 8, 12}, {309, 350, 9, 10, 15}};
         for (int i = 0; i < accExpected.length; i++) {
             ExtendedEquipManager.AccSpec cur = ExtendedEquipManager.getAccSpec(accExpected[i][0]);
             check(cur.gemPrice == accExpected[i][1] && cur.critPct == accExpected[i][2]
@@ -205,9 +205,9 @@ public final class ExtendedEquipSmokeTest {
                 "Hết lạnh với #" + cid + " phải tắt cờ Cold khỏi HUD signature");
         }
         // Kiểm chứng cải trang mới (#489, #492..#504)
-        int[][] newCostumes = {{489,274,127400,3,22,35,450},{492,270,127000,3,20,30,400},{493,271,127100,3,22,35,500},{494,272,127200,2,15,25,200},
-            {495,273,127300,3,20,30,400},{496,275,127500,2,15,25,200},{497,276,127600,2,15,25,200},{498,277,127700,3,20,30,400},
-            {499,278,127800,3,20,30,400},{500,279,127900,3,22,35,500},{501,280,128000,3,20,30,400},{502,281,128100,3,22,35,500},{503,282,128200,3,22,35,500},{504,283,128300,3,22,35,500}};
+        int[][] newCostumes = {{489,274,127400,3,17,38,450},{492,270,127000,3,22,20,400},{493,271,127100,3,26,24,500},{494,272,127200,2,12,28,200},
+            {495,273,127300,3,15,34,400},{496,275,127500,2,14,28,200},{497,276,127600,2,14,28,200},{498,277,127700,3,20,20,400},
+            {499,278,127800,3,20,20,400},{500,279,127900,3,20,38,500},{501,280,128000,3,15,34,400},{502,281,128100,3,17,38,500},{503,282,128200,3,20,38,500},{504,283,128300,3,20,38,500}};
         for (int[] nc : newCostumes) {
             DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(nc[0]);
             ExtendedEquipManager.CostumeSpec sp = ExtendedEquipManager.getCostumeSpec(nc[0]);
@@ -248,19 +248,20 @@ public final class ExtendedEquipSmokeTest {
         check(p.moveSpeed == 55L && p.flySpeed == 55L, "Ô 6 không phải type==17 phải giữ tốc độ 55/55");
 
         p.bodyItems[6] = PlayerAccount.createStandardEquipItem(213); p.recalcStats(true);
-        check(ExtendedEquipManager.isFreeFlightMount(p) && p.moveSpeed == 60L && p.flySpeed == 60L
-            && p.maxHp == baseHp && p.maxMp == baseMp && p.attack == baseAtk
+        check(ExtendedEquipManager.isFreeFlightMount(p) && p.moveSpeed == 63L && p.flySpeed == 63L
+            && p.maxHp == baseHp + 2_500L && p.maxMp == baseMp + 2_500L && p.attack == baseAtk
             && ForgeSystem.getOptParam(p.bodyItems[6], 19) == 5 && ForgeSystem.getOptParam(p.bodyItems[6], 27) == 5
-            && ForgeSystem.getOptParam(p.bodyItems[6], 28) == 5, "Cân đẩu vân #213 sai tốc độ/hiệu ứng/0 +HP");
+            && ForgeSystem.getOptParam(p.bodyItems[6], 44) == 5 && ForgeSystem.getOptParam(p.bodyItems[6], 28) == 5, "Cân đẩu vân #213 sai tốc độ/hiệu ứng");
 
         p.bodyItems[6] = PlayerAccount.createStandardEquipItem(266); p.recalcStats(true);
-        check(ExtendedEquipManager.isFreeFlightMount(p) && p.moveSpeed == 68L && p.flySpeed == 68L
-            && p.maxHp == baseHp && p.maxMp == baseMp && p.attack == baseAtk
+        check(ExtendedEquipManager.isFreeFlightMount(p) && p.moveSpeed == 77L && p.flySpeed == 77L
+            && p.maxHp == baseHp + 12_000L && p.maxMp == baseMp + 12_000L && p.attack == baseAtk + 800L
             && ForgeSystem.getOptParam(p.bodyItems[6], 28) == 15 && ForgeSystem.getOptParam(p.bodyItems[6], 89) == 8, "Icarus vàng #266 sai");
 
         p.bodyItems[6] = PlayerAccount.createStandardEquipItem(453); p.recalcStats(true);
-        check(p.moveSpeed == 70L && p.flySpeed == 70L
-            && ForgeSystem.getOptParam(p.bodyItems[6], 19) == 15 && ForgeSystem.getOptParam(p.bodyItems[6], 27) == 15, "Pod #453 sai 70/70");
+        check(p.moveSpeed == 81L && p.flySpeed == 81L
+            && ForgeSystem.getOptParam(p.bodyItems[6], 19) == 15 && ForgeSystem.getOptParam(p.bodyItems[6], 27) == 15
+            && ForgeSystem.getOptParam(p.bodyItems[6], 44) == 15, "Pod #453 sai 81/81");
 
         String srvMain = Files.readString(root.resolve("Server/src/tlr/server/TlrServerMain.java"), StandardCharsets.UTF_8);
         String econSrc = Files.readString(root.resolve("Server/src/tlr/server/EconomyFlightHelper.java"), StandardCharsets.UTF_8);
@@ -297,25 +298,27 @@ public final class ExtendedEquipSmokeTest {
         PlayerAccount.ItemInst oldAcc = new PlayerAccount.ItemInst(248, 1);
         oldAcc.options.addAll(Arrays.asList(new PlayerAccount.ItemOpt(13, 500), new PlayerAccount.ItemOpt(17, 100)));
         ForgeSystem.repairLegacyForgedOptions(oldAcc);
-        check(ForgeSystem.getOptParam(oldAcc, 13) == 0 && ForgeSystem.getOptParam(oldAcc, 17) == 0 && ForgeSystem.getOptParam(oldAcc, 83) == 2
-            && ForgeSystem.getOptParam(oldAcc, 41) == 6 && ForgeSystem.getOptParam(oldAcc, 42) == 6 && ForgeSystem.getOptParam(oldAcc, 43) == 3,
-            "M1: Phụ kiện #248 cũ phải migrate sang +2% CM / +6% HP-KI / +3% SĐ");
+        check(ForgeSystem.getOptParam(oldAcc, 13) == 300 && ForgeSystem.getOptParam(oldAcc, 17) == 0 && ForgeSystem.getOptParam(oldAcc, 83) == 3
+            && ForgeSystem.getOptParam(oldAcc, 41) == 5 && ForgeSystem.getOptParam(oldAcc, 42) == 5 && ForgeSystem.getOptParam(oldAcc, 43) == 0
+            && ForgeSystem.getOptParam(oldAcc, 50) == 30,
+            "M1: Phụ kiện #248 cũ phải migrate sang +3% CM / +5% HP-KI / +300 SĐ / +30% Giảm mù");
         PlayerAccount.ItemInst oldCostume = new PlayerAccount.ItemInst(485, 1);
         oldCostume.options.addAll(Arrays.asList(new PlayerAccount.ItemOpt(41, 30), new PlayerAccount.ItemOpt(42, 30), new PlayerAccount.ItemOpt(43, 30)));
         PlayerAccount.ItemInst[] jsonArr = new PlayerAccount.ItemInst[]{oldCostume};
         PlayerAccount.ItemInst[] loaded = new PlayerAccount.ItemInst[1];
         PlayerAccount.readItemsJson(new com.badlogic.gdx.utils.JsonReader().parse(PlayerAccount.itemsToJson(jsonArr)), loaded);
-        check(ForgeSystem.getOptParam(loaded[0], 41) == 35 && ForgeSystem.getOptParam(loaded[0], 42) == 35
-            && ForgeSystem.getOptParam(loaded[0], 43) == 22, "M1: readItemsJson phải migrate #485 sang +35% HP/KI / +22% SĐ");
+        check(ForgeSystem.getOptParam(loaded[0], 41) == 38 && ForgeSystem.getOptParam(loaded[0], 42) == 26
+            && ForgeSystem.getOptParam(loaded[0], 43) == 17, "M1: readItemsJson phải migrate #485 sang Tank +38% HP / +26% KI / +17% SĐ");
         PlayerAccount petHolder = new PlayerAccount(); petHolder.initCharacter("PetNorm", 1);
         petHolder.pet.exists = true; petHolder.pet.bodyItems[4] = oldCostume;
         PetProfileGrowthService.sanitizeAndReconcileLoadedPet(petHolder);
-        check(ForgeSystem.getOptParam(petHolder.pet.bodyItems[4], 41) == 35 && ForgeSystem.getOptParam(petHolder.pet.bodyItems[4], 43) == 22,
-            "M1: Pet slot 4 phải đồng bộ quy chuẩn HP/KI > SĐ");
+        check(ForgeSystem.getOptParam(petHolder.pet.bodyItems[4], 41) == 38 && ForgeSystem.getOptParam(petHolder.pet.bodyItems[4], 43) == 17,
+            "M1: Pet slot 4 phải đồng bộ quy chuẩn Archetype");
         PlayerAccount.ItemInst oldMount = new PlayerAccount.ItemInst(213, 1);
-        oldMount.options.add(new PlayerAccount.ItemOpt(11, 2000));
+        oldMount.options.add(new PlayerAccount.ItemOpt(11, 9999));
         ForgeSystem.repairLegacyForgedOptions(oldMount);
-        check(ForgeSystem.getOptParam(oldMount, 11) == 0 && ForgeSystem.getOptParam(oldMount, 28) == 5, "M1: Ván bay #213 phải 0 +HP phẳng");
+        check(ForgeSystem.getOptParam(oldMount, 11) == 2_500 && ForgeSystem.getOptParam(oldMount, 44) == 5 && ForgeSystem.getOptParam(oldMount, 28) == 5,
+            "M1: Ván bay #213 phải đồng bộ +2.500 HP & +5% tốc chạy");
         PlayerAccount.ItemInst oldCoat = new PlayerAccount.ItemInst(432, 1);
         oldCoat.options.add(new PlayerAccount.ItemOpt(11, 300));
         ForgeSystem.repairLegacyForgedOptions(oldCoat);

@@ -161,7 +161,8 @@ final class PetNroParityHelper {
         int levelDiff = m.level - pet.level;
         if (levelDiff > 5) base = (base * 125L) / 100L;
         else if (levelDiff < -5) base = base / 2L;
-        if (pet.bonusExpPct > 0) base = Math.round(base * (1.0 + pet.bonusExpPct / 100.0));
+        int totalPetExpPct = Math.max(0, pet.bonusExpPct) + ItemOptionDiversityHelper.getPetTnsmBonusPct(master);
+        if (totalPetExpPct > 0) base = Math.round(base * (1.0 + totalPetExpPct / 100.0));
         long eliteMult = m.isWorldBoss ? 5L : (m.variantId == 2 ? 3L : (m.variantId == 1 ? 2L : 1L));
         long tn = Math.max(5L, base * eliteMult);
         if (FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.isFieldMobForWisdom(m)

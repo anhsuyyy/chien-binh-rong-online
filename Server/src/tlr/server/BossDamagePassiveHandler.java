@@ -46,14 +46,16 @@ final class BossDamagePassiveHandler {
     private static long computeEffectiveBossDmg(
         PlayerAccount attacker, int attackerActorId, BossRuntime rt, long rawDmg, boolean isPiercing, int skillId
     ) {
-        long dmg = rawDmg;
+        long dmg = (!isPiercing && attackerActorId > 0)
+            ? ItemOptionDiversityHelper.applyLowHpAtkBoost(attacker, rawDmg) : rawDmg;
         int piercePct = !isPiercing
             ? ((attackerActorId < 0 && attacker != null && attacker.pet != null)
                 ? PetNroParityHelper.getPetSkillPiercePct(attacker.pet, skillId)
                 : CombatDamageEngine.getSkillPiercePct(attacker, skillId))
             : 0;
         if (!isPiercing) {
-            long bossDef = Math.max(0L, rt.spec.level * 30L);
+            int flatPierce = (attackerActorId > 0) ? ItemOptionDiversityHelper.getFlatPierce(attacker) : 0;
+            long bossDef = Math.max(0L, rt.spec.level * 30L - flatPierce);
             long effBossDef = piercePct > 0 ? Math.round(bossDef * (100 - piercePct) / 100.0) : bossDef;
             dmg = Math.max(1L, dmg - effBossDef);
             if (rt.actor.defense > 0L) {

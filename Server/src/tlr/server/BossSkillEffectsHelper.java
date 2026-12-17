@@ -82,7 +82,8 @@ final class BossSkillEffectsHelper {
                     }
                 }
             } else {
-                pl.blindUntilMs = Math.max(pl.blindUntilMs, now + stunMs);
+                int effStunMs = (int) ItemOptionDiversityHelper.reduceBlindDurationMs(pl, stunMs);
+                pl.blindUntilMs = Math.max(pl.blindUntilMs, now + effStunMs);
                 pl.clientStunLocked = true;
                 if (pl.energyRecovUntilMs > 0L) GameWorld.cancelEnergyRecovery(pl);
                 if (pl.holdingTroiUntilMs > 0L) GameWorld.releaseCasterTroi(pl);
@@ -97,16 +98,18 @@ final class BossSkillEffectsHelper {
             out.writeByte(3);
             out.writeByte(stunnedActors.size());
             for (PlayerAccount sp : stunnedActors) {
+                int effMs = (sp.petOwnerMaster == null) ? (int) ItemOptionDiversityHelper.reduceBlindDurationMs(sp, stunMs) : stunMs;
                 out.writeInt(sp.playerId);
-                out.writeInt(stunMs);
+                out.writeInt(effMs);
             }
             out.writeByte(0);
         });
         for (PlayerAccount sp : stunnedActors) {
             final int spId = sp.playerId;
+            final int effMs = (sp.petOwnerMaster == null) ? (int) ItemOptionDiversityHelper.reduceBlindDurationMs(sp, stunMs) : stunMs;
             z.broadcast(79, out -> { out.writeByte(12); out.writeInt(spId); out.writeBoolean(true); });
-            z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(spId); out.writeInt(stunMs); });
-            z.broadcast(92, out -> { out.writeByte(98); out.writeInt(spId); out.writeInt(stunMs); out.writeBoolean(true); });
+            z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(spId); out.writeInt(effMs); });
+            z.broadcast(92, out -> { out.writeByte(98); out.writeInt(spId); out.writeInt(effMs); out.writeBoolean(true); });
             if (sp.petOwnerMaster == null) PacketWriter.sendHudBuffTimers(sp);
         }
     }

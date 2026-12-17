@@ -42,12 +42,16 @@ public final class CostumeSoulManager {
         return true;
     }
 
+    private static final int[] SCALABLE_OPT_IDS = {
+        11, 12, 13, 14, 15, 18, 23, 24, 25, 28, 41, 42, 43, 44, 49, 50,
+        83, 85, 88, 89, 117, 118, 119, 120, 121, 122, 123, 128, 129, 130
+    };
+
     public static List<PlayerAccount.ItemOpt> buildScaledOptions(PlayerAccount.ItemInst rawCostume) {
         if (rawCostume == null || rawCostume.options == null || rawCostume.options.isEmpty()) return Collections.emptyList();
         List<PlayerAccount.ItemOpt> out = new ArrayList<>(rawCostume.options.size());
         for (PlayerAccount.ItemOpt op : rawCostume.options) {
-            if (op == null || op.param <= 0) continue;
-            if (op.id == 124 || op.id == 127 || op.id == 125 || op.id == 126 || op.id == 3 || op.id == 40 || op.id == 38) continue;
+            if (op == null || op.param <= 0 || Arrays.binarySearch(SCALABLE_OPT_IDS, op.id) < 0) continue;
             out.add(new PlayerAccount.ItemOpt(op.id, (int) Math.max(1L, ((long) op.param + 5L) / 10L)));
         }
         return out;
@@ -133,6 +137,7 @@ public final class CostumeSoulManager {
                 }
             }
             if (sub.options.isEmpty()) sub.options.addAll(PlayerAccount.createStandardEquipItem(tid).options);
+            else ExtendedEquipManager.normalizeLegacyEquipStats(sub);
             list.add(sub);
         }
         if (!list.isEmpty()) it.embeddedCostumes = list;

@@ -292,9 +292,10 @@ final class PetSkillCastExecutor {
                 }
             }
             if (targetPlayer != null && now >= targetPlayer.shieldUntilMs && Math.hypot(targetPlayer.x - pet.x, targetPlayer.y - pet.y) <= 240.0) {
-                targetPlayer.blindUntilMs = Math.max(targetPlayer.blindUntilMs, now + blindMs);
+                final int effPvpBlindMs = (int) ItemOptionDiversityHelper.reduceBlindDurationMs(targetPlayer, blindMs);
+                targetPlayer.blindUntilMs = Math.max(targetPlayer.blindUntilMs, now + effPvpBlindMs);
                 final int pId = targetPlayer.playerId;
-                z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(pId); out.writeInt(blindMs); });
+                z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(pId); out.writeInt(effPvpBlindMs); });
                 PacketWriter.sendHudBuffTimers(targetPlayer);
             }
             z.broadcast(18, out -> {

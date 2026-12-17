@@ -81,7 +81,7 @@ public final class CostumeSoulSmokeTest {
         PlayerAccount.ItemInst cloned = PlayerTradeExecutor.cloneItem(mFull, 1);
         check(cloned != mFull && cloned.embeddedCostumes != null && cloned.embeddedCostumes.size() == 1
             && cloned.embeddedCostumes.get(0) != mFull.embeddedCostumes.get(0)
-            && optVal(cloned.embeddedCostumes.get(0), 41) == 35, "cloneItem phải deep-copy embeddedCostumes & giữ chỉ số gốc");
+            && optVal(cloned.embeddedCostumes.get(0), 41) == 38, "cloneItem phải deep-copy embeddedCostumes & giữ chỉ số gốc");
         PlayerAccount.ItemInst mOther = PlayerAccount.createStandardEquipItem(176);
         mOther.embeddedCostumes = new CopyOnWriteArrayList<>(List.of(PlayerAccount.createStandardEquipItem(404)));
         check(!PlayerTradeExecutor.itemFingerprint(mFull).equals(PlayerTradeExecutor.itemFingerprint(mOther)),
@@ -159,12 +159,12 @@ public final class CostumeSoulSmokeTest {
         PetManager.handleEquipPetItem(p, petSlot);
         check(p.pet.bodyItems[8] != null && p.pet.bodyItems[8].templateId == 458 && p.bagItems[petSlot] == null, "Đệ tử phải mặc được #458 vào ô 8");
 
-        for (int[] sc : new int[][]{{157, 2, 1}, {152, 3, 2}, {404, 3, 2}, {485, 4, 2}}) {
+        for (int[] sc : new int[][]{{157, 1, 1, 1}, {152, 2, 3, 1}, {404, 2, 2, 2}, {485, 4, 3, 2}}) {
             int hp = 0, ki = 0, atk = 0;
             for (PlayerAccount.ItemOpt op : CostumeSoulManager.buildScaledOptions(PlayerAccount.createStandardEquipItem(sc[0]))) {
                 if (op.id == 41) hp = op.param; else if (op.id == 42) ki = op.param; else if (op.id == 43) atk = op.param;
             }
-            check(hp == sc[1] && ki == sc[1] && atk == sc[2], "Sai scale 10% #" + sc[0] + ": " + hp + "/" + ki + "/" + atk);
+            check(hp == sc[1] && ki == sc[2] && atk == sc[3], "Sai scale 10% #" + sc[0] + ": " + hp + "/" + ki + "/" + atk);
         }
 
         int[] b3bIds = {485, 466, 478, 479, 480, 481, 482, 486, 493, 500};
@@ -173,7 +173,8 @@ public final class CostumeSoulSmokeTest {
         for (int cid : b3bIds) fullSoul.embeddedCostumes.add(PlayerAccount.createStandardEquipItem(cid));
         PlayerAccount.EquipBonus eb = new PlayerAccount.EquipBonus();
         CostumeSoulManager.accumulateEmbeddedBonus(fullSoul, eb);
-        check(eb.pctHp == 40 && eb.pctMp == 40 && eb.pctAtk == 20, "10 B3B phải cộng +40% HP/KI & +20% SĐ");
+        check(eb.flatHp == 6_000L && eb.flatMp == 9_000L && eb.flatAtk == 1_020L
+            && eb.pctHp == 27 && eb.pctMp == 28 && eb.pctAtk == 23, "10 B3B sai scale tổng: " + eb.pctHp + "/" + eb.pctMp + "/" + eb.pctAtk);
 
         Arrays.fill(p.bodyItems, null);
         p.bodyItems[8] = fullSoul; p.mapId = 54; p.recalcStats(true);
@@ -261,8 +262,8 @@ public final class CostumeSoulSmokeTest {
         p.bagItems[10] = null;
         CostumeSoulManager.handlePacket(p, 35, pkt((byte) 3, 0));
         check(p.gem == 0L && p.bagItems[0].embeddedCostumes.size() == 9 && p.bagItems[10] != null && p.bagItems[10].templateId == 485
-            && optVal(p.bagItems[10], 41) == 35 && optVal(p.bagItems[10], 42) == 35 && optVal(p.bagItems[10], 43) == 22,
-            "Gỡ trả #485 phải trừ 20N và giữ nguyên chỉ số gốc +35/35/22%");
+            && optVal(p.bagItems[10], 41) == 38 && optVal(p.bagItems[10], 42) == 26 && optVal(p.bagItems[10], 43) == 17,
+            "Gỡ trả #485 phải trừ 20N và giữ nguyên chỉ số gốc +38/26/17%");
 
         p.gold = 5_000_000L; p.gem = 30L; p.bagItems[11] = PlayerAccount.createStandardEquipItem(404);
         CostumeSoulManager.handlePacket(p, 112, pkt((byte) 0, 4));
@@ -292,15 +293,15 @@ public final class CostumeSoulSmokeTest {
 
         p.bodyItems[8] = mSoul; p.pet.bodyItems[8] = pSoul;
         p.recalcStats(true);
-        check(p.maxHp == 28_000L && p.maxMp == 28_000L && p.attack == 1_200L, "Master #176 full B3B sai stats: " + p.maxHp + "/" + p.attack);
-        check(p.pet.maxHp == 28_000L && p.pet.maxMp == 28_000L && p.pet.attack == 1_200L, "Pet #458 full B3B sai stats: " + p.pet.maxHp + "/" + p.pet.attack);
+        check(p.maxHp == 33_020L && p.maxMp == 37_120L && p.attack == 2_485L, "Master #176 full B3B sai stats: " + p.maxHp + "/" + p.attack);
+        check(p.pet.maxHp == 33_020L && p.pet.maxMp == 37_120L && p.pet.attack == 2_485L, "Pet #458 full B3B sai stats: " + p.pet.maxHp + "/" + p.pet.attack);
 
         PlayerAccount.ItemInst[] loaded = new PlayerAccount.ItemInst[2];
         PlayerAccount.readItemsJson(new JsonReader().parse(PlayerAccount.itemsToJson(new PlayerAccount.ItemInst[]{mSoul, pSoul})), loaded);
         for (int idx = 0; idx < 2; idx++) {
             check(loaded[idx] != null && loaded[idx].embeddedCostumes != null && loaded[idx].embeddedCostumes.size() == 10, "JSON mất embeddedCostumes");
             PlayerAccount.ItemInst firstSub = loaded[idx].embeddedCostumes.get(0);
-            check(firstSub.templateId == 485 && optVal(firstSub, 41) == 35 && optVal(firstSub, 43) == 22, "JSON mất chỉ số gốc");
+            check(firstSub.templateId == 485 && optVal(firstSub, 41) == 38 && optVal(firstSub, 43) == 17, "JSON mất chỉ số gốc");
         }
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream(512);
@@ -311,16 +312,16 @@ public final class CostumeSoulSmokeTest {
             check((in.readByte() & 0xFF) == 0 && (in.readByte() & 0xFF) == 0 && (in.readByte() & 0xFF) == 0, "Wire options/stones/souls phải rỗng");
             int embCnt = in.readByte() & 0xFF;
             check(embCnt == 10, "Wire agh.p phải có 10 cải trang");
+            int[][] expS = {{4,3,2},{2,2,3},{2,2,2},{3,4,2},{2,2,3},{3,4,2},{2,2,2},{4,3,2},{2,2,3},{3,4,2}};
             for (int i = 0; i < embCnt; i++) {
-                int sid = in.readInt(), sq = in.readInt();
-                long sExp = in.readLong(); in.readBoolean();
+                int sid = in.readInt(), sq = in.readInt(); long sExp = in.readLong(); in.readBoolean();
                 int oc = in.readByte() & 0xFF, hp = 0, ki = 0, atk = 0;
                 for (int k = 0; k < oc; k++) {
                     int oid = in.readInt(), oval = in.readInt();
                     if (in.readBoolean()) { in.readInt(); in.readInt(); }
                     if (oid == 41) hp = oval; else if (oid == 42) ki = oval; else if (oid == 43) atk = oval;
                 }
-                check(sid == b3bIds[i] && sq == 1 && sExp == -1L && hp == 4 && ki == 4 && atk == 2, "Wire view #" + sid + " sai scale/exp");
+                check(sid == b3bIds[i] && sq == 1 && sExp == -1L && hp == expS[i][0] && ki == expS[i][1] && atk == expS[i][2], "Wire #" + sid + " sai");
                 check((in.readByte() & 0xFF) == 0 && (in.readByte() & 0xFF) == 0 && (in.readByte() & 0xFF) == 0, "Wire nested phải rỗng");
                 in.readByte(); in.readByte();
             }

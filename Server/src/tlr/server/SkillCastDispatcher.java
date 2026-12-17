@@ -46,10 +46,12 @@ public final class SkillCastDispatcher {
         DataMain.SkillTemplateDef st = DataMain.SKILLS.get(skillId);
         if (st == null) return;
         DataMain.SkillLevelDef lvDef = st.getLevel(learnedLv);
-        int cdMs = DataMain.getEffectiveCooldownMs(skillId, learnedLv);
-        if (cdMs <= 0 && (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 40 || skillId == 44)) {
-            cdMs = (skillId == 38 || skillId == 44) ? 400 : 500;
+        int baseCdMs = DataMain.getEffectiveCooldownMs(skillId, learnedLv);
+        if (baseCdMs <= 0 && (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 40 || skillId == 44)) {
+            baseCdMs = (skillId == 38 || skillId == 44) ? 400 : 500;
         }
+        int cdMs = (int) ItemOptionDiversityHelper.applySkillCooldownReduction(p, baseCdMs);
+        final int cdOffsetMs = Math.max(0, baseCdMs - cdMs);
         long lastUse = p.lastSkillUseMs.getOrDefault(skillId, 0L);
         if (WorldConfig.isPlayerMeleeSkill(skillId) || skillId == 40 || skillId == 44) {
             if (now - lastUse < cdMs - 110) return;
@@ -180,7 +182,7 @@ public final class SkillCastDispatcher {
             PacketWriter.send(p.conn, 28, out -> {
                 out.writeByte(0);
                 out.writeByte(skillId);
-                out.writeInt(0);
+                out.writeInt(cdOffsetMs);
             });
         }
 
@@ -192,5 +194,10 @@ public final class SkillCastDispatcher {
         if (NamekSkillExecutor.tryExecute(z, p, skillId, learnedLv, clampedLv, lvDef, dmgPct, mpCost, targetType, targetId, now)) return;
         if (XaydaSkillExecutor.tryExecute(z, p, skillId, learnedLv, clampedLv, lvDef, dmgPct, mpCost, targetType, targetId, now)) return;
         LegacyAuxSkillExecutor.tryExecute(z, p, skillId, learnedLv, clampedLv, lvDef, dmgPct, mpCost, targetType, targetId, now);
+    }
+
+    static int computeCooldownOffsetMs(PlayerAccount p, int skillId, int learnedLv) {
+        int baseCdMs = DataMain.getEffectiveCooldownMs(skillId, learnedLv);
+        return Math.max(0, baseCdMs - (int) ItemOptionDiversityHelper.applySkillCooldownReduction(p, baseCdMs));
     }
 }

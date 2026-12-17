@@ -62,22 +62,22 @@ public final class TitleWingEquipManager {
 
     static {
         // Ô 9 — 4 Pet bay đầu (cố định)
-        reg(265, SLOT_FLYING_PET, 36, 1, 180, new int[][]{{28, 10, 10}, {89, 5, 5}});
-        reg(271, SLOT_FLYING_PET, 36, 2, 180, new int[][]{{42, 10, 10}, {122, 5, 5}});
-        reg(305, SLOT_FLYING_PET, 36, 3, 220, new int[][]{{41, 10, 10}, {23, 10, 10}});
-        reg(410, SLOT_FLYING_PET, 36, 4, 320, new int[][]{{43, 8, 8}, {89, 5, 5}});
+        reg(265, SLOT_FLYING_PET, 36, 1, 180, new int[][]{{11, 3000, 3000}, {12, 3000, 3000}, {28, 10, 10}, {89, 5, 5}, {44, 10, 10}});
+        reg(271, SLOT_FLYING_PET, 36, 2, 180, new int[][]{{12, 6000, 6000}, {42, 10, 10}, {122, 5, 5}, {130, 5, 5}});
+        reg(305, SLOT_FLYING_PET, 36, 3, 220, new int[][]{{11, 6000, 6000}, {15, 200, 200}, {41, 10, 10}, {23, 10, 10}});
+        reg(410, SLOT_FLYING_PET, 36, 4, 320, new int[][]{{13, 450, 450}, {43, 8, 8}, {89, 5, 5}, {119, 5, 5}});
 
         // Ô 9 — 3 Pet bay Săn Boss (roll RANDOM trong khoảng [min, max] khi mua/tạo vật phẩm)
-        reg(464, SLOT_FLYING_PET, 36, 7, 550, new int[][]{{42, 15, 20}, {122, 5, 10}, {88, 5, 10}});
-        reg(462, SLOT_FLYING_PET, 36, 5, 550, new int[][]{{43, 10, 15}, {89, 10, 15}, {18, 5, 10}});
-        reg(463, SLOT_FLYING_PET, 36, 6, 550, new int[][]{{41, 15, 20}, {23, 15, 20}});
+        reg(464, SLOT_FLYING_PET, 36, 7, 550, new int[][]{{12, 8000, 16000}, {42, 15, 20}, {122, 5, 10}, {88, 5, 10}, {130, 5, 10}});
+        reg(462, SLOT_FLYING_PET, 36, 5, 550, new int[][]{{13, 600, 1200}, {43, 10, 15}, {89, 10, 15}, {18, 5, 10}});
+        reg(463, SLOT_FLYING_PET, 36, 6, 550, new int[][]{{11, 8000, 16000}, {15, 250, 450}, {41, 15, 20}, {23, 15, 20}});
 
         // Ô 10 — Đeo lưng (type=37, backEquipId=1)
-        reg(267, SLOT_BACK_EQUIP, 37, 1, 400, new int[][]{{41, 10, 10}, {42, 10, 10}, {43, 7, 7}});
+        reg(267, SLOT_BACK_EQUIP, 37, 1, 400, new int[][]{{13, 800, 800}, {41, 10, 10}, {42, 10, 10}, {43, 8, 8}, {119, 8, 8}});
 
         // Ô 12 — Danh hiệu (type=46, titleId 1..2)
-        reg(383, SLOT_TITLE, 46, 1, 650, new int[][]{{41, 16, 16}, {42, 16, 16}, {43, 10, 10}});
-        reg(385, SLOT_TITLE, 46, 2, 650, new int[][]{{28, 20, 20}, {89, 10, 10}});
+        reg(383, SLOT_TITLE, 46, 1, 650, new int[][]{{13, 1200, 1200}, {41, 16, 16}, {42, 16, 16}, {43, 10, 10}, {18, 6, 6}});
+        reg(385, SLOT_TITLE, 46, 2, 650, new int[][]{{11, 10000, 10000}, {12, 10000, 10000}, {28, 20, 20}, {89, 10, 10}, {44, 10, 10}});
     }
 
     private static void reg(int templateId, int slot, int itemType, int renderId, int gemPrice, int[][] optRanges) {
@@ -166,8 +166,24 @@ public final class TitleWingEquipManager {
         if (inst == null || !isAllowedTemplateId(inst.templateId)) return;
         List<int[]> custom = DataMain.studioItemOptionConfigs.get(inst.templateId);
         if (custom != null && !custom.isEmpty()) return;
-        if (inst.options.isEmpty()) {
+        EquipSpec sp = SPECS.get(inst.templateId);
+        if (sp == null) return;
+        if (inst.options.isEmpty() || !sp.isRandomRollSpec()) {
             populateOptions(inst);
+            return;
+        }
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        for (int[] r : sp.optRanges) {
+            boolean found = false;
+            for (PlayerAccount.ItemOpt op : inst.options) {
+                if (op != null && op.id == r[0]) { found = true; break; }
+            }
+            if (!found) {
+                int minV = r[1];
+                int maxV = (r.length >= 3) ? Math.max(minV, r[2]) : minV;
+                int val = (maxV > minV) ? rng.nextInt(minV, maxV + 1) : minV;
+                inst.options.add(new PlayerAccount.ItemOpt(r[0], val));
+            }
         }
     }
 

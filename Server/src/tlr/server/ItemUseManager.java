@@ -181,80 +181,14 @@ public final class ItemUseManager {
                 : "Phó bản Doanh Trại Độc Nhãn hiện chưa mở!");
         } else if (tpl.id == 177 || tpl.id == 180 || tpl.id == 181 || tpl.type == 75) {
             PacketWriter.sendToast(p.conn, "Vật phẩm nhiệm vụ - hãy thu thập đủ số lượng rồi giao cho NPC!");
-        } else if (isPersistentTimedBuffItem(tpl.id)) {
-            long durMs = getTimedBuffItemDurationMs(tpl.id);
-            long now = System.currentTimeMillis();
-            it.quantity -= 1;
-            if (it.quantity <= 0) p.bagItems[bagIdx] = null;
-            long prevMaxHp = p.maxHp;
-            long prevMaxMp = p.maxMp;
-            long baseUntil = Math.max(now, p.itemBuffUntilMs.getOrDefault(tpl.id, 0L));
-            p.itemBuffUntilMs.put(tpl.id, baseUntil + durMs);
-            p.recalcStats(false);
-            if (tpl.id == 254) { // Cà rốt also heals 50% HP & MP!
-                p.hp = Math.min(p.maxHp, p.hp + p.maxHp / 2L);
-                p.mp = Math.min(p.maxMp, p.mp + p.maxMp / 2L);
-            } else {
-                if (p.maxHp > prevMaxHp) p.hp = Math.min(p.maxHp, p.hp + (p.maxHp - prevMaxHp));
-                if (p.maxMp > prevMaxMp) p.mp = Math.min(p.maxMp, p.mp + (p.maxMp - prevMaxMp));
-            }
-            PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
-            PacketWriter.sendHpMpUpdate(p.conn, p);
-            PacketWriter.sendBagItems(p.conn, p);
-            PacketWriter.sendItemShortcuts(p.conn, p);
-            PacketWriter.sendHudBuffTimers(p);
-            PacketWriter.sendToast(p.conn, "Đã sử dụng " + tpl.name + "!");
-            p.save();
-        } else if (tpl.type == 19 || tpl.type == 31) {
-            it.quantity -= 1;
-            if (it.quantity <= 0) p.bagItems[bagIdx] = null;
-            p.stamina = p.maxStamina;
-            p.hp = Math.min(p.maxHp, p.hp + p.maxHp / 2);
-            p.mp = Math.min(p.maxMp, p.mp + p.maxMp / 2);
-            PacketWriter.send(p.conn, 52, out -> {
-                out.writeByte(11);
-                out.writeInt(p.stamina);
-                out.writeInt(p.maxStamina);
-            });
-            PacketWriter.sendHpMpUpdate(p.conn, p);
-            PacketWriter.sendBagItems(p.conn, p);
-            PacketWriter.sendToast(p.conn, "Đã dùng " + tpl.name + "!");
-            p.save();
+        } else if (ConsumableBuffDiversityHelper.tryHandleConsumableUse(p.conn, p, bagIdx, tpl, System.currentTimeMillis())) {
+            return;
         } else if (FeatureFlags.ENABLE_CLAN_SYSTEM && tpl.id == ClanManager.ITEM_CLAN_FLAG) {
             PacketWriter.sendToast(p.conn, "Cất vào Rương bang hoặc giữ trong Hành trang để khai mở Kỹ năng Bang hội!");
         } else if (FeatureFlags.ENABLE_CLAN_SYSTEM && tpl.type == 40) {
             PacketWriter.sendToast(p.conn, "Cất Biểu tượng bang vào Rương bang để Bang chủ đổi cờ bang!");
         } else {
             PacketWriter.sendToast(p.conn, "Đã sử dụng " + tpl.name);
-        }
-    }
-
-    private static boolean isPersistentTimedBuffItem(int itemId) {
-        for (int id : PlayerAccount.PERSISTENT_BUFF_ITEM_ORDER) {
-            if (id == itemId) return true;
-        }
-        return false;
-    }
-
-    private static long getTimedBuffItemDurationMs(int itemId) {
-        switch (itemId) {
-            case 254: return 60_000L;            // Cà rốt (60s)
-            case 306:                            // Cuồng huyết (10p chuẩn NRO/TLR)
-            case 307:                            // Nộ khí (10p)
-            case 308:                            // Giáp Xên Bọ Hung (10p)
-            case 317:                            // Bổ huyết (10p)
-            case 318:                            // Bổ khí (10p)
-            case 319:                            // Thần giáp Cell Max (10p)
-            case 320: return 10L * 60_000L;      // Cuồng nộ (10p)
-            case 238:                            // Siêu thần thuỷ (10p)
-            case 418: case 419: case 420:
-            case 421: case 422: case 423:
-                return 10L * 60_000L;            // Kẹo sự kiện (10p)
-            case 222:                            // Phô mai (30p)
-            case 223:                            // Mật ong (30p)
-            case 237: return 30L * 60_000L;      // Siêu thánh thuỷ (30p)
-            case MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR: return MysteryCapsuleManager.DETECTOR_DURATION_MS;
-            default:  return 10L * 60_000L;
         }
     }
 }

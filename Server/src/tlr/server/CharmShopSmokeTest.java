@@ -184,14 +184,17 @@ public final class CharmShopSmokeTest {
         double prevMult = DataMain.studioExpMultiplier; DataMain.studioExpMultiplier = 1.0;
         try {
             long fut = System.currentTimeMillis() + 600_000L;
-            int[][] cases = { {0,0,0,0,1}, {1,0,0,0,2}, {0,1,0,0,3}, {0,0,1,0,4}, {1,1,0,0,5}, {1,0,1,0,6}, {0,1,1,0,7}, {1,1,1,0,9}, {1,1,1,1,10} };
+            int[][] cases = { {0,0,0,1}, {1,0,0,2}, {0,1,0,3}, {0,0,1,4}, {1,1,0,5}, {1,0,1,6}, {0,1,1,7}, {1,1,1,9} };
             for (int[] c : cases) {
                 PlayerAccount p = mkPlayer(9710, "Wisdom", 1, 8); p.level = 1; p.exp = 0L;
-                if (c[0] == 1) p.charmExpireMs.put(506, fut); if (c[1] == 1) p.charmExpireMs.put(514, fut);
-                if (c[2] == 1) p.charmExpireMs.put(515, fut); if (c[3] == 1) p.itemBuffUntilMs.put(223, fut);
-                PlayerExpLevelManager.addPlayerExp(p, 100L, true);
-                check(p.exp == 100L * c[4], "Ma trận Trí Tuệ kỳ vọng x" + c[4] + " (thực tế=" + p.exp + ")");
+                if (c[0] == 1) p.charmExpireMs.put(506, fut); if (c[1] == 1) p.charmExpireMs.put(514, fut); if (c[2] == 1) p.charmExpireMs.put(515, fut);
+                PlayerExpLevelManager.addPlayerExp(p, 100L, true); check(p.exp == 100L * c[3], "Ma trận Trí Tuệ x" + c[3] + ": " + p.exp);
             }
+            PlayerAccount p223 = mkPlayer(9713, "HoneyTNSM", 1, 8); p223.level = 1; p223.exp = 0L;
+            GameWorld.LiveMob m223 = mkMob(1, 17, 1, 10_000L, 0, 0); long baseTn223 = PlayerExpLevelManager.computeNroHitTiemNang(p223, m223, 100L);
+            p223.itemBuffUntilMs.put(223, fut); p223.recalcStats(true); PlayerExpLevelManager.addPlayerExp(p223, 100L, false);
+            check(p223.bonusExpPct == 100 && PlayerExpLevelManager.computeNroHitTiemNang(p223, m223, 100L) == baseTn223 * 2L && p223.exp == 100L,
+                "#223 Mật ong phải +100% bonusExpPct -> x2 TNSM quái & không nhân Quest");
 
             PlayerAccount master = mkPlayer(9711, "Firewall", 1, 8); master.level = 1; master.exp = 0L;
             master.charmExpireMs.put(506, fut); master.charmExpireMs.put(514, fut); master.charmExpireMs.put(515, fut);

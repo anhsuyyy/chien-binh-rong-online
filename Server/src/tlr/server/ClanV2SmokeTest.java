@@ -117,29 +117,32 @@ public final class ClanV2SmokeTest {
         ClanSkillChestService.upgradeOrSwapSkill(ld, 1);
         check(((MockConn) ld.conn).lastToast().contains("Bậc Biểu tượng"), "cmd=95 sub=18 phải là no-op giải thích B1/B2/B3");
 
-        // Kiểm tra Bậc 1 (5% TNSM/Vàng, 10% HP/KI, 5% SĐ, 2% CM, 3% Né)
+        // Kiểm tra Bậc 1 (icon #302: +2k HP/+5% TNSM; skill B1: 5/10/5/2/3 + phẳng 2k HP-KI / 150 SĐ / +2% STCM / 100 Giáp)
         long baseHp50 = 50 * 400L, baseMp50 = 50 * 400L, baseAtk50 = 50 * 20L, baseCrit50 = 50L;
         reg.recalcStats(true);
-        check(reg.bonusExpPct == 5 && reg.bonusGoldPct == 5
-            && reg.maxHp == Math.round(baseHp50 * 1.10) && reg.maxMp == Math.round(baseMp50 * 1.10)
-            && reg.attack == Math.round(baseAtk50 * 1.05) && reg.crit == baseCrit50 + 20L && reg.dodgePct == 3,
+        check(reg.bonusExpPct == 10 && reg.bonusGoldPct == 5
+            && reg.maxHp == Math.round((baseHp50 + 4_000L) * 1.10) && reg.maxMp == Math.round((baseMp50 + 2_000L) * 1.10)
+            && reg.attack == Math.round((baseAtk50 + 150L) * 1.05) && reg.crit == baseCrit50 + 20L
+            && reg.critDmgPct == 1_020L && reg.defense == 200L && reg.dodgePct == 3,
             "Kỹ năng Bang Bậc 1 sai stat (hp=" + reg.maxHp + ", atk=" + reg.attack + ", crit=" + reg.crit + ", dodge=" + reg.dodgePct + ")");
 
-        // Đổi sang Bậc 2 (#299 id=3, 300 Ngọc Quỹ) -> 10/15/10/4/6 & cập nhật online ngay lập tức
+        // Đổi sang Bậc 2 (#299 id=3, 300N: +5k HP-KI/+150 Giáp; skill B2: 10/15/10/4/6 + phẳng 5k/350/+4% STCM/200)
         cl.gemFund = 1_200L;
         ClanSkillChestService.handleClanShopBuy(dep, 0, 299, 1);
         check(cl.iconId == 3 && cl.iconTier == 2 && cl.gemFund == 900L, "Bang phó phải đổi được Biểu tượng B2 bằng 300 Ngọc quỹ");
         check(reg.bonusExpPct == 10 && reg.bonusGoldPct == 10
-            && reg.maxHp == Math.round(baseHp50 * 1.15) && reg.maxMp == Math.round(baseMp50 * 1.15)
-            && reg.attack == Math.round(baseAtk50 * 1.10) && reg.crit == baseCrit50 + 40L && reg.dodgePct == 6,
+            && reg.maxHp == Math.round((baseHp50 + 10_000L) * 1.15) && reg.maxMp == Math.round((baseMp50 + 10_000L) * 1.15)
+            && reg.attack == Math.round((baseAtk50 + 350L) * 1.10) && reg.crit == baseCrit50 + 40L
+            && reg.critDmgPct == 1_040L && reg.defense == 450L && reg.dodgePct == 6,
             "Đổi Biểu tượng B2 phải lập tức cập nhật stat B2 cho thành viên online");
 
-        // Đổi sang Bậc 3 (#300 id=4, 800 Ngọc Quỹ) qua sub=28 -> 15/25/15/6/10
+        // Đổi sang Bậc 3 (#300 id=4, 800N: +800 SĐ/+6% XG; skill B3: 15/25/15/6/10 + phẳng 10k/700/+6% STCM/400)
         ClanSkillChestService.buyOrEquipClanLogo(ld, 4);
         check(cl.iconId == 4 && cl.iconTier == 3 && cl.gemFund == 100L, "Đổi Biểu tượng B3 qua sub=28 phải trừ 800 Ngọc quỹ");
         check(reg.bonusExpPct == 15 && reg.bonusGoldPct == 15
-            && reg.maxHp == Math.round(baseHp50 * 1.25) && reg.maxMp == Math.round(baseMp50 * 1.25)
-            && reg.attack == Math.round(baseAtk50 * 1.15) && reg.crit == baseCrit50 + 60L && reg.dodgePct == 10,
+            && reg.maxHp == Math.round((baseHp50 + 10_000L) * 1.25) && reg.maxMp == Math.round((baseMp50 + 10_000L) * 1.25)
+            && reg.attack == Math.round((baseAtk50 + 1_500L) * 1.15) && reg.crit == baseCrit50 + 60L
+            && reg.critDmgPct == 1_060L && reg.defense == 500L && reg.pierceMeleePct == 6 && reg.pierceKiPct == 6 && reg.dodgePct == 10,
             "Đổi Biểu tượng B3 phải lập tức cập nhật stat B3 cho thành viên online");
 
         // buildClanStatPairsLocked xuất đủ 7 cặp [optId, val]

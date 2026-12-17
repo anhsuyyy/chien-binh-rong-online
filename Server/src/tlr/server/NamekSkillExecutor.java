@@ -141,8 +141,9 @@ public final class NamekSkillExecutor {
                     double kiRatio = Math.min(1.0, Math.max(0.05, (double) drainedKi / Math.max(1.0, (double) p.maxMp)));
                     p.mp = 0L;
                     p.lastSkillUseMs.put(22, nowLaser);
+                    final int cdOff22 = SkillCastDispatcher.computeCooldownOffsetMs(p, 22, makanLv);
                     PacketWriter.sendHpMpUpdate(p.conn, p);
-                    PacketWriter.send(p.conn, 28, out -> { out.writeByte(0); out.writeByte(22); out.writeInt(0); });
+                    PacketWriter.send(p.conn, 28, out -> { out.writeByte(0); out.writeByte(22); out.writeInt(cdOff22); });
                     final long fixedMakanDmg = Math.max(50L, Math.round(p.equipMaxMp * (makanPct / 100.0) * kiRatio));
                     final long dmg;
                     if (hitBoss) {

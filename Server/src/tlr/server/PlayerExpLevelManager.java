@@ -35,8 +35,9 @@ public final class PlayerExpLevelManager {
         } else if (levelDiff < -5) {
             base = base / 2L;            // GDD: Quái thấp hơn > 5 cấp -> giảm 50% EXP / TNSM!
         }
-        if (p.bonusExpPct > 0) {
-            base = Math.round(base * (1.0 + p.bonusExpPct / 100.0)); // #104 Linh hồn luyện tập, Ván bay & #418 Kẹo đỏ
+        int totalExpPct = Math.max(0, p.bonusExpPct) + ItemOptionDiversityHelper.getClanProximityExpPct(p.currentZone, p);
+        if (totalExpPct > 0) {
+            base = Math.round(base * (1.0 + totalExpPct / 100.0)); // #104, Ván bay, buff & opt 75 / Clan Skill 1
         }
         long eliteMult = m.isWorldBoss ? 5L : (m.variantId == 2 ? 3L : (m.variantId == 1 ? 2L : 1L));
         return Math.max(5L, base * eliteMult);
@@ -51,7 +52,7 @@ public final class PlayerExpLevelManager {
         if (p == null) return;
         p.ensureNroStatsMigrated();
         long now = System.currentTimeMillis();
-        double itemExpMult = p.getItemExpMultiplier(now);
+        double itemExpMult = 1.0;
         if (isMobCombat && FeatureFlags.ENABLE_CHARM_SHOP) {
             itemExpMult += CharmShopManager.getWisdomExpBonus(p, now);
         }

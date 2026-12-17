@@ -66,38 +66,33 @@ public final class EconomyItemsParitySmokeTest {
     }
 
     private static void verifyBuffItems10m() {
-        check(DataMain.itemVersion >= 176, "version_item phải >= v176 (hiện v" + DataMain.itemVersion + ")");
+        check(DataMain.itemVersion >= 179, "version_item phải >= v179 (hiện v" + DataMain.itemVersion + ")");
         check(DataMain.ITEMS.get(320).desc.contains("100%") && DataMain.ITEMS.get(317).desc.contains("100%")
             && DataMain.ITEMS.get(318).desc.contains("100%") && DataMain.ITEMS.get(308).desc.contains("50%"),
             "Mô tả 4 buff 10p #320/#317/#318/#308 chưa cập nhật");
 
         PlayerAccount p = mkPlayer(9401, "BuffHero", 1, 50, 0L);
-        long baseHp = p.maxHp, baseMp = p.maxMp, baseAtk = p.attack;
+        long baseHp = p.maxHp, baseMp = p.maxMp, baseAtk = p.attack, baseDef = p.defense;
         p.bagItems[0] = new PlayerAccount.ItemInst(320, 1);
         ItemUseManager.useConsumable(p, 0, 1);
         check(p.bagItems[0] == null && p.attack == Math.round(baseAtk * 2.0) && p.maxHp == baseHp,
             "#320 Cuồng nộ phải +100% SĐ gốc & không trừ HP");
 
-        p.bagItems[0] = new PlayerAccount.ItemInst(317, 1);
-        ItemUseManager.useConsumable(p, 0, 1);
+        p.bagItems[0] = new PlayerAccount.ItemInst(317, 1); ItemUseManager.useConsumable(p, 0, 1);
         check(p.maxHp == Math.round(baseHp * 2.0), "#317 Bổ huyết phải +100% HP gốc");
-        p.itemBuffUntilMs.put(306, System.currentTimeMillis() + 60_000L);
-        p.recalcStats(false);
-        check(p.maxHp == Math.round(baseHp * 2.0), "#317 và #306 không được cộng dồn thành +200% HP");
-
-        p.bagItems[0] = new PlayerAccount.ItemInst(318, 1);
-        ItemUseManager.useConsumable(p, 0, 1);
+        p.bagItems[0] = new PlayerAccount.ItemInst(306, 1); ItemUseManager.useConsumable(p, 0, 1);
+        check(!p.hasActiveItemBuff(317, System.currentTimeMillis()) && p.maxHp == Math.round((baseHp + 25_000L) * 2.20),
+            "#306 phải ghi đè #317 lên +120% + 25k HP");
+        p.bagItems[0] = new PlayerAccount.ItemInst(318, 1); ItemUseManager.useConsumable(p, 0, 1);
         check(p.maxMp == Math.round(baseMp * 2.0), "#318 Bổ khí phải +100% KI gốc");
-        p.itemBuffUntilMs.put(307, System.currentTimeMillis() + 60_000L);
-        p.recalcStats(false);
-        check(p.maxMp == Math.round(baseMp * 2.0), "#318 và #307 không được cộng dồn thành +200% KI");
-
-        p.bagItems[0] = new PlayerAccount.ItemInst(308, 1);
-        ItemUseManager.useConsumable(p, 0, 1);
-        long now = System.currentTimeMillis();
-        check(p.getItemDamageReductionPct(now) == 50, "#308 Giáp Xên phải giảm 50% sát thương");
-        p.itemBuffUntilMs.put(319, now + 60_000L);
-        check(p.getItemDamageReductionPct(now) == 50, "#308 và #319 không được cộng dồn thành 100%");
+        p.bagItems[0] = new PlayerAccount.ItemInst(307, 1); ItemUseManager.useConsumable(p, 0, 1);
+        check(!p.hasActiveItemBuff(318, System.currentTimeMillis()) && p.maxMp == Math.round((baseMp + 25_000L) * 2.20),
+            "#307 phải ghi đè #318 lên +120% + 25k KI");
+        p.bagItems[0] = new PlayerAccount.ItemInst(308, 1); ItemUseManager.useConsumable(p, 0, 1);
+        long now = System.currentTimeMillis(); check(p.getItemDamageReductionPct(now) == 50, "#308 phải giảm 50% sát thương");
+        p.bagItems[0] = new PlayerAccount.ItemInst(319, 1); ItemUseManager.useConsumable(p, 0, 1); now = System.currentTimeMillis();
+        check(!p.hasActiveItemBuff(308, now) && p.getItemDamageReductionPct(now) == 60 && p.defense == baseDef + 800L,
+            "#319 phải ghi đè #308 lên 60% DR + 800 Giáp");
     }
 
     private static void verifyGoldBarAndShopSellPrices() {
