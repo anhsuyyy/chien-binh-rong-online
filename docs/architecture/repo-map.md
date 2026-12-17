@@ -1,22 +1,22 @@
 # Bản Đồ Cấu Trúc Dự Án Tinh Linh Rồng (`repo-map.md`)
 
-> **Ngày rà soát kiểm chứng**: `2026-12-06`
+> **Ngày rà soát kiểm chứng**: `2026-12-17`
 
 ## 1. Nguồn Chuẩn Duy Nhất (`Source of Truth` — Được phép chỉnh sửa)
 
 | Vùng / Thư mục | Vai trò chính xác | Công cụ Build / Đồng bộ |
 | :--- | :--- | :--- |
-| `Client/patch_src/` | Mã nguồn vá Client (`65` file `.java`, Java 8) | `python scripts/build_client.py` |
+| `Client/patch_src/` | Mã nguồn vá Client (`144` file `.java`, Java 8 LibGDX, xác thực `-Xverify:all` trên `3,515` class) | `python scripts/build_client.py` |
 | `Client/game.jar.bak_tlr103` | Base JAR gốc sạch `v1.0.3` làm nền biên dịch & đóng gói *(KHÔNG ghi đè)* | Chỉ đọc bởi `build_client.py` |
-| `Server/src/tlr/server/` | Mã nguồn Server KryoNet + HTTP + WsBridge (`36` file `.java` đơn nhiệm `76–490` dòng/file: `StatPointManager`, `SkillLearnManager`, `PlayerExpLevelManager`, `LevelCapManager`, `BasicAttackBeamSkills`, `EarthSkillExecutor`, `NamekSkillExecutor`, `XaydaSkillExecutor`, `CombatDamageEngine`, `MobDropPickupManager`, `BagEquipManager`, `ItemUseManager`, `NpcDialogueManager`, `SpaceportCapsuleManager`, `ShopManager`, `MapTransferManager`, `MobZoneAiLoop`..., Java 11+) | `python scripts/build_server.py` + `python scripts/verify_game.py` |
-| `Server/data/versions/` | 6 bảng nhị phân gốc (`version_resources`, `item`, `skill`, `map`, `mob`, `character`) | Đọc bởi `DataMain.java`, sửa qua `Studio/` |
-| `Server/data/studio-overrides.json` | Cấu hình ghi đè Boss, Skill, tỉ lệ EXP/Drop từ Web Studio | `Studio/server.mjs` (`:18888`) |
+| `Server/src/tlr/server/` | Mã nguồn Server KryoNet + HTTP + WsBridge (`171` file `.java` đơn nhiệm `<= 400` dòng/file, gồm `39` bộ `*SmokeTest.java` chạy `16,000+` điểm kiểm thử tự động, Java 11+) | `python scripts/build_server.py` + `python scripts/verify_game.py` |
+| `Server/data/versions/` | 6 bảng nhị phân gốc (`version_resources`, `item`, `skill`, `map`, `mob`, `character`) phục vụ `95` bản đồ (`#1..#88` + `#111..#117`) | Đọc bởi `DataMain.java`, sửa qua `Studio/` |
+| `Server/data/studio-overrides.json` | Cấu hình ghi đè Boss, Skill, Shop, tỉ lệ EXP/Drop từ Web Studio | `Studio/server.mjs` (`:18888`) |
 | `Server/data/vanilla_baseline.idx` | Bảng đối chiếu CRC32 `18,048` tài nguyên gốc | Đọc bởi `ResourceSyncService.java` |
-| `Assets_Game/` | **Kho hình ảnh & âm thanh ĐANG DÙNG** gom trọn từng thực thể vào 1 thư mục riêng (kèm Icon + Ảnh chết/linh hồn + Pose/VFX) theo hệ mã ID 6 chữ số chuẩn (`1CCCSS .. 6MMMLL`) | `python scripts/sync_assets.py` (`Dong-Bo-Assets.bat`) |
-| `Studio/` | Mã nguồn công cụ quản trị Web Studio (`:18888`) | `Chay-Web-Studio.bat` |
-| `WebPortal/` | Mã nguồn Trang chủ & Đăng ký tài khoản (`anhsuyyy.github.io/tinh-linh-rong`) | Repo riêng `WebPortal/.git` |
-| `scripts/` | Toàn bộ script chuẩn (`build_client.py`, `build_server.py`, `sync_assets.py`, `build_tlr_apk.py`...) | Python 3 |
-| `.agent/skills/` & `GDD.md` | 7 Skill chuyên sâu cho AI + Tài liệu thiết kế tổng | Cập nhật khi đổi cơ chế game |
+| `Assets_Game/` | **Kho hình ảnh & âm thanh ĐANG DÙNG** (`18,054` icon, `1,517` ảnh nền bản đồ, `412` UI/Audio/Particles) theo hệ mã ID 6 chữ số chuẩn (`1CCCSS .. 7xxxxx`) | `python scripts/sync_assets.py` (`Dong-Bo-Assets.bat`) |
+| `Studio/` | Mã nguồn công cụ quản trị LiveOps Web Studio (`24` tệp, Node.js `:18888`) | `Chay-Web-Studio.bat` |
+| `WebPortal/` | Mã nguồn Trang chủ & BXH Sức mạnh | Repo riêng `WebPortal/.git` |
+| `scripts/` | Toàn bộ `18` script Python chuẩn (`build_client.py`, `build_server.py`, `sync_assets.py`, `build_pc_client.py`, `build_tlr_apk.py`, `verify_game.py`...) | Python 3 |
+| `README.md`, `docs/` & `GDD.md` | Trang giới thiệu GitHub, Hồ sơ khách hàng (`docs/CLIENT_BROCHURE.md`), Sổ trạng thái tính năng (`docs/feature-status.md`) & Tài liệu thiết kế tổng | Cập nhật khi đổi cơ chế game |
 
 ---
 
