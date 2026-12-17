@@ -1,14 +1,12 @@
 # AGENTS.md — Quy Tắc Định Tuyến Từng File Nhỏ & Chống Lỗi Chéo (`Chiến Binh Rồng Online`)
 
-Mọi Agent tại `D:\VibeCode\TLR` **BẮT BUỘC** theo quy tắc **1 Việc = 1 File Nhỏ**:
+Mọi Agent tại `D:\VibeCode\TLR` theo quy tắc **1 Việc = 1 File Nhỏ**:
 
-> **Kỷ luật Bắt buộc theo Vai trò**:
-> - **Đội Kỹ thuật** (viết code, sửa bug, tách module): luôn đọc trước [tlr-ponytail](.agent/skills/tlr-ponytail/SKILL.md).
-> - **Đội QA** (kiểm duyệt diff/PR, soi tải & hồi quy): luôn đọc trước [tlr-ponytail-review](.agent/skills/tlr-ponytail-review/SKILL.md).
+> **Theo vai trò**: **Kỹ thuật** đọc [tlr-ponytail](.agent/skills/tlr-ponytail/SKILL.md); **QA** đọc [tlr-ponytail-review](.agent/skills/tlr-ponytail-review/SKILL.md).
 
 ## 1. Bảng Định Tuyến File Đơn Nhiệm
 - **Đọc [docs/feature-status.md](docs/feature-status.md) trước khi sửa tính năng** để biết mục nào đang **`[ĐÃ KHÓA CHUẨN TRONG MAIN]`** (cấm tự ý sửa lan man) và mục nào bật qua [FeatureFlags.java](Server/src/tlr/server/FeatureFlags.java).
-- **CẤM đọc/tìm `Tham_Khao/` nếu không có yêu cầu trực tiếp**, không quét `Assets_Game/` hay đọc cả `GDD.md` — **chỉ mở file nhỏ tương ứng**:
+- **CẤM đọc/tìm `Tham_Khao/` nếu không có yêu cầu trực tiếp**, không quét `Assets_Game/` hay đọc cả `GDD.md` — mở đúng file nhỏ:
 
 | Việc đang sửa (1 Việc = 1 File riêng) | Skill đọc trước | File Server đơn nhiệm (`Server/src/tlr/server/`) | File Client (nếu chạm UI/VFX) | Kiểm chứng bắt buộc |
 | :--- | :--- | :--- | :--- | :--- |
@@ -23,11 +21,11 @@ Mọi Agent tại `D:\VibeCode\TLR` **BẮT BUỘC** theo quy tắc **1 Việc =
 | **Hồi chiêu/KI/Thể lực, Chọn/Đổi mục tiêu NRO, Tầm đánh & Bộ 8 Skill chuẩn NRO** | `tlr-combat-skills` | `SkillCastDispatcher.java`, `CombatDamageEngine.java`, `NroSkillPvpHelper.java`, `TerrainAntiUndergroundGuard.java`, `TerrainAntiUndergroundSmokeTest.java`, `NroCombatTargetingSmokeTest.java`, `NroEightSkillsSmokeTest.java` | `NroTargetingHelper.java`, `TerrainFloorGuard.java`, `ano.java`, `ang.java`, `ann.java`, `aeq.java`, `abj.java`, `yk.java`, `MoveThenAttackAbh.java`, `aqt.java` | `build_client.py` + `verify_game.py` |
 | **Rơi đồ quái/Boss & Nhặt đồ dưới đất** | `tlr-forge-items` | `MobDropPickupManager.java`, `StatsDropGlowSmokeTest.java` | `aaj.java`, `DropGlowHelper.java`, `aal.java`, `aam.java`, `yj.java`, `MoveThenPickItem.java`, `abx.java`, `anf.java`, `ang.java` | `verify_game.py` (+ `build_client.py`) |
 | **Hành trang, Rương & Mặc 11 ô (`2×6` cuộn dọc)** | `tlr-forge-items` | `BagEquipManager.java`, `BagExpansionManager.java`, `BagExpansionSmokeTest.java` | `aog.java`, `amc.java` | `verify_game.py` (+ `build_client.py`) |
-| **Ăn Đậu thần, Dùng vật phẩm, Mở hộp quà** | `tlr-forge-items` | `ItemUseManager.java` | — | `verify_game.py` |
+| **Ăn Đậu thần, Dùng vật phẩm, Mở hộp quà & Buff/Thức ăn** | `tlr-forge-items` | `ItemUseManager.java`, `ConsumableBuffDiversityHelper.java` | — | `verify_game.py` |
 | **Cửa hàng NPC & Giáp luyện tập Satan (`#25`)** | `tlr-forge-items` | `ShopManager.java` | — | `verify_game.py` |
-| **Cải trang, Phụ kiện, Thú cưỡi/Ván bay & Hành tinh Cold (`feature/extended-equips`)** | `tlr-forge-items`, `tlr-client-ui-build` | `ExtendedEquipManager.java`, `ExtendedEquipSmokeTest.java`, `ShopManager.java`, `BagEquipManager.java`, `PlayerAccount.java`, `NpcDialogueManager.java`, `PacketWriter.java` | `BossEngine.java`, `anf.java`, `UiStageLayerPipeline.java`, `amc.java`, `ExtendedEquipTooltipHelper.java`, `abx.java`, `patch_ady_v2.py` | `build_client.py` + `verify_game.py` |
+| **Cải trang (`6` Archetype), Phụ kiện, Thú cưỡi & Cold (`feature/extended-equips`)** | `tlr-forge-items`, `tlr-client-ui-build` | `ExtendedEquipManager.java`, `CostumeArchetypeCatalog.java`, `ExtendedEquipSmokeTest.java`, `ShopManager.java`, `BagEquipManager.java`, `PlayerAccount.java`, `NpcDialogueManager.java`, `PacketWriter.java` | `BossEngine.java`, `anf.java`, `UiStageLayerPipeline.java`, `amc.java`, `ExtendedEquipTooltipHelper.java`, `abx.java`, `patch_ady_v2.py` | `build_client.py` + `verify_game.py` |
 | **Pet bay, Đeo lưng & Danh hiệu BXH (`#9/10/12`)** | `tlr-new-feature` | `TitleWingEquipManager.java`, `RankingTitleRewardManager.java`, `TitleWingEquipSmokeTest.java`, `RankingTitleRewardSmokeTest.java` (`ENABLE_TITLES_WINGS`) | `aog.java`, `amc.java`, `abz.java`, `BossEngine.java` | `build_client.py` + `verify_game.py` |
-| **Cân bằng Chỉ số, Kinh tế Vàng/Ngọc & Chính sách Khóa giao dịch (`11561`)** | `tlr-forge-items`, `tlr-client-ui-build` | `ItemTradePolicy.java`, `ItemBalanceTradeLockSmokeTest.java`, `EconomyFlightHelper.java`, `EconomyItemsParitySmokeTest.java`, `StatsDropGlowSmokeTest.java`, `PlayerAccount.java`, `ForgeConfig.java`, `MobDropPickupManager.java`, `ShopManager.java`, `PacketWriter.java` | `all.java` (`11561`), `aaj.java`, `DropGlowHelper.java`, `ExtendedEquipTooltipHelper.java`, `amc.java`, `asv.java`, `abx.java`, `yk.java`, `patch_ady_v2.py` | `build_client.py` + `verify_game.py` |
+| **Cân bằng Chỉ số, Đa dạng Option (`v179`), Kinh tế & Khóa GD (`11561`)** | `tlr-forge-items`, `tlr-client-ui-build` | `ItemTradePolicy.java`, `ItemOptionDiversityHelper.java`, `ItemOptionsDiversitySmokeTest.java`, `ItemBalanceTradeLockSmokeTest.java`, `EconomyFlightHelper.java`, `EconomyItemsParitySmokeTest.java`, `StatsDropGlowSmokeTest.java`, `PlayerAccount.java`, `ForgeConfig.java`, `MobDropPickupManager.java`, `ShopManager.java`, `PacketWriter.java` | `all.java` (`11561`), `aaj.java`, `DropGlowHelper.java`, `ExtendedEquipTooltipHelper.java`, `amc.java`, `asv.java`, `abx.java`, `yk.java`, `patch_ady_v2.py` | `build_client.py` + `verify_game.py` |
 | **Cường hóa Lãi kép `+10%` (`+1..+10` `#10`)** | `tlr-forge-items` | `ForgeUpgradeManager.java`, `ForgeConfig.java` | `asi.java`, `asz.java`, `all.java`, `amc.java` | `verify_game.py` (+ `build_client.py`) |
 | **Khảm & Ghép Đá Ngũ Sắc (`2 đá 50% / 3 đá 100%`)** | `tlr-forge-items` | `ForgeStoneManager.java`, `ForgeSystem.java` | `asx.java`, `ary.java`, `asp.java`, `aso.java` | `verify_game.py` (+ `build_client.py`) |
 | **Linh Hồn Hóa (`1..5 sao`) & 7 Linh Hồn Rồng (`#8`)** | `tlr-forge-items` | `ForgeSoulManager.java` | `asu.java`, `asv.java` | `verify_game.py` (+ `build_client.py`) |
@@ -62,18 +60,18 @@ Mọi Agent tại `D:\VibeCode\TLR` **BẮT BUỘC** theo quy tắc **1 Việc =
 | **Tối ưu Hiệu năng Server (`feature/server-perf-optimization`)** | `tlr-ponytail` | `AsyncStoreIoExecutor.java`, `ServerPerfCluster1SmokeTest.java`, `GameWorld.java`, `BossTickRoamAi.java`, `MapTransferManager.java`, `MobZoneAiLoop.java`, `PacketWriter.java`, `PlayerPowerRankingManager.java`, `InGameRankingManager.java`, `PetCombatDamageHandler.java` | — | `verify_game.py` |
 | **Linh hồn Cải trang (`#176/#458/#457`)** | `tlr-forge-items` | `CostumeSoulManager.java`, `CostumeSoulSmokeTest.java` (`ENABLE_COSTUME_SOUL`) | `CostumeSoulUiHelper.java`, `asn.java`, `asm.java`, `aog.java`, `amc.java`, `BagForgeFilterHelper.java` | `build_client.py` + `verify_game.py` |
 
-## 2. Quy Tắc Bắt Buộc Khi Làm Chức Năng Mới (`1 Chức Năng Mới = 1 File Riêng <= 400 Dòng`)
-Khi thêm/mở tính năng, đọc `.agent/skills/tlr-new-feature/SKILL.md`:
-1. **Tự động tách file riêng (`<= 400` dòng/file)**: Tạo `Server/src/tlr/server/<TenChucNang>Manager.java` (và helper `Client/patch_src/` nếu có UI/VFX); tính năng lớn tách thêm file con.
-2. **CẤM nhồi logic mới vào file cũ**: Không nhồi vào `GameWorld.java`, `TlrServerMain.java`, `PlayerAccount.java`, `NpcDialogueManager.java`, `ItemUseManager.java`, `BagEquipManager.java` — chỉ đặt **1–3 dòng hook** qua `FeatureFlags.ENABLE_...` (file cũ `>500` dòng tách dần `<= 400` dòng).
-3. **Cô lập nhánh & khóa bài test**: Tạo nhánh `feature/<ten>` từ `main` -> bật `FeatureFlags.java` -> thêm test vào `RegressionSmokeVerifier.java` -> `python scripts/verify_game.py` (`VERIFY_GAME_ALL_GREEN`) -> cập nhật Bảng Định Tuyến mục 1 -> **`git push -u origin feature/<ten>`** trước khi gộp `main` (**CẤM xóa nhánh phụ trên GitHub**).
+## 2. Quy Tắc Làm Chức Năng Mới (`1 Chức Năng = 1 File <= 400 Dòng`)
+Đọc `.agent/skills/tlr-new-feature/SKILL.md`:
+1. **Tách file riêng (`<= 400` dòng)**: Tạo `Server/src/tlr/server/<Ten>Manager.java` (+ helper `Client/patch_src/` nếu có UI/VFX); tính năng lớn tách file con.
+2. **CẤM nhồi file cũ**: Chỉ đặt **1–3 dòng hook** qua `FeatureFlags.ENABLE_...` trong `GameWorld.java`, `TlrServerMain.java`, `PlayerAccount.java`, `NpcDialogueManager.java`, `ItemUseManager.java`, `BagEquipManager.java` (file `>500` dòng tách dần `<= 400`).
+3. **Cô lập nhánh & test**: Nhánh `feature/<ten>` từ `main` -> bật `FeatureFlags.java` -> test ở `RegressionSmokeVerifier.java` -> `python scripts/verify_game.py` (`VERIFY_GAME_ALL_GREEN`) -> cập nhật mục 1 -> **`git push -u origin feature/<ten>`** trước khi gộp `main` (**CẤM xóa nhánh phụ**).
 
 ## 3. Bảy Bất Biến Cứng CẤM Vi Phạm
 1. **Chốt chặn chống lỗi chéo (`Zero-Regression`)**: Sau MỌI sửa đổi, chạy **`python scripts/verify_game.py`** đạt `VERIFY_GAME_ALL_GREEN`. Tính năng mới/tái cấu trúc làm trên nhánh `feature/<ten>` từ `main`, đẩy & **GIỮ NGUYÊN** nhánh phụ sau khi gộp `main`.
 2. **Build Client bắt buộc qua `python scripts/build_client.py`** (`--release 8` trên `Client/game.jar.bak_tlr103` + `patch_ady_v2.py` + `package_client_v2.py` + **`-Xverify:all`** 0 lỗi).
 3. **Quản lý Asset chuẩn & Cấm đọc `Tham_Khao/`**: Chỉ sửa/thêm ảnh trong **`Assets_Game/`** rồi chạy `python scripts/sync_assets.py`. **CẤM đọc, tìm hoặc lấy bất kỳ file/asset/code nào từ `Tham_Khao/` nếu KHÔNG được yêu cầu trực tiếp.**
 4. **Bảo vệ dữ liệu & bảo mật**: Cấm xóa/ghi đè `Server/data/players/*.json`, `Client/game.jar.bak_tlr103`, keystore APK và file secret/token; không in secret ra log/tài liệu.
-5. **Bất biến gameplay**: Không gửi `isSensor=true` ở boolean thứ 5 của `cmd=82` khi Boss ở mặt đất; không trộn `27` skill Nhân vật với `19` skill Boss; tắt thanh máu `yf.java` & `0` hào quang cố định trên Boss; giữ tỉ lệ **`% HP / % KI = 1.5× → 2× % Sức đánh`** (Cải trang, Phụ kiện, Kỹ năng Bang).
+5. **Bất biến gameplay**: Không gửi `isSensor=true` ở boolean thứ 5 `cmd=82` khi Boss ở đất; không trộn `27` skill NV với `19` skill Boss; tắt thanh máu `yf.java` & `0` hào quang Boss; giữ cân bằng **`6` Archetype** (Cải trang/Phụ kiện/Bang), **`4` đồ chính sạch** không sub-opt, Potara `1.0×/1.2×`.
 6. **Đồng bộ tài liệu**: Khi đổi cơ chế, chỉ số hoặc công tắc `FeatureFlags.java`, cập nhật `SKILL.md` tương ứng, [docs/feature-status.md](docs/feature-status.md) và [GDD.md](GDD.md).
 7. **Quy Chuẩn Font NRO, Cỡ Chữ 4 Tầng, `UiPalette`, Căn Giữa & HUD Đồng Bộ (`1920x1080` -> `1280x720`)**: Mọi UI `Client/patch_src/` **BẮT BUỘC dùng `UiPalette.java`**:
    - **Cỡ chữ 4 tầng (`cấm < 24.0f`)**: (1) Map: Player/Boss `34pt`, NPC `30pt`; (2) Tiêu đề Tab/Popup/Tên chính/Boss HUD: `30–33pt`; (3) HUD (`HP/KI/Lv 25–26pt`, Tên pill `27pt`, Map/Khu `26pt`), Chỉ số (`+HP/+KI/SĐ/CD 27pt`), Nút (`26pt`), Ô đồ (`25pt`); (4) Mô tả/Phụ chú: **`24–25pt` (bé hơn chỉ số `2–3px`)**.

@@ -108,7 +108,7 @@ public final class DoanhTraiSmokeTest {
             check(solo.countItemInBag(178) == 1 && !WorldRegions.isDoanhTraiMap(solo.mapId), "Chưa có Bang phải chặn và giữ #178");
 
             PlayerAccount a1 = mkHero(karin, 9702, "DtLeadA", 65, 500);
-            a1.allocHpPts = 150; a1.recalcStats(true); a1.maxHp = 200_000L; a1.hp = 200_000L; a1.attack = 20_000L;
+            a1.bonusStatPoints = 1_000; a1.allocHpPts = 435; a1.allocSdPts = 935; a1.recalcStats(true);
             PlayerAccount a2 = mkHero(karin, 9703, "DtMemA2", 65, 900);
             PlayerAccount a3 = mkHero(karin, 9704, "DtMemA3", 60, 0);
             a3.exp = 0L;

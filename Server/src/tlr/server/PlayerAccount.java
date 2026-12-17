@@ -142,6 +142,7 @@ public class PlayerAccount {
         public transient long stuckSinceMs = 0L; public transient int stuckTargetKey = 0; public transient double stuckBestDist = Double.MAX_VALUE;
         public transient final Map<Integer, Long> lastSkillUseMs = new ConcurrentHashMap<>();
         public transient PlayerAccount cachedCombatantView = null;
+        public transient PlayerAccount masterOwner = null;
     }
 
     public PetData pet = new PetData();
@@ -233,6 +234,7 @@ public class PlayerAccount {
     public transient int leechHpPct, leechKiPct, pierceMeleePct, pierceKiPct;
     public transient int regen30sHpPct, regen30sKiPct, dodgePct, reflectPct;
     public transient long last30sRegenMs = 0L;
+    public transient final ItemOptionDiversityHelper.DiversityStats diversityStats = new ItemOptionDiversityHelper.DiversityStats();
 
     public int mapId = 6;
     public int zoneId = 0;
@@ -279,24 +281,14 @@ public class PlayerAccount {
     public volatile long shenronCooldownUntilMs = 0L; public volatile int shenronBuffType = 0; public volatile long shenronBuffUntilMs = 0L;
     public transient long lastFlightKiDrainMs = 0L; public transient long lastFlightToastMs = 0L;
 
-    public static final int[] PERSISTENT_BUFF_ITEM_ORDER = new int[]{
-        320, 317, 306, 318, 307, 308, 319, 238, 254, 222, 223, 237, 316, 418, 419, 420, 421, 422, 423
-    };
+    public static final int[] PERSISTENT_BUFF_ITEM_ORDER = ConsumableBuffDiversityHelper.ALL_PERSISTENT_BUFF_ITEMS;
 
     public boolean hasActiveItemBuff(int itemId, long now) {
         return itemBuffUntilMs.getOrDefault(itemId, 0L) > now;
     }
 
     public int getItemDamageReductionPct(long now) {
-        return Math.max(hasActiveItemBuff(319, now) ? 50 : 0, hasActiveItemBuff(308, now) ? 50 : 0);
-    }
-
-    public double getItemExpMultiplier(long now) {
-        double mult = 1.0;
-        if (hasActiveItemBuff(223, now)) mult += 1.00; // Mật ong (+100% EXP)
-        if (hasActiveItemBuff(222, now)) mult += 0.50; // Phô mai (+50% EXP)
-        if (hasActiveItemBuff(237, now)) mult += 0.50; // Siêu thánh thuỷ (+50% EXP)
-        return mult;
+        return ConsumableBuffDiversityHelper.getActiveDamageReductionPct(this, now);
     }
 
     /** Clears all temporary skill buffs & crowd controls when exiting/entering game (never touches consumable item buffs!). */
@@ -964,6 +956,7 @@ public class PlayerAccount {
         int pctHp, pctMp, pctAtk, pctDef;
         int expPct, goldPct, leechHpPct, leechKiPct, dodgePct, reflectPct;
         int pierceMeleePct, pierceKiPct, regen30sHpPct, regen30sKiPct;
+        ItemOptionDiversityHelper.DiversityStats ds;
     }
 
     static void accumulateEquippedItem(ItemInst it, EquipBonus eb) {
@@ -1028,7 +1021,8 @@ public class PlayerAccount {
         CostumeSoulManager.accumulateEmbeddedBonus(it, eb);
     }
 
-    static void applyOptionListToEquipBonus(List<ItemOpt> opts, boolean isCostume, EquipBonus eb) {
+    static void applyOptionListToEquipBonus(List<ItemOpt> opts, boolean isCostume, EquipBonus eb) { applyOptionListToEquipBonus(opts, isCostume, eb, eb != null ? eb.ds : null); }
+    static void applyOptionListToEquipBonus(List<ItemOpt> opts, boolean isCostume, EquipBonus eb, ItemOptionDiversityHelper.DiversityStats ds) {
         if (opts == null || opts.isEmpty() || eb == null) return;
         long rawItemHp = 0L, rawItemMp = 0L, rawItemAtk = 0L, rawItemDef = 0L, rawItemDodge = 0L;
         long rawItemHpRegen = 0L, rawItemMpRegen = 0L;
@@ -1036,6 +1030,7 @@ public class PlayerAccount {
 
         for (ItemOpt op : opts) {
             if (op == null) continue;
+            if (ds != null) ItemOptionDiversityHelper.accumulateOption(ds, op.id, op.param);
             switch (op.id) {
                 case 11: rawItemHp += op.param; break;
                 case 12: rawItemMp += op.param; break;
@@ -1075,16 +1070,17 @@ public class PlayerAccount {
         eb.flatMpRegen += rawItemMpRegen;
         eb.critTenths += rawItemCritPct * 10; // integer % option -> tenths
 
-        // GDD §2A Anti-inflation cap: Cải trang giới hạn tối đa +35% HP/KI & +30% SĐ!
+        // GDD §2A Anti-inflation cap: Cải trang giới hạn tối đa +42% HP/KI & +30% SĐ!
         if (isCostume) {
-            eb.pctHp += Math.min(35, costumePctHp);
-            eb.pctMp += Math.min(35, costumePctMp);
+            eb.pctHp += Math.min(42, costumePctHp);
+            eb.pctMp += Math.min(42, costumePctMp);
             eb.pctAtk += Math.min(30, costumePctAtk);
         }
     }
 
     public void recalcStats(boolean refillFull) {
         if (this.isBoss) return;
+        diversityStats.reset();
         ensureNroStatsMigrated();
         int lv = Math.max(1, Math.min(80, this.level));
         int lvAbove1 = Math.max(0, lv - 1);
@@ -1104,6 +1100,7 @@ public class PlayerAccount {
         this.nroCritg = totalCritPts;
 
         EquipBonus eb = new EquipBonus();
+        eb.ds = this.diversityStats;
         int maxEquipSlot = Math.min(FeatureFlags.ACTIVE_EQUIP_SLOTS, bodyItems.length);
         for (int sIdx = 0; sIdx < maxEquipSlot; sIdx++) {
             if (sIdx == TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR
@@ -1123,7 +1120,10 @@ public class PlayerAccount {
                 || TrainingArmorManager.isTrainingArmorId(bodyItems[TrainingArmorManager.BODY_SLOT_TRAINING_ARMOR].templateId))) {
             TrainingArmorManager.applyToPlayerStats(this, eb);
         }
-        if (FeatureFlags.ENABLE_CLAN_SYSTEM) ClanSkillChestService.accumulateClanSkillBonuses(this, eb);
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM) {
+            ClanSkillChestService.accumulateClanSkillBonuses(this, eb);
+            ClanIconSkillConfig.applyMemberPassiveToEquipBonus(this.clanId, eb, this.diversityStats);
+        }
         if (FeatureFlags.ENABLE_SHENRON) DragonShenronManager.applyActiveBuffs(this, eb);
         if (FeatureFlags.ENABLE_BLACK_STAR_EVENT) BlackStarEventManager.applyActiveBuffs(this, eb);
 
@@ -1157,25 +1157,11 @@ public class PlayerAccount {
             }
         }
 
-        int itemBuffPctHp = 0, itemBuffPctMp = 0, itemBuffPctAtk = 0;
         long now = System.currentTimeMillis();
-        if (!this.itemBuffUntilMs.isEmpty()) {
-            itemBuffPctHp += Math.max(hasActiveItemBuff(317, now) ? 100 : 0, hasActiveItemBuff(306, now) ? 100 : 0);
-            itemBuffPctMp += Math.max(hasActiveItemBuff(318, now) ? 100 : 0, hasActiveItemBuff(307, now) ? 100 : 0);
-            if (hasActiveItemBuff(254, now)) itemBuffPctAtk += 10; // Cà rốt
-            if (hasActiveItemBuff(320, now)) itemBuffPctAtk += 100; // Cuồng nộ (+100% SĐ gốc)
-            if (hasActiveItemBuff(238, now)) {                     // Siêu thần thuỷ
-                itemBuffPctHp += 30;
-                itemBuffPctMp += 30;
-                itemBuffPctAtk += 10;
-            }
-            if (hasActiveItemBuff(418, now)) { eb.expPct += 20; eb.goldPct += 20; } // Kẹo đỏ
-            if (hasActiveItemBuff(419, now)) baseDodge += 500L;                     // Kẹo vàng (+5% Né)
-            if (hasActiveItemBuff(420, now)) critTenths += 100L;                    // Kẹo tím (+10% CM)
-            if (hasActiveItemBuff(421, now)) itemBuffPctHp += 30;                   // Kẹo xanh lục
-            if (hasActiveItemBuff(422, now)) itemBuffPctMp += 30;                   // Kẹo xanh lam
-            if (hasActiveItemBuff(423, now)) itemBuffPctAtk += 10;                  // Kẹo cam
-        }
+        ConsumableBuffDiversityHelper.BuffBonus ib = ConsumableBuffDiversityHelper.computeActiveBuffBonuses(this, now);
+        baseHp += ib.flatHp; baseMp += ib.flatMp; baseAtk += ib.flatAtk; baseDef += ib.flatDef;
+        critTenths += ib.critPct * 10L; critDmgTenths += ib.critDmgPct * 10L;
+        eb.dodgePct += ib.dodgePct; eb.expPct += ib.expPct; eb.goldPct += ib.goldPct;
         int kaiokenPct = (now < kaiokenUntilMs) ? 35 : 0;
         int mkHpPct = 0;
         if (isMonkey) {
@@ -1186,9 +1172,9 @@ public class PlayerAccount {
         }
         int huytSaoPct = (now < huytSaoUntilMs && huytSaoHpBonusPct > 0) ? huytSaoHpBonusPct : 0;
 
-        int totalPctHp  = eb.pctHp + bhPct + mkHpPct + huytSaoPct + itemBuffPctHp;
-        int totalPctMp  = eb.pctMp + bhPct + itemBuffPctMp;
-        int totalPctAtk = eb.pctAtk + bhPct + kaiokenPct + itemBuffPctAtk;
+        int totalPctHp  = eb.pctHp + bhPct + mkHpPct + huytSaoPct + ib.pctHp;
+        int totalPctMp  = eb.pctMp + bhPct + ib.pctMp;
+        int totalPctAtk = eb.pctAtk + bhPct + kaiokenPct + ib.pctAtk;
         int totalPctDef = eb.pctDef + bhPct;
 
         long masterFinalHp  = Math.round(baseHp  * Math.max(0.10, 1.0 + totalPctHp / 100.0));
@@ -1202,10 +1188,10 @@ public class PlayerAccount {
 
         // GDD §2A: Hợp thể tính riêng chỉ số Sư phụ & Đệ tử rồi mới cộng gộp (KHÔNG nhân chéo % của Sư phụ lên Đệ tử)!
         if (FeatureFlags.ENABLE_PETS && this.pet != null && this.pet.exists) {
-            recalcInlinePetStats(this.pet);
+            this.pet.masterOwner = this;
+            recalcInlinePetStats(this.pet, this);
             if (this.pet.status == 4) {
                 double fuseMult = this.pet.isElite ? 1.20 : 1.00;
-                if (this.pet.fusionType == 3) fuseMult += 0.10;
                 long addPetHp  = Math.round(this.pet.maxHp * fuseMult);
                 long addPetMp  = Math.round(this.pet.maxMp * fuseMult);
                 long addPetAtk = Math.round(this.pet.attack * fuseMult);
@@ -1256,8 +1242,8 @@ public class PlayerAccount {
         this.crit = isMonkey ? 1000L : Math.min(950L, Math.max(0L, critTenths)); // 0.1% units!
         this.critDmgPct = Math.max(1000L, critDmgTenths);                        // 0.1% units!
         this.dodge = baseDodge;
-        this.hpRegen = lvAbove1 * 5L + eb.flatHpRegen;
-        this.mpRegen = lvAbove1 * 5L + eb.flatMpRegen;
+        this.hpRegen = lvAbove1 * 5L + eb.flatHpRegen + ib.regen5sHp;
+        this.mpRegen = lvAbove1 * 5L + eb.flatMpRegen + ib.regen5sMp;
         this.bonusExpPct = Math.max(0, eb.expPct);         this.bonusGoldPct = Math.max(0, eb.goldPct);
         this.leechHpPct = Math.min(50, Math.max(0, eb.leechHpPct));
         this.leechKiPct = Math.min(50, Math.max(0, eb.leechKiPct));
@@ -1268,8 +1254,9 @@ public class PlayerAccount {
         this.dodgePct = Math.min(60, Math.max(0, eb.dodgePct + (int) (baseDodge / 100L)));
         this.reflectPct = Math.min(60, Math.max(0, eb.reflectPct));
 
-        this.moveSpeed = ExtendedEquipManager.getMountMoveSpeed(this);
-        this.flySpeed = ExtendedEquipManager.getMountFlySpeed(this);
+        diversityStats.clampAll();
+        this.moveSpeed = ItemOptionDiversityHelper.computeEffectiveSpeed(ExtendedEquipManager.getMountMoveSpeed(this), this);
+        this.flySpeed = ItemOptionDiversityHelper.computeEffectiveSpeed(ExtendedEquipManager.getMountFlySpeed(this), this);
 
         if (refillFull) {
             this.hp = this.maxHp;
@@ -1289,8 +1276,10 @@ public class PlayerAccount {
         return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, totalCap - spent));
     }
 
-    public static void recalcInlinePetStats(PetData pet) {
+    public static void recalcInlinePetStats(PetData pet) { recalcInlinePetStats(pet, null); }
+    public static void recalcInlinePetStats(PetData pet, PlayerAccount master) {
         if (pet == null || !pet.exists) return;
+        if (master != null) pet.masterOwner = master;
         pet.level = Math.max(1, Math.min(80, pet.level));
         if (pet.maxStamina <= 0) pet.maxStamina = 1000;
         if (pet.stamina < 0) pet.stamina = 0;
@@ -1324,9 +1313,15 @@ public class PlayerAccount {
         boolean petActiveMonkey = pet.isMonkey && pet.status != 4;
         int petHuytSaoPct = (pet.status != 4 && System.currentTimeMillis() < pet.huytSaoUntilMs && pet.huytSaoHpBonusPct > 0) ? pet.huytSaoHpBonusPct : 0;
         int petPctHp = eb.pctHp + (petActiveMonkey ? 60 : 0) + petHuytSaoPct;
+        long buffPetFlatAtk = 0L; int buffPetPctAtk = 0;
+        PlayerAccount owner = (master != null) ? master : pet.masterOwner;
+        if (owner != null && !owner.itemBuffUntilMs.isEmpty()) {
+            ConsumableBuffDiversityHelper.BuffBonus ib = ConsumableBuffDiversityHelper.computeActiveBuffBonuses(owner, System.currentTimeMillis());
+            buffPetFlatAtk = ib.petFlatAtk; buffPetPctAtk = ib.petPctAtk;
+        }
         pet.maxHp = Math.max(400L, Math.round((pet.nroHpg + eb.flatHp) * Math.max(0.10, 1.0 + petPctHp / 100.0)));
         pet.maxMp = Math.max(400L, Math.round((pet.nroMpg + eb.flatMp) * Math.max(0.10, 1.0 + eb.pctMp / 100.0)));
-        pet.attack = Math.max(20L, Math.round((pet.nroDameg + eb.flatAtk) * Math.max(0.10, 1.0 + eb.pctAtk / 100.0)));
+        pet.attack = Math.max(20L, Math.round((pet.nroDameg + eb.flatAtk + buffPetFlatAtk) * Math.max(0.10, 1.0 + (eb.pctAtk + buffPetPctAtk) / 100.0)));
         pet.defense = Math.max(0L, Math.round((pet.nroDefg + eb.flatDef) * Math.max(0.10, 1.0 + eb.pctDef / 100.0)));
         pet.crit = petActiveMonkey ? 1000L : Math.min(950L, Math.max(0L, totalCritPts + eb.critTenths));
         pet.critDmgPct = Math.max(1000L, 1000L + eb.critDmgTenths);

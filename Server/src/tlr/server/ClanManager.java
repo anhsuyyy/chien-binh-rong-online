@@ -165,12 +165,14 @@ public final class ClanManager {
                 CLANS_BY_ID.put(created.id, created);
                 CLAN_NAME_INDEX.put(cleanName.toLowerCase(Locale.ROOT), created.id);
                 p.clanId = created.id;
+                p.recalcStats(false);
                 clanJson = ClanDataStore.snapshotClanJsonLocked(created);
             }
         }
         PlayerSaveScheduler.requestUrgentSave(p);
         ClanDataStore.writeClanJsonAsyncOrDirect(created.id, clanJson);
         PacketWriter.sendCurrencies(p.conn, p);
+        PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
         ClanPacketWriter.sendFullClanSync(p, created);
         ClanPacketWriter.broadcastBadgeInZone(p, created);
         PacketWriter.sendToast(p.conn, "Đã thành lập bang hội [" + created.name + "]!");

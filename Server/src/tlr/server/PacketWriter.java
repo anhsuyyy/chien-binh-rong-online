@@ -303,7 +303,12 @@ public final class PacketWriter {
             out.writeByte(sids.size());
             for (Integer sid : sids) {
                 out.writeByte(sid);
-                out.writeLong(p.lastSkillUseMs.getOrDefault(sid, 0L));
+                long lastUse = p.lastSkillUseMs.getOrDefault(sid, 0L);
+                if (lastUse > 0L) {
+                    int off = SkillCastDispatcher.computeCooldownOffsetMs(p, sid, p.skills.getOrDefault(sid, 1));
+                    if (off > 0) lastUse = Math.max(1L, lastUse - off);
+                }
+                out.writeLong(lastUse);
             }
         });
     }

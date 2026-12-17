@@ -44,12 +44,17 @@ final class BossSkillExecutor {
         if (isCrit) base *= 1.35;
         base *= (0.96 + ThreadLocalRandom.current().nextDouble() * 0.08);
         long raw = Math.max(1L, Math.round(base));
-        long def = Math.max(0L, victim.defense) * (100L - clampedPierce) / 100L;
+        GameWorld.ZoneInstance vz = (victim.currentZone != null && victim.currentZone.mapId == victim.mapId && victim.currentZone.zoneId == victim.zoneId)
+            ? victim.currentZone : (GameWorld.ZONES != null ? GameWorld.getZone(victim.mapId, victim.zoneId) : null);
+        long totalDef = Math.max(0L, victim.defense)
+            + (victim.petOwnerMaster == null ? ItemOptionDiversityHelper.getClanProximityDefBonus(vz, victim) : 0L);
+        long def = totalDef * (100L - clampedPierce) / 100L;
         long dealt = Math.max(1L, raw - def);
         int itemDrPct = victim.getItemDamageReductionPct(now);
         if (itemDrPct > 0) {
             dealt = Math.max(1L, Math.round(dealt * (100 - itemDrPct) / 100.0));
         }
+        dealt = ItemOptionDiversityHelper.applyCritDmgTakenReduction(victim, dealt, isCrit);
 
         if (victim.shieldUntilMs > now) {
             if (dealt > victim.maxHp) {
@@ -61,7 +66,6 @@ final class BossSkillExecutor {
                 } else {
                     victim.shieldUntilMs = 0L;
                 }
-                GameWorld.ZoneInstance vz = GameWorld.getZone(victim.mapId, victim.zoneId);
                 if (vz != null) {
                     final int vid = victim.playerId;
                     vz.broadcast(18, out -> { out.writeInt(vid); out.writeByte(16); out.writeByte(1); });
@@ -116,6 +120,7 @@ final class BossSkillExecutor {
             victim.hp = Math.max(1L, victim.hp - 1L);
         } else {
             victim.hp = Math.max(0L, victim.hp - dealt);
+            ItemOptionDiversityHelper.applyAbsorbDmgToKi(victim, dealt);
             if (burnKiPct > 0 && victim.hp > 0L) {
                 long kiBurn = Math.max(1L, (victim.maxMp * burnKiPct) / 100L);
                 victim.mp = Math.max(0L, victim.mp - kiBurn);

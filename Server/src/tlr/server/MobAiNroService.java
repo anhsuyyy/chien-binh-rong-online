@@ -264,7 +264,8 @@ public final class MobAiNroService {
         if (victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
             z.broadcast(92, out -> { out.writeByte(4); out.writeInt(m.mobId); out.writeInt(victim.playerId); out.writeLong(0L); }); return;
         }
-        long rawDmg = Math.max(5L, computeBaseMobAtk(m, victim, now) - victim.defense);
+        long effDef = Math.max(0L, victim.defense) + ItemOptionDiversityHelper.getClanProximityDefBonus(z, victim);
+        long rawDmg = Math.max(5L, computeBaseMobAtk(m, victim, now) - effDef);
         if (m.customAttack <= 0L && m.level - victim.level > 5) rawDmg *= 2L;
         if (FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(victim, CharmShopManager.CHARM_TOUGH_SKIN, now)) rawDmg = Math.max(1L, rawDmg / 2L);
         int itemDrPct = victim.getItemDamageReductionPct(now);
@@ -281,11 +282,12 @@ public final class MobAiNroService {
         } else if (FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(victim, CharmShopManager.CHARM_IMMORTAL, now) && victim.hp > 0L && rawDmg >= victim.hp) {
             rawDmg = Math.max(0L, victim.hp - 1L); immortalSaved = true;
         }
-        final long dealt = rawDmg; boolean wasAlive = victim.hp > 0L;
+        final long dealt = rawDmg; boolean wasAlive = victim.hp > 0L; long prevMp = victim.mp;
         victim.hp = shieldHeld ? Math.max(1L, victim.hp - 1L) : (immortalSaved ? 1L : Math.max(0L, victim.hp - dealt));
+        if (!shieldHeld) ItemOptionDiversityHelper.applyAbsorbDmgToKi(victim, dealt);
         if (victim.reflectPct > 0 && dealt > 1L && m.hp > 1L && m.templateId != 20 && m.templateId != 95) m.hp = Math.max(1L, m.hp - Math.max(1L, (dealt * victim.reflectPct) / 100L));
         z.broadcast(92, out -> { out.writeByte(4); out.writeInt(m.mobId); out.writeInt(victim.playerId); out.writeLong(dealt); });
-        if (immortalSaved && victim.conn != null) PacketWriter.sendHpMpUpdate(victim.conn, victim);
+        if ((immortalSaved || victim.mp != prevMp) && victim.conn != null) PacketWriter.sendHpMpUpdate(victim.conn, victim);
         if (wasAlive && victim.hp == 0L) MobZoneAiLoop.onMobKilledPlayer(z, m, victim);
     }
 

@@ -63,10 +63,10 @@ public final class TitleWingEquipSmokeTest {
         check(TitleWingEquipManager.ALL_ITEM_IDS.length == 10, "Phải có đúng 10 vật phẩm Mảng 3A");
 
         int[][] expected = {
-            {265, 9, 36, 1, 180, 2, 0}, {271, 9, 36, 2, 180, 2, 0}, {305, 9, 36, 3, 220, 2, 0},
-            {410, 9, 36, 4, 320, 2, 0}, {464, 9, 36, 7, 550, 3, 1}, {462, 9, 36, 5, 550, 3, 1},
-            {463, 9, 36, 6, 550, 2, 1}, {267, 10, 37, 1, 400, 3, 0},
-            {383, 12, 46, 1, 650, 3, 0}, {385, 12, 46, 2, 650, 2, 0}
+            {265, 9, 36, 1, 180, 5, 0}, {271, 9, 36, 2, 180, 4, 0}, {305, 9, 36, 3, 220, 4, 0},
+            {410, 9, 36, 4, 320, 4, 0}, {464, 9, 36, 7, 550, 5, 1}, {462, 9, 36, 5, 550, 4, 1},
+            {463, 9, 36, 6, 550, 4, 1}, {267, 10, 37, 1, 400, 5, 0},
+            {383, 12, 46, 1, 650, 5, 0}, {385, 12, 46, 2, 650, 5, 0}
         };
         for (int[] row : expected) {
             int id = row[0];
@@ -83,7 +83,7 @@ public final class TitleWingEquipSmokeTest {
             for (int oi = 0; oi < prev.options.size(); oi++) {
                 PlayerAccount.ItemOpt op = prev.options.get(oi);
                 check(DataMain.ITEM_OPTIONS.containsKey(op.id)
-                    && op.id != 117 && op.id != 118 && op.id != 119 && op.id != 120, "Option không hợp lệ: " + op.id);
+                    && op.id != 117 && op.id != 118 && op.id != 120, "Option không hợp lệ: " + op.id);
                 check(op.id == sp.optRanges[oi][0] && op.param == sp.optRanges[oi][2], "Preview phải hiển thị maxVal ở #" + id);
             }
         }
@@ -227,13 +227,14 @@ public final class TitleWingEquipSmokeTest {
         for (int id : new int[]{464, 267, 383}) {
             BagEquipManager.handleInventoryAction(p, (byte) 0, p.addItemToBag(PlayerAccount.createStandardEquipItem(id)), 0);
         }
-        int frostKi = optVal(p.bodyItems[9], 42);
+        int frostKi = optVal(p.bodyItems[9], 42), frostFlatKi = optVal(p.bodyItems[9], 12);
         check(TitleWingEquipManager.getFlyingPetRenderId(p) == 7 && TitleWingEquipManager.getBackEquipRenderId(p) == 1
             && TitleWingEquipManager.getTitleRenderId(p) == 1 && TitleWingEquipManager.getGhostPetRenderId(p) == -1,
             "Sai renderId 3 ô mới (ghost phải = -1)");
         check(p.maxHp == Math.round(p.nroHpg * 1.26)
-            && p.maxMp == Math.round(p.nroMpg * (1.0 + (26 + frostKi) / 100.0))
-            && p.attack == Math.round(p.nroDameg * 1.17),
+            && p.maxMp == Math.round((p.nroMpg + frostFlatKi) * (1.0 + (26 + frostKi) / 100.0))
+            && p.attack == Math.round((p.nroDameg + 2_000L) * 1.18)
+            && p.pierceMeleePct == 8 && p.critDmgPct == baseCritDmg + 60L,
             "Sai tổng hợp #464 + #267 + #383");
 
         // Kiểm tra #385 Đại gia (+20% TNSM & Vàng, +10% Hút HP & KI)
@@ -317,9 +318,9 @@ public final class TitleWingEquipSmokeTest {
             "Shop Pet & Đeo lưng phải có đúng 8 món (không #201/#412/#383/#385)");
         for (PlayerAccount.ItemInst it : shop) {
             check(!it.options.isEmpty(), "Shop item #" + it.templateId + " thiếu options");
-            if (it.templateId == 462) check(optVal(it, 43) == 15 && optVal(it, 89) == 15 && optVal(it, 18) == 10, "Preview #462 phải maxVal");
-            if (it.templateId == 463) check(optVal(it, 41) == 20 && optVal(it, 23) == 20, "Preview #463 phải maxVal");
-            if (it.templateId == 464) check(optVal(it, 42) == 20 && optVal(it, 122) == 10 && optVal(it, 88) == 10, "Preview #464 phải maxVal");
+            if (it.templateId == 462) check(optVal(it, 43) == 15 && optVal(it, 89) == 15 && optVal(it, 18) == 10 && optVal(it, 13) == 1200, "Preview #462 phải maxVal");
+            if (it.templateId == 463) check(optVal(it, 41) == 20 && optVal(it, 23) == 20 && optVal(it, 11) == 16000 && optVal(it, 15) == 450, "Preview #463 phải maxVal");
+            if (it.templateId == 464) check(optVal(it, 42) == 20 && optVal(it, 122) == 10 && optVal(it, 88) == 10 && optVal(it, 12) == 16000 && optVal(it, 130) == 10, "Preview #464 phải maxVal");
         }
 
         PlayerAccount buyer = new PlayerAccount();

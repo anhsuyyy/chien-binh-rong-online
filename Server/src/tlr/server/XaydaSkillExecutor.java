@@ -162,10 +162,11 @@ public final class XaydaSkillExecutor {
                     long nowBoom = System.currentTimeMillis();
                     p.mp = Math.max(0L, p.mp - bomMpCost);
                     p.lastSkillUseMs.put(12, nowBoom);
+                    final int cdOff12 = SkillCastDispatcher.computeCooldownOffsetMs(p, 12, boomLv);
                     PacketWriter.send(p.conn, 28, out -> {
                         out.writeByte(0);
                         out.writeByte(12);
-                        out.writeInt(0);
+                        out.writeInt(cdOff12);
                     });
                     List<LiveMob> hits = findMobsNear(z, p.x, p.y, boomRadius);
                     Map<Integer, Long> dmgs = new LinkedHashMap<>();

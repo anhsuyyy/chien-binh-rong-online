@@ -52,7 +52,7 @@ public final class EarthSkillExecutor {
                     }
                     for (PlayerAccount sp : hitPvp) {
                         out.writeInt(sp.playerId);
-                        out.writeInt(blindMs);
+                        out.writeInt(sp.petOwnerMaster == null ? (int) ItemOptionDiversityHelper.reduceBlindDurationMs(sp, blindMs) : blindMs);
                     }
                     out.writeByte(hitMobs.size());
                     for (LiveMob m : hitMobs) {
@@ -262,8 +262,9 @@ public final class EarthSkillExecutor {
                     long nowThrow = System.currentTimeMillis();
                     p.mp = Math.max(0L, p.mp - qckkMpCost);
                     p.lastSkillUseMs.put(9, nowThrow);
+                    final int cdOff9 = SkillCastDispatcher.computeCooldownOffsetMs(p, 9, qckkLv);
                     PacketWriter.sendHpMpUpdate(p.conn, p);
-                    PacketWriter.send(p.conn, 28, out -> { out.writeByte(0); out.writeByte(9); out.writeInt(0); });
+                    PacketWriter.send(p.conn, 28, out -> { out.writeByte(0); out.writeByte(9); out.writeInt(cdOff9); });
                     final boolean bossStillInZone = useBossPrimary && BossAiManager.isBossAttackableInZone(bossPrimary, z);
                     final boolean pvpStillInZone = usePvpPrimary && getZone(pvpPrimary.mapId, pvpPrimary.zoneId) == z && pvpPrimary.hp > 0L;
                     float cx = bossStillInZone ? bossPrimary.actor.x : (pvpStillInZone ? pvpPrimary.x : ((!useBossPrimary && !usePvpPrimary && mobPrimary.hp > 0L) ? mobPrimary.x : initTx));
@@ -404,11 +405,13 @@ public final class EarthSkillExecutor {
                     long dealt = CombatDamageEngine.applyActorHitToPlayer(z, p.playerId, p.name, pvpTarget, raw, isCrit, 180, now, true, false, getSkillPiercePct(p, 41));
                     bossHits.add(new long[]{primId, dealt, isCrit ? 1L : 0L});
                     if (!pvpHadShield && !pvpChargingBig && dealt > 0L && pvpTarget.hp > 0L) {
-                        pvpTarget.blindUntilMs = Math.max(pvpTarget.blindUntilMs, now + stunMs);
+                        final int pvpStunMs = (int) ItemOptionDiversityHelper.reduceBlindDurationMs(pvpTarget, stunMs);
+                        appliedStunMs = pvpStunMs;
+                        pvpTarget.blindUntilMs = Math.max(pvpTarget.blindUntilMs, now + pvpStunMs);
                         pvpTarget.clientStunLocked = true;
                         NroSkillPvpHelper.applyPvpCcCleanup(z, pvpTarget);
                         z.broadcast(79, out -> { out.writeByte(12); out.writeInt(primId); out.writeBoolean(true); });
-                        z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(primId); out.writeInt(stunMs); });
+                        z.broadcast(80, out -> { out.writeByte(4); out.writeByte(0); out.writeInt(primId); out.writeInt(pvpStunMs); });
                         PacketWriter.sendHudBuffTimers(pvpTarget);
                     } else {
                         appliedStunMs = 0;

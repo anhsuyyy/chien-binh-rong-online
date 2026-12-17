@@ -69,11 +69,11 @@ public final class MobZoneAiLoop {
                             }
                         }
                     }
-                    if (p.autoUseApple && p.stamina <= 10 && now - p.lastServerAutoAppleMs >= 3000L) {
+                    if (p.autoUseApple && !p.isCrowdControlled(now) && p.stamina <= 10 && now - p.lastServerAutoAppleMs >= 3000L) {
                         for (int bi = 0; bi < p.bagItems.length; bi++) {
                             if (p.bagItems[bi] != null) {
                                 DataMain.ItemTemplateDef ft = DataMain.ITEMS.get(p.bagItems[bi].templateId);
-                                if (ft != null && (ft.type == 31 || ft.type == 19)) {
+                                if (ft != null && ft.type == 31) {
                                     p.lastServerAutoAppleMs = now;
                                     ItemUseManager.useConsumable(p, bi, 1);
                                     break;
@@ -84,12 +84,14 @@ public final class MobZoneAiLoop {
                 }
 
                 boolean statsChanged = false;
+                boolean itemBuffExpired = false;
                 if (!p.itemBuffUntilMs.isEmpty()) {
                     for (Iterator<Map.Entry<Integer, Long>> it = p.itemBuffUntilMs.entrySet().iterator(); it.hasNext(); ) {
                         Map.Entry<Integer, Long> e = it.next();
                         if (now >= e.getValue()) {
                             it.remove();
                             statsChanged = true;
+                            itemBuffExpired = true;
                         }
                     }
                 }
@@ -241,6 +243,9 @@ public final class MobZoneAiLoop {
                 if (statsChanged) {
                     p.recalcStats(false);
                     PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
+                    if (itemBuffExpired && FeatureFlags.ENABLE_PETS && p.pet != null && p.pet.exists && p.conn != null) {
+                        PetZoneSyncService.sendPetStatsOnly(p.conn, p);
+                    }
                 } else if (fiveSecTick && p.hp > 0 && (p.hpRegen > 0 || p.mpRegen > 0) && (p.hp < p.maxHp || p.mp < p.maxMp)) {
                     p.hp = Math.min(p.maxHp, p.hp + p.hpRegen);
                     p.mp = Math.min(p.maxMp, p.mp + p.mpRegen);

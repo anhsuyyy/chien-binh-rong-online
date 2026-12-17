@@ -121,17 +121,20 @@ public final class CombatDamageEngine {
             PacketWriter.sendHudBuffTimers(victim);
         }
         long dealt;
+        PlayerAccount attacker = (attackerActorId > 0 && attackerActorId < 100_000) ? findPvpAttacker(z, attackerActorId) : null;
         if (fixedPiercing) {
             dealt = Math.max(1L, rawDmg);
         } else {
             if (victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
                 return 0L;
             }
+            long boostedRaw = attacker != null ? ItemOptionDiversityHelper.applyLowHpAtkBoost(attacker, rawDmg) : rawDmg;
+            long victimDef = Math.max(0L, Math.max(0L, victim.defense)
+                + ItemOptionDiversityHelper.getClanProximityDefBonus(z, victim)
+                - (attacker != null ? ItemOptionDiversityHelper.getFlatPierce(attacker) : 0));
             int clampedPierce = Math.min(60, Math.max(0, piercePct));
-            long effVictimDef = clampedPierce > 0
-                ? Math.round(Math.max(0L, victim.defense) * (100 - clampedPierce) / 100.0)
-                : Math.max(0L, victim.defense);
-            dealt = Math.max(1L, rawDmg - effVictimDef);
+            long effVictimDef = clampedPierce > 0 ? Math.round(victimDef * (100 - clampedPierce) / 100.0) : victimDef;
+            dealt = Math.max(1L, boostedRaw - effVictimDef);
             int itemDrPct = victim.getItemDamageReductionPct(now);
             if (itemDrPct > 0) {
                 dealt = Math.max(1L, Math.round(dealt * (100 - itemDrPct) / 100.0));
@@ -139,6 +142,7 @@ public final class CombatDamageEngine {
             if (now < victim.socolaUntilMs && victim.socolaBonusPct > 0) {
                 dealt = Math.max(1L, Math.round(dealt * (1.0 + victim.socolaBonusPct / 100.0)));
             }
+            dealt = ItemOptionDiversityHelper.applyCritDmgTakenReduction(victim, dealt, isCrit);
         }
         if (victim.shieldUntilMs > now) {
             if (dealt > victim.maxHp) {
@@ -163,6 +167,7 @@ public final class CombatDamageEngine {
             return 1L;
         }
         victim.hp = Math.max(0L, victim.hp - dealt);
+        ItemOptionDiversityHelper.applyAbsorbDmgToKi(victim, dealt);
         final boolean died = (victim.hp <= 0L);
         if (died) {
             XaydaSkillExecutor.clearMonkeyOnDeathIfActive(victim);
@@ -171,7 +176,6 @@ public final class CombatDamageEngine {
         PacketWriter.syncPlayerHpMpToZone(victim);
         if (dealt > 1L && victim.reflectPct > 0 && attackerActorId != 0 && attackerActorId != victim.playerId) {
             if (attackerActorId > 0 && attackerActorId < 100_000) {
-                PlayerAccount attacker = findPvpAttacker(z, attackerActorId);
                 if (attacker != null && attacker.hp > 1L && !attacker.isBoss && !SurvivalPkGuardHelper.isReviveImmune(attacker, now)) {
                     int reflPct = Math.min(60, victim.reflectPct);
                     long refl = Math.max(1L, (dealt * reflPct) / 100L);
@@ -479,6 +483,8 @@ public final class CombatDamageEngine {
             wakeSleepingMobOnHit(z, p, m, now);
             raw *= (0.95 + ThreadLocalRandom.current().nextDouble() * 0.10);
             dmg = Math.max(1L, Math.round(raw));
+            dmg = ItemOptionDiversityHelper.applyLowHpAtkBoost(p, dmg);
+            dmg = ItemOptionDiversityHelper.applyPvEMobBonus(p, dmg, now);
         }
         return commitMobHit(z, p, m, dmg, now, impactDropDelayMs);
     }

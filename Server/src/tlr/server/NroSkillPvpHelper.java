@@ -102,7 +102,7 @@ public final class NroSkillPvpHelper {
             if (!CombatDamageEngine.canPlayerAttackPlayer(caster, pl, now)) continue;
             if (Math.hypot(pl.x - caster.x, pl.y - caster.y) <= radius
                     && now >= pl.shieldUntilMs && !pl.isChargingBigSkill(now)) {
-                pl.blindUntilMs = Math.max(pl.blindUntilMs, now + blindMs);
+                pl.blindUntilMs = Math.max(pl.blindUntilMs, now + ItemOptionDiversityHelper.reduceBlindDurationMs(pl, blindMs));
                 pl.clientStunLocked = true;
                 applyPvpCcCleanup(z, pl);
                 hitPlayers.add(pl);
@@ -134,6 +134,8 @@ public final class NroSkillPvpHelper {
         if (z == null || hitPlayers == null) return;
         for (PlayerAccount sp : hitPlayers) {
             final int spId = sp.playerId;
+            final int effMs = (sp.petOwnerMaster == null)
+                ? (int) ItemOptionDiversityHelper.reduceBlindDurationMs(sp, blindMs) : blindMs;
             z.broadcast(79, out -> {
                 out.writeByte(12);
                 out.writeInt(spId);
@@ -143,18 +145,18 @@ public final class NroSkillPvpHelper {
                 out.writeByte(0);
                 out.writeByte(0);
                 out.writeInt(spId);
-                out.writeInt(blindMs);
+                out.writeInt(effMs);
             });
             z.broadcast(80, out -> {
                 out.writeByte(4);
                 out.writeByte(0);
                 out.writeInt(spId);
-                out.writeInt(blindMs);
+                out.writeInt(effMs);
             });
             z.broadcast(92, out -> {
                 out.writeByte(98);
                 out.writeInt(spId);
-                out.writeInt(blindMs);
+                out.writeInt(effMs);
                 out.writeBoolean(true);
             });
             if (sp.petOwnerMaster == null) {
@@ -243,11 +245,12 @@ public final class NroSkillPvpHelper {
             return true;
         }
         if (skillId == 45) {
+            final int effSocolaMs = (int) ItemOptionDiversityHelper.reduceSocolaDurationMs(victim, durMs);
             z.broadcast(18, out -> {
                 out.writeInt(caster.playerId); out.writeByte(45); out.writeByte(0);
-                out.writeByte(1); out.writeInt(vid); out.writeInt(durMs);
+                out.writeByte(1); out.writeInt(vid); out.writeInt(effSocolaMs);
             });
-            schedule(() -> applySocolaHitIfVulnerable(z, victim, durMs, bonusPct, System.currentTimeMillis()), 320);
+            schedule(() -> applySocolaHitExactIfVulnerable(z, victim, effSocolaMs, bonusPct, System.currentTimeMillis()), 320);
             return true;
         }
         if (skillId == 47) {
@@ -273,9 +276,14 @@ public final class NroSkillPvpHelper {
     }
 
     static boolean applySocolaHitIfVulnerable(ZoneInstance z, PlayerAccount victim, int durMs, int bonusPct, long tNow) {
+        int effMs = (int) ItemOptionDiversityHelper.reduceSocolaDurationMs(victim, durMs);
+        return applySocolaHitExactIfVulnerable(z, victim, effMs, bonusPct, tNow);
+    }
+
+    private static boolean applySocolaHitExactIfVulnerable(ZoneInstance z, PlayerAccount victim, int effDurMs, int bonusPct, long tNow) {
         if (z == null || victim == null || getZone(victim.mapId, victim.zoneId) != z || victim.hp <= 0L
                 || tNow < victim.shieldUntilMs || SurvivalPkGuardHelper.isReviveImmune(victim, tNow)) return false;
-        victim.socolaUntilMs = tNow + durMs;
+        victim.socolaUntilMs = tNow + effDurMs;
         victim.socolaBonusPct = bonusPct;
         PacketWriter.sendHudBuffTimers(victim);
         return true;

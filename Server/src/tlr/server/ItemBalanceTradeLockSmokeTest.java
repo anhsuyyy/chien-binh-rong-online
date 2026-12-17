@@ -159,7 +159,7 @@ public final class ItemBalanceTradeLockSmokeTest {
             && ForgeSystem.getOptParam(redGlove, 13) > ForgeConfig.calcCompoundUpgradedStat(1700, 10),
             "Găng Đỏ +10 phải tính lãi kép từ baseOpts Đỏ");
 
-        int[][] accExpected = { {248, 2, 3, 6}, {249, 4, 5, 10}, {274, 6, 8, 12}, {309, 8, 10, 15} };
+        int[][] accExpected = { {248, 3, 0, 5}, {249, 5, 5, 10}, {274, 7, 8, 12}, {309, 9, 10, 15} };
         for (int[] ae : accExpected) {
             PlayerAccount.ItemInst acc = PlayerAccount.createStandardEquipItem(ae[0]);
             check(ForgeSystem.getOptParam(acc, 83) == ae[1] && ForgeSystem.getOptParam(acc, 41) == ae[3]
@@ -168,16 +168,14 @@ public final class ItemBalanceTradeLockSmokeTest {
         }
 
         int[][] mountSpecs = {
-            {213, 28, 5, 0, 0}, {179, 28, 8, 20, 300}, {217, 89, 5, 20, 500},
+            {213, 28, 5, 44, 5}, {179, 28, 8, 20, 300}, {217, 89, 5, 20, 500},
             {272, 28, 10, 89, 5}, {446, 28, 12, 20, 800}, {451, 28, 10, 25, 8},
             {266, 28, 15, 89, 8}, {452, 28, 12, 24, 8}, {453, 28, 15, 20, 1200}
         };
         for (int[] ms : mountSpecs) {
             PlayerAccount.ItemInst mt = PlayerAccount.createStandardEquipItem(ms[0]);
-            check(ForgeSystem.getOptParam(mt, 11) == 0 && ForgeSystem.getOptParam(mt, 12) == 0
-                && ForgeSystem.getOptParam(mt, 13) == 0, "Ván bay #" + ms[0] + " phải 0 +HP/KI/SĐ phẳng");
-            check(ForgeSystem.getOptParam(mt, ms[1]) == ms[2] && (ms[3] == 0 || ForgeSystem.getOptParam(mt, ms[3]) == ms[4]),
-                "Ván bay #" + ms[0] + " thiếu hiệu ứng chuẩn");
+            check(ForgeSystem.getOptParam(mt, 44) > 0 && ForgeSystem.getOptParam(mt, ms[1]) == ms[2]
+                && ForgeSystem.getOptParam(mt, ms[3]) == ms[4], "Ván bay #" + ms[0] + " thiếu hiệu ứng chuẩn");
         }
         PlayerAccount p1 = mkLvPlayer(9301, 1, 8, 50);
         PlayerAccount p3 = mkLvPlayer(9302, 3, 8, 50);
@@ -208,8 +206,8 @@ public final class ItemBalanceTradeLockSmokeTest {
         glove.socketSouls.add(new PlayerAccount.ItemInst(184, 1)); // +3% SĐ
         ForgeSystem.repairLegacyForgedOptions(glove);
         p.bodyItems[2] = glove;
-        p.bodyItems[4] = PlayerAccount.createStandardEquipItem(485); // +35% HP/KI, +22% SĐ
-        p.bodyItems[5] = PlayerAccount.createStandardEquipItem(309); // +15% HP/KI, +10% SĐ
+        p.bodyItems[4] = PlayerAccount.createStandardEquipItem(485); // +38% HP, +26% KI, +17% SĐ
+        p.bodyItems[5] = PlayerAccount.createStandardEquipItem(309); // +900 SĐ, +15% HP/KI, +10% SĐ
         PlayerAccount.ItemInst armor30 = TrainingArmorManager.createNewTrainingArmor(220, 60);
         p.bagItems[0] = armor30;
         TrainingArmorManager.onUnequipTrainingArmor(p, armor30); // +30% xả túi
@@ -218,31 +216,32 @@ public final class ItemBalanceTradeLockSmokeTest {
         p.itemBuffUntilMs.put(320, now + 60_000L); // Cuồng nộ +100%
         p.recalcStats(true);
 
-        long baseAtk = 80 * 20L + 1_700L;
-        long expectedAtk = Math.round(baseAtk * (1.0 + 195.0 / 100.0));
-        check(Math.abs(p.attack - expectedAtk) <= 1L && p.attack != Math.round(baseAtk * 1.65 * 1.30 * 2.00),
+        long baseAtk = 80 * 20L + 1_700L + 900L;
+        long expectedAtk = Math.round(baseAtk * (1.0 + 190.0 / 100.0));
+        check(Math.abs(p.attack - expectedAtk) <= 1L && p.attack != Math.round(baseAtk * 1.60 * 1.30 * 2.00),
             "Công thức 1 ngoặc sai: attack=" + p.attack + ", expected=" + expectedAtk);
 
-        // Kiểm tra #421/#422 (+30% trong 1 ngoặc, không x2), #254 (+10% SĐ), #418 (+20% EXP/Vàng), #420 (+10% CM)
+        // Kiểm tra #421/#422 (+30% + 10k trong 1 ngoặc), #254 (+1500 SĐ & +10% quái), #418 (+20% EXP/Vàng), #420 (+10% CM/STCM)
         PlayerAccount bp = mkLvPlayer(9311, 1, 8, 50);
         long bHp = bp.maxHp, bMp = bp.maxMp, bAtk = bp.attack, bCrit = bp.crit;
         bp.itemBuffUntilMs.put(421, now + 60_000L);
         bp.recalcStats(true);
-        check(bp.maxHp == Math.round(bHp * 1.30), "#421 phải cộng +30% HP (không x2), actual=" + bp.maxHp);
+        check(bp.maxHp == Math.round((bHp + 10_000L) * 1.30), "#421 phải cộng +30% HP & +10k HP, actual=" + bp.maxHp);
         bp.bodyItems[4] = PlayerAccount.createStandardEquipItem(485);
         bp.recalcStats(true);
-        check(bp.maxHp == Math.round(bHp * 1.65), "#421 (+30%) + #485 (+35%) phải gộp 1 ngoặc +65%");
+        check(bp.maxHp == Math.round((bHp + 40_000L) * 1.68), "#421 (+30%+10k) + #485 (+38%+30k) phải gộp 1 ngoặc +68%");
 
         bp.itemBuffUntilMs.clear();
         bp.bodyItems[4] = null;
         bp.itemBuffUntilMs.put(422, now + 60_000L);
         bp.recalcStats(true);
-        check(bp.maxMp == Math.round(bMp * 1.30), "#422 phải cộng +30% KI (không x2)");
+        check(bp.maxMp == Math.round((bMp + 10_000L) * 1.30), "#422 phải cộng +30% KI & +10k KI");
 
         bp.itemBuffUntilMs.clear();
         bp.itemBuffUntilMs.put(254, now + 60_000L);
         bp.recalcStats(true);
-        check(bp.attack == Math.round(bAtk * 1.10), "#254 Cà rốt phải cộng +10% SĐ");
+        check(bp.attack == bAtk + 1_500L && ItemOptionDiversityHelper.applyPvEMobBonus(bp, 1_000L, now) == 1_100L,
+            "#254 Cà rốt phải +1.500 SĐ & +10% SĐ quái");
 
         bp.itemBuffUntilMs.clear();
         bp.itemBuffUntilMs.put(418, now + 60_000L);
@@ -252,7 +251,7 @@ public final class ItemBalanceTradeLockSmokeTest {
         bp.itemBuffUntilMs.clear();
         bp.itemBuffUntilMs.put(420, now + 60_000L);
         bp.recalcStats(true);
-        check(bp.crit == bCrit + 100L, "#420 Kẹo tím phải +10% CM (+100 tenths)");
+        check(bp.crit == bCrit + 100L && bp.critDmgPct == 1_100L, "#420 Kẹo tím phải +10% CM & +10% STCM");
 
         // Cold chia 2 ở bước cuối sau ngoặc %
         bp.itemBuffUntilMs.clear();
@@ -367,8 +366,8 @@ public final class ItemBalanceTradeLockSmokeTest {
             && Arrays.asList(182, 183, 184).contains(MobDropPickupManager.rollBossDragonBallId(70, 0)),
             "Sai rollBossDragonBallId theo cấp Boss");
 
-        check(DataMain.itemVersion >= 162 && DataMain.ITEM_OPTIONS.size() >= 124,
-            "version_item phải >= v162 và đủ >= 124 options (hiện tại v" + DataMain.itemVersion + ", opts=" + DataMain.ITEM_OPTIONS.size() + ")");
+        check(DataMain.itemVersion >= 179 && DataMain.ITEM_OPTIONS.size() >= 130,
+            "version_item phải >= v179 và đủ >= 130 options (hiện tại v" + DataMain.itemVersion + ", opts=" + DataMain.ITEM_OPTIONS.size() + ")");
         for (int oid = 117; oid <= 124; oid++) check(DataMain.ITEM_OPTIONS.containsKey(oid), "Thiếu option #" + oid);
         String[] soulNames = {
             "Linh hồn phản kích", "Linh hồn luyện tập", "Linh hồn sinh khí",
