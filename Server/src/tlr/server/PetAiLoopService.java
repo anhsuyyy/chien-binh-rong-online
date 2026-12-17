@@ -90,38 +90,25 @@ final class PetAiLoopService {
         if (now - pet.lastAttackMs < pet.lastCastAnimLockMs) return;
         float masterSurfY = PetMovementHelper.findFootSurfaceY(md, master.x, master.y);
         boolean masterHigh = master.isFlying && (master.y - masterSurfY) > 90f;
+        boolean masterLanded = PetNroParityHelper.updateMasterLandedStable(master, pet, masterSurfY, now);
         float petSurfY = PetMovementHelper.findFootSurfaceY(md, pet.x, pet.y);
-        boolean tierDiff = !masterHigh && !master.isFlying && Math.abs(master.y - masterSurfY) <= 52f && Math.abs(masterSurfY - petSurfY) > 65f;
+        boolean tierDiff = masterLanded && Math.abs(masterSurfY - petSurfY) > 65f;
         if (masterDist > FOLLOW_TRIGGER_DIST || tierDiff || (!masterHigh && (pet.isFlying || Math.abs(pet.y - masterSurfY) > 48f))) pet.followingMaster = true;
         if (pet.followingMaster) {
-            moveOrTeleportToMaster(z, master, pet, md, masterDist, masterHigh, now);
+            PetMovementHelper.moveOrTeleportToMaster(z, master, pet, md, masterDist, masterHigh, masterLanded, now);
             double postDist = Math.hypot(master.x - pet.x, master.y - pet.y);
             boolean heightOk = masterHigh ? (Math.abs(master.y - pet.y) <= 65f) : (!pet.isFlying && Math.abs(pet.y - masterSurfY) <= 45f);
             if (postDist <= FOLLOW_STAND_GAP_X + 12f && heightOk) pet.followingMaster = false;
-        } else if (now >= pet.lastIdleMoveMs && !masterHigh && !master.isFlying && !pet.isFlying) {
+        } else if (now >= pet.lastIdleMoveMs && masterLanded && !pet.isFlying) {
             pet.lastIdleMoveMs = now + ThreadLocalRandom.current().nextLong(5000L, 8000L);
             float gap = IDLE_MIN_GAP_X + ThreadLocalRandom.current().nextFloat() * 30f;
             float candX = master.x + ((pet.x <= master.x) ? -1 : 1) * gap;
             if (md != null) {
                 candX = Math.max(80f, Math.min(Math.max(80f, md.pixelW - 80f), candX));
-                float candSurfY = PetMovementHelper.findFootSurfaceY(md, candX, pet.y);
-                if (Math.abs(candSurfY - petSurfY) > 30f || md.hasSolidObstacleBetween(pet.x, petSurfY - 6f, candX, candSurfY - 6f)) return;
+                float candSurfY = PetNroParityHelper.findStrictFootSurfaceY(md, candX, pet.y);
+                if (candSurfY <= 0f || Math.abs(candSurfY - petSurfY) > 30f || md.hasSolidObstacleBetween(pet.x, petSurfY - 6f, candX, candSurfY - 6f)) return;
             }
             PetMovementHelper.movePetSmoothly(z, master, md, candX, petSurfY, false, now);
-        }
-    }
-
-    private static void moveOrTeleportToMaster(GameWorld.ZoneInstance z, PlayerAccount master, PlayerAccount.PetData pet,
-                                               DataMain.MapDef md, double masterDist, boolean masterHigh, long now) {
-        float followX = PetMovementHelper.resolveSafeFollowX(md, master, pet.x <= master.x ? -1 : 1, FOLLOW_STAND_GAP_X);
-        float followSurfY = PetMovementHelper.findFootSurfaceY(md, followX, master.y);
-        float petSurfY = PetMovementHelper.findFootSurfaceY(md, pet.x, pet.y);
-        boolean wallBetween = md != null && !masterHigh && md.hasSolidObstacleBetween(pet.x, pet.y - 6f, followX, followSurfY - 6f);
-        boolean needTierTele = !masterHigh && !master.isFlying && Math.abs(master.y - followSurfY) <= 68f && (Math.abs(followSurfY - petSurfY) > 65f || wallBetween);
-        if ((masterDist > TELEPORT_DIST_THRESH || needTierTele) && now - pet.lastTeleportMs >= (needTierTele ? 600L : PET_TELEPORT_CD_MS)) {
-            PetMovementHelper.teleportPetToExactPos(z, master, md, followX, masterHigh ? master.y : followSurfY, masterHigh, 0, now);
-        } else {
-            PetMovementHelper.movePetSmoothly(z, master, md, followX, masterHigh ? master.y : followSurfY, masterHigh, now);
         }
     }
 
@@ -231,8 +218,9 @@ final class PetAiLoopService {
             pet.meleeContactTargetKey = 0;
             resetStuckTracker(pet);
             if (now - pet.lastAttackMs >= pet.lastCastAnimLockMs) {
-                boolean masterHigh = master.isFlying && (master.y - PetMovementHelper.findFootSurfaceY(md, master.x, master.y)) > 90f;
-                moveOrTeleportToMaster(z, master, pet, md, masterDist, masterHigh, now);
+                float msY = PetMovementHelper.findFootSurfaceY(md, master.x, master.y);
+                boolean masterHigh = master.isFlying && (master.y - msY) > 90f;
+                PetMovementHelper.moveOrTeleportToMaster(z, master, pet, md, masterDist, masterHigh, PetNroParityHelper.updateMasterLandedStable(master, pet, msY, now), now);
             }
             return true;
         }
@@ -309,7 +297,9 @@ final class PetAiLoopService {
             return;
         }
         if (!PetSkillCastExecutor.hasPetManaForSkill(pet, meleeSid)) {
-            resetStuckTracker(pet); PetZoneSyncService.askPeaFromMaster(z, master, now); return;
+            resetStuckTracker(pet); PetZoneSyncService.askPeaFromMaster(z, master, now);
+            if (pet.isFlying) PetMovementHelper.ensurePetGroundedBeforeCast(z, master, md);
+            return;
         }
         pet.meleeContactTargetKey = 0;
         if (approachTarget(z, master, pet, md, scanRadius, t, dx, dy, dist, wallBlocked, false, now)) {
