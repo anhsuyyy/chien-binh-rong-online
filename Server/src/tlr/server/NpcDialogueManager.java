@@ -25,7 +25,7 @@ public final class NpcDialogueManager {
     }
 
     public static void handleNpcTalk(PlayerAccount p, int npcTemplateId) {
-        p.pendingPetChangeConfirm = false;
+        p.pendingPetChangeConfirm = false; p.pendingBagExpandMenu = false;
         p.lastNpcId = npcTemplateId;
         DataMain.NpcTemplateDef npc = DataMain.NPCS.get(npcTemplateId);
         String npcName = npc != null ? npc.name : "NPC";
@@ -74,6 +74,7 @@ public final class NpcDialogueManager {
             boolean isQuest25 = FeatureFlags.ENABLE_STORY_QUESTS && QuestManager.isQuestTargetNpc(p, npcTemplateId);
             List<String> opts = new ArrayList<>();
             opts.add("Cửa hàng");
+            if (FeatureFlags.ENABLE_BAG_EXPANSION) opts.add(BagExpansionManager.MENU_OPEN_OPT);
             if (!FeatureFlags.ENABLE_HUB_MAPS) {
                 if (FeatureFlags.ENABLE_CONSIGNMENT) { opts.add("Ký gửi đồ"); opts.add("Ký gửi cải trang"); }
                 if (FeatureFlags.ENABLE_LUCKY_WHEEL) opts.add("Vòng quay may mắn");
@@ -163,10 +164,14 @@ public final class NpcDialogueManager {
         String chosen = (prevOpts != null && optionIndex >= 0 && optionIndex < prevOpts.length)
             ? prevOpts[optionIndex].trim() : null;
         if (chosen == null || "Đóng".equalsIgnoreCase(chosen)) {
-            p.pendingPetChangeConfirm = false;
+            p.pendingPetChangeConfirm = false; p.pendingBagExpandMenu = false;
             return;
         }
         if (p.pendingPetChangeConfirm && PetCardService.handleConfirmChangePet(p, chosen)) {
+            return;
+        }
+        if (FeatureFlags.ENABLE_BAG_EXPANSION && p.pendingBagExpandMenu) {
+            BagExpansionManager.handleMenuChoice(p.conn, p, optionIndex);
             return;
         }
 
@@ -312,6 +317,9 @@ public final class NpcDialogueManager {
                     ShopManager.openClassShop(p);
                 }
                 return;
+            case BagExpansionManager.MENU_OPEN_OPT:
+                if (npcId == 25 && FeatureFlags.ENABLE_BAG_EXPANSION) BagExpansionManager.openExpansionMenu(p.conn, p, npcId);
+                return;
             case "Ký gửi đồ":
                 if (npcId == 25 && FeatureFlags.ENABLE_CONSIGNMENT) ConsignmentManager.openConsignment(p, ConsignmentManager.CMD_EQUIP);
                 return;
@@ -371,7 +379,7 @@ public final class NpcDialogueManager {
     }
 
     static void openNpcMenu(PlayerAccount p, int npcId, String avatar, String title, String text, String[] options) {
-        p.pendingPetChangeConfirm = false;
+        p.pendingPetChangeConfirm = false; p.pendingBagExpandMenu = false;
         p.lastNpcMenuOpts = options;
         PacketWriter.send(p.conn, 54, out -> {
             out.writeByte(1);

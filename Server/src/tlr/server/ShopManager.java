@@ -41,7 +41,8 @@ public final class ShopManager {
             || templateId == 235
             || templateId == 374
             || PetCardService.isPetCardItem(templateId)
-            || CostumeSoulManager.isCostumeSoulId(templateId);
+            || CostumeSoulManager.isCostumeSoulId(templateId)
+            || templateId == BagExpansionManager.ITEM_BEAN_POUCH;
     }
 
     public static boolean isGemShopItem(int templateId) {
@@ -74,12 +75,13 @@ public final class ShopManager {
     }
 
     static List<PlayerAccount.ItemInst> buildSatanPrivilegeTab() {
-        List<PlayerAccount.ItemInst> list = new ArrayList<>(3);
+        List<PlayerAccount.ItemInst> list = new ArrayList<>(4);
         if (FeatureFlags.ENABLE_PETS) list.add(new PlayerAccount.ItemInst(374, 1));
         if (FeatureFlags.ENABLE_COSTUME_SOUL) {
             list.add(new PlayerAccount.ItemInst(CostumeSoulManager.ITEM_MASTER_SOUL, 1));
             list.add(new PlayerAccount.ItemInst(CostumeSoulManager.ITEM_PET_SOUL, 1));
         }
+        if (FeatureFlags.ENABLE_BAG_EXPANSION) list.add(new PlayerAccount.ItemInst(BagExpansionManager.ITEM_BEAN_POUCH, 1));
         return list;
     }
 
@@ -191,6 +193,7 @@ public final class ShopManager {
 
     static long getBaseItemShopPrice(int templateId, int currencyTplId) {
         if (currencyTplId == 174) {
+            if (templateId == BagExpansionManager.ITEM_BEAN_POUCH) return BagExpansionManager.BEAN_POUCH_GEM_PRICE;
             if (PetCardService.isPetCardItem(templateId)) return PetCardService.getPetCardGemPrice(templateId);
             if (CostumeSoulManager.isCostumeSoulId(templateId)) return CostumeSoulManager.SOUL_SHOP_GEM_PRICE;
             if (TitleWingEquipManager.isShopItemId(templateId)) {
@@ -272,6 +275,10 @@ public final class ShopManager {
             return FeatureFlags.ENABLE_COSTUME_SOUL && !FeatureFlags.STRICT_4_EQUIP_SLOTS
                 && TitleWingEquipManager.isSatanShopMap(p.mapId);
         }
+        if (itemTemplateId == BagExpansionManager.ITEM_BEAN_POUCH) {
+            return FeatureFlags.ENABLE_BAG_EXPANSION && !FeatureFlags.STRICT_4_EQUIP_SLOTS
+                && TitleWingEquipManager.isSatanShopMap(p.mapId);
+        }
         for (PlayerAccount.ItemInst it : buildSupportTab(p.classId, !FeatureFlags.STRICT_4_EQUIP_SLOTS)) {
             if (it.templateId == itemTemplateId) return true;
         }
@@ -350,29 +357,25 @@ public final class ShopManager {
         boolean isWinterCoat = ExtendedEquipManager.isWinterCoatId(itemTemplateId);
         boolean isSingleEquip = isTrainingArmor || isWinterCoat || isTitleWing || (tpl.type >= 1 && tpl.type <= 6) || tpl.type == 17
             || tpl.type == 34 || itemTemplateId == 192 || itemTemplateId == 374;
-        int qty = isSingleEquip ? 1 : Math.max(1, Math.min(9999, quantity));
+        int qty = (isSingleEquip || itemTemplateId == BagExpansionManager.ITEM_BEAN_POUCH) ? 1 : Math.max(1, Math.min(9999, quantity));
         boolean gemTab = isGemShopItem(itemTemplateId);
         long unitPrice = getItemShopPrice(itemTemplateId, gemTab ? 174 : 170);
         long total = unitPrice * qty;
-        if (gemTab) {
-            if (p.gem < total) { PacketWriter.sendToast(p.conn, "Không đủ Ngọc!"); return; }
-            p.gem -= total;
-        } else {
-            if (p.gold < total) { PacketWriter.sendToast(p.conn, "Không đủ Vàng!"); return; }
-            p.gold -= total;
-        }
         PlayerAccount.ItemInst bought = isTrainingArmor
             ? TrainingArmorManager.createNewTrainingArmor(itemTemplateId, 0)
             : (PetGearTierManager.isPetDedicatedEquip(itemTemplateId)
                 ? PetGearTierManager.createShopPetEquip(itemTemplateId)
                 : (isSingleEquip ? PlayerAccount.createStandardEquipItem(itemTemplateId) : new PlayerAccount.ItemInst(itemTemplateId, qty)));
         if (CostumeSoulManager.isCostumeSoulId(itemTemplateId)) bought.locked = true;
-        if (p.addItemToBag(bought) < 0) {
-            if (gemTab) p.gem += total;
-            else p.gold += total;
-            PacketWriter.sendToast(p.conn, "Hành trang đã đầy!");
-            return;
+        String failToast = null;
+        synchronized (p) {
+            if (BagExpansionManager.rejectDuplicateBeanPouchBuy(p.conn, p, itemTemplateId)) return;
+            if (gemTab ? p.gem < total : p.gold < total) failToast = gemTab ? "Không đủ Ngọc!" : "Không đủ Vàng!";
+            else if (p.addItemToBag(bought) < 0) failToast = "Hành trang đã đầy!";
+            else if (gemTab) p.gem -= total;
+            else p.gold -= total;
         }
+        if (failToast != null) { PacketWriter.sendToast(p.conn, failToast); return; }
         PacketWriter.sendCurrencies(p.conn, p);
         PacketWriter.sendBagItems(p.conn, p);
         PacketWriter.sendItemShortcuts(p.conn, p);

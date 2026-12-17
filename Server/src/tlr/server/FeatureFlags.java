@@ -120,4 +120,7 @@ public final class FeatureFlags {
 
     /** Hệ thống Linh Hồn Cải Trang (#176 Nhân vật, #458 Đệ tử, #457 Đá linh hồn tại Quốc Vương Namek #8). */
     public static final boolean ENABLE_COSTUME_SOUL = true;
+
+    /** Hệ thống Mở rộng Hành trang / Rương đồ (40 -> 80 ô) & Túi đậu thần #244 (20 -> 99 viên trong hành trang). */
+    public static final boolean ENABLE_BAG_EXPANSION = true;
 }

@@ -232,9 +232,10 @@ public final class BagEquipManager {
                         clearedZero = true;
                     } else if (movedTpl != null && movedTpl.type == 14) {
                         isBean = true;
-                        int bagSpace = Math.max(0, MagicTreeManager.MAX_BEANS_IN_BAG - MagicTreeManager.countBeans(p.bagItems));
+                        int maxBagBeans = BagExpansionManager.getMaxBeansInBag(p);
+                        int bagSpace = Math.max(0, maxBagBeans - MagicTreeManager.countBeans(p.bagItems));
                         if (bagSpace <= 0) {
-                            beanToast = "Hành trang đã đạt tối đa " + MagicTreeManager.MAX_BEANS_IN_BAG + " Đậu thần!";
+                            beanToast = "Hành trang đã đạt tối đa " + maxBagBeans + " Đậu thần!";
                         } else {
                             int origQty = src.quantity;
                             int moveQty = Math.min(origQty, bagSpace);
@@ -245,7 +246,7 @@ public final class BagEquipManager {
                                 p.save();
                                 moved = true;
                                 if (moveQty < origQty) {
-                                    beanToast = "Đã lấy " + moveQty + " Đậu thần vào Hành trang (tối đa " + MagicTreeManager.MAX_BEANS_IN_BAG + " viên)!";
+                                    beanToast = "Đã lấy " + moveQty + " Đậu thần vào Hành trang (tối đa " + maxBagBeans + " viên)!";
                                 }
                             }
                         }

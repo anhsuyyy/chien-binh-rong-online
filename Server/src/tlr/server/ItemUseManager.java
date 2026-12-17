@@ -37,6 +37,10 @@ public final class ItemUseManager {
 
         if (tpl.type == 14) { // Đậu thần (#193..200)
             MagicTreeManager.tryUseSenzuBean(p, bagIdx, false);
+        } else if (FeatureFlags.ENABLE_BAG_EXPANSION && tpl.id == BagExpansionManager.ITEM_EXPAND_BAG) {
+            BagExpansionManager.useBagExpandItem(p.conn, p, bagIdx, tpl);
+        } else if (FeatureFlags.ENABLE_BAG_EXPANSION && tpl.id == BagExpansionManager.ITEM_BEAN_POUCH) {
+            BagExpansionManager.useBeanPouchItem(p.conn, p, bagIdx, tpl);
         } else if (tpl.id == 273 || tpl.id == 243 || tpl.id == 244 || tpl.id == 242 || tpl.id == 252 || tpl.id == 260) {
             PacketWriter.sendToast(p.conn, "Vật phẩm này hiện chưa hỗ trợ sử dụng.");
         } else if (tpl.id == PetCardService.ITEM_MASTER_POT_BOOK) { // Sách Tiềm Năng Sư Phụ (#207)
