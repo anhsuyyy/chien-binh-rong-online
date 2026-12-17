@@ -73,12 +73,12 @@ public final class ItemBalanceTradeLockSmokeTest {
         int[] lockedIds = {
             152, 404, 486, 248, 309, 213, 453, 219, 220, 221,
             432, 433, 434, 435, 436, 203, 204, 205, 162, 177, 180, 181,
-            192, 235, 250, 275, 374, 337, 338, 289
+            192, 235, 250, 275, 374, 337, 338, 289, 516, 517, 518, 519, 520, 521
         };
         for (int id : lockedIds) {
             check(ItemTradePolicy.isNonTradable(id), "Phải khóa giao dịch #" + id);
         }
-        int[] freeIds = { 1, 2, 3, 4, 17, 18, 19, 20, 101, 102, 239, 448, 175, 207, 189, 193, 320, 373 };
+        int[] freeIds = { 1, 2, 3, 4, 17, 18, 19, 20, 101, 102, 239, 448, 175, 207, 428, 189, 193, 320, 373 };
         for (int id : freeIds) {
             check(!ItemTradePolicy.isNonTradable(id), "Phải giao dịch tự do #" + id);
         }

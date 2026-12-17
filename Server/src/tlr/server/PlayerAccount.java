@@ -72,6 +72,7 @@ public class PlayerAccount {
         public int allocDefPts = 0;
         public int allocCritPts = 0;
         public boolean statSystemV80 = true;
+        public int bonusStatPoints = 0; public int potBooksUsed = 0;
         public long nroHpg = 400L;
         public long nroMpg = 400L;
         public long nroDameg = 20L;
@@ -204,7 +205,7 @@ public class PlayerAccount {
     }
 
     public long exp = 0L;
-    public int skillPoints = 10;   // Free Stat Points (10 per level, Max 800 at Lv.80)
+    public int skillPoints = 1;    // Free Skill Points (1 per level, Max 80)
     public long tiemNang = 10L;
     public int allocHpPts = 0;
     public int allocKiPts = 0;
@@ -213,6 +214,8 @@ public class PlayerAccount {
     public int allocCritPts = 0;
     public static final int MAX_BONUS_STAT_POINTS = 100_000;
     public int bonusStatPoints = 0;
+    public int masterPotBooksUsed = 0;
+    public transient boolean pendingPetChangeConfirm = false;
     public boolean statSystemV80 = false;
     public long nroHpg = 400L;     // Base HP (auto + allocated)
     public long nroMpg = 400L;     // Base KI (auto + allocated)
@@ -569,9 +572,9 @@ public class PlayerAccount {
         this.allocSdPts = 0;
         this.allocDefPts = 0;
         this.allocCritPts = 0;
-        this.bonusStatPoints = 0;
+        this.bonusStatPoints = 0; this.masterPotBooksUsed = 0;
         this.tiemNang = this.level * 10L;
-        this.skillPoints = this.level * 10;
+        this.skillPoints = this.level;
         this.gold = DataMain.studioUnlockAllSkillsMax ? 50_000_000L : 0L;
         this.gem = DataMain.studioUnlockAllSkillsMax ? 50_000L : 75L;
         this.ssjLevel = 0;
@@ -876,12 +879,31 @@ public class PlayerAccount {
         }
     }
 
+    public long getTotalStatBudget() {
+        int lv = Math.max(1, Math.min(80, this.level));
+        return (long) lv * 10L + Math.max(0L, Math.min(MAX_BONUS_STAT_POINTS, this.bonusStatPoints));
+    }
+
+    public int getSpentSkillPoints() {
+        int primaryMelee = WorldConfig.primaryMeleeSkillForClass(this.classId);
+        int spent = 0;
+        synchronized (skills) {
+            for (Map.Entry<Integer, Integer> e : skills.entrySet()) {
+                int sid = e.getKey(), lv = Math.max(0, e.getValue());
+                if (!BossAiManager.isBossExclusiveSkill(sid)) spent += Math.max(0, lv - (sid == primaryMelee ? 1 : 0));
+            }
+        }
+        return spent;
+    }
+
+    public int getFreeSkillPoints() {
+        return Math.max(0, Math.max(1, Math.min(80, this.level)) - getSpentSkillPoints());
+    }
+
     public int getFreeStatPoints() {
-        int clampedLv = Math.max(1, Math.min(80, this.level));
         long spent = (long) Math.max(0, allocHpPts) + Math.max(0, allocKiPts) + Math.max(0, allocSdPts)
             + Math.max(0, allocDefPts) + Math.max(0, allocCritPts);
-        long totalCap = (long) clampedLv * 10L + Math.max(0L, Math.min(MAX_BONUS_STAT_POINTS, this.bonusStatPoints));
-        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, totalCap - spent));
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, getTotalStatBudget() - spent));
     }
 
     public void ensureNroStatsMigrated() {
@@ -890,7 +912,7 @@ public class PlayerAccount {
         if (this.level >= 80) this.exp = 0L;
         else { long req = DataMain.expForLevel(this.level); if (this.exp >= req) this.exp = Math.max(0L, req - 1L); }
         this.bonusStatPoints = Math.max(0, Math.min(MAX_BONUS_STAT_POINTS, this.bonusStatPoints));
-        long totalCap = (long) this.level * 10L + (long) this.bonusStatPoints;
+        long totalCap = getTotalStatBudget();
         if (!this.statSystemV80) {
             this.allocHpPts = 0;
             this.allocKiPts = 0;
@@ -911,9 +933,8 @@ public class PlayerAccount {
             this.allocCritPts = (int) Math.floor(Math.max(0, allocCritPts) * scale);
         }
         this.nroStatsInitialized = true;
-        int free = getFreeStatPoints();
-        this.tiemNang = free;
-        this.skillPoints = free;
+        this.tiemNang = getFreeStatPoints();
+        this.skillPoints = getFreeSkillPoints();
     }
 
     public long refundAllNroPotentials() {
@@ -925,9 +946,8 @@ public class PlayerAccount {
         this.allocSdPts = 0;
         this.allocDefPts = 0;
         this.allocCritPts = 0;
-        int free = getFreeStatPoints();
-        this.tiemNang = free;
-        this.skillPoints = free;
+        this.tiemNang = getFreeStatPoints();
+        this.skillPoints = getFreeSkillPoints();
         return refunded;
     }
 
@@ -1262,9 +1282,10 @@ public class PlayerAccount {
     public static int getPetFreeStatPoints(PetData pet) {
         if (pet == null || !pet.exists) return 0;
         int clampedLv = Math.max(1, Math.min(80, pet.level));
-        int spent = Math.max(0, pet.allocHpPts) + Math.max(0, pet.allocKiPts) + Math.max(0, pet.allocSdPts)
+        long totalCap = (long) clampedLv * 10L + Math.max(0L, Math.min(MAX_BONUS_STAT_POINTS, pet.bonusStatPoints));
+        long spent = (long) Math.max(0, pet.allocHpPts) + Math.max(0, pet.allocKiPts) + Math.max(0, pet.allocSdPts)
             + Math.max(0, pet.allocDefPts) + Math.max(0, pet.allocCritPts);
-        return Math.max(0, clampedLv * 10 - spent);
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, totalCap - spent));
     }
 
     public static void recalcInlinePetStats(PetData pet) {
@@ -1440,6 +1461,7 @@ public class PlayerAccount {
             sb.append("  \"allocDefPts\": ").append(allocDefPts).append(",\n");
             sb.append("  \"allocCritPts\": ").append(allocCritPts).append(",\n");
             sb.append("  \"bonusStatPoints\": ").append(bonusStatPoints).append(",\n");
+            sb.append("  \"masterPotBooksUsed\": ").append(masterPotBooksUsed).append(",\n");
             sb.append("  \"nroHpg\": ").append(nroHpg).append(",\n");
             sb.append("  \"nroMpg\": ").append(nroMpg).append(",\n");
             sb.append("  \"nroDameg\": ").append(nroDameg).append(",\n");
@@ -1612,6 +1634,7 @@ public class PlayerAccount {
             a.allocDefPts = Math.max(0, r.getInt("allocDefPts", 0));
             a.allocCritPts = Math.max(0, r.getInt("allocCritPts", 0));
             a.bonusStatPoints = (int) Math.max(0L, Math.min((long) MAX_BONUS_STAT_POINTS, r.getLong("bonusStatPoints", 0L)));
+            a.masterPotBooksUsed = Math.max(0, Math.min(PetCardService.MAX_POT_BOOKS, r.getInt("masterPotBooksUsed", 0)));
             a.nroHpg = r.getLong("nroHpg", 400L);
             a.nroMpg = r.getLong("nroMpg", 400L);
             a.nroDameg = r.getLong("nroDameg", 20L);

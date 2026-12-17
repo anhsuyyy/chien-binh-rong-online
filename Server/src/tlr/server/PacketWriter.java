@@ -131,7 +131,7 @@ public final class PacketWriter {
         if (isFullData) {
             out.writeLong(p.exp);
             out.writeLong(DataMain.expForLevel(p.level));
-            out.writeInt((int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, p.tiemNang)));
+            out.writeInt(p.getFreeSkillPoints());
         }
         out.writeLong(p.moveSpeed);
         out.writeLong(p.flySpeed);
@@ -160,7 +160,7 @@ public final class PacketWriter {
             out.writeLong(p.hpRegen);        // Hồi máu HP/5s
             out.writeLong(p.hpRegen);        // Client aga.java đọc cả 2 slot vào this.ar (giữ hpRegen để không ghi đè sai HP/5s)
             out.writeLong(PrivateChatInspectManager.computeWireTotalPower(p)); // aga.av: Total Power (Sức mạnh)
-            out.writeLong(0L);               // unused wire slot
+            out.writeLong(p.getTotalStatBudget()); // aga.aw -> aih.ad: Total Stat Budget (lv*10 + bonusStatPoints)
             out.writeLong(Math.max(0L, p.tiemNang)); // aih.ae: Free Stat Points (0..800)
             out.writeLong(Math.max(400L, p.nroHpg)); // aih.af: Base HP (auto + allocated)
             out.writeInt((int) Math.min((long) Integer.MAX_VALUE, Math.max(400L, p.nroMpg)));  // aih.ag: Base KI (auto + allocated)
@@ -273,7 +273,7 @@ public final class PacketWriter {
     }
 
     public static void sendSkillPoints(Connection conn, PlayerAccount p) {
-        send(conn, 52, out -> { out.writeByte(10); out.writeInt(p.skillPoints); });
+        send(conn, 52, out -> { out.writeByte(10); out.writeInt(p.getFreeSkillPoints()); });
     }
 
     public static void sendSkillBarAndCooldowns(Connection conn, PlayerAccount p) {

@@ -19,8 +19,10 @@ public final class ItemTradePolicy {
                 || templateId == 175
                 || templateId == ClanManager.ITEM_CLAN_FLAG
                 || templateId == MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR
-                || templateId == MysteryCapsuleManager.ITEM_MYSTERY_CAPSULE) {
-            return false; // #448 Bùa gỡ đá khảm, #175 Thỏi vàng, #247 Cờ lệnh bang, #316 Máy dò Capsule, #505 Capsule Kỳ Bí
+                || templateId == MysteryCapsuleManager.ITEM_MYSTERY_CAPSULE
+                || templateId == PetCardService.ITEM_MASTER_POT_BOOK
+                || templateId == PetCardService.ITEM_PET_POT_BOOK) {
+            return false; // #448 Bùa gỡ đá khảm, #175 Thỏi vàng, #247 Cờ lệnh bang, #316, #505, #207 & #428 Sách Tiềm Năng
         }
         if (isExplicitNonTradableId(templateId)) {
             return true;
@@ -60,7 +62,7 @@ public final class ItemTradePolicy {
 
     private static boolean isExplicitNonTradableId(int id) {
         if ((id >= 289 && id <= 295) || (id >= 388 && id <= 394) || (id >= 432 && id <= 436)
-                || CharmShopManager.isCharmItemId(id)) {
+                || CharmShopManager.isCharmItemId(id) || PetCardService.isPetCardItem(id)) {
             return true;
         }
         switch (id) {
@@ -79,7 +81,7 @@ public final class ItemTradePolicy {
             case 219: case 220: case 221: case 449: case 450: // Giáp luyện tập
             case 248: case 249: case 274: case 309:           // Phụ kiện
             case 203: case 204: case 205: case 337: case 338: // Rương quà & Đệ tử
-            case 162: case 177: case 180: case 181: case 279: case 372: case 428: // NV & Thẻ
+            case 162: case 177: case 180: case 181: case 279: case 372: // NV & Thẻ
                 return true;
             default:
                 return false;

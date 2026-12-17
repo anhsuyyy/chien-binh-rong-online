@@ -160,7 +160,7 @@ public class aop extends aly {
         this.b.top();
         this.add(this.b).width(668.0f).height(651.0f).fill();
 
-        this.skillHeaderBanner = new HeaderBanner(this.h, "KỸ NĂNG", "");
+        this.skillHeaderBanner = new HeaderBanner(this.h, "ĐIỂM KỸ NĂNG: ", "0");
         this.b.add(this.skillHeaderBanner).width(668.0f).height(62.0f).fill().padBottom(8.0f).row();
 
         Table skillListFrame = new Table();
@@ -483,7 +483,8 @@ public class aop extends aly {
         aih t = me.t;
         long freePts = Math.max(0L, t.ae);
         int lv = Math.max(1, Math.min(80, t.g));
-        this.potHeaderBanner.setTexts("ĐIỂM TỰ DO: ", fmt(freePts) + " / " + (lv * 10));
+        long capPts = (t.ad > 0L) ? t.ad : ((long) lv * 10L);
+        this.potHeaderBanner.setTexts("ĐIỂM TỰ DO: ", fmt(freePts) + " / " + fmt(capPts));
 
         long hpg = Math.max(400L, t.af);
         long mpg = Math.max(400L, (long) t.ag);
@@ -552,7 +553,8 @@ public class aop extends aly {
     private void refreshSkillListUI() {
         abh me = abh.aa();
         if (me == null || me.t == null || me.u == null) return;
-        this.skillHeaderBanner.setTexts("KỸ NĂNG", "");
+        int freeSkillPts = Math.max(0, me.t.am);
+        this.skillHeaderBanner.setTexts("ĐIỂM KỸ NĂNG: ", Integer.toString(freeSkillPts));
 
         Array<aje> skills = me.u.b();
         boolean needRebuild = (skills.size != this.renderedSkillOrder.length)
@@ -660,25 +662,28 @@ public class aop extends aly {
         this.hotkeyBtn.setVisible(learned);
         this.hotkeyBtn.setDisabled(!learned);
 
+        int freeSkillPts = Math.max(0, me.t.am);
         if (!learned) {
             ajf.a lv1 = (sk.at.f != null && sk.at.f.size > 0) ? sk.at.f.get(0) : null;
             int reqLv = lv1 != null ? lv1.q : 1;
+            int reqSk = (lv1 != null && lv1.p > 0) ? lv1.p : 1;
             this.skillReqBar.setRequirements(
                 "Yêu cầu Cấp: ", Integer.toString(reqLv), UiPalette.levelColor(me.t.g >= reqLv),
-                "Điểm tự do: ", "Không tốn điểm tự do", COL_GREEN
+                "Điểm kỹ năng: ", freeSkillPts + "/" + reqSk, (freeSkillPts >= reqSk) ? COL_GREEN : COL_RED
             );
             this.o.setVisible(true);
-            this.o.setDisabled(me.t.g < reqLv);
+            this.o.setDisabled(me.t.g < reqLv || freeSkillPts < reqSk);
             this.r.setVisible(false);
         } else if (sk.au.o != null) {
             int reqLv = sk.au.o.q;
+            int reqSk = (sk.au.o.p > 0) ? sk.au.o.p : 1;
             this.skillReqBar.setRequirements(
                 "Lên Cấp " + sk.au.o.a + " - Cấp: ", Integer.toString(reqLv), UiPalette.levelColor(me.t.g >= reqLv),
-                "Điểm tự do: ", "Không tốn điểm tự do", COL_GREEN
+                "Điểm kỹ năng: ", freeSkillPts + "/" + reqSk, (freeSkillPts >= reqSk) ? COL_GREEN : COL_RED
             );
             this.o.setVisible(false);
             this.r.setVisible(true);
-            this.r.setDisabled(me.t.g < reqLv);
+            this.r.setDisabled(me.t.g < reqLv || freeSkillPts < reqSk);
         } else {
             this.skillReqBar.setMaxed("Đã đạt cấp tối đa");
             this.o.setVisible(false);

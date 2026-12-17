@@ -92,8 +92,7 @@ public final class EconomyFlightHelper {
             || (tpl.type >= 1 && tpl.type <= 4 && tpl.classId >= 1 && tpl.classId <= 5)
             || id == 189 || id == 190 || id == 191 || id == 224
             || id == 193 || id == 373
-            || id == MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR
-            || id == 207;
+            || id == MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR;
         if (!soldInGoldShop) return 0L;
         long basePrice = ShopManager.getBaseItemShopPrice(id, 170);
         long effPrice = ShopManager.getItemShopPrice(id, 170);

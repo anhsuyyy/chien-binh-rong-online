@@ -154,7 +154,9 @@ final class PetStatusCommandService {
     }
 
     static boolean tryHandlePetChatCommand(PlayerAccount master, String rawText) {
-        if (master == null || master.pet == null || !master.pet.exists || rawText == null) return false;
+        if (master == null || rawText == null) return false;
+        if (PetCardService.tryHandlePetRenameChat(master, rawText)) return true;
+        if (master.pet == null || !master.pet.exists) return false;
         String norm = Normalizer.normalize(rawText.trim(), Normalizer.Form.NFD)
             .replaceAll("\\p{M}+", "")
             .replace('đ', 'd')
@@ -171,7 +173,7 @@ final class PetStatusCommandService {
         }
     }
 
-    /** Handles cmd=100: sub=0 (status), sub=1 (disabled - use Shenron wish), sub=2 (upgrade skill #207), sub=3 (add free stat points). */
+    /** Handles cmd=100: sub=0 (status), sub=1 (disabled - use Shenron wish), sub=2 (blocked - use Pet Cards #518..#521 in bag), sub=3 (add free stat points). */
     static void handlePetCommand(PlayerAccount p, byte sub, java.io.DataInputStream in) throws Exception {
         if (p == null) return;
         synchronized (p) {
@@ -198,33 +200,9 @@ final class PetStatusCommandService {
         }
 
         if (sub == 2) {
-            int skillId = in.readInt();
-            int slotIdx = -1;
-            for (int i = 0; i < pet.skillSlots.length; i++) {
-                if (pet.skillSlots[i][0] == skillId) {
-                    slotIdx = i;
-                    break;
-                }
-            }
-            if (slotIdx < 0) return;
-            DataMain.SkillTemplateDef st = DataMain.SKILLS.get(skillId);
-            if (st == null) return;
-            int curLv = Math.max(1, pet.skillSlots[slotIdx][1]);
-            if (curLv >= st.maxLevel()) {
-                PacketWriter.sendToast(p.conn, "Kỹ năng Đệ tử đã đạt cấp tối đa!");
-                return;
-            }
-            DataMain.SkillLevelDef nextDef = st.getLevel(curLv + 1);
-            int bookReq = nextDef != null ? Math.max(1, nextDef.reqSkillPoints) : 1;
-            if (!DataMain.studioUnlockAllSkillsMax && !p.consumeItemFromBag(207, bookReq)) {
-                PacketWriter.sendToast(p.conn, "Cần " + bookReq + " Sách kỹ năng trong Hành trang để nâng cấp cho Đệ tử!");
-                return;
-            }
-            pet.skillSlots[slotIdx][1] = curLv + 1;
-            p.save();
-            PacketWriter.sendBagItems(p.conn, p);
+            if (in != null && in.available() >= 4) in.readInt();
+            PacketWriter.sendToast(p.conn, "Chỉ có thể nâng kỹ năng Đệ tử bằng thẻ Nâng kỹ năng 1..4 trong Hành trang (mua tại Mr. Satan - Đảo Kame)!");
             PetZoneSyncService.sendPetFullInfo(p.conn, p);
-            PacketWriter.sendToast(p.conn, "Đệ tử đã nâng " + st.name + " lên Cấp " + (curLv + 1) + "!");
             return;
         }
 

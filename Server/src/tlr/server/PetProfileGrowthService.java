@@ -134,43 +134,39 @@ final class PetProfileGrowthService {
         return sum;
     }
 
+    private static void initFreshDiscipleCore(PlayerAccount.PetData pet, byte classId, boolean elite) {
+        pet.exists = true; pet.isElite = elite; pet.classId = classId;
+        pet.name = "Đệ tử " + getPetSpeciesName(pet);
+        pet.level = 1; pet.exp = 0L; pet.statSystemV80 = true;
+        resetAllocatedStats(pet);
+        pet.tiemNang = 10L; pet.stamina = 1000; pet.maxStamina = 1000;
+        pet.status = 0; pet.fusionType = 0; pet.fusionUntilMs = 0L; pet.savedFusionRemMs = 0L;
+        ++pet.pendingFusionSeq; pet.pendingFusion = false;
+        pet.isMonkey = false; pet.ssjLevel = 0; pet.monkeyUntilMs = 0L; pet.shieldUntilMs = 0L; pet.reviveAtMs = 0L;
+        pet.skillSlots[0][0] = defaultMeleeForPlanet(classId); pet.skillSlots[0][1] = 1;
+        for (int i = 1; i < pet.skillSlots.length; i++) { pet.skillSlots[i][0] = -1; pet.skillSlots[i][1] = 0; }
+    }
+
+    private static void finishDiscipleReset(PlayerAccount master) {
+        sanitizeAndReconcileLoadedPet(master);
+        PlayerAccount.recalcInlinePetStats(master.pet);
+        master.pet.hp = master.pet.maxHp; master.pet.mp = master.pet.maxMp;
+        master.recalcStats(false); master.save();
+    }
+
     /** Grants a new Normal/Elite Disciple keeping valid gear; starts with 0 spent & 10 free stat points. */
     static void grantOrReplaceDisciple(PlayerAccount master, boolean elite, boolean fromSuperBrolyDrop) {
         if (master == null) return;
         GameWorld.ZoneInstance z = GameWorld.ZONES != null ? GameWorld.getZone(master.mapId, master.zoneId) : null;
-
-        if (master.pet != null && master.pet.exists && master.pet.status == 4) {
-            PetItemGearFusionService.performUnfuse(master, (byte) 0, null);
-        }
-        if (z != null && master.pet != null && master.pet.exists) {
-            PetZoneSyncService.despawnPetFromZone(z, master, (byte) 0);
-        }
+        if (master.pet != null && master.pet.exists && master.pet.status == 4) PetItemGearFusionService.performUnfuse(master, (byte) 0, null);
+        if (z != null && master.pet != null && master.pet.exists) PetZoneSyncService.despawnPetFromZone(z, master, (byte) 0);
         if (master.pet == null) master.pet = new PlayerAccount.PetData();
         PlayerAccount.ItemInst[] keptGear = Arrays.copyOf(master.pet.bodyItems, master.pet.bodyItems.length);
         PlayerAccount.PetData pet = master.pet;
-        pet.exists = true;
-        pet.isElite = elite;
-        pet.classId = PLANET_CLASS_POOL[ThreadLocalRandom.current().nextInt(PLANET_CLASS_POOL.length)];
-        pet.name = "Đệ tử " + getPetSpeciesName(pet);
-        pet.level = 1; pet.exp = 0L; pet.statSystemV80 = true;
-        resetAllocatedStats(pet);
-        pet.tiemNang = pet.level * 10L;
-        pet.stamina = 1000; pet.maxStamina = 1000;
-        pet.status = 0; pet.fusionType = 0; pet.fusionUntilMs = 0L; pet.savedFusionRemMs = 0L;
-        ++pet.pendingFusionSeq; pet.pendingFusion = false;
-        pet.isMonkey = false; pet.monkeyUntilMs = 0L; pet.shieldUntilMs = 0L; pet.reviveAtMs = 0L;
-
+        byte pickedClass = PLANET_CLASS_POOL[ThreadLocalRandom.current().nextInt(PLANET_CLASS_POOL.length)];
+        initFreshDiscipleCore(pet, pickedClass, elite);
         System.arraycopy(keptGear, 0, pet.bodyItems, 0, pet.bodyItems.length);
-        pet.skillSlots[0][0] = defaultMeleeForPlanet(pet.classId);
-        pet.skillSlots[0][1] = 1;
-        for (int i = 1; i < pet.skillSlots.length; i++) { pet.skillSlots[i][0] = -1; pet.skillSlots[i][1] = 0; }
-
-        sanitizeAndReconcileLoadedPet(master);
-        PlayerAccount.recalcInlinePetStats(pet);
-        pet.hp = pet.maxHp;
-        pet.mp = pet.maxMp;
-        master.recalcStats(false);
-        master.save();
+        finishDiscipleReset(master);
 
         if (master.conn != null && master.conn.isConnected()) {
             PetZoneSyncService.sendPetFullInfo(master.conn, master);
@@ -187,6 +183,33 @@ final class PetProfileGrowthService {
             PacketWriter.sendToast(master.conn, elite
                 ? ("Chúc mừng! Bạn đã nhận được Đệ tử Ưu Tú hệ " + planetName(pet.classId) + " (+120% chỉ số Hợp thể)!")
                 : ("Thu phục thành công Đệ tử hệ " + planetName(pet.classId) + " (+100% chỉ số Hợp thể)!"));
+        }
+    }
+
+    /** Hardcore NRO #517 swap: destroys all 6 worn pet slots (never master bagItems), resets Normal Lv.1. */
+    static void replaceDiscipleHardcore(PlayerAccount master, byte nextClassId) {
+        if (master == null || master.pet == null) return;
+        GameWorld.ZoneInstance z = GameWorld.ZONES != null ? GameWorld.getZoneIfPresent(master.mapId, master.zoneId) : null;
+        if (z != null && master.pet.exists) PetZoneSyncService.despawnPetFromZone(z, master, (byte) 0);
+        PlayerAccount.PetData pet = master.pet;
+        Arrays.fill(pet.bodyItems, null);
+        pet.bonusStatPoints = 0; pet.potBooksUsed = 0;
+        pet.luongLongCdUntilMs = 0L; pet.savedLuongLongCdRemMs = 0L;
+        pet.mobMeUntilMs = 0L; pet.mobMeLevel = 0; pet.ttnlUntilMs = 0L; pet.lastTtnlTickMs = 0L;
+        pet.blindUntilMs = 0L; pet.sleepUntilMs = 0L; pet.bindUntilMs = 0L;
+        pet.socolaUntilMs = 0L; pet.socolaBonusPct = 0; pet.huytSaoUntilMs = 0L; pet.huytSaoHpBonusPct = 0;
+        pet.clientStunLocked = false; pet.goHomeDespawnAtMs = 0L;
+        pet.lastSkillUseMs.clear();
+        initFreshDiscipleCore(pet, nextClassId, false);
+        finishDiscipleReset(master);
+
+        if (master.conn != null && master.conn.isConnected()) {
+            if (z != null && !PetNroParityHelper.isMasterInSoloMode(z, master, System.currentTimeMillis())) PetZoneSyncService.spawnPetInZone(z, master);
+            PacketWriter.sendBagItems(master.conn, master);
+            PacketWriter.sendItemShortcuts(master.conn, master);
+            PetZoneSyncService.sendPetFullInfo(master.conn, master);
+            PacketWriter.sendFullMyPlayerRefresh(master.conn, master);
+            PacketWriter.sendToast(master.conn, "Đã đổi sang Đệ tử hệ " + planetName(nextClassId) + " (Lv.1)!");
         }
     }
 
@@ -239,7 +262,9 @@ final class PetProfileGrowthService {
         }
         checkAutoUnlockSkillMilestones(pet);
 
-        int maxFree = pet.level * 10;
+        pet.bonusStatPoints = Math.max(0, Math.min(PlayerAccount.MAX_BONUS_STAT_POINTS, pet.bonusStatPoints));
+        pet.potBooksUsed = Math.max(0, Math.min(PetCardService.MAX_POT_BOOKS, pet.potBooksUsed));
+        long totalCap = (long) pet.level * 10L + (long) pet.bonusStatPoints;
         if (!pet.statSystemV80) {
             resetAllocatedStats(pet);
             pet.statSystemV80 = true;
@@ -249,17 +274,13 @@ final class PetProfileGrowthService {
         pet.allocSdPts = Math.max(0, pet.allocSdPts);
         pet.allocDefPts = Math.max(0, pet.allocDefPts);
         pet.allocCritPts = Math.max(0, pet.allocCritPts);
-        int spent = pet.allocHpPts + pet.allocKiPts + pet.allocSdPts + pet.allocDefPts + pet.allocCritPts;
-        if (spent > maxFree) resetAllocatedStats(pet);
+        long spent = (long) pet.allocHpPts + pet.allocKiPts + pet.allocSdPts + pet.allocDefPts + pet.allocCritPts;
+        if (spent > totalCap) resetAllocatedStats(pet);
         pet.tiemNang = PlayerAccount.getPetFreeStatPoints(pet);
     }
 
     private static void resetAllocatedStats(PlayerAccount.PetData pet) {
-        pet.allocHpPts = 0;
-        pet.allocKiPts = 0;
-        pet.allocSdPts = 0;
-        pet.allocDefPts = 0;
-        pet.allocCritPts = 0;
+        pet.allocHpPts = 0; pet.allocKiPts = 0; pet.allocSdPts = 0; pet.allocDefPts = 0; pet.allocCritPts = 0;
     }
 
     private static boolean returnItemSafelyToMaster(PlayerAccount p, PlayerAccount.ItemInst it) {

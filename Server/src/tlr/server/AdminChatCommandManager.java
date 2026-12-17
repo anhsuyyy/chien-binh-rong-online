@@ -124,6 +124,7 @@ public final class AdminChatCommandManager {
                         PacketWriter.sendBagItems(p.conn, p);
                     }
                     p.recalcStats(true);
+                    p.ensureNroStatsMigrated();
                     PacketWriter.sendForceSkillListRebuild(p.conn, p);
                     PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
                     PacketWriter.sendToast(p.conn, "Đã chuyển toàn bộ kỹ năng sang Cấp " + targetLv + " và xóa hồi chiêu!");
@@ -251,7 +252,9 @@ public final class AdminChatCommandManager {
                             if (idx < 7) p.skillShortcuts[idx++] = sid;
                         }
                     }
+                    p.ensureNroStatsMigrated();
                     PacketWriter.sendForceSkillListRebuild(p.conn, p);
+                    PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
                     PacketWriter.sendToast(p.conn, "Đã nâng tối đa toàn bộ kỹ năng!");
                     p.save();
                     return true;

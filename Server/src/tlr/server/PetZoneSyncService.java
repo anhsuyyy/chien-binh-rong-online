@@ -37,6 +37,7 @@ final class PetZoneSyncService {
 
         v.level = Math.max(1, Math.min(80, pet.level));
         v.exp = Math.max(0L, pet.exp);
+        v.bonusStatPoints = Math.max(0, pet.bonusStatPoints);
         v.tiemNang = PlayerAccount.getPetFreeStatPoints(pet);
         v.allocHpPts = Math.max(0, pet.allocHpPts);
         v.allocKiPts = Math.max(0, pet.allocKiPts);

@@ -16950,6 +16950,12 @@
 {"id": 415460, "asset_path": "Assets_Game/04_Vat_Pham/15_Hop_qua/415460.png", "virtual_path": "icon/415460.png", "type": "item_icon", "status": "active_runtime", "consumer": "15_Hop_qua", "size_bytes": 15971}
 {"id": 415461, "asset_path": "Assets_Game/04_Vat_Pham/15_Hop_qua/415461.png", "virtual_path": "icon/415461.png", "type": "item_icon", "status": "active_runtime", "consumer": "15_Hop_qua", "size_bytes": 6990}
 {"id": 415505, "asset_path": "Assets_Game/04_Vat_Pham/15_Hop_qua/415505.png", "virtual_path": "icon/415505.png", "type": "item_icon", "status": "active_runtime", "consumer": "15_Hop_qua", "size_bytes": 2894}
+{"id": 415516, "asset_path": "Assets_Game/04_Vat_Pham/15_Hop_qua/415516.png", "virtual_path": "icon/415516.png", "type": "item_icon", "status": "active_runtime", "consumer": "15_Hop_qua", "size_bytes": 7769}
+{"id": 415517, "asset_path": "Assets_Game/04_Vat_Pham/15_Hop_qua/415517.png", "virtual_path": "icon/415517.png", "type": "item_icon", "status": "active_runtime", "consumer": "15_Hop_qua", "size_bytes": 4552}
+{"id": 415518, "asset_path": "Assets_Game/04_Vat_Pham/15_Hop_qua/415518.png", "virtual_path": "icon/415518.png", "type": "item_icon", "status": "active_runtime", "consumer": "15_Hop_qua", "size_bytes": 9834}
+{"id": 415519, "asset_path": "Assets_Game/04_Vat_Pham/15_Hop_qua/415519.png", "virtual_path": "icon/415519.png", "type": "item_icon", "status": "active_runtime", "consumer": "15_Hop_qua", "size_bytes": 9692}
+{"id": 415520, "asset_path": "Assets_Game/04_Vat_Pham/15_Hop_qua/415520.png", "virtual_path": "icon/415520.png", "type": "item_icon", "status": "active_runtime", "consumer": "15_Hop_qua", "size_bytes": 9932}
+{"id": 415521, "asset_path": "Assets_Game/04_Vat_Pham/15_Hop_qua/415521.png", "virtual_path": "icon/415521.png", "type": "item_icon", "status": "active_runtime", "consumer": "15_Hop_qua", "size_bytes": 9534}
 {"id": 416214, "asset_path": "Assets_Game/04_Vat_Pham/16_Bua_bao_ve/416214.png", "virtual_path": "icon/416214.png", "type": "item_icon", "status": "active_runtime", "consumer": "16_Bua_bao_ve", "size_bytes": 3045}
 {"id": 416215, "asset_path": "Assets_Game/04_Vat_Pham/16_Bua_bao_ve/416215.png", "virtual_path": "icon/416215.png", "type": "item_icon", "status": "active_runtime", "consumer": "16_Bua_bao_ve", "size_bytes": 3015}
 {"id": 417179, "asset_path": "Assets_Game/04_Vat_Pham/17_Thu_cuoi/179_Phi_co_Doc_nhan/417179.png", "virtual_path": "icon/417179.png", "type": "item_icon", "status": "active_runtime", "consumer": "179_Phi_co_Doc_nhan", "size_bytes": 11198}

@@ -130,7 +130,7 @@ public final class PetFusionSmokeTest {
             for (int i = 0; i < 5; i++) dis.readInt();
             dis.readBoolean(); dis.readInt(); dis.readFloat(); dis.readFloat(); dis.readByte(); dis.readInt();
             dis.readLong(); dis.readLong();
-            int shortTn = dis.readInt();
+            int freeSkillPts = dis.readInt();
             dis.readLong(); dis.readLong(); dis.readLong(); dis.readLong();
             dis.readInt(); dis.readInt(); dis.readInt();
             for (int i = 0; i < 14; i++) dis.readLong();
@@ -139,7 +139,7 @@ public final class PetFusionSmokeTest {
             int[] bb = new int[6], bc = new int[6];
             for (int i = 1; i <= 5; i++) bb[i] = dis.readInt();
             for (int i = 1; i <= 5; i++) bc[i] = dis.readInt();
-            check(shortTn == 3 && ax == 3L && ay == 2_800L && az == 2_800 && ba == 140
+            check(freeSkillPts == 2 && ax == 3L && ay == 2_800L && az == 2_800 && ba == 140
                 && bb[1] == 5 && bb[2] == 3 && bb[3] == 5 && bb[4] == 5 && bb[5] == 1
                 && bc[1] == 6 && bc[2] == 1,
                 "Wire cmd=100 lệch trường với PetStatUpgradeTab (ax/ay/az/ba/bb/bc)");

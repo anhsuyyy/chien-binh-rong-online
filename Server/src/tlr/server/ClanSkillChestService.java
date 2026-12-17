@@ -11,9 +11,9 @@ import static tlr.server.ClanDataStore.*;
 public final class ClanSkillChestService {
     public static final int CLAN_SHOP_ID = 600;
 
-    private static final int[] CLAN_SHOP_ITEMS = { 193, 195, 207, 448, 239, 204, 205 };
-    private static final int[] CLAN_SHOP_ITEM_COSTS = { 50_000, 200_000, 100_000, 12, 20, 40, 80 };
-    private static final int[] CLAN_SHOP_ITEM_CURRENCIES = { 170, 170, 170, 174, 174, 174, 174 };
+    private static final int[] CLAN_SHOP_ITEMS = { 193, 195, 448, 239, 204, 205 };
+    private static final int[] CLAN_SHOP_ITEM_COSTS = { 50_000, 200_000, 12, 20, 40, 80 };
+    private static final int[] CLAN_SHOP_ITEM_CURRENCIES = { 170, 170, 174, 174, 174, 174 };
 
     private ClanSkillChestService() {}
 

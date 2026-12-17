@@ -36,7 +36,7 @@ public final class MysteryCapsuleManager {
         if (roll0To99 < 50) return 1; // 20% Đá cực quang xanh (#102)
         if (roll0To99 < 65) return 2; // 15% Đá ngũ sắc Lv2..4
         if (roll0To99 < 80) return 3; // 15% Phiếu buff chiến đấu
-        if (roll0To99 < 88) return 4; // 8% Sách kỹ năng (#207) / Ngọc Rồng 5-7 sao
+        if (roll0To99 < 88) return 4; // 8% Đá cực quang xanh (#102) / Ngọc Rồng 5-7 sao
         if (roll0To99 < 96) return 5; // 8% Ngọc xanh (1..5)
         return 6;                     // 4% Thỏi vàng (#175)
     }
@@ -104,7 +104,7 @@ public final class MysteryCapsuleManager {
                     break;
                 }
                 case 4: {
-                    int itemId = rng.nextBoolean() ? 207 : (186 + rng.nextInt(3));
+                    int itemId = rng.nextBoolean() ? ForgeConfig.ITEM_AURORA_STONE : (186 + rng.nextInt(3));
                     p.addItemToBag(new PlayerAccount.ItemInst(itemId, 1));
                     DataMain.ItemTemplateDef rTpl = DataMain.ITEMS.get(itemId);
                     toastMsg = "Mở Capsule Kỳ Bí: nhận 1 " + (rTpl != null ? rTpl.name : ("Vật phẩm #" + itemId)) + "!";

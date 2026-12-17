@@ -361,8 +361,8 @@ public final class PetGearTierSmokeTest {
         check(!aoiSrc.contains("Đổi kỹ năng") && !aoiSrc.contains(".bm()") && !aoiSrc.contains("14307"),
             "aoi.java phải bỏ hoàn toàn nút Đổi kỹ năng 50 Ngọc & nút dấu +");
         check(aoiSrc.contains("Lv.10 / Lv.25 / Lv.40") && aoiSrc.contains("Rồng Thần")
-            && aoiSrc.contains("adz.a().cw(") && aoiSrc.contains("UiPalette"),
-            "aoi.java phải giữ nâng cấp #207 & nhắc tự mở Lv.10/25/40 + Rồng Thần");
+            && !aoiSrc.contains("adz.a().cw(") && aoiSrc.contains("UiPalette"),
+            "aoi.java phải ẩn nút nâng #207 & nhắc tự mở Lv.10/25/40 + Rồng Thần");
 
         String tipSrc = Files.readString(cli.resolve("ExtendedEquipTooltipHelper.java"), StandardCharsets.UTF_8);
         check(tipSrc.contains("OPT_QUALITY_PCT = 127") && tipSrc.contains("Hệ số phẩm chất gốc:")

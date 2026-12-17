@@ -107,7 +107,7 @@ public final class StoryQuestDefinitions {
             case 5: {
                 String m = WorldConfig.isXaydaClass(p.classId) ? "Bọ cạp đất" : WorldConfig.isNamekClass(p.classId) ? "Cá sấu Namek" : "Hổ răng kiếm";
                 setupKillOrCollect(v, p, "Mối Đe Dọa Hoang Dã", "Quét sạch 20 " + m + " ở phía Đông " + t1Name + " để vào " + vilName + ".",
-                    "Tiêu diệt 20 " + m, "Đi về phía Đông " + t1Name + " hạ 20 " + m, 20, elderNpc, homeMap, elderName, 350_000, 14_000, 207, 1);
+                    "Tiêu diệt 20 " + m, "Đi về phía Đông " + t1Name + " hạ 20 " + m, 20, elderNpc, homeMap, elderName, 350_000, 14_000, 204, 1);
                 return;
             }
             case 6:
@@ -214,12 +214,12 @@ public final class StoryQuestDefinitions {
                             {"Hạ Boss Mập Đầu Đinh", "Tìm và đánh bại Mập Đầu Đinh tại Chiến trường Fide"},
                             {"Hạ Boss Rambo", "Tìm và đánh bại Rambo tại Chiến trường Fide"},
                             {"Báo cáo " + neiru, "Quay về báo cáo " + neiru}
-                        }, 12, neiruMap, 6_000_000, 800_000, 207, 2);
+                        }, 12, neiruMap, 6_000_000, 800_000, 204, 1);
                 } else {
                     setupKillOrCollect(v, p, "Truy Quét Chiến Trường Fide",
                         "Tiêu diệt 60 quái vật tại Chiến trường Fide rồi báo cáo Neiru.",
                         "Tiêu diệt 60 quái Chiến trường Fide", "Đánh 60 quái tại Cao nguyên Nazin, Đỉnh núi mờ sương hoặc Dốc ba tầng", 60,
-                        12, neiruMap, neiru, 6_000_000, 800_000, 207, 2);
+                        12, neiruMap, neiru, 6_000_000, 800_000, 204, 1);
                 }
                 return;
             case 14:
@@ -292,12 +292,12 @@ public final class StoryQuestDefinitions {
                             {"Hạ Boss APK 19", "Đánh bại APK 19 tại Thành phố phía tây"},
                             {"Hạ Boss APK 20", "Tiếp tục đánh bại APK 20 tại Thành phố phía tây"},
                             {"Báo cáo " + trunks, "Gặp Trunks Tương Lai để báo cáo"}
-                        }, 41, futureHubMap, 22_000_000, 4_200_000, 207, 2);
+                        }, 41, futureHubMap, 22_000_000, 4_200_000, 204, 1);
                 } else {
                     setupKillOrCollect(v, p, "Bảo Vệ Thành Phố Phía Tây",
                         "Tiêu diệt 250 quái tại Thành phố phía tây rồi báo cáo Trunks Tương Lai.",
                         "Tiêu diệt 250 quái Thành phố phía tây", "Đánh 250 quái tại Thành phố phía tây", 250,
-                        41, futureHubMap, trunks, 22_000_000, 4_200_000, 207, 2);
+                        41, futureHubMap, trunks, 22_000_000, 4_200_000, 204, 1);
                 }
                 return;
             case 21:
