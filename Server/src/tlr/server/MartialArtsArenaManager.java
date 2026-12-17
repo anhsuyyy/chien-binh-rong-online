@@ -33,13 +33,13 @@ public final class MartialArtsArenaManager {
     }
 
     static final ArenaRound[] ROUNDS = new ArenaRound[]{
-        new ArenaRound(1, "Sói Hẹc Quyn",    20,  4_500L,   1_500_000L,  1_000_000L,  5, 203, 120300,  31),
-        new ArenaRound(2, "Ở Dơ",            30,  9_500L,   4_000_000L,  2_000_000L, 10, 193, 119300,  38),
-        new ArenaRound(3, "Xinbatô",         40, 16_000L,   9_000_000L,  3_000_000L, 15, 191, 119100,  43),
-        new ArenaRound(4, "Tàu Pảy Pảy",     50, 26_000L,  18_000_000L,  5_000_000L, 20, 269, 126900,  31),
-        new ArenaRound(5, "Thiên Xin Hăng",  60, 42_000L,  35_000_000L,  8_000_000L, 30, 133, 113300,  56),
-        new ArenaRound(6, "Ma Vương Piccolo",70, 62_000L,  65_000_000L, 12_000_000L, 40, 275, 127500,  56),
-        new ArenaRound(7, "Jacky Chun",      80, 88_000L, 110_000_000L, 20_000_000L, 60, 239, 123900, 109)
+        new ArenaRound(1, "Sói Hẹc Quyn",    20,  1_500L,    600_000L,  1_000_000L,  5, 203, 120300,  31),
+        new ArenaRound(2, "Ở Dơ",            30,  3_000L,  1_400_000L,  2_000_000L, 10, 193, 119300,  38),
+        new ArenaRound(3, "Xinbatô",         40,  5_000L,  2_800_000L,  3_000_000L, 15, 191, 119100,  43),
+        new ArenaRound(4, "Tàu Pảy Pảy",     50,  7_500L,  5_000_000L,  5_000_000L, 20, 269, 126900,  31),
+        new ArenaRound(5, "Thiên Xin Hăng",  55, 10_500L,  8_000_000L,  8_000_000L, 30, 133, 113300,  56),
+        new ArenaRound(6, "Ma Vương Piccolo",60, 14_000L, 11_500_000L, 12_000_000L, 40, 275, 127500,  56),
+        new ArenaRound(7, "Jacky Chun",      65, 18_000L, 15_000_000L, 20_000_000L, 60, 239, 123900, 109)
     };
 
     private static final AtomicInteger ARENA_SEQ = new AtomicInteger(1);

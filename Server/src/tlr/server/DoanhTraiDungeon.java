@@ -25,6 +25,7 @@ public final class DoanhTraiDungeon {
         public int clanId, ownerPlayerId;
         public String clanName, ownerName;
         public float powerScale = 1.0f;
+        long peakMaxHp, peakMaxAtk;
         public long openedAtMs, expiresAtMs, closeAtMs;
         public final boolean[] roomClearedAnnounced = new boolean[WorldRegions.DOANH_TRAI_ROOMS.length];
         public final Set<Integer> participantPlayerIds = new HashSet<>();
@@ -33,7 +34,7 @@ public final class DoanhTraiDungeon {
         public Instance(int id) { this.id = id; }
     }
 
-    private static final Object DUNGEON_LOCK = new Object();
+    static final Object DUNGEON_LOCK = new Object();
     private static final Map<Integer, Instance> ACTIVE_BY_ID = new LinkedHashMap<>();
     private DoanhTraiDungeon() {}
     public static int activeInstanceCount() { synchronized (DUNGEON_LOCK) { return ACTIVE_BY_ID.size(); } }
@@ -63,6 +64,7 @@ public final class DoanhTraiDungeon {
     private static void resetInstanceFieldsLocked(Instance inst) {
         inst.active = inst.cleared = inst.closing = inst.warned5Min = inst.warned1Min = false;
         inst.clanId = inst.ownerPlayerId = 0; inst.clanName = inst.ownerName = null; inst.powerScale = 1.0f;
+        inst.peakMaxHp = inst.peakMaxAtk = 0L;
         inst.openedAtMs = inst.expiresAtMs = inst.closeAtMs = 0L;
         inst.participantPlayerIds.clear(); inst.rewardedPlayerIds.clear(); Arrays.fill(inst.roomClearedAnnounced, false);
     }
@@ -115,9 +117,10 @@ public final class DoanhTraiDungeon {
         ClanDataStore.ClanRecord clan = (p.clanId > 0) ? ClanManager.getClanById(p.clanId) : null;
         if (clan == null || ClanManager.getPlayerClan(p) == null) { PacketWriter.sendToast(p.conn, "Bạn cần gia nhập Bang hội để mở Phó bản Doanh Trại Độc Nhãn!"); return false; }
 
-        float scale = computeClanPowerScale(clan, p);
+        DoanhTraiScalingHelper.ScaleSnapshot initScale = DoanhTraiScalingHelper.computeInitialScale(clan, p);
         long now = System.currentTimeMillis(), remMin = 0L;
         int slotToEnter = -1; boolean openedNew = false; String denyMsg = null;
+        Instance existingToScale = null;
 
         synchronized (DUNGEON_LOCK) {
             Instance existing = findActiveForClanLocked(clan.id);
@@ -126,7 +129,7 @@ public final class DoanhTraiDungeon {
                 else if (DoanhTraiDailyStore.hasPlayerRunToday(p.playerId) && !existing.participantPlayerIds.contains(p.playerId)) denyMsg = "Bạn đã tham gia Doanh Trại Độc Nhãn ở Bang khác hôm nay rồi!";
                 else {
                     existing.participantPlayerIds.add(p.playerId); DoanhTraiDailyStore.markPlayerRunToday(p.playerId);
-                    p.doanhTraiInstanceId = existing.id; slotToEnter = existing.id;
+                    p.doanhTraiInstanceId = existing.id; slotToEnter = existing.id; existingToScale = existing;
                     remMin = Math.max(1L, (existing.expiresAtMs - now + 59_999L) / 60_000L);
                 }
             } else if (DoanhTraiDailyStore.hasClanRunToday(clan.id)) denyMsg = "Bang hội của bạn đã hết lượt Doanh Trại Độc Nhãn hôm nay! Hãy quay lại sau 00:00.";
@@ -136,9 +139,11 @@ public final class DoanhTraiDungeon {
                 if (newId <= 0) denyMsg = "Hệ thống Phó bản Trại Độc Nhãn đang quá tải, vui lòng thử lại sau!";
                 else {
                     Instance free = new Instance(newId);
-                    resetDungeonRoomsAndMobs(free.id, scale);
+                    resetDungeonRoomsAndMobs(free.id, initScale.peakMaxHp, initScale.peakMaxAtk);
                     free.active = true; free.clanId = clan.id; free.clanName = clan.name;
-                    free.ownerPlayerId = p.playerId; free.ownerName = p.name; free.powerScale = scale;
+                    free.ownerPlayerId = p.playerId; free.ownerName = p.name;
+                    free.peakMaxHp = initScale.peakMaxHp; free.peakMaxAtk = initScale.peakMaxAtk;
+                    free.powerScale = DoanhTraiScalingHelper.computeLegacyPowerScale(initScale.peakMaxHp, initScale.peakMaxAtk);
                     free.openedAtMs = now; free.expiresAtMs = now + DURATION_MS;
                     free.participantPlayerIds.add(p.playerId); ACTIVE_BY_ID.put(free.id, free);
                     p.doanhTraiInstanceId = free.id; DoanhTraiDailyStore.markClanAndPlayerRunToday(clan.id, p.playerId);
@@ -149,47 +154,39 @@ public final class DoanhTraiDungeon {
 
         if (denyMsg != null) { PacketWriter.sendToast(p.conn, denyMsg); return false; }
         if (openedNew) {
-            BossAiManager.spawnDoanhTraiInstanceBosses(slotToEnter, scale, now);
+            Instance openedInst; long spawnHp, spawnAtk;
+            synchronized (DUNGEON_LOCK) {
+                openedInst = ACTIVE_BY_ID.get(slotToEnter);
+                spawnHp = openedInst != null ? openedInst.peakMaxHp : initScale.peakMaxHp;
+                spawnAtk = openedInst != null ? openedInst.peakMaxAtk : initScale.peakMaxAtk;
+            }
+            DoanhTraiBossSpawner.spawnDoanhTraiInstanceBosses(slotToEnter, spawnHp, spawnAtk, now);
+            DoanhTraiScalingHelper.syncBossesIfPeakRaised(openedInst, slotToEnter, spawnHp, spawnAtk);
             enterRoom0(p, slotToEnter);
             ClanManager.broadcastClanToast(clan.id,
                 "Bang " + clan.name + " đã mở Phó bản Doanh Trại Độc Nhãn (30 phút)! Gặp Lính canh tháp ở Rừng Karin để vào chiến cùng đồng đội!");
         } else {
+            if (existingToScale != null) DoanhTraiScalingHelper.raiseScaleIfStronger(existingToScale, p, slotToEnter);
             enterRoom0(p, slotToEnter);
             PacketWriter.sendToast(p.conn, "Vào Phó bản Trại Độc Nhãn của Bang (còn " + remMin + " phút)!");
         }
         return true;
     }
 
-    private static float computeClanPowerScale(ClanDataStore.ClanRecord clan, PlayerAccount opener) {
-        long sumLv = 0L, sumAtk = 0L;
-        int cnt = 0;
-        List<Integer> memberIds;
-        synchronized (ClanDataStore.CLAN_LOCK) { memberIds = ClanPacketWriter.collectMemberIdsLocked(clan); }
-        for (int pid : memberIds) {
-            PlayerAccount online = (pid == opener.playerId) ? opener : PlayerTradeExecutor.findOnlinePlayer(pid);
-            if (online != null && online.hasCharacter && !online.isBoss) {
-                sumLv += Math.max(1, online.level);
-                sumAtk += Math.max(1L, online.attack);
-                cnt++;
-            }
-        }
-        if (cnt == 0) { sumLv = Math.max(1, opener.level); sumAtk = Math.max(1L, opener.attack); cnt = 1; }
-        double avgLv = (double) sumLv / cnt, avgAtk = (double) sumAtk / cnt;
-        double raw = 1.0 + Math.max(0.0, (avgLv - 50.0) / 30.0) * 0.75 + Math.max(0.0, (avgAtk - 5_000.0) / 20_000.0) * 1.25;
-        return (float) Math.max(1.0, Math.min(3.0, raw));
+    static long getActivePeakMaxHp(int clanId) {
+        synchronized (DUNGEON_LOCK) { Instance st = findActiveForClanLocked(clanId); return st != null ? st.peakMaxHp : 0L; }
     }
 
-    private static void resetDungeonRoomsAndMobs(int instId, float powerScale) {
-        for (int mapId : WorldRegions.DOANH_TRAI_ROOMS) {
-            GameWorld.ZoneInstance z = GameWorld.getZone(mapId, instId);
+    static long getActivePeakMaxAtk(int clanId) {
+        synchronized (DUNGEON_LOCK) { Instance st = findActiveForClanLocked(clanId); return st != null ? st.peakMaxAtk : 0L; }
+    }
+
+    private static void resetDungeonRoomsAndMobs(int instId, long peakMaxHp, long peakMaxAtk) {
+        for (int roomIdx = 0; roomIdx < WorldRegions.DOANH_TRAI_ROOMS.length; roomIdx++) {
+            GameWorld.ZoneInstance z = GameWorld.getZone(WorldRegions.DOANH_TRAI_ROOMS[roomIdx], instId);
             z.drops.clear();
             z.rebuildMobs();
-            for (GameWorld.LiveMob m : z.mobs) {
-                m.noRespawn = true; m.respawnAtMs = 0L;
-                if (powerScale > 1.0f && m.baseMaxHp > 0L) {
-                    m.maxHp = m.hp = Math.min(200_000_000L, Math.max(m.baseMaxHp, Math.round((double) m.baseMaxHp * powerScale)));
-                }
-            }
+            DoanhTraiScalingHelper.applyRoomMobScale(z, roomIdx, peakMaxHp, peakMaxAtk, false);
         }
     }
 
@@ -202,6 +199,8 @@ public final class DoanhTraiDungeon {
     public static String checkForwardPortalLock(PlayerAccount p, int fromMapId, int toMapId) {
         int fromIdx = WorldRegions.doanhTraiRoomIndex(fromMapId), toIdx = WorldRegions.doanhTraiRoomIndex(toMapId);
         if (fromIdx < 0 || toIdx <= fromIdx) return null;
+        Instance st = findActiveForPlayer(p);
+        if (st != null && p.zoneId == st.id) DoanhTraiScalingHelper.raiseScaleIfStronger(st, p, st.id);
         int alive = countAliveMobs(GameWorld.getZone(fromMapId, p.zoneId));
         if (alive <= 0) return null;
         DataMain.MapDef nextMd = DataMain.MAPS.get(toMapId);
@@ -244,9 +243,7 @@ public final class DoanhTraiDungeon {
         if (!spawned.isEmpty()) MobDropPickupManager.broadcastSpawnedDrops(z, bossMob != null ? bossMob : new GameWorld.LiveMob(), spawned, now);
     }
 
-    private static float resolveDropY(DataMain.MapDef md, float x, float rawY) {
-        return (md != null ? md.findSurfaceBelow(x, rawY) : rawY) + 22f;
-    }
+    private static float resolveDropY(DataMain.MapDef md, float x, float rawY) { return (md != null ? md.findSurfaceBelow(x, rawY) : rawY) + 22f; }
 
     private static void handleRoomEnemyCleared(GameWorld.ZoneInstance z, int roomIdx, PlayerAccount killer,
                                                GameWorld.LiveMob refMob, List<GameWorld.GroundDrop> spawned, long now) {
@@ -262,11 +259,8 @@ public final class DoanhTraiDungeon {
             if (isFinalRoom) {
                 inst.cleared = true; inst.closeAtMs = now + POST_CLEAR_GRACE_MS;
                 playersToReward = new ArrayList<>();
-                for (PlayerAccount pl : collectPlayersInInstance(inst.id)) {
-                    if (pl != null && !pl.isBoss && pl.clanId == inst.clanId && inst.rewardedPlayerIds.add(pl.playerId)) {
-                        playersToReward.add(pl);
-                    }
-                }
+                for (PlayerAccount pl : collectPlayersInInstance(inst.id))
+                    if (pl != null && !pl.isBoss && pl.clanId == inst.clanId && inst.rewardedPlayerIds.add(pl.playerId)) playersToReward.add(pl);
             }
         }
 
@@ -284,17 +278,10 @@ public final class DoanhTraiDungeon {
         int db1 = 185 + ThreadLocalRandom.current().nextInt(4), db2 = 185 + ThreadLocalRandom.current().nextInt(4);
         if (DataMain.ITEMS.containsKey(db1)) GameWorld.spawnDrop(z, spawned, db1, 1, 0L, dropX - 42f, dropY, ownerId, now);
         if (DataMain.ITEMS.containsKey(db2)) GameWorld.spawnDrop(z, spawned, db2, 1, 0L, dropX + 42f, dropY, ownerId, now);
-        if (FeatureFlags.ENABLE_CLAN_SYSTEM && DataMain.ITEMS.containsKey(ClanManager.ITEM_CLAN_FLAG)) {
-            GameWorld.spawnDrop(z, spawned, ClanManager.ITEM_CLAN_FLAG, 1, 0L, dropX + 18f, dropY, ownerId, now);
-        }
+        if (FeatureFlags.ENABLE_CLAN_SYSTEM && DataMain.ITEMS.containsKey(ClanManager.ITEM_CLAN_FLAG)) GameWorld.spawnDrop(z, spawned, ClanManager.ITEM_CLAN_FLAG, 1, 0L, dropX + 18f, dropY, ownerId, now);
         if (DataMain.ITEMS.containsKey(102)) GameWorld.spawnDrop(z, spawned, 102, 3, 0L, dropX, dropY, ownerId, now);
 
-        for (PlayerAccount pl : playersToReward) {
-            pl.gold += CLEAR_GOLD_REWARD;
-            GameWorld.addPlayerExp(pl, CLEAR_EXP_REWARD);
-            PacketWriter.sendCurrencies(pl.conn, pl);
-            pl.save();
-        }
+        for (PlayerAccount pl : playersToReward) { pl.gold += CLEAR_GOLD_REWARD; GameWorld.addPlayerExp(pl, CLEAR_EXP_REWARD); PacketWriter.sendCurrencies(pl.conn, pl); pl.save(); }
         if (clanId > 0) ClanManager.addClanBonusExp(clanId, CLEAR_CLAN_EXP_REWARD);
         broadcastInstanceToast(slotId,
             "CHIẾN THẮNG! Đã phá đảo Phó bản Trại Độc Nhãn (+10.000.000 Vàng, +5.000.000 EXP, +200.000 EXP Bang, Cờ lệnh bang & Ngọc Rồng)! Phó bản đóng sau 60 giây.");
@@ -311,9 +298,7 @@ public final class DoanhTraiDungeon {
         boolean clearBosses = false;
         synchronized (DUNGEON_LOCK) {
             Instance inst = ACTIVE_BY_ID.get(prevSlot);
-            if (inst != null && inst.active && !inst.closing && inst.cleared && collectPlayersInInstance(inst.id).isEmpty()) {
-                ACTIVE_BY_ID.remove(inst.id); resetInstanceFieldsLocked(inst); clearBosses = true;
-            }
+            if (inst != null && inst.active && !inst.closing && inst.cleared && collectPlayersInInstance(inst.id).isEmpty()) { ACTIVE_BY_ID.remove(inst.id); resetInstanceFieldsLocked(inst); clearBosses = true; }
         }
         if (clearBosses) { BossAiManager.clearDoanhTraiInstanceBosses(prevSlot); cleanupInstanceZones(prevSlot); }
     }
@@ -335,6 +320,7 @@ public final class DoanhTraiDungeon {
         List<Integer> closeSlots = null, toastSlots = null;
         List<String> closeToasts = null, toastMsgs = null;
         List<PlayerAccount> nonMembers = null;
+        List<Object[]> scaleChecks = null;
 
         synchronized (DUNGEON_LOCK) {
             for (Instance inst : ACTIVE_BY_ID.values()) {
@@ -357,13 +343,18 @@ public final class DoanhTraiDungeon {
                     toastSlots.add(inst.id); toastMsgs.add("Phó bản Trại Độc Nhãn chỉ còn 1 phút! Hãy khẩn trương!");
                 }
                 for (PlayerAccount pl : collectPlayersInInstance(inst.id)) {
-                    if (pl != null && !pl.isBoss && pl.clanId != inst.clanId) {
+                    if (pl == null || pl.isBoss) continue;
+                    if (pl.clanId != inst.clanId) {
                         if (nonMembers == null) nonMembers = new ArrayList<>();
                         nonMembers.add(pl);
+                    } else if (DoanhTraiScalingHelper.exceedsPeak(inst, pl)) {
+                        if (scaleChecks == null) scaleChecks = new ArrayList<>();
+                        scaleChecks.add(new Object[]{inst, pl});
                     }
                 }
             }
         }
+        if (scaleChecks != null) for (Object[] sc : scaleChecks) DoanhTraiScalingHelper.raiseScaleIfStronger((Instance) sc[0], (PlayerAccount) sc[1], ((Instance) sc[0]).id);
         if (nonMembers != null) for (PlayerAccount pl : nonMembers) leaveDungeon(pl, "Bạn không còn thuộc Bang chủ phiên Phó bản Trại Độc Nhãn.");
         if (toastSlots != null) for (int i = 0; i < toastSlots.size(); i++) broadcastInstanceToast(toastSlots.get(i), toastMsgs.get(i));
         if (closeSlots != null) for (int i = 0; i < closeSlots.size(); i++) closeInstanceOutsideLock(closeSlots.get(i), closeToasts.get(i));
@@ -379,10 +370,7 @@ public final class DoanhTraiDungeon {
         }
         BossAiManager.clearDoanhTraiInstanceBosses(slotId);
         cleanupInstanceZones(slotId);
-        synchronized (DUNGEON_LOCK) {
-            Instance inst = ACTIVE_BY_ID.remove(slotId);
-            if (inst != null) resetInstanceFieldsLocked(inst);
-        }
+        synchronized (DUNGEON_LOCK) { Instance inst = ACTIVE_BY_ID.remove(slotId); if (inst != null) resetInstanceFieldsLocked(inst); }
     }
 
     private static List<PlayerAccount> collectPlayersInInstance(int instId) {

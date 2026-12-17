@@ -223,7 +223,7 @@ public final class WorldBossSmokeTest {
             }
             long apkBefore = apk19.actor.hp;
             long beamRet = BossAiManager.applyPlayerHitToBoss(z20, hero, apk19, 120_000L, false, 0, now, 33, false);
-            check(beamRet == 0L && apk19.actor.hp == apkBefore + 58_250L, "APK 19 phải hấp thụ chưởng trả 0 dame và hồi đúng 100% ST thực");
+            check(beamRet == 0L && apk19.actor.hp == apkBefore + 118_950L, "APK 19 phải hấp thụ chưởng trả 0 dame và hồi đúng 100% ST thực");
 
             // Khiên Boss về 1 HP & vỡ khi > MaxHP + immuneCc trên 4 chiêu khống chế
             boolean oldImmune = m3.spec.immuneCc;

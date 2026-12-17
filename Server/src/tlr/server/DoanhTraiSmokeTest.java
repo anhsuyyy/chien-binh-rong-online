@@ -107,7 +107,8 @@ public final class DoanhTraiSmokeTest {
             ItemUseManager.useConsumable(solo, 0, 1);
             check(solo.countItemInBag(178) == 1 && !WorldRegions.isDoanhTraiMap(solo.mapId), "Chưa có Bang phải chặn và giữ #178");
 
-            PlayerAccount a1 = mkHero(karin, 9702, "DtLeadA", 65, 900);
+            PlayerAccount a1 = mkHero(karin, 9702, "DtLeadA", 65, 500);
+            a1.allocHpPts = 150; a1.recalcStats(true); a1.maxHp = 200_000L; a1.hp = 200_000L; a1.attack = 20_000L;
             PlayerAccount a2 = mkHero(karin, 9703, "DtMemA2", 65, 900);
             PlayerAccount a3 = mkHero(karin, 9704, "DtMemA3", 60, 0);
             a3.exp = 0L;
@@ -208,8 +209,8 @@ public final class DoanhTraiSmokeTest {
             check(instA.active && DoanhTraiDungeon.activeInstanceCount() == 1, "Đóng các phiên phụ không được làm mất instA");
 
             // 4. Kiểm tra 5 Boss tầng dùng 100% ALL_19_TLR_BOSS_SKILLS (không #1) & HP/DMG scale > 1.0f
-            long[] baseHp = {4_500_000L, 6_500_000L, 9_000_000L, 12_000_000L, 18_000_000L};
-            long[] baseDmg = {15_000L, 18_000L, 22_000L, 26_000L, 32_000L};
+            long[] baseHp = {1_500_000L, 2_000_000L, 2_500_000L, 3_250_000L, 4_250_000L};
+            long[] baseDmg = {2_000L, 2_000L, 2_000L, 2_000L, 2_000L};
             for (int fl = 0; fl < 5; fl++) {
                 BossAiManager.BossRuntime rt = BossAiManager.getBossByPlayerId(BossRuntime.BOSS_DUNGEON_ID_BASE + instA.id * 10 + fl);
                 check(rt != null && rt.actor.maxHp > baseHp[fl] && rt.currentDame > baseDmg[fl],

@@ -247,10 +247,10 @@ public final class CharmShopSmokeTest {
             z.players.remove(pvpVictim); p.charmExpireMs.remove(CHARM_POWER);
             mob.variantId = 2; mob.level = 10; mob.lastAttackMs = 0L; p.charmExpireMs.put(CHARM_MAJESTIC, fut);
             long hpBefore = p.hp; MobZoneAiLoop.tickWorld();
-            check(hpBefore - p.hp == 120L, "Bùa Oai Hùng phải ép Thủ Lĩnh đánh 120 dame (actual=" + (hpBefore - p.hp) + ")");
+            check(hpBefore - p.hp == 200L, "Bùa Oai Hùng phải ép Thủ Lĩnh đánh 200 dame (actual=" + (hpBefore - p.hp) + ")");
             mob.lastAttackMs = 0L; p.charmExpireMs.put(CHARM_TOUGH_SKIN, fut);
             hpBefore = p.hp; MobZoneAiLoop.tickWorld();
-            check(hpBefore - p.hp == 60L, "Bùa Da Trâu phải giảm 50% còn 60 dame");
+            check(hpBefore - p.hp == 100L, "Bùa Da Trâu phải giảm 50% còn 100 dame");
             p.charmExpireMs.put(CHARM_IMMORTAL, fut);
             check(CombatDamageEngine.applyActorHitToPlayer(z, pvpVictim.playerId, pvpVictim.name, p, 100L, false, 0, now, false, false) == 100L, "Da Trâu không giảm PvP");
             p.hp = 50L; mob.lastAttackMs = 0L; rc.sent.clear(); MobZoneAiLoop.tickWorld();

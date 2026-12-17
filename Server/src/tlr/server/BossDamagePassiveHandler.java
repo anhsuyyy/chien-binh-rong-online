@@ -8,19 +8,23 @@ import java.util.concurrent.ThreadLocalRandom;
  * Synchronizes Boss state mutations on BossAiManager.BOSS_LOCK and runs external EXP/Quest/Drop/Leech callbacks outside lock.
  */
 final class BossDamagePassiveHandler {
+    static final long BROLY_EVOLVE_MIN_HP = 1_500_000L;
+    static final long BROLY_MAX_HP = 15_000_000L;
     private BossDamagePassiveHandler() {}
 
     static void growBrolyPowerLocked(GameWorld.ZoneInstance z, BossRuntime rt, int pctBoost, long now) {
+        if (rt == null || !rt.isBaseBroly || rt.currentPhaseIdx != 0) return;
         long oldMax = rt.actor.maxHp;
-        if (oldMax >= 50_000_000L) return;
-        long addHp = Math.max(250_000L, (oldMax * pctBoost) / 100L);
-        long newMax = Math.min(50_000_000L, oldMax + addHp);
+        if (oldMax >= BROLY_MAX_HP) return;
+        long addHp = Math.max(180L, (oldMax * pctBoost) / 100L);
+        long newMax = Math.min(BROLY_MAX_HP, oldMax + addHp);
         rt.actor.maxHp = newMax;
         rt.actor.hp = Math.min(newMax, rt.actor.hp + addHp);
-        rt.currentDame = Math.min(280_000L, Math.max(rt.spec.dame, newMax / 100L));
+        rt.currentDame = Math.max(50L, Math.min(14_000L, newMax / 125L));
         rt.actor.attack = rt.currentDame;
+        BossRuntime.syncMetadataMirror(rt);
         BossPacketBroadcaster.broadcastBossHpUpdate(z, rt);
-        if (ThreadLocalRandom.current().nextInt(100) < 45) {
+        if (ThreadLocalRandom.current().nextInt(100) < 20) {
             BossPacketBroadcaster.broadcastBossChat(z, rt.actor.playerId, "Càng đánh ta càng mạnh lên!! Hahaha!!");
         }
     }
@@ -49,10 +53,9 @@ final class BossDamagePassiveHandler {
                 : CombatDamageEngine.getSkillPiercePct(attacker, skillId))
             : 0;
         if (!isPiercing) {
-            if (rt.isFutureBossTier) dmg = (dmg * 80L) / 100L;
-            long bossDef = Math.max(0L, rt.spec.level * 50L);
+            long bossDef = Math.max(0L, rt.spec.level * 30L);
             long effBossDef = piercePct > 0 ? Math.round(bossDef * (100 - piercePct) / 100.0) : bossDef;
-            dmg = Math.max(1L, (dmg / 2L) - effBossDef);
+            dmg = Math.max(1L, dmg - effBossDef);
             if (rt.actor.defense > 0L) {
                 long effDef = rt.actor.defense * (100L - Math.min(60, piercePct)) / 100L;
                 dmg = Math.max(1L, dmg - effDef);
@@ -159,14 +162,18 @@ final class BossDamagePassiveHandler {
             long dmg = computeEffectiveBossDmg(attacker, attackerActorId, rt, rawPlayerDmg, isPiercing, skillId);
 
             boolean brolySurgeAfterHit = false;
-            // Broly Phase 1 (15M HP): non-piercing hits < maxHp/80 deal 1 dmg + surge counter
-            if (rt.isBaseBroly && rt.currentPhaseIdx == 0) {
-                if (!isPiercing && dmg < rt.actor.maxHp / 80L) dmg = 1L;
-                rt.brolyHitCount++;
-                if (rt.brolyHitCount >= rt.brolyNextResetHits) {
-                    rt.brolyHitCount = 0;
-                    rt.brolyNextResetHits = ThreadLocalRandom.current().nextInt(10, 16);
+            int brolySurgePct = 0;
+            if (rt.isBaseBroly && rt.currentPhaseIdx == 0 && !isPiercing && !BossRuntime.isBossIncapacitated(rt, now)) {
+                if (rt.actor.maxHp < BROLY_EVOLVE_MIN_HP) {
                     brolySurgeAfterHit = true;
+                    brolySurgePct = 12;
+                } else if (rt.actor.maxHp < BROLY_MAX_HP) {
+                    rt.brolyHitCount++;
+                    if (rt.brolyHitCount >= 4) {
+                        rt.brolyHitCount = 0;
+                        brolySurgeAfterHit = true;
+                        brolySurgePct = 8;
+                    }
                 }
             }
 
@@ -190,9 +197,11 @@ final class BossDamagePassiveHandler {
             }
             rt.lastCombatActivityMs = now;
 
-            boolean hasNextPhase = (rt.currentPhaseIdx + 1 < rt.phases.size())
-                || (rt.isBaseBroly && rt.currentPhaseIdx == 0 && rt.actor.maxHp >= 12_000_000L);
+            boolean hasNextPhase = (rt.isBaseBroly && rt.currentPhaseIdx == 0)
+                ? (rt.actor.maxHp >= BROLY_EVOLVE_MIN_HP)
+                : (rt.currentPhaseIdx + 1 < rt.phases.size());
             if (rt.actor.hp - dmg <= 0L && hasNextPhase) {
+                if (rt.isBaseBroly && rt.currentPhaseIdx == 0) rt.brolyKilledMaxHp = rt.actor.maxHp;
                 returnDmg = Math.max(0L, rt.actor.hp - 1L);
                 rt.actor.hp = 1L;
                 BossRuntime.syncMetadataMirror(rt);
@@ -206,7 +215,7 @@ final class BossDamagePassiveHandler {
                 leechDealt = actualDealt;
 
                 if (brolySurgeAfterHit && rt.actor.hp > 0L) {
-                    growBrolyPowerLocked(z, rt, 10, now);
+                    growBrolyPowerLocked(z, rt, brolySurgePct, now);
                 }
                 if (rt.spec.reflectDmgPct > 0 && actualDealt > 0L && attacker != null && !attacker.isBoss) {
                     long refl = Math.max(1L, (actualDealt * rt.spec.reflectDmgPct) / 100L);
@@ -230,6 +239,7 @@ final class BossDamagePassiveHandler {
                     }
                 }
                 if (rt.actor.hp <= 0L) {
+                    if (rt.isBaseBroly && rt.currentPhaseIdx == 0) rt.brolyKilledMaxHp = 0L;
                     deferredReward = BossPhaseDeathManager.startBossDyingSequenceLocked(z, rt, attacker, impactDropDelayMs, now);
                 } else {
                     hpSyncDelayMs = Math.max(25, impactDropDelayMs + 30);

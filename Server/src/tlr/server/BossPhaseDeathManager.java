@@ -130,11 +130,18 @@ final class BossPhaseDeathManager {
         rt.mob.bossSpecialDrops = nextP.dropItems;
         rt.mob.bossSpecialDropRates = nextP.dropRates;
         a.name = nextP.displayName;
-        rt.currentDame = Math.max(100L, nextP.dame);
+        rt.currentDame = Math.max(50L, nextP.dame);
         a.attack = rt.currentDame;
         a.defense = Math.max(0L, nextP.armor);
         a.maxHp = Math.max(100L, nextP.maxHp);
         a.hp = a.maxHp;
+        if (rt.isBaseBroly && rt.currentPhaseIdx == 1) {
+            long minHp = BossDamagePassiveHandler.BROLY_EVOLVE_MIN_HP, maxHp = BossDamagePassiveHandler.BROLY_MAX_HP;
+            long superHp = Math.min(maxHp, Math.max(minHp, rt.brolyKilledMaxHp > 0L ? rt.brolyKilledMaxHp : minHp));
+            long superAtk = Math.max(12_000L, Math.min(20_000L, 12_000L + ((superHp - minHp) * 8_000L) / (maxHp - minHp)));
+            a.maxHp = a.hp = superHp;
+            rt.currentDame = a.attack = superAtk;
+        }
         BossRuntime.syncMetadataMirror(rt);
 
         final int newCharId = a.getCharDataId();
@@ -196,8 +203,8 @@ final class BossPhaseDeathManager {
         float center = cellRt.actor.x;
         float[] offsets = new float[]{-330f, -220f, -110f, 90f, 190f, 290f, 390f};
         int jrLv = Math.max(35, cellRt.spec.level - 4);
-        long jrDame = Math.max(8_000L, cellRt.currentDame / 3L);
-        long jrHp = Math.max(2_000_000L, cellRt.actor.maxHp / 9L);
+        long jrDame = 10_000L;
+        long jrHp = 5_000_000L;
         int initTarget = (attacker != null && attacker.playerId > 0) ? attacker.playerId : 0;
 
         for (int i = 0; i < 7; i++) {
@@ -326,6 +333,7 @@ final class BossPhaseDeathManager {
         PlayerAccount killer = rt.finalKiller;
         rt.finalKiller = null;
         rt.damageContributorIds.clear();
+        rt.brolyKilledMaxHp = 0L;
         rt.state = BossRuntime.STATE_REST;
 
         if (rt.isDungeonBoss || rt.isCellJrMinion || rt.isPrivateDuel()) {

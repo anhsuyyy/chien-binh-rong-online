@@ -13,6 +13,12 @@ final class BossSkillExecutor {
     static long[] computeBossHitDamage(
         BossAiManager.BossRuntime rt, PlayerAccount victim, int skillDmgPercent, boolean ignoreDefense
     ) {
+        return computeBossHitDamage(rt, victim, skillDmgPercent, ignoreDefense ? 100 : 0);
+    }
+
+    static long[] computeBossHitDamage(
+        BossAiManager.BossRuntime rt, PlayerAccount victim, int skillDmgPercent, int armorPiercePct
+    ) {
         long now = System.currentTimeMillis();
         if (SurvivalPkGuardHelper.isReviveImmune(victim, now)) {
             return new long[]{0L, 0L, 0L};
@@ -20,7 +26,8 @@ final class BossSkillExecutor {
         if (victim.petOwnerMaster != null && PetNroParityHelper.isMasterInSoloMode(GameWorld.getZone(victim.mapId, victim.zoneId), victim.petOwnerMaster, now)) {
             return new long[]{0L, 0L, 0L};
         }
-        if (!ignoreDefense && victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
+        int clampedPierce = Math.max(0, Math.min(100, armorPiercePct));
+        if (clampedPierce < 100 && victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
             return new long[]{0L, 0L, 0L};
         }
         double base;
@@ -37,7 +44,7 @@ final class BossSkillExecutor {
         if (isCrit) base *= 1.35;
         base *= (0.96 + ThreadLocalRandom.current().nextDouble() * 0.08);
         long raw = Math.max(1L, Math.round(base));
-        long def = ignoreDefense ? 0L : Math.max(0L, victim.defense);
+        long def = Math.max(0L, victim.defense) * (100L - clampedPierce) / 100L;
         long dealt = Math.max(1L, raw - def);
         int itemDrPct = victim.getItemDamageReductionPct(now);
         if (itemDrPct > 0) {
@@ -188,6 +195,9 @@ final class BossSkillExecutor {
             }
             case 21:
                 BossSkillEffectsHelper.startBossRegen(z, rt, now);
+                synchronized (BossAiManager.BOSS_LOCK) {
+                    if (rt.isBaseBroly && rt.currentPhaseIdx == 0) BossDamagePassiveHandler.growBrolyPowerLocked(z, rt, 10, now);
+                }
                 break;
             case 48: {
                 DataMain.BossSkillConfig cfg48 = DataMain.getBossSkillConfig(48);
@@ -218,7 +228,7 @@ final class BossSkillExecutor {
                         z.broadcast(18, out -> { out.writeInt(bossId); out.writeByte(5); out.writeByte(2); });
                         return;
                     }
-                    long[] res = computeBossHitDamage(rt, curVic, slot.dmgPercent, true);
+                    long[] res = computeBossHitDamage(rt, curVic, slot.dmgPercent, 50);
                     applyCommittedDamageToPlayer(z, rt, curVic, res[0], 280, res[2] == 1L);
                     z.broadcast(18, out -> {
                         out.writeInt(bossId); out.writeByte(5); out.writeByte(1); out.writeByte(1); out.writeInt(victimId); out.writeLong(res[0]);
@@ -235,7 +245,7 @@ final class BossSkillExecutor {
                     if (!BossSkillEffectsHelper.isBossAliveInZone(rt, z)) return;
                     PlayerAccount curVic = BossMovementAi.findCombatantInZone(z, victimId);
                     if (curVic != null && curVic.hp > 0L) {
-                        long[] res = computeBossHitDamage(rt, curVic, slot.dmgPercent, true);
+                        long[] res = computeBossHitDamage(rt, curVic, slot.dmgPercent, 50);
                         applyCommittedDamageToPlayer(z, rt, curVic, res[0], 220, res[2] == 1L);
                         z.broadcast(18, out -> {
                             out.writeInt(bossId); out.writeByte(25); out.writeByte(2); out.writeByte(1); out.writeInt(victimId); out.writeLong(res[0]);

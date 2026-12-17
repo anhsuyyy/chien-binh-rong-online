@@ -261,9 +261,9 @@ final class BossSpawnSyncService {
             ? new WorldConfig.BossPhaseSpec(rt.spec.displayName, rt.spec.charDataId, rt.spec.avatarIconId, rt.spec.mobTemplateId, rt.spec.dame, rt.spec.maxHp, rt.spec.specialDropItems)
             : rt.phases.get(0);
 
-        rt.currentDame = Math.max(100L, p0.dame);
+        rt.currentDame = Math.max(50L, p0.dame);
         rt.brolyHitCount = 0;
-        rt.brolyNextResetHits = ThreadLocalRandom.current().nextInt(10, 16);
+        rt.brolyKilledMaxHp = 0L;
 
         PlayerAccount a = rt.actor;
         a.name = p0.displayName;

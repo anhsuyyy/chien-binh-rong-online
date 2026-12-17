@@ -467,16 +467,32 @@ public final class WorldConfig {
         }
     }
 
-    // GDD Chapter 2C: Exact Mob MaxHP curve for Lv.1 -> Lv.80 MAX
+    static final int[] MOB_CURVE_LEVELS = {1, 5, 10, 15, 20, 30, 40, 50, 60, 70, 80};
+    private static final long[] MOB_HP_ANCHORS = {
+        350L, 1_500L, 4_000L, 7_500L, 13_000L, 28_000L, 55_000L, 100_000L, 180_000L, 320_000L, 550_000L
+    };
+
     public static long computeStandardMobHp(int mobTemplateId, int lv) {
         if (mobTemplateId == 20) return 10L;           // Người rơm: 10/10 HP
         if (mobTemplateId == 95) return 99_999_999L;   // Máy đo lực đấm
-        int safeLv = Math.max(1, Math.min(80, lv));
-        if (safeLv <= 15) return safeLv * 300L;                                              // Lv.1-15: 300 -> 4,500
-        if (safeLv <= 30) return Math.round(5_500.0 + (safeLv - 16) * (14_500.0 / 14.0));    // Lv.16-30: 5,500 -> 20,000
-        if (safeLv <= 50) return Math.round(23_000.0 + (safeLv - 31) * (52_000.0 / 19.0));   // Lv.31-50: 23,000 -> 75,000
-        if (safeLv <= 65) return Math.round(85_000.0 + (safeLv - 51) * (115_000.0 / 14.0));  // Lv.51-65: 85,000 -> 200,000
-        return Math.round(220_000.0 + (safeLv - 66) * (280_000.0 / 14.0));                   // Lv.66-80: 220,000 -> 500,000
+        return computeStandardMobHp(lv);
+    }
+
+    public static long computeStandardMobHp(int lv) {
+        if (lv <= 1) return MOB_HP_ANCHORS[0];
+        if (lv > 80) return 550_000L + (lv - 80L) * 30_000L;
+        return interpolateCurve(lv, MOB_CURVE_LEVELS, MOB_HP_ANCHORS);
+    }
+
+    static long interpolateCurve(int level, int[] levels, long[] values) {
+        for (int i = 0; i < levels.length - 1; i++) {
+            int l0 = levels[i], l1 = levels[i + 1];
+            if (level <= l1) {
+                long v0 = values[i], v1 = values[i + 1];
+                return v0 + Math.round((v1 - v0) * ((double) (level - l0) / (l1 - l0)));
+            }
+        }
+        return values[values.length - 1];
     }
 
     public static synchronized void buildWorld() {
@@ -718,110 +734,110 @@ public final class WorldConfig {
         int[] fide5Maps = new int[]{23, 24, 25, 26, 27};
 
         // Giai đoạn 1: Trái Đất / Namếc / Xayda tự do
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 38,  0,   "Nappa",                  15, 3850f, 25,  2_800L,   480_000L,       20, new int[]{161, 204, 102, 239}).withAppearance(131, 0, 113100, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 56,  0,   "Đại Ma Vương Piccolo",   43, 3850f, 33,  9_500L,   2_800_000L,     20, new int[]{496, 184, 185, 204})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 38,  0,   "Nappa",                  15, 3850f, 25,  1_800L,   1_000_000L,     20, new int[]{161, 204, 102, 239}).withAppearance(131, 0, 113100, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 56,  0,   "Đại Ma Vương Piccolo",   43, 3850f, 33,  3_500L,   1_500_000L,     20, new int[]{496, 184, 185, 204})
             .withAppearance(275, 276, 127500, 127600)
-            .addPhase("Đại Ma Vương Piccolo Trẻ", 276, 127600, 56, 14_000L, 4_500_000L, new int[]{497, 184, 205, 105}));
+            .addPhase("Đại Ma Vương Piccolo Trẻ", 276, 127600, 56, 5_500L, 3_000_000L, new int[]{497, 184, 205, 105}));
 
         // Giai đoạn 2: Chiến trường Fide (#23..#27 Random 5 Maps + #71 Fide 3 Phase!)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Kuku",                   23, 3600f, 18,  2_500L,   1_200_000L,     10, new int[]{386, 392, 393, 146})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Kuku",                   23, 3600f, 18,  1_500L,   1_000_000L,     10, new int[]{386, 392, 393, 146})
             .withAppearance(199, 0, 119900, 0)
             .withRandomMaps(fide5Maps, 3600f));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 142, 0,   "Mập Đầu Đinh",           24, 3800f, 22,  4_200L,   2_400_000L,     10, new int[]{381, 391, 392, 118})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 142, 0,   "Mập Đầu Đinh",           24, 3800f, 22,  2_000L,   1_200_000L,     10, new int[]{381, 391, 392, 118})
             .withAppearance(196, 0, 119600, 0)
             .withRandomMaps(fide5Maps, 3800f));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 141, 0,   "Rambo",                  25, 4100f, 25,  6_000L,   4_200_000L,     10, new int[]{387, 390, 391, 204})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 141, 0,   "Rambo",                  25, 4100f, 25,  2_500L,   1_500_000L,     10, new int[]{387, 390, 391, 204})
             .withAppearance(198, 0, 119800, 0)
             .withRandomMaps(fide5Maps, 4100f));
 
         // Tiểu đội Sát Thủ Ginyu (5 người xuất chiến lần lượt, random trong 5 map #23..#27!)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 43,  0,   "Số 4 (Guldo)",           26, 3220f, 27,  7_200L,   6_000_000L,     15, new int[]{210, 388, 204}).withSquad("GINYU", 0).withAppearance(140, 0, 114000, 0).withRandomMaps(fide5Maps, 3220f));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 44,  0,   "Số 3 (Recoome)",         26, 3380f, 28,  8_500L,   8_000_000L,     15, new int[]{211, 389, 204}).withSquad("GINYU", 1).withAppearance(139, 0, 113900, 0).withRandomMaps(fide5Maps, 3380f));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 37,  0,   "Số 2 (Burter)",          26, 3540f, 28,  9_800L,   10_000_000L,    15, new int[]{209, 389, 204}).withSquad("GINYU", 2).withAppearance(138, 0, 113800, 0).withRandomMaps(fide5Maps, 3540f));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 36,  0,   "Số 1 (Jeice)",           26, 3700f, 29,  11_200L,  12_500_000L,    15, new int[]{208, 389, 205}).withSquad("GINYU", 3).withAppearance(137, 0, 113700, 0).withRandomMaps(fide5Maps, 3700f));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 35,  0,   "Đội Trưởng Ginyu",       26, 3860f, 30,  13_500L,  16_000_000L,    15, new int[]{212, 388, 389, 205}).withSquad("GINYU", 4).withAppearance(141, 0, 114100, 0).withRandomMaps(fide5Maps, 3860f));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 43,  0,   "Số 4 (Guldo)",           26, 3220f, 27,  2_500L,   1_500_000L,     15, new int[]{210, 388, 204}).withSquad("GINYU", 0).withAppearance(140, 0, 114000, 0).withRandomMaps(fide5Maps, 3220f));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 44,  0,   "Số 3 (Recoome)",         26, 3380f, 28,  3_200L,   2_000_000L,     15, new int[]{211, 389, 204}).withSquad("GINYU", 1).withAppearance(139, 0, 113900, 0).withRandomMaps(fide5Maps, 3380f));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 37,  0,   "Số 2 (Burter)",          26, 3540f, 28,  4_000L,   2_500_000L,     15, new int[]{209, 389, 204}).withSquad("GINYU", 2).withAppearance(138, 0, 113800, 0).withRandomMaps(fide5Maps, 3540f));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 36,  0,   "Số 1 (Jeice)",           26, 3700f, 29,  5_200L,   3_500_000L,     15, new int[]{208, 389, 205}).withSquad("GINYU", 3).withAppearance(137, 0, 113700, 0).withRandomMaps(fide5Maps, 3700f));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 35,  0,   "Đội Trưởng Ginyu",       26, 3860f, 30,  7_000L,   5_000_000L,     15, new int[]{212, 388, 389, 205}).withSquad("GINYU", 4).withAppearance(141, 0, 114100, 0).withRandomMaps(fide5Maps, 3860f));
 
         // Fide 3 Phase tại #71 Chiến trường Namek (Lv.30, charDataId 127 -> 128 -> 129, chốt chương 30p)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Fide Cấp 1",             71, 3600f, 30,  16_000L,  22_000_000L,    30, new int[]{152, 204, 102})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Fide Cấp 1",             71, 3600f, 30,  3_000L,   1_000_000L,     30, new int[]{152, 204, 102})
             .withAppearance(127, 128, 112700, 112800)
-            .addPhase("Fide Cấp 2", 128, 112800, 109, 20_000L, 32_000_000L, new int[]{153, 205, 102})
-            .addPhase("Fide Cấp 3", 129, 112900, 110, 25_000L, 48_000_000L, new int[]{154, 205}));
+            .addPhase("Fide Cấp 2", 128, 112800, 109, 5_500L, 3_000_000L, new int[]{153, 205, 102})
+            .addPhase("Fide Cấp 3", 129, 112900, 110, 10_000L, 10_000_000L, new int[]{154, 205}));
 
         // Giai đoạn 3: Tương Lai (#20 APK 19/20 -> #21 Pic/Poc/KK -> #47 Xên 3 Phase -> #34 Võ đài Xên Bọ Hung!)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  0,   "APK 19",                 20, 3550f, 35,  18_000L,  35_000_000L,    15, new int[]{467, 204, 102, 245}).withSquad("APK_19_20", 0).withAppearance(249, 0, 124900, 0).withAbsorbBeam(100));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 94,  0,   "APK 20",                 20, 3730f, 37,  22_000L,  48_000_000L,    15, new int[]{468, 205, 102}).withSquad("APK_19_20", 1).withAppearance(250, 0, 125000, 0).withAbsorbBeam(100));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  0,   "APK 19",                 20, 3550f, 35,  6_000L,   1_500_000L,     15, new int[]{467, 204, 102, 245}).withSquad("APK_19_20", 0).withAppearance(249, 0, 124900, 0).withAbsorbBeam(100));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 94,  0,   "APK 20",                 20, 3730f, 37,  7_500L,   2_000_000L,     15, new int[]{468, 205, 102}).withSquad("APK_19_20", 1).withAppearance(250, 0, 125000, 0).withAbsorbBeam(100));
 
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Pic",                    21, 3380f, 40,  25_000L,  60_000_000L,    30, new int[]{469, 204, 102}).withSquad("PIC_POC_KK", 0).withAppearance(251, 0, 125100, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 141, 0,   "Poc",                    21, 3550f, 41,  28_000L,  75_000_000L,    30, new int[]{470, 205, 102}).withSquad("PIC_POC_KK", 1).withAppearance(252, 0, 125200, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "King Kong",              21, 3720f, 42,  32_000L,  95_000_000L,    30, new int[]{471, 205, 102}).withSquad("PIC_POC_KK", 2).withAppearance(253, 0, 125300, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Pic",                    21, 3380f, 40,  8_000L,   2_000_000L,     30, new int[]{469, 204, 102}).withSquad("PIC_POC_KK", 0).withAppearance(251, 0, 125100, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 141, 0,   "Poc",                    21, 3550f, 41,  9_500L,   2_500_000L,     30, new int[]{470, 205, 102}).withSquad("PIC_POC_KK", 1).withAppearance(252, 0, 125200, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "King Kong",              21, 3720f, 42,  11_000L,  3_000_000L,     30, new int[]{471, 205, 102}).withSquad("PIC_POC_KK", 2).withAppearance(253, 0, 125300, 0));
 
-        // Xên Bọ Hung 3 Phase tại #47 Vực u linh (Lv.58, charDataId 254 -> 255 -> 256)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 107, 108, "Xên Bọ Hung Cấp 1",      47, 3400f, 56,  38_000L,  120_000_000L,   15, new int[]{472, 204, 102})
+        // Xên Bọ Hung 3 Phase tại #47 Vực u linh (Lv.56, charDataId 254 -> 255 -> 256)
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 107, 108, "Xên Bọ Hung Cấp 1",      47, 3400f, 56,  14_000L,  10_000_000L,    15, new int[]{472, 204, 102})
             .withAppearance(254, 255, 125400, 125500)
-            .addPhase("Xên Bọ Hung Cấp 2", 255, 125500, 107, 44_000L,  160_000_000L, new int[]{473, 205, 102})
-            .addPhase("Xên Hoàn Thiện", 256, 125600, 108, 52_000L, 220_000_000L, new int[]{474, 205, 102}));
+            .addPhase("Xên Bọ Hung Cấp 2", 255, 125500, 107, 18_000L, 20_000_000L, new int[]{473, 205, 102})
+            .addPhase("Xên Hoàn Thiện", 256, 125600, 108, 24_000L, 30_000_000L, new int[]{474, 205, 102}));
 
         // Siêu Xên Hoàn Thiện + 7 Xên Con tại #34 Võ đài Xên Bọ Hung (Lv.60, 50% HP -> gọi 7 Xên Con charDataId 257!)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Xên Hoàn Thiện",         34, 1270f, 60,  58_000L,  280_000_000L,   30, new int[]{474, 205, 102})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Xên Hoàn Thiện",         34, 1270f, 60,  30_000L,  50_000_000L,    30, new int[]{474, 205, 102})
             .withAppearance(256, 0, 125600, 0)
             .withCellJr50Pct(true));
 
         // Giai đoạn 4: Vùng Tuyết / Hành tinh Cold — Cooler 2 Phase (#56, 30p) & Android 21 (#53, 30p)!
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Cooler",                 56, 3600f, 65,  68_000L,  360_000_000L,   30, new int[]{280, 182, 102})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Cooler",                 56, 3600f, 65,  22_000L,  20_000_000L,    30, new int[]{280, 182, 102})
             .withAppearance(176, 177, 117600, 117700)
-            .addPhase("Cooler Hoàn Thiện", 177, 117700, 110, 82_000L, 500_000_000L, new int[]{281, 183, 338}));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  94,  "Android 21",             53, 3450f, 68,  78_000L,  320_000_000L,   30, new int[]{263, 176, 239, 106})
+            .addPhase("Cooler Hoàn Thiện", 177, 117700, 110, 28_000L, 30_000_000L, new int[]{281, 183, 338}));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  94,  "Android 21",             53, 3450f, 68,  24_000L,  20_000_000L,    30, new int[]{263, 176, 239, 106})
             .withAppearance(145, 146, 114500, 114600)
-            .addPhase("Majin Android 21", 146, 114600, 94, 95_000L, 480_000_000L, new int[]{264, 411, 205, 108, 109}));
+            .addPhase("Majin Android 21", 146, 114600, 94, 32_000L, 35_000_000L, new int[]{264, 411, 205, 108, 109}));
 
         // Giai đoạn 4b: Broly, Broly Vampa & Bojack (Mở săn tự do Lv.1-80 khi 3 vùng Endgame đang khóa!)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 33,  32,  "Broly Type A",           9,  2500f, 50,  55_000L,  15_000_000L,    15, new int[]{465, 205, 245})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 33,  32,  "Broly Type A",           9,  2500f, 50,  50L,      1_500L,         15, new int[]{465, 205, 245})
             .withAppearance(134, 135, 113400, 113500)
             .withRandomMaps(new int[]{9, 4, 14, 29, 31, 44}, 2500f)
             .withImmuneBeam(true)
             .withMaxDmgPctHp(10.0)
             .withBerserk(30, 25)
-            .addPhase("Super Broly Huyền Thoại", 135, 113500, 32, 95_000L, 420_000_000L, new int[]{466, 205, 245}));
+            .addPhase("Super Broly Huyền Thoại", 135, 113500, 32, 20_000L, 15_000_000L, new int[]{466, 205, 245}));
         int brolyVampaMap = FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS ? 63 : 55;
         float brolyVampaX = FeatureFlags.ENABLE_ENDGAME_EXPANSION_REGIONS ? 4150f : 3200f;
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 115, 117, "Broly Vampa",            brolyVampaMap, brolyVampaX, 78, 105_000L, 600_000_000L, 30, new int[]{310, 205})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 115, 117, "Broly Vampa",            brolyVampaMap, brolyVampaX, 78, 40_000L, 100_000_000L, 30, new int[]{310, 205})
             .withAppearance(178, 179, 117800, 117900)
-            .addPhase("SSJ Broly Vampa", 179, 117900, 117, 130_000L, 900_000_000L, new int[]{311, 205})
-            .addPhase("Super Broly Vampa", 180, 118000, 117, 155_000L, 1_250_000_000L, new int[]{337, 312}));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "Bojack",                 30, 3200f, 55,  72_000L,  320_000_000L,   30, new int[]{495, 175, 205})
+            .addPhase("SSJ Broly Vampa", 179, 117900, 117, 50_000L, 150_000_000L, new int[]{311, 205})
+            .addPhase("Super Broly Vampa", 180, 118000, 117, 62_000L, 250_000_000L, new int[]{337, 312}));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "Bojack",                 30, 3200f, 55,  18_000L,  15_000_000L,    30, new int[]{495, 175, 205})
             .withAppearance(273, 274, 127300, 127400)
             .withRandomMaps(new int[]{30, 31, 32}, 3200f)
-            .addPhase("Bojack Hủy Diệt", 274, 127400, 103, 85_000L, 420_000_000L, new int[]{489, 175, 205}));
+            .addPhase("Bojack Hủy Diệt", 274, 127400, 103, 24_000L, 25_000_000L, new int[]{489, 175, 205}));
 
         // Giai đoạn 5: Vùng Ma Giới (#73, #74, #75 — Dabura, Ma Bư, Super Bư -> Kid Bư)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 146, 0,   "Vua Ma Giới Dabura",     73, 4250f, 75,  88_000L,  520_000_000L,   15, new int[]{499, 205, 175})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 146, 0,   "Vua Ma Giới Dabura",     73, 4250f, 75,  28_000L,  30_000_000L,    15, new int[]{499, 205, 175})
             .withAppearance(278, 0, 127800, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 96,  97,  "Ma Bư Mập",              74, 2560f, 78,  95_000L,  600_000_000L,   15, new int[]{476, 205})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 96,  97,  "Ma Bư Mập",              74, 2560f, 78,  30_000L,  30_000_000L,    15, new int[]{476, 205})
             .withAppearance(258, 277, 125800, 127700)
-            .addPhase("Ma Bư Gầy", 277, 127700, 97, 112_000L, 760_000_000L, new int[]{498, 205, 175}));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 130, 132, "Super Bư",               75, 4380f, 80,  115_000L, 900_000_000L,   30, new int[]{477, 205, 175})
+            .addPhase("Ma Bư Gầy", 277, 127700, 97, 36_000L, 40_000_000L, new int[]{498, 205, 175}));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 130, 132, "Super Bư",               75, 4380f, 80,  34_000L,  35_000_000L,    30, new int[]{477, 205, 175})
             .withAppearance(259, 260, 125900, 126000)
-            .addPhase("Kid Bư", 260, 126000, 132, 145_000L, 1_200_000_000L, new int[]{478, 182, 175, 205}));
+            .addPhase("Kid Bư", 260, 126000, 132, 42_000L, 50_000_000L, new int[]{478, 182, 175, 205}));
 
         // Giai đoạn 6: Khu Farm Endgame Dự Trữ (ENABLE_ENDGAME_EXPANSION_REGIONS) & Boss Sao Đen (ENABLE_BLACK_STAR_BOSSES)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 98,  0,   "Tarble",                 51, 3200f, 68,  65_000L,  220_000_000L,   15, new int[]{487, 253, 205, 245}).withSquad("BARDOCK", 0).withAppearance(183, 0, 118399, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 99,  0,   "Cabba",                  51, 3380f, 70,  72_000L,  260_000_000L,   15, new int[]{488, 253, 205, 245}).withSquad("BARDOCK", 1).withAppearance(185, 0, 118599, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 100, 0,   "Nappa",                  51, 3560f, 71,  78_000L,  310_000_000L,   15, new int[]{161, 205, 245}).withSquad("BARDOCK", 2).withAppearance(131, 0, 113100, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 101, 0,   "Đội Trưởng Bardock",     51, 3740f, 72,  86_000L,  380_000_000L,   15, new int[]{253, 205}).withSquad("BARDOCK", 3).withAppearance(142, 0, 114200, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 98,  0,   "Tarble",                 51, 3200f, 68,  22_000L,  25_000_000L,    15, new int[]{487, 253, 205, 245}).withSquad("BARDOCK", 0).withAppearance(183, 0, 118399, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 99,  0,   "Cabba",                  51, 3380f, 70,  26_000L,  30_000_000L,    15, new int[]{488, 253, 205, 245}).withSquad("BARDOCK", 1).withAppearance(185, 0, 118599, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 100, 0,   "Nappa",                  51, 3560f, 71,  30_000L,  36_000_000L,    15, new int[]{161, 205, 245}).withSquad("BARDOCK", 2).withAppearance(131, 0, 113100, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 101, 0,   "Đội Trưởng Bardock",     51, 3740f, 72,  35_000L,  45_000_000L,    15, new int[]{253, 205}).withSquad("BARDOCK", 3).withAppearance(142, 0, 114200, 0));
 
         // 6 Boss Tối Thượng giữ Ngọc Rồng Sao Đen (#289, #291..#295) — cân bằng cho bản mở rộng!
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 106, 0,   "Super Android 17",       61, 4350f, 75,  96_000L,  520_000_000L,   15, new int[]{293, 380, 205}).withAppearance(195, 0,   119500, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 107, 0,   "Janemba Ác Thần",        62, 3950f, 77,  108_000L, 620_000_000L,   15, new int[]{294, 329, 205}).withAppearance(187, 0,   118700, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Golden Fide",            64, 3950f, 79,  120_000L, 750_000_000L,   15, new int[]{295, 479, 205}).withAppearance(261, 0,   126100, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 105, 0,   "Black Goku SSJ Rosé",    65, 4350f, 80,  132_000L, 880_000_000L,   15, new int[]{292, 480, 205}).withAppearance(262, 0,   126200, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 104, 0,   "Jiren",                  55, 5200f, 80,  140_000L, 980_000_000L,   15, new int[]{291, 483, 484})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 106, 0,   "Super Android 17",       61, 4350f, 75,  45_000L,  100_000_000L,   15, new int[]{293, 380, 205}).withAppearance(195, 0,   119500, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 107, 0,   "Janemba Ác Thần",        62, 3950f, 77,  50_000L,  150_000_000L,   15, new int[]{294, 329, 205}).withAppearance(187, 0,   118700, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Golden Fide",            64, 3950f, 79,  55_000L,  200_000_000L,   15, new int[]{295, 479, 205}).withAppearance(261, 0,   126100, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 105, 0,   "Black Goku SSJ Rosé",    65, 4350f, 80,  58_000L,  250_000_000L,   15, new int[]{292, 480, 205}).withAppearance(262, 0,   126200, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 104, 0,   "Jiren",                  55, 5200f, 80,  58_000L,  200_000_000L,   15, new int[]{291, 483, 484})
             .withAppearance(265, 266, 126500, 126600)
-            .addPhase("Jiren Cuồng Nộ", 266, 126600, 104, 165_000L, 1_300_000_000L, new int[]{291, 484, 485}));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 102, 0,   "Rồng Omega",             65, 5350f, 80,  160_000L, 1_350_000_000L, 15, new int[]{289, 409, 205}).withAppearance(210, 0,   121000, 0));
+            .addPhase("Jiren Cuồng Nộ", 266, 126600, 104, 64_000L, 300_000_000L, new int[]{291, 484, 485}));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 102, 0,   "Rồng Omega",             65, 5350f, 80,  65_000L,  300_000_000L,   15, new int[]{289, 409, 205}).withAppearance(210, 0,   121000, 0));
 
         // Giai đoạn 7: Boss Sự Kiện mùa (ENABLE_EVENT_BOSSES)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 5,   0,   "Garlic Jr.",             4,  4350f, 14,  420L,     65_000L,        15, new int[]{490, 186, 187, 188, 102}).withAppearance(190, 0,   119000, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 39,  0,   "Võ Sĩ Dracula",          9,  4450f, 14,  420L,     65_000L,        15, new int[]{413, 245, 187, 188, 102}).withAppearance(212, 0,   121200, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 5,   0,   "Garlic Jr.",             4,  4350f, 14,  3_000L,   2_000_000L,     15, new int[]{490, 186, 187, 188, 102}).withAppearance(190, 0,   119000, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 39,  0,   "Võ Sĩ Dracula",          9,  4450f, 14,  4_500L,   3_000_000L,     15, new int[]{413, 245, 187, 188, 102}).withAppearance(212, 0,   121200, 0));
 
         // Apply Web Studio Boss Overrides & Custom Bosses!
         if (!DataMain.studioDeletedBossIds.isEmpty()) {

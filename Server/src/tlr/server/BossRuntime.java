@@ -326,9 +326,8 @@ public class BossRuntime {
     public boolean isPrivateDuel() { return duelOwnerPlayerId > 0; }
 
     public final boolean isBaseBroly;
-    public final boolean isFutureBossTier;
     public int brolyHitCount = 0;
-    public int brolyNextResetHits = 12;
+    public long brolyKilledMaxHp = 0L;
 
     public int talkStep = 0;
     public long stateUntilMs = 0L;
@@ -364,11 +363,10 @@ public class BossRuntime {
         this.actor = actor;
         this.mob = mob;
         this.phases = new ArrayList<>(spec.effectivePhases());
-        this.currentDame = Math.max(100L, spec.dame);
+        this.currentDame = Math.max(50L, spec.dame);
 
         String nm = spec.displayName != null ? spec.displayName : "Boss";
         this.isBaseBroly = nm.equals("Broly") || nm.equals("Broly Type A");
-        this.isFutureBossTier = (spec.level >= 75);
 
         String[][] lines = BossPacketBroadcaster.resolveBossDialogue(nm, spec.squadKey, this.phases.size() > 1);
         this.talkBefore = lines[0];
@@ -383,6 +381,7 @@ public class BossRuntime {
     }
 
     void buildCharacterSkills(int[] customAllowed) {
+        if (currentPhaseIdx == 0) brolyKilledMaxHp = 0L;
         skillsAttack.clear();
         int[] sourceSkills = BossSkillTierConfig.resolveAllowedSkills(
             spec, currentPhaseIdx, isPrivateDuel(), isArenaBoss, arenaRound, isCellJrMinion, customAllowed
