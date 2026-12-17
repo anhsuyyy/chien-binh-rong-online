@@ -183,7 +183,7 @@ public final class StudioAccountApiHandler {
 
     private static String validateStatBudgetsLocked(PlayerAccount pl, JsonValue jv) {
         int targetLv = Math.max(1, Math.min(80, optInt(jv, "level", pl.level)));
-        int playerBudget = targetLv * 10;
+        long playerBudget = (long) targetLv * 10L + Math.max(0L, pl.bonusStatPoints);
         long playerSpent = sumAllocPts(jv, pl.allocHpPts, pl.allocKiPts, pl.allocSdPts, pl.allocDefPts, pl.allocCritPts);
         if (playerSpent > playerBudget) {
             return "{\"ok\":false,\"error\":\"Vượt ngân sách " + (playerSpent - playerBudget)
@@ -338,7 +338,8 @@ public final class StudioAccountApiHandler {
           .append(",\"playerId\":").append(pl.playerId).append(",\"hasCharacter\":").append(pl.hasCharacter)
           .append(",\"classId\":").append(pl.classId).append(",\"level\":").append(pl.level)
           .append(",\"levelCap\":").append(pl.getEffectiveLevelCap()).append(",\"exp\":").append(pl.exp)
-          .append(",\"tiemNang\":").append(pl.getFreeStatPoints());
+          .append(",\"tiemNang\":").append(pl.getFreeStatPoints())
+          .append(",\"bonusStatPoints\":").append(Math.max(0, pl.bonusStatPoints));
         appendCoreStatsJson(sb, pl.allocHpPts, pl.allocKiPts, pl.allocSdPts, pl.allocDefPts, pl.allocCritPts,
             pl.hp, pl.maxHp, pl.mp, pl.maxMp, pl.attack, pl.defense, pl.crit);
         sb.append(",\"gold\":").append(pl.gold).append(",\"gem\":").append(pl.gem)

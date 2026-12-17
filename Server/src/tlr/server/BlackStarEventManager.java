@@ -110,7 +110,7 @@ public final class BlackStarEventManager {
         long now = System.currentTimeMillis(); List<Runnable> post = new ArrayList<>(); BlackStarRewardStore.Snapshot snap;
         synchronized (EVENT_LOCK) { suppressedDate = LocalDate.now(VN_ZONE).toString(); clearActiveSessionLocked(post); snap = captureSnapshotLocked(now); }
         runPost(post); BlackStarRewardStore.writeSnapshot(snap); BlackStarMapNpcHelper.broadcastEventActiveState(eventActive);
-        BlackStarMapNpcHelper.ejectAllPlayersToKame("Sự kiện Ngọc Rồng Sao Đen đã tạm đóng, bạn được đưa về Đảo Kame!");
+        BlackStarMapNpcHelper.ejectAllPlayersToKame("Sự kiện Ngọc Rồng Sao Đen đã tạm đóng, bạn được đưa về " + (FeatureFlags.ENABLE_HUB_MAPS ? "Trạm tàu vũ trụ" : "Đảo Kame") + "!");
         TlrServerMain.broadcastWorldNotice("Sự kiện Ngọc Rồng Sao Đen đã tạm đóng bởi Quản trị viên!");
         if (p != null) PacketWriter.sendToast(p.conn, "Đã kết thúc Sự kiện Ngọc Rồng Sao Đen!");
     }
@@ -134,7 +134,7 @@ public final class BlackStarEventManager {
             snap = captureSnapshotLocked(now);
         }
         runPost(post); BlackStarRewardStore.writeSnapshot(snap); BlackStarMapNpcHelper.broadcastEventActiveState(eventActive);
-        TlrServerMain.broadcastWorldNotice("Ngọc Rồng Sao Đen đã xuất hiện trên 7 hành tinh (mỗi map 5 khu)! Gặp Omega Shenron tại Đảo Kame để vào và giữ đủ 5 phút!");
+        TlrServerMain.broadcastWorldNotice("Ngọc Rồng Sao Đen đã xuất hiện trên 7 hành tinh (mỗi map 5 khu)! Gặp Omega Shenron tại " + (FeatureFlags.ENABLE_HUB_MAPS ? "Trạm tàu vũ trụ" : "Đảo Kame") + " để vào và giữ đủ 5 phút!");
     }
 
     private static void spawnGroundBallLocked(BallState bs, float customX, long now, List<Runnable> post) {
@@ -255,7 +255,7 @@ public final class BlackStarEventManager {
             List<Runnable> post = new ArrayList<>(); BlackStarRewardStore.Snapshot snap;
             synchronized (EVENT_LOCK) { clearActiveSessionLocked(post); snap = captureSnapshotLocked(now); }
             runPost(post); BlackStarRewardStore.writeSnapshot(snap); BlackStarMapNpcHelper.broadcastEventActiveState(eventActive);
-            BlackStarMapNpcHelper.ejectAllPlayersToKame("Sự kiện Ngọc Rồng Sao Đen 20:00-21:00 đã kết thúc, bạn được đưa về Đảo Kame!");
+            BlackStarMapNpcHelper.ejectAllPlayersToKame("Sự kiện Ngọc Rồng Sao Đen 20:00-21:00 đã kết thúc, bạn được đưa về " + (FeatureFlags.ENABLE_HUB_MAPS ? "Trạm tàu vũ trụ" : "Đảo Kame") + "!");
             TlrServerMain.broadcastWorldNotice("Sự kiện Ngọc Rồng Sao Đen 20:00-21:00 đã kết thúc! Phần thưởng đã trao cho người đang giữ ngọc.");
             return;
         }
@@ -335,7 +335,7 @@ public final class BlackStarEventManager {
             outer: for (int s = 1; s <= 7; s++) for (int zi = 0; zi < ZONES; zi++) if (BALLS[s][zi] != null && !BALLS[s][zi].won) { allDone = false; break outer; }
             if (allDone) eventActive = false;
         }
-        if (allDone) { BlackStarMapNpcHelper.broadcastEventActiveState(false); TlrServerMain.broadcastWorldNotice("Toàn bộ 35 viên Ngọc Rồng Sao Đen hôm nay đã có chủ!"); BlackStarMapNpcHelper.ejectAllPlayersToKame("Toàn bộ 35 viên Ngọc Rồng Sao Đen đã có chủ, bạn được đưa về Đảo Kame!"); }
+        if (allDone) { BlackStarMapNpcHelper.broadcastEventActiveState(false); TlrServerMain.broadcastWorldNotice("Toàn bộ 35 viên Ngọc Rồng Sao Đen hôm nay đã có chủ!"); BlackStarMapNpcHelper.ejectAllPlayersToKame("Toàn bộ 35 viên Ngọc Rồng Sao Đen đã có chủ, bạn được đưa về " + (FeatureFlags.ENABLE_HUB_MAPS ? "Trạm tàu vũ trụ" : "Đảo Kame") + "!"); }
     }
 
     private static void clearActiveSessionLocked(List<Runnable> post) {

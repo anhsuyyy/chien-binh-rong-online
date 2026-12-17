@@ -41,9 +41,8 @@ public final class NroSkillPvpHelper {
         if (FeatureFlags.ENABLE_CLAN_SYSTEM && ClanPartyFarmService.isSameClanAlly(a, b)) return false;
         if (FeatureFlags.ENABLE_PARTY_TEAM && PartyTeamManager.areSameParty(a.playerId, b.playerId)
                 && a.pkType != 3 && b.pkType != 3) return false;
-        if (a.pkType == 3 || b.pkType == 3) return true;
-        if ((a.pkType == 2 || a.pkType == 4) && (b.pkType == 2 || b.pkType == 4)) return true;
-        if (a.pkType == 1 && b.pkType == 1) return true;
+        if (NroPkFlagHelper.canFlagsAttack(a.mapId, a.pkType, b.pkType)) return true;
+        if (a.pkType == 0 || b.pkType == 0) return false;
         if (a.lastPvpAttackerId == b.playerId && now < a.lastPvpAttackedUntilMs) return true;
         return b.lastPvpAttackerId == a.playerId && now < b.lastPvpAttackedUntilMs;
     }

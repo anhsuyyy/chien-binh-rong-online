@@ -211,6 +211,8 @@ public class PlayerAccount {
     public int allocSdPts = 0;
     public int allocDefPts = 0;
     public int allocCritPts = 0;
+    public static final int MAX_BONUS_STAT_POINTS = 100_000;
+    public int bonusStatPoints = 0;
     public boolean statSystemV80 = false;
     public long nroHpg = 400L;     // Base HP (auto + allocated)
     public long nroMpg = 400L;     // Base KI (auto + allocated)
@@ -567,6 +569,7 @@ public class PlayerAccount {
         this.allocSdPts = 0;
         this.allocDefPts = 0;
         this.allocCritPts = 0;
+        this.bonusStatPoints = 0;
         this.tiemNang = this.level * 10L;
         this.skillPoints = this.level * 10;
         this.gold = DataMain.studioUnlockAllSkillsMax ? 50_000_000L : 0L;
@@ -875,21 +878,19 @@ public class PlayerAccount {
 
     public int getFreeStatPoints() {
         int clampedLv = Math.max(1, Math.min(80, this.level));
-        int spent = Math.max(0, allocHpPts) + Math.max(0, allocKiPts) + Math.max(0, allocSdPts)
+        long spent = (long) Math.max(0, allocHpPts) + Math.max(0, allocKiPts) + Math.max(0, allocSdPts)
             + Math.max(0, allocDefPts) + Math.max(0, allocCritPts);
-        return Math.max(0, clampedLv * 10 - spent);
+        long totalCap = (long) clampedLv * 10L + Math.max(0L, Math.min(MAX_BONUS_STAT_POINTS, this.bonusStatPoints));
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, totalCap - spent));
     }
 
     public void ensureNroStatsMigrated() {
         if (this.isBoss) return;
         this.level = Math.max(1, Math.min(80, this.level));
-        if (this.level >= 80) {
-            this.exp = 0L;
-        } else {
-            long req = DataMain.expForLevel(this.level);
-            if (this.exp >= req) this.exp = Math.max(0L, req - 1L);
-        }
-        int totalCap = this.level * 10;
+        if (this.level >= 80) this.exp = 0L;
+        else { long req = DataMain.expForLevel(this.level); if (this.exp >= req) this.exp = Math.max(0L, req - 1L); }
+        this.bonusStatPoints = Math.max(0, Math.min(MAX_BONUS_STAT_POINTS, this.bonusStatPoints));
+        long totalCap = (long) this.level * 10L + (long) this.bonusStatPoints;
         if (!this.statSystemV80) {
             this.allocHpPts = 0;
             this.allocKiPts = 0;
@@ -898,7 +899,7 @@ public class PlayerAccount {
             this.allocCritPts = 0;
             this.statSystemV80 = true;
         }
-        int spent = Math.max(0, allocHpPts) + Math.max(0, allocKiPts) + Math.max(0, allocSdPts)
+        long spent = (long) Math.max(0, allocHpPts) + Math.max(0, allocKiPts) + Math.max(0, allocSdPts)
             + Math.max(0, allocDefPts) + Math.max(0, allocCritPts);
         if (spent > totalCap) {
             // Proportionally clamp if level was lowered via Studio/admin
@@ -1438,6 +1439,7 @@ public class PlayerAccount {
             sb.append("  \"allocSdPts\": ").append(allocSdPts).append(",\n");
             sb.append("  \"allocDefPts\": ").append(allocDefPts).append(",\n");
             sb.append("  \"allocCritPts\": ").append(allocCritPts).append(",\n");
+            sb.append("  \"bonusStatPoints\": ").append(bonusStatPoints).append(",\n");
             sb.append("  \"nroHpg\": ").append(nroHpg).append(",\n");
             sb.append("  \"nroMpg\": ").append(nroMpg).append(",\n");
             sb.append("  \"nroDameg\": ").append(nroDameg).append(",\n");
@@ -1609,6 +1611,7 @@ public class PlayerAccount {
             a.allocSdPts = Math.max(0, r.getInt("allocSdPts", 0));
             a.allocDefPts = Math.max(0, r.getInt("allocDefPts", 0));
             a.allocCritPts = Math.max(0, r.getInt("allocCritPts", 0));
+            a.bonusStatPoints = (int) Math.max(0L, Math.min((long) MAX_BONUS_STAT_POINTS, r.getLong("bonusStatPoints", 0L)));
             a.nroHpg = r.getLong("nroHpg", 400L);
             a.nroMpg = r.getLong("nroMpg", 400L);
             a.nroDameg = r.getLong("nroDameg", 20L);

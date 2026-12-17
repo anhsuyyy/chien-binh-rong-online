@@ -145,12 +145,15 @@ public final class UiStageLayerPipeline {
 
     private static int rankAnf(Actor actor) {
         if (actor instanceof anq) {
-            return Z13_QUICK_CHAT_NPC;
+            return Z13_QUICK_CHAT_NPC * 10;
+        }
+        if (actor instanceof anw) {
+            return Z12_FLOATING_HUD_MARQUEE * 10 + 1;
         }
         if (actor instanceof aoa || actor instanceof anz || actor instanceof WorldChatTopHudHelper.HudGroup || actor instanceof anr || actor instanceof BossEngine.HudBuffActor || actor instanceof ClanOffscreenEdgeActor) {
-            return Z12_FLOATING_HUD_MARQUEE;
+            return Z12_FLOATING_HUD_MARQUEE * 10;
         }
-        return Z11_BASE_COMBAT_HUD;
+        return Z11_BASE_COMBAT_HUD * 10;
     }
 
     private static int rankStage(Actor actor) {

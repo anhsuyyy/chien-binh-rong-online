@@ -522,44 +522,7 @@ public class abj extends xv {
         if (other.t == null || other.t.d == null) {
             return false;
         }
-        boolean isSoloOpponent = (me.t.d.f == 1 && other.t.d.f == 1 && afz.bc != null && afz.bc.c == other.a);
-        if (!isSoloOpponent && other.a > 0 && other.a < 100_000 && abn.isSameClanPlayer(other)) {
-            return false;
-        }
-        if (other.an || other.ao) {
-            return true;
-        }
-        switch (me.t.d.f) {
-            case 1: {
-                if (other.t.d.f == 1 && afz.bc != null && afz.bc.c == other.a) {
-                    return true;
-                }
-                return other.t.d.f == 3 && !me.t.d.g;
-            }
-            case 0: {
-                return other.t.d.f == 3 && !me.t.d.g;
-            }
-            case 2:
-            case 4: {
-                if (other.t.d.f == 3) {
-                    return !me.t.d.g;
-                }
-                if (other.t.d.f == 2 || other.t.d.f == 4) {
-                    if (afz.k != null && afz.k.a(other.a) != null) {
-                        return false;
-                    }
-                    return afz.cm == null || afz.cm.a <= 0 || other.aq == null || other.aq.i <= 0 || afz.cm.a != other.aq.i;
-                }
-                return false;
-            }
-            case 3: {
-                if (other.t.d.f == 0 || other.t.d.f == 2 || other.t.d.f == 1 || other.t.d.f == 4) {
-                    return !other.t.d.g;
-                }
-                return true;
-            }
-        }
-        return false;
+        return NroPkFlagHelper.canAttackPlayer(me, other);
     }
 
     public boolean b(abh other) {

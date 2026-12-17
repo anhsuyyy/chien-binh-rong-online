@@ -167,19 +167,22 @@ public final class PvpArenaPartySmokeTest {
         b.hp = b.maxHp;
         check(!CombatDamageEngine.canPvp(a, b, t0 + 27_000L), "Sau khi kết thúc PvP cùng Bang không thể đánh tiếp");
 
-        // Kiểm tra PK flag hợp lệ vs spoof pkType=1 & ngoài phạm vi
-        TlrServerMain.handlePkTypeChange(a, z, (byte) 2); check(a.pkType == 2, "Khi rảnh phải đổi được cờ PK=2");
+        // Kiểm tra PK flag hợp lệ (9 cờ NRO: 0, 3, 4..10) vs spoof 1/2/-1/11 & cooldown 60s
+        TlrServerMain.handlePkTypeChange(a, z, NroPkFlagHelper.FLAG_BLUE);
+        check(a.pkType == NroPkFlagHelper.FLAG_BLUE, "Khi rảnh phải đổi được cờ màu NRO=4");
         ((MockConn) a.conn).clear();
         TlrServerMain.handlePkTypeChange(a, z, (byte) 1);
         SentPkt pkEcho = ((MockConn) a.conn).last(79, 3);
-        check(a.pkType == 2 && pkEcho != null, "Spoof pkType=1 phải bị từ chối và giữ nguyên pkType=2");
+        check(a.pkType == NroPkFlagHelper.FLAG_BLUE && pkEcho != null, "Spoof pkType=1 phải bị từ chối và giữ nguyên cờ 4");
         try (DataInputStream dis = new DataInputStream(new ByteArrayInputStream(pkEcho.data))) {
-            check(dis.readByte() == 3 && dis.readInt() == a.playerId && dis.readByte() == 2, "Spoof pkType=1 phải phản hồi lại trạng thái cũ");
+            check(dis.readByte() == 3 && dis.readInt() == a.playerId && dis.readByte() == NroPkFlagHelper.FLAG_BLUE, "Spoof pkType=1 phải phản hồi lại trạng thái cũ");
         }
-        TlrServerMain.handlePkTypeChange(a, z, (byte) 5); check(a.pkType == 2, "Cờ PK ngoài [0..3] phải bị từ chối");
-        TlrServerMain.handlePkTypeChange(a, z, (byte) 0); check(a.pkType == 2, "Hạ cờ PK < 60s phải bị chặn bởi cooldown");
+        TlrServerMain.handlePkTypeChange(a, z, (byte) 2); check(a.pkType == NroPkFlagHelper.FLAG_BLUE, "Spoof pkType=2 phải bị từ chối");
+        TlrServerMain.handlePkTypeChange(a, z, (byte) -1); check(a.pkType == NroPkFlagHelper.FLAG_BLUE, "Cờ PK=-1 phải bị từ chối");
+        TlrServerMain.handlePkTypeChange(a, z, (byte) 11); check(a.pkType == NroPkFlagHelper.FLAG_BLUE, "Cờ PK=11 phải bị từ chối");
+        TlrServerMain.handlePkTypeChange(a, z, NroPkFlagHelper.FLAG_OFF); check(a.pkType == NroPkFlagHelper.FLAG_BLUE, "Hạ cờ PK < 60s phải bị chặn bởi cooldown");
         a.lastPkFlagChangeMs = System.currentTimeMillis() - SurvivalPkGuardHelper.PK_FLAG_COOLDOWN_MS - 1_000L;
-        TlrServerMain.handlePkTypeChange(a, z, (byte) 0); check(a.pkType == 0, "Sau 60s phải hạ được cờ PK=0");
+        TlrServerMain.handlePkTypeChange(a, z, NroPkFlagHelper.FLAG_OFF); check(a.pkType == NroPkFlagHelper.FLAG_OFF, "Sau 60s phải hạ được cờ PK=0");
 
         // Kiểm tra chặn nhặt Ngọc Rồng Sao Đen khi đang PvP 1v1 + timeout 5 phút
         PlayerPvpDuelManager.handleCmd7At(a, pktSubInt(0, b.playerId), t0 + 40_000L);

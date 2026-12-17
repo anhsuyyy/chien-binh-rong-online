@@ -247,7 +247,7 @@ public final class HubWorldManager {
             case "Hướng dẫn Bang Hội":
                 if (npcId == NPC_CLAN_ADMIN) {
                     NpcDialogueManager.openNpcMenu(p, npcId, "302903", "Quản Lý Bang",
-                        "Mở Tab Chức Năng -> Bang Hội để lập Bang (cần Thẻ Tạo Bang), hiến tài nguyên, nâng 5 Kỹ năng Bang, dùng Rương Bang và mở Phó bản Doanh Trại Độc Nhãn tại Rừng Karin!",
+                        "Mở Tab Chức Năng -> Bang Hội để lập Bang bằng Ngọc (100/300/800 Ngọc), hiến tài nguyên, nâng 5 Kỹ năng Bang, dùng Rương Bang và mở Phó bản Doanh Trại Độc Nhãn tại Rừng Karin!",
                         new String[]{"Đóng"});
                 }
                 return true;

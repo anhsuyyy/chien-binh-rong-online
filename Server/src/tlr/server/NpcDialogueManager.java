@@ -191,7 +191,16 @@ public final class NpcDialogueManager {
             else if (chosen.startsWith("Khảm tháo đá") || chosen.startsWith("Khảm Đá") || chosen.startsWith("Tháo Đá")) ForgeSystem.openSocketStoneUi(p);
             else if (chosen.startsWith("Ghép cực quang") || chosen.startsWith("Ghép Đá Cực Quang")) ForgeSystem.openMergeAuroraUi(p);
             else if (chosen.startsWith("Ghép đá") || chosen.startsWith("Ghép Đá")) ForgeSystem.openMergeStoneUi(p);
-            else if (FeatureFlags.ENABLE_SHENRON && chosen.startsWith("Ghép Ngọc Rồng")) DragonBallFusionManager.openRegularFusionUi(p);
+            else if (FeatureFlags.ENABLE_SHENRON && "Ghép Ngọc Rồng".equals(chosen)) {
+                openNpcMenu(p, npcId, portraitStr, "Bà Hạt Mít", "Chọn loại Ngọc Rồng muốn ghép hoặc đổi thưởng:",
+                    new String[]{"Ghép Ngọc Rồng Thường", "Ghép Ngọc Rồng Sao Đen", "Ghép Ngọc Rồng Namếc", "Đóng"});
+            } else if (FeatureFlags.ENABLE_SHENRON && "Ghép Ngọc Rồng Thường".equals(chosen)) {
+                DragonBallFusionManager.openRegularFusionUi(p);
+            } else if (FeatureFlags.ENABLE_SHENRON && "Ghép Ngọc Rồng Sao Đen".equals(chosen)) {
+                DragonBallFusionManager.openBlackStarFusionUi(p);
+            } else if (FeatureFlags.ENABLE_SHENRON && "Ghép Ngọc Rồng Namếc".equals(chosen)) {
+                DragonBallFusionManager.openNamekFusionUi(p);
+            }
             else if (chosen.startsWith("Cửa hàng")) ShopManager.openBabaForgeShop(p);
             return;
         }
@@ -266,6 +275,10 @@ public final class NpcDialogueManager {
                 DoanhTraiDungeon.openOrEnter(p);
                 return;
             case "Rời Phó bản":
+                if (p.isCrowdControlled(System.currentTimeMillis())) {
+                    PacketWriter.sendToast(p.conn, "Đang bị khống chế, không thể rời Phó bản!");
+                    return;
+                }
                 DoanhTraiDungeon.leaveDungeon(p, "Bạn đã rời Phó bản Trại Độc Nhãn về Rừng Karin.");
                 return;
             case "Đến Hành tinh Cold":

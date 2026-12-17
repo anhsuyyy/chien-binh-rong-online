@@ -42,8 +42,8 @@ public final class SurvivalPkGuardHelper {
     }
 
     public static void handlePkTypeChange(PlayerAccount p, int reqPk) {
-        if (p == null || reqPk < 0 || reqPk > 3) return;
-        if (reqPk == 1) {
+        if (p == null) return;
+        if (!NroPkFlagHelper.isSelectableFlag(reqPk)) {
             syncPkState(null, p);
             return;
         }
@@ -69,9 +69,9 @@ public final class SurvivalPkGuardHelper {
             p.pkType = (byte) reqPk;
             p.lastPkFlagChangeMs = now;
             syncPkState(z, p);
-            PacketWriter.sendToast(p.conn, p.pkType == 0
-                ? "Đã hạ cờ PK!"
-                : (p.pkType == 3 ? "Đã bật Cờ Đen (Đồ Sát)!" : "Đã bật Cờ PK!"));
+            PacketWriter.sendToast(p.conn, p.pkType == NroPkFlagHelper.FLAG_OFF
+                ? "Đã tắt cờ!"
+                : "Đã bật " + NroPkFlagHelper.flagName(p.pkType) + "!");
             return;
         }
         syncPkState(z, p);

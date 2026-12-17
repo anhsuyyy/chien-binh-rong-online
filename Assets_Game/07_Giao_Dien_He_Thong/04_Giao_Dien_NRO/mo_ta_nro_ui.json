@@ -11,6 +11,42 @@
     "source": "chien-binh-rong-logo.png",
     "usage": "Logo Chien Binh Rong Online tren man hinh Login NRO"
   },
+  "750060": {
+    "source": "750060.png",
+    "usage": "Bo Co Ngoc Rong (64x64): Tat co / Hoa binh"
+  },
+  "750061": {
+    "source": "750061.png",
+    "usage": "Bo Co Ngoc Rong (64x64): Co Den (Do Sat)"
+  },
+  "750062": {
+    "source": "750062.png",
+    "usage": "Bo Co Ngoc Rong (64x64): Co Xanh duong"
+  },
+  "750063": {
+    "source": "750063.png",
+    "usage": "Bo Co Ngoc Rong (64x64): Co Do"
+  },
+  "750064": {
+    "source": "750064.png",
+    "usage": "Bo Co Ngoc Rong (64x64): Co Tim"
+  },
+  "750065": {
+    "source": "750065.png",
+    "usage": "Bo Co Ngoc Rong (64x64): Co Vang"
+  },
+  "750066": {
+    "source": "750066.png",
+    "usage": "Bo Co Ngoc Rong (64x64): Co Xanh la"
+  },
+  "750067": {
+    "source": "750067.png",
+    "usage": "Bo Co Ngoc Rong (64x64): Co Hong"
+  },
+  "750068": {
+    "source": "750068.png",
+    "usage": "Bo Co Ngoc Rong (64x64): Co Cam"
+  },
   "nro_x4/fontsys/barmeneb.ttf": {
     "usage": "Font dam chuan NRO cho nut cam va tieu de Login"
   },

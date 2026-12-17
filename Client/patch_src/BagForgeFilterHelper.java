@@ -151,11 +151,11 @@ public final class BagForgeFilterHelper {
                 };
             case r:
                 return new amc.a() {
-                    @Override public boolean a(agh it) { return it != null && !it.b() && it.c != null && (it.c.a == 296 || it.c.a == 297); }
+                    @Override public boolean a(agh it) { return it != null && !it.b() && it.c != null && (it.c.a == 296 || it.c.a == 297 || (it.c.a >= 289 && it.c.a <= 295)); }
                 };
             case v:
                 return new amc.a() {
-                    @Override public boolean a(agh it) { return it != null && !it.b() && it.c != null && (it.c.a == 384 || it.c.a == 297); }
+                    @Override public boolean a(agh it) { return it != null && !it.b() && it.c != null && (it.c.a == 384 || it.c.a == 297 || (it.c.a >= 389 && it.c.a <= 394)); }
                 };
             case s:
                 return new amc.a() {

@@ -20,6 +20,7 @@ Server/data/blackstar_rewards.json
 Server/data/arena_daily.json
 Server/data/consignment/
 Server/data/password2/
+Server/data/ranking_title_payout.json
 
 # Heavy reference vaults & generated build outputs
 Tham_Khao/

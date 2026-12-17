@@ -223,6 +223,7 @@ public final class SpaceportCapsuleManager {
             return false;
         }
         long now = System.currentTimeMillis();
+        if (p.isCrowdControlled(now)) { PacketWriter.sendToast(p.conn, "Đang bị khống chế, không thể dùng Tàu / Capsule!"); return false; }
         if (now - p.lastMapChangeMs < 1200L || now < p.skillLockUntilMs) return false;
         if (p.energyRecovUntilMs > 0L) cancelEnergyRecovery(p);
         return true;
