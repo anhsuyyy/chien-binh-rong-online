@@ -308,13 +308,13 @@ public final class PetFusionSmokeTest {
                 rt.actor.maxHp = 15_000_000L; rt.actor.hp = 15_000_000L; rt.shieldUntilMs = 0L; rt.actor.blindUntilMs = now + 10_000L;
             }
             long dP1 = BossAiManager.applyPlayerHitToBoss(z, hero, rt, 100_000L, false, 0, now);
-            check(dP1 == 1L, "Broly Phase 1 đòn non-pierce < maxHp/80 phải ép còn 1 dmg (actual=" + dP1 + ")");
+            check(dP1 == 98_500L, "Broly Phase 1 bỏ bẫy < maxHp/80 -> 1 dmg (actual=" + dP1 + ")");
 
             synchronized (BossAiManager.BOSS_LOCK) {
-                BossPhaseDeathManager.completeNextPhaseEvolutionLocked(z, rt, now);
+                rt.brolyKilledMaxHp = 15_000_000L; BossPhaseDeathManager.completeNextPhaseEvolutionLocked(z, rt, now);
                 rt.state = BossRuntime.STATE_ACTIVE; rt.actor.pkType = 3; rt.shieldUntilMs = 0L; rt.actor.blindUntilMs = now + 10_000L;
             }
-            check(rt.currentPhaseIdx == 1 && rt.actor.maxHp == 420_000_000L, "Phase 2 phải là Super Broly Huyền Thoại 420M HP");
+            check(rt.currentPhaseIdx == 1 && rt.actor.maxHp == 15_000_000L, "Phase 2 phải là Super Broly Huyền Thoại 15M HP");
             long dP2 = BossAiManager.applyPlayerHitToBoss(z, hero, rt, 100_000L, false, 0, now);
             check(dP2 > 1L, "Super Broly Phase 2 KHÔNG được ép < 5.25M thành 1 dmg (actual=" + dP2 + ")");
         } finally { z.players.remove(hero); BossAiManager.initBosses(); }
@@ -345,7 +345,7 @@ public final class PetFusionSmokeTest {
         WorldConfig.WorldBossSpec vampaSpec = WorldConfig.WORLD_BOSSES.stream()
             .filter(b -> "Broly Vampa".equals(b.displayName) && b.mobTemplateId == 115).findFirst().orElse(null);
         BossAiManager.BossRuntime vampaRt = vampaSpec != null ? BossAiManager.getRuntimeByWorldBossId(vampaSpec.id) : null;
-        check(vampaSpec != null && vampaSpec.mapId == 55 && "Broly Vampa".equals(vampaSpec.displayName) && vampaSpec.level == 78 && vampaSpec.maxHp == 600_000_000L && vampaRt != null && vampaRt.phases.size() == 3 && vampaRt.phases.get(0).charDataId == 178 && vampaRt.phases.get(1).charDataId == 179 && vampaRt.phases.get(2).charDataId == 180, "Broly Vampa tại #55 phải đủ 3 phase liền nhau 178->179->180 (Lv.78, 600M HP)");
+        check(vampaSpec != null && vampaSpec.mapId == 55 && "Broly Vampa".equals(vampaSpec.displayName) && vampaSpec.level == 78 && vampaSpec.maxHp == 100_000_000L && vampaRt != null && vampaRt.phases.size() == 3 && vampaRt.phases.get(0).charDataId == 178 && vampaRt.phases.get(1).charDataId == 179 && vampaRt.phases.get(2).charDataId == 180, "Broly Vampa tại #55 phải đủ 3 phase liền nhau 178->179->180 (Lv.78, 100M HP)");
         for (WorldConfig.BossPhaseSpec ph : vampaRt.phases) {
             if (ph.dropItems != null) for (int d : ph.dropItems) check(d != 374, "Broly Vampa không được còn drop #374");
         }

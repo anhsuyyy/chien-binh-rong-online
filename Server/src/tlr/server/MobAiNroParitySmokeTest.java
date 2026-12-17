@@ -211,7 +211,7 @@ public final class MobAiNroParitySmokeTest {
         z8.players.add(master); z8.mobs.add(leader);
         try {
             MobAiNroService.tickZoneMobs(z8, now, 1L);
-            check(50_000L - master.pet.hp == 120L, "Bùa Oai Hùng #509 phải hạ dame Thủ Lĩnh đánh Đệ tử về 120");
+            check(50_000L - master.pet.hp == 200L, "Bùa Oai Hùng #509 phải hạ dame Thủ Lĩnh đánh Đệ tử về 200");
             ClanSmokeTest.MockConn mc = (ClanSmokeTest.MockConn) master.conn;
             mc.sent.clear();
             leader.mafubaUntilMs = now + 1000L; leader.mafubaCasterId = master.playerId; leader.mafubaTrueDmgPerSec = 500L;

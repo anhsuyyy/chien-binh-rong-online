@@ -27,6 +27,7 @@ public final class GameWorld {
         public int level;
         public long baseMaxHp;
         public long hp, maxHp;
+        public long customAttack = 0L;
         public long respawnAtMs = 0L;
         public boolean noRespawn = false;
         public long blindUntilMs = 0L;
@@ -156,6 +157,7 @@ public final class GameWorld {
                 m.y = m.spawnY = m.lastSyncY = sp.y;
                 m.level = sp.level;
                 m.baseMaxHp = sp.maxHp;
+                m.customAttack = 0L;
                 applyMobVariantStats(m, MobAiNroService.rollInitialVariant(this, sp));
                 mobs.add(m);
             }

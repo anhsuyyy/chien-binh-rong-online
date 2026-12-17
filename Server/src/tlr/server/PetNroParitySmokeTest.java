@@ -275,7 +275,7 @@ public final class PetNroParitySmokeTest {
             rt.state = BossRuntime.STATE_ACTIVE; rt.actor.blindUntilMs = now + 60_000L;
             master.pierceMeleePct = 0; master.leechHpPct = 0; master.hp = 100L; master.maxHp = 10_000L; master.pet.hp = 500L; master.pet.mp = 500L;
             long bossDealt = BossAiManager.applyPlayerHitToBoss(z, master, -master.playerId, rt, 10_000L, false, 0, now, 1, false);
-            check(bossDealt == 3750L && master.hp == 100L && master.pet.hp > 500L && master.pet.mp > 500L,
+            check(bossDealt == 9_250L && master.hp == 100L && master.pet.hp > 500L && master.pet.mp > 500L,
                 "Đệ đánh Boss phải dùng piercePct của Đệ và hút HP/KI về Đệ (dealt=" + bossDealt + ")");
             RecordingConn bossRc = new RecordingConn(); master.conn = bossRc;
             synchronized (BossAiManager.BOSS_LOCK) { rt.state = BossRuntime.STATE_ACTIVE; rt.actor.pkType = 3; rt.actor.hp = 1L; }

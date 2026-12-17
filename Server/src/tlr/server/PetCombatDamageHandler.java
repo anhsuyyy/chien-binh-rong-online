@@ -54,7 +54,7 @@ final class PetCombatDamageHandler {
             if (now < pet.sleepUntilMs) wakeSleepingPetOnHit(z, master, now);
 
             long rawDmg = Math.max(5L, baseAtk - pet.defense);
-            if (m.level - pet.level > 5) {
+            if (m.customAttack <= 0L && m.level - pet.level > 5) {
                 rawDmg *= 2L;
             }
             if (now < pet.socolaUntilMs && pet.socolaBonusPct > 0) {

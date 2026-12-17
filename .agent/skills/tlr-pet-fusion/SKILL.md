@@ -14,7 +14,7 @@ description: >-
 
 ## Core Verified Rules
 1. **Character IDs, 6 Equip Slots & Visual Scale**:
-   - **Normal Pets (`+100%` Fusion)**: `#181 Uub` (av `118100`), `#182 Kagyu` (av `118200`), `#183 Tarble` (av `118300`) — obtained by defeating Super Broly (note: Super Broly Phase 2 `420M HP` takes normal damage; only Phase 1 `15M HP` checks `< maxHp/80` armor when `currentPhaseIdx == 0`), or NV35 (`#338`, Trade-Locked).
+   - **Normal Pets (`+100%` Fusion)**: `#181 Uub` (av `118100`), `#182 Kagyu` (av `118200`), `#183 Tarble` (av `118300`) — obtained by defeating Super Broly (Broly P1 spawns `1,500 HP / 50 ATK`; killing Broly P1 at `>= 1.5M HP` spawns Super Broly matching killed HP capped at `15M`, taking full 100% Boss damage), or NV35 (`#338`, Trade-Locked).
    - **Elite Pets (`+120%` Fusion)**: `#184 Pan` (av `118400`), `#185 Kyabe` (av `118500`), `#186 Seeker` (av `118600`) — strictly item `#337` (never `#466` Golden Frieza costume!), drops independently at **`20%`** from Broly Vampa Phase 3 (`MobDropPickupManager.rollBrolyVampaP3EliteEgg`, protected at `prio = 2` in `PickupAntiSpamGuard`), requires current Pet `Lv.10+`.
    - **6 Equip Slots (`PET_STORAGE_SLOTS = {0, 1, 2, 3, 4, 8}`)**: `0=Áo`, `1=Quần`, `2=Găng`, `3=Giày`, `4=Cải trang`, `8=Linh hồn cải trang đệ tử (#458 only; #176 rejected)`. Legacy gear in slots `5/6/7` returns safely to Master Bag/Box on `sanitizeAndReconcileLoadedPet`.
    - Scale: `0.6f` chibi when uncostumed; **100% full `1.0f` scale** when wearing a Costume (`type == 6`). Target HUD portrait stays locked to `118100..118600` (`isPetAvatarIcon` in `ant.java`) even during Oozaru `#7`. Clicking Pet HUD (`pl.a < 0`) opens Pet Info/Gear/Skills directly.

@@ -254,18 +254,18 @@ public final class BossAiNroParitySmokeTest {
         GameWorld.ZoneInstance zb = GameWorld.getZone(broly.actor.mapId, broly.actor.zoneId);
         PlayerAccount hero = mkPlayer("BrolyHit", 1, 9304, zb.mapId, zb.zoneId, broly.actor.x, broly.actor.y, 70); zb.players.add(hero);
         try {
-            synchronized (BossAiManager.BOSS_LOCK) { broly.state = BossRuntime.STATE_ACTIVE; broly.actor.pkType = 3; broly.currentPhaseIdx = 0; broly.shieldUntilMs = 0L; broly.brolyHitCount = 0; broly.brolyNextResetHits = 12; broly.actor.blindUntilMs = now + 5_000L; }
+            synchronized (BossAiManager.BOSS_LOCK) { broly.state = BossRuntime.STATE_ACTIVE; broly.actor.pkType = 3; broly.currentPhaseIdx = 0; broly.actor.maxHp = 5_000_000L; broly.actor.hp = 5_000_000L; broly.shieldUntilMs = 0L; broly.brolyHitCount = 0; broly.actor.blindUntilMs = now + 5_000L; }
             check(broly.spec.immuneBeam && broly.spec.maxDmgPctHp == 10.0, "Broly immuneBeam & trần 10%");
             check(hit(zb, hero, hero.playerId, broly, 2_000_000L, false, now, 33) == 0L, "Broly P1 miễn #33");
             check(hit(zb, hero, hero.playerId, broly, 3_000_000L, true, now, 9) == 3_000_000L, "Broly P1 #9/#12/#22 xuyên immuneBeam & 10%");
             long p1Cap = Math.round(broly.actor.maxHp * 0.10), p1M = hit(zb, hero, hero.playerId, broly, 20_000_000L, false, now, 1);
             check(p1M > 0L && p1M <= p1Cap, "Broly P1 trần 10% MaxHP");
 
-            synchronized (BossAiManager.BOSS_LOCK) { BossPhaseDeathManager.completeNextPhaseEvolutionLocked(zb, broly, now); broly.state = BossRuntime.STATE_ACTIVE; broly.actor.pkType = 3; broly.shieldUntilMs = 0L; broly.berserkActive = false; broly.actor.blindUntilMs = now + 5_000L; }
+            synchronized (BossAiManager.BOSS_LOCK) { broly.brolyKilledMaxHp = 15_000_000L; BossPhaseDeathManager.completeNextPhaseEvolutionLocked(zb, broly, now); broly.state = BossRuntime.STATE_ACTIVE; broly.actor.pkType = 3; broly.shieldUntilMs = 0L; broly.berserkActive = false; broly.actor.blindUntilMs = now + 5_000L; }
             check(hit(zb, hero, hero.playerId, broly, 20_000_000L, false, now, 33) > 0L, "Super Broly P2 không immuneBeam #33");
             long p2Cap = Math.round(broly.actor.maxHp * 0.10), p2N = hit(zb, hero, hero.playerId, broly, 300_000_000L, false, now, 1);
             check(p2N > 0L && p2N <= p2Cap, "Super Broly P2 trần 10% MaxHP");
-            check(hit(zb, hero, hero.playerId, broly, 100_000_000L, true, now, 22) == 100_000_000L, "Super Broly P2 #22 xuyên trần 10%");
+            check(hit(zb, hero, hero.playerId, broly, 5_000_000L, true, now, 22) == 5_000_000L, "Super Broly P2 #22 xuyên trần 10%");
             synchronized (BossAiManager.BOSS_LOCK) { broly.actor.hp = (broly.actor.maxHp * 25L) / 100L; }
             hit(zb, hero, hero.playerId, broly, 100_000L, true, now, 1); check(broly.berserkActive, "Super Broly P2 <30% kích Cuồng nộ");
         } finally { zb.players.remove(hero); }
@@ -297,7 +297,7 @@ public final class BossAiNroParitySmokeTest {
         try {
             check(!BossRuntime.isBeamPlayerSkill(22), "#22 không bị APK 19 hút");
             synchronized (BossAiManager.BOSS_LOCK) { apk19.state = BossRuntime.STATE_ACTIVE; apk19.actor.pkType = 3; apk19.actor.hp = apk19.actor.maxHp - 500_000L; apk19.shieldUntilMs = 0L; }
-            long hp0 = apk19.actor.hp; check(hit(z20, h20, h20.playerId, apk19, 120_000L, false, now, 33) == 0L && apk19.actor.hp == hp0 + 58_250L, "APK 19 hút #33 hồi đúng 100%");
+            long hp0 = apk19.actor.hp; check(hit(z20, h20, h20.playerId, apk19, 120_000L, false, now, 33) == 0L && apk19.actor.hp == hp0 + 118_950L, "APK 19 hút #33 hồi đúng 100%");
             long hp1 = apk19.actor.hp; check(hit(z20, h20, h20.playerId, apk19, 200_000L, true, now, 22) == 200_000L && apk19.actor.hp == hp1 - 200_000L, "APK 19 ăn trọn #22");
         } finally { z20.players.remove(h20); }
     }

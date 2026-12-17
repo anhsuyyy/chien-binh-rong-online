@@ -240,19 +240,32 @@ public final class MobAiNroService {
         return false;
     }
 
-    private static long computeBaseMobAtk(LiveMob m, PlayerAccount charmOwner, long now) {
-        if (m.variantId > 0 && FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(charmOwner, CharmShopManager.CHARM_MAJESTIC, now)) return m.level * 12L;
-        return m.variantId == 2 ? Math.round(m.level * 34.0) : (m.variantId == 1 ? (m.level * 24L) : (m.level * 12L));
+    private static final long[] MOB_ATK_ANCHORS = {
+        20L, 90L, 200L, 350L, 550L, 1_100L, 1_800L, 2_800L, 4_200L, 5_800L, 7_800L
+    };
+
+    public static long computeStandardMobAtk(int level) {
+        if (level <= 1) return MOB_ATK_ANCHORS[0];
+        if (level > 80) return 7_800L + (level - 80L) * 220L;
+        return WorldConfig.interpolateCurve(level, WorldConfig.MOB_CURVE_LEVELS, MOB_ATK_ANCHORS);
     }
 
-    private static void executeMobAttackOnPlayer(ZoneInstance z, LiveMob m, PlayerAccount victim, long now) {
+    static long computeBaseMobAtk(LiveMob m, PlayerAccount charmOwner, long now) {
+        if (m == null) return MOB_ATK_ANCHORS[0];
+        if (m.customAttack > 0L) return m.customAttack;
+        long base = computeStandardMobAtk(m.level);
+        if (m.variantId > 0 && FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(charmOwner, CharmShopManager.CHARM_MAJESTIC, now)) return base;
+        return m.variantId == 2 ? Math.round(base * 2.0) : (m.variantId == 1 ? Math.round(base * 1.5) : base);
+    }
+
+    static void executeMobAttackOnPlayer(ZoneInstance z, LiveMob m, PlayerAccount victim, long now) {
         if (SurvivalPkGuardHelper.isReviveImmune(victim, now)) return;
         m.lastAttackMs = now;
         if (victim.dodgePct > 0 && ThreadLocalRandom.current().nextInt(100) < victim.dodgePct) {
             z.broadcast(92, out -> { out.writeByte(4); out.writeInt(m.mobId); out.writeInt(victim.playerId); out.writeLong(0L); }); return;
         }
         long rawDmg = Math.max(5L, computeBaseMobAtk(m, victim, now) - victim.defense);
-        if (m.level - victim.level > 5) rawDmg *= 2L;
+        if (m.customAttack <= 0L && m.level - victim.level > 5) rawDmg *= 2L;
         if (FeatureFlags.ENABLE_CHARM_SHOP && CharmShopManager.hasCharm(victim, CharmShopManager.CHARM_TOUGH_SKIN, now)) rawDmg = Math.max(1L, rawDmg / 2L);
         int itemDrPct = victim.getItemDamageReductionPct(now);
         if (itemDrPct > 0) rawDmg = Math.max(1L, Math.round(rawDmg * (100 - itemDrPct) / 100.0));
