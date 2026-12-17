@@ -719,9 +719,9 @@ public final class WorldConfig {
 
         // Giai đoạn 1: Trái Đất / Namếc / Xayda tự do
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 38,  0,   "Nappa",                  15, 3850f, 25,  2_800L,   480_000L,       20, new int[]{161, 204, 102, 239}).withAppearance(131, 0, 113100, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 56,  0,   "Đại Ma Vương Piccolo",   43, 3850f, 33,  9_500L,   2_800_000L,     20, new int[]{496, 207, 184, 185, 204})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 56,  0,   "Đại Ma Vương Piccolo",   43, 3850f, 33,  9_500L,   2_800_000L,     20, new int[]{496, 184, 185, 204})
             .withAppearance(275, 276, 127500, 127600)
-            .addPhase("Đại Ma Vương Piccolo Trẻ", 276, 127600, 56, 14_000L, 4_500_000L, new int[]{497, 207, 184, 205, 105}));
+            .addPhase("Đại Ma Vương Piccolo Trẻ", 276, 127600, 56, 14_000L, 4_500_000L, new int[]{497, 184, 205, 105}));
 
         // Giai đoạn 2: Chiến trường Fide (#23..#27 Random 5 Maps + #71 Fide 3 Phase!)
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Kuku",                   23, 3600f, 18,  2_500L,   1_200_000L,     10, new int[]{386, 392, 393, 146})
@@ -745,24 +745,24 @@ public final class WorldConfig {
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 109, 110, "Fide Cấp 1",             71, 3600f, 30,  16_000L,  22_000_000L,    30, new int[]{152, 204, 102})
             .withAppearance(127, 128, 112700, 112800)
             .addPhase("Fide Cấp 2", 128, 112800, 109, 20_000L, 32_000_000L, new int[]{153, 205, 102})
-            .addPhase("Fide Cấp 3", 129, 112900, 110, 25_000L, 48_000_000L, new int[]{154, 205, 207}));
+            .addPhase("Fide Cấp 3", 129, 112900, 110, 25_000L, 48_000_000L, new int[]{154, 205}));
 
         // Giai đoạn 3: Tương Lai (#20 APK 19/20 -> #21 Pic/Poc/KK -> #47 Xên 3 Phase -> #34 Võ đài Xên Bọ Hung!)
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 93,  0,   "APK 19",                 20, 3550f, 35,  18_000L,  35_000_000L,    15, new int[]{467, 204, 102, 245}).withSquad("APK_19_20", 0).withAppearance(249, 0, 124900, 0).withAbsorbBeam(100));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 94,  0,   "APK 20",                 20, 3730f, 37,  22_000L,  48_000_000L,    15, new int[]{468, 207, 205, 102}).withSquad("APK_19_20", 1).withAppearance(250, 0, 125000, 0).withAbsorbBeam(100));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 94,  0,   "APK 20",                 20, 3730f, 37,  22_000L,  48_000_000L,    15, new int[]{468, 205, 102}).withSquad("APK_19_20", 1).withAppearance(250, 0, 125000, 0).withAbsorbBeam(100));
 
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 140, 0,   "Pic",                    21, 3380f, 40,  25_000L,  60_000_000L,    30, new int[]{469, 204, 102}).withSquad("PIC_POC_KK", 0).withAppearance(251, 0, 125100, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 141, 0,   "Poc",                    21, 3550f, 41,  28_000L,  75_000_000L,    30, new int[]{470, 205, 102}).withSquad("PIC_POC_KK", 1).withAppearance(252, 0, 125200, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "King Kong",              21, 3720f, 42,  32_000L,  95_000_000L,    30, new int[]{471, 205, 207, 102}).withSquad("PIC_POC_KK", 2).withAppearance(253, 0, 125300, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 103, 0,   "King Kong",              21, 3720f, 42,  32_000L,  95_000_000L,    30, new int[]{471, 205, 102}).withSquad("PIC_POC_KK", 2).withAppearance(253, 0, 125300, 0));
 
         // Xên Bọ Hung 3 Phase tại #47 Vực u linh (Lv.58, charDataId 254 -> 255 -> 256)
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 107, 108, "Xên Bọ Hung Cấp 1",      47, 3400f, 56,  38_000L,  120_000_000L,   15, new int[]{472, 204, 102})
             .withAppearance(254, 255, 125400, 125500)
             .addPhase("Xên Bọ Hung Cấp 2", 255, 125500, 107, 44_000L,  160_000_000L, new int[]{473, 205, 102})
-            .addPhase("Xên Hoàn Thiện", 256, 125600, 108, 52_000L, 220_000_000L, new int[]{474, 205, 207, 102}));
+            .addPhase("Xên Hoàn Thiện", 256, 125600, 108, 52_000L, 220_000_000L, new int[]{474, 205, 102}));
 
         // Siêu Xên Hoàn Thiện + 7 Xên Con tại #34 Võ đài Xên Bọ Hung (Lv.60, 50% HP -> gọi 7 Xên Con charDataId 257!)
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Xên Hoàn Thiện",         34, 1270f, 60,  58_000L,  280_000_000L,   30, new int[]{474, 205, 207, 102})
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 108, 0,   "Xên Hoàn Thiện",         34, 1270f, 60,  58_000L,  280_000_000L,   30, new int[]{474, 205, 102})
             .withAppearance(256, 0, 125600, 0)
             .withCellJr50Pct(true));
 
@@ -807,7 +807,7 @@ public final class WorldConfig {
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 98,  0,   "Tarble",                 51, 3200f, 68,  65_000L,  220_000_000L,   15, new int[]{487, 253, 205, 245}).withSquad("BARDOCK", 0).withAppearance(183, 0, 118399, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 99,  0,   "Cabba",                  51, 3380f, 70,  72_000L,  260_000_000L,   15, new int[]{488, 253, 205, 245}).withSquad("BARDOCK", 1).withAppearance(185, 0, 118599, 0));
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 100, 0,   "Nappa",                  51, 3560f, 71,  78_000L,  310_000_000L,   15, new int[]{161, 205, 245}).withSquad("BARDOCK", 2).withAppearance(131, 0, 113100, 0));
-        WORLD_BOSSES.add(new WorldBossSpec(bid++, 101, 0,   "Đội Trưởng Bardock",     51, 3740f, 72,  86_000L,  380_000_000L,   15, new int[]{253, 205, 207}).withSquad("BARDOCK", 3).withAppearance(142, 0, 114200, 0));
+        WORLD_BOSSES.add(new WorldBossSpec(bid++, 101, 0,   "Đội Trưởng Bardock",     51, 3740f, 72,  86_000L,  380_000_000L,   15, new int[]{253, 205}).withSquad("BARDOCK", 3).withAppearance(142, 0, 114200, 0));
 
         // 6 Boss Tối Thượng giữ Ngọc Rồng Sao Đen (#289, #291..#295) — cân bằng cho bản mở rộng!
         WORLD_BOSSES.add(new WorldBossSpec(bid++, 106, 0,   "Super Android 17",       61, 4350f, 75,  96_000L,  520_000_000L,   15, new int[]{293, 380, 205}).withAppearance(195, 0,   119500, 0));

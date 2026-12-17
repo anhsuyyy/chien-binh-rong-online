@@ -55,7 +55,7 @@ public final class PrivateDuelBossManager {
                     new String[]{"Không thể tin nổi... sát thủ như ta lại bại dưới tay ngươi..."});
             case BOSS_RADITZ:
                 return new DuelSpec(18, "Raditz", 130, 113000, 38, 15, 65_000L, 620L, 1520f,
-                    new int[]{207, 204, 249},
+                    new int[]{102, 204, 249},
                     new String[]{"Hừ! Một tên sâu kiến dám đối đầu chiến binh Saiyan sao?!", "Nếm thử sức mạnh của Raditz đi!!"},
                     new String[]{"Đỡ lấy chưởng lực Saiyan đây!!", "Sức chiến đấu của ngươi chỉ có bấy nhiêu thôi à?!"},
                     new String[]{"Khá lắm... hãy coi chừng đồng đội Saiyan của ta..."});

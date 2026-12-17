@@ -201,7 +201,7 @@ public final class StudioAccountApiHandler {
             int targetPetLv = fresh ? 1 : Math.max(1, Math.min(80, pl.pet.level));
             if ("levelUp40".equals(petAction) && targetPetLv < 40) targetPetLv = 40;
             targetPetLv = Math.max(1, Math.min(80, optInt(pe, "level", targetPetLv)));
-            int petBudget = targetPetLv * 10;
+            long petBudget = (long) targetPetLv * 10L + (fresh ? 0L : Math.max(0L, pl.pet.bonusStatPoints));
             long petSpent = fresh
                 ? sumAllocPts(pe, 0, 0, 0, 0, 0)
                 : sumAllocPts(pe, pl.pet.allocHpPts, pl.pet.allocKiPts, pl.pet.allocSdPts, pl.pet.allocDefPts, pl.pet.allocCritPts);
@@ -339,7 +339,8 @@ public final class StudioAccountApiHandler {
           .append(",\"classId\":").append(pl.classId).append(",\"level\":").append(pl.level)
           .append(",\"levelCap\":").append(pl.getEffectiveLevelCap()).append(",\"exp\":").append(pl.exp)
           .append(",\"tiemNang\":").append(pl.getFreeStatPoints())
-          .append(",\"bonusStatPoints\":").append(Math.max(0, pl.bonusStatPoints));
+          .append(",\"bonusStatPoints\":").append(Math.max(0, pl.bonusStatPoints))
+          .append(",\"masterPotBooksUsed\":").append(Math.max(0, pl.masterPotBooksUsed));
         appendCoreStatsJson(sb, pl.allocHpPts, pl.allocKiPts, pl.allocSdPts, pl.allocDefPts, pl.allocCritPts,
             pl.hp, pl.maxHp, pl.mp, pl.maxMp, pl.attack, pl.defense, pl.crit);
         sb.append(",\"gold\":").append(pl.gold).append(",\"gem\":").append(pl.gem)
@@ -360,6 +361,7 @@ public final class StudioAccountApiHandler {
               .append(",\"name\":").append(StudioDataExportService.q(pet.name))
               .append(",\"classId\":").append(pet.classId).append(",\"level\":").append(pet.level)
               .append(",\"exp\":").append(pet.exp).append(",\"tiemNang\":").append(PlayerAccount.getPetFreeStatPoints(pet))
+              .append(",\"bonusStatPoints\":").append(Math.max(0, pet.bonusStatPoints)).append(",\"potBooksUsed\":").append(Math.max(0, pet.potBooksUsed))
               .append(",\"status\":").append(pet.status).append(",\"fusionType\":").append(pet.fusionType);
             appendCoreStatsJson(sb, pet.allocHpPts, pet.allocKiPts, pet.allocSdPts, pet.allocDefPts, pet.allocCritPts,
                 pet.hp, pet.maxHp, pet.mp, pet.maxMp, pet.attack, pet.defense, pet.crit);

@@ -33,6 +33,8 @@ final class PetNroParityHelper {
         sb.append("    \"allocSdPts\": ").append(pet.allocSdPts).append(",\n");
         sb.append("    \"allocDefPts\": ").append(pet.allocDefPts).append(",\n");
         sb.append("    \"allocCritPts\": ").append(pet.allocCritPts).append(",\n");
+        sb.append("    \"bonusStatPoints\": ").append(pet.bonusStatPoints).append(",\n");
+        sb.append("    \"potBooksUsed\": ").append(pet.potBooksUsed).append(",\n");
         sb.append("    \"nroHpg\": ").append(pet.nroHpg).append(",\n");
         sb.append("    \"nroMpg\": ").append(pet.nroMpg).append(",\n");
         sb.append("    \"nroDameg\": ").append(pet.nroDameg).append(",\n");
@@ -83,6 +85,8 @@ final class PetNroParityHelper {
         pet.allocSdPts = Math.max(0, petNode.getInt("allocSdPts", 0));
         pet.allocDefPts = Math.max(0, petNode.getInt("allocDefPts", 0));
         pet.allocCritPts = Math.max(0, petNode.getInt("allocCritPts", 0));
+        pet.bonusStatPoints = (int) Math.max(0L, Math.min((long) PlayerAccount.MAX_BONUS_STAT_POINTS, petNode.getLong("bonusStatPoints", 0L)));
+        pet.potBooksUsed = Math.max(0, Math.min(PetCardService.MAX_POT_BOOKS, petNode.getInt("potBooksUsed", 0)));
         pet.nroHpg = Math.max(400L, petNode.getLong("nroHpg", 400L));
         pet.nroMpg = Math.max(400L, petNode.getLong("nroMpg", 400L));
         pet.nroDameg = Math.max(20L, petNode.getLong("nroDameg", 20L));

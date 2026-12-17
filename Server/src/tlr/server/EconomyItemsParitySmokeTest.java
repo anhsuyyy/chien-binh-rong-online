@@ -121,7 +121,7 @@ public final class EconomyItemsParitySmokeTest {
         ShopManager.handleShopSell(p2, 0, (byte) 1);
         check(p2.gold == 20_000_000L && p2.bagItems[0] != null, "Bán thỏi #175 thứ 21 vào Shop phải bị chặn");
 
-        int[][] goldSell25 = {{1, 750}, {17, 250_000}, {432, 125_000}, {219, 250_000}, {339, 5_000}, {189, 500}, {207, 2_500}, {316, 12_500}};
+        int[][] goldSell25 = {{1, 750}, {17, 250_000}, {432, 125_000}, {219, 250_000}, {339, 5_000}, {189, 500}, {316, 12_500}};
         for (int[] row : goldSell25) {
             long sell = EconomyFlightHelper.computeUnitSellPrice(new PlayerAccount.ItemInst(row[0], 1), DataMain.ITEMS.get(row[0]));
             int buy = ShopManager.getItemShopPrice(row[0], 170);

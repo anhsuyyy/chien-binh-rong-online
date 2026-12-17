@@ -98,7 +98,7 @@ public final class PlayerExpLevelManager {
                 out.writeInt(p.level);
                 out.writeLong(p.exp);
                 out.writeLong(DataMain.expForLevel(p.level));
-                out.writeInt(p.skillPoints);
+                out.writeInt(p.getFreeSkillPoints());
             });
             PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
             PacketWriter.sendHpMpUpdate(p.conn, p);

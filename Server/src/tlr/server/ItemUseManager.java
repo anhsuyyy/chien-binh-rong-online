@@ -39,28 +39,12 @@ public final class ItemUseManager {
             MagicTreeManager.tryUseSenzuBean(p, bagIdx, false);
         } else if (tpl.id == 273 || tpl.id == 243 || tpl.id == 244 || tpl.id == 242 || tpl.id == 252 || tpl.id == 260) {
             PacketWriter.sendToast(p.conn, "Vật phẩm này hiện chưa hỗ trợ sử dụng.");
-        } else if (tpl.id == 207) { // Sách kỹ năng (type=18, counted in afv.be for learning/upgrading skills!)
-            PacketWriter.sendToast(p.conn, "Hãy mở mục Kỹ Năng để dùng Sách kỹ năng học và nâng cấp chiêu thức!");
-        } else if (tpl.id == 428) { // Sách tiềm năng
-            int freeAfter;
-            synchronized (p) {
-                PlayerAccount.ItemInst cur = p.bagItems[bagIdx];
-                if (cur == null || cur.templateId != 428 || cur.quantity <= 0) {
-                    if (cur != null && cur.quantity <= 0) p.bagItems[bagIdx] = null;
-                    return;
-                }
-                cur.quantity -= 1;
-                if (cur.quantity <= 0) p.bagItems[bagIdx] = null;
-                p.bonusStatPoints = Math.min(PlayerAccount.MAX_BONUS_STAT_POINTS, Math.max(0, p.bonusStatPoints) + 5);
-                p.ensureNroStatsMigrated();
-                freeAfter = p.getFreeStatPoints();
-            }
-            PacketWriter.sendSkillPoints(p.conn, p);
-            PacketWriter.sendFullMyPlayerRefresh(p.conn, p);
-            PacketWriter.sendBagItems(p.conn, p);
-            PacketWriter.sendItemShortcuts(p.conn, p);
-            PacketWriter.sendToast(p.conn, "Đã lĩnh hội " + tpl.name + ": +5 Điểm chỉ số tự do vĩnh viễn! (Hiện có: " + freeAfter + " điểm)");
-            p.save();
+        } else if (tpl.id == PetCardService.ITEM_MASTER_POT_BOOK) { // Sách Tiềm Năng Sư Phụ (#207)
+            PetCardService.useMasterPotBook(p, bagIdx);
+        } else if (tpl.id == PetCardService.ITEM_PET_POT_BOOK) { // Sách Tiềm Năng Đệ Tử (#428)
+            PetCardService.usePetPotBook(p, bagIdx);
+        } else if (PetCardService.isPetCardItem(tpl.id)) { // 6 Thẻ Đệ Tử (#516..#521)
+            PetCardService.handleUsePetCard(p, bagIdx, tpl.id);
         } else if (tpl.id == EconomyFlightHelper.ITEM_GOLD_BAR) {
             EconomyFlightHelper.useGoldBar(p, bagIdx);
         } else if (tpl.id == 203 || tpl.id == 204 || tpl.id == 205) { // Rương hoạt động / Rương báu vật xanh / tím
@@ -68,9 +52,9 @@ public final class ItemUseManager {
             if (it.quantity <= 0) p.bagItems[bagIdx] = null;
             if (tpl.id == 203) {
                 p.gem += 25L;
+                p.gold += 50_000L;
                 p.addItemToBag(new PlayerAccount.ItemInst(245, 2));
-                p.addItemToBag(new PlayerAccount.ItemInst(207, 1));
-                PacketWriter.sendToast(p.conn, "Mở Rương hoạt động: +25 Ngọc, +2 Xu, +1 Sách kỹ năng!");
+                PacketWriter.sendToast(p.conn, "Mở Rương hoạt động: +25 Ngọc, +50.000 Vàng, +2 Xu!");
             } else {
                 int stoneCnt = tpl.id == 205 ? 5 : 3;
                 int[] validLv3Pool = new int[]{119, 126, 133, 140, 147};

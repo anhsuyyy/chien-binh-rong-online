@@ -181,6 +181,7 @@ public final class PickupAntiSpamGuard {
                 || (id >= 182 && id <= 188) || (id >= 289 && id <= 295) || (id >= 388 && id <= 394)
                 || id == 162 || id == 177 || id == 180 || id == 181
                 || id == 204 || id == 205 || id == 337 || id == 338 || id == 374
+                || id == PetCardService.ITEM_MASTER_POT_BOOK || id == PetCardService.ITEM_PET_POT_BOOK
                 || id == ForgeConfig.ITEM_PROTECT_STONE) {
             return 2;
         }

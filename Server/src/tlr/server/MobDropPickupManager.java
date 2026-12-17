@@ -244,6 +244,10 @@ public final class MobDropPickupManager {
         } else if (m.level >= 40 && rollPer1000(rng, 150 * dMult)) {
             spawnDrop(z, spawned, 175, 1, 0L, dropX + 74f, dropY, killer.playerId, now);
         }
+        if (rollPer1000(rng, 60 * dMult)) {
+            int bookId = rng.nextBoolean() ? PetCardService.ITEM_MASTER_POT_BOOK : PetCardService.ITEM_PET_POT_BOOK;
+            if (DataMain.ITEMS.containsKey(bookId)) spawnDrop(z, spawned, bookId, 1, 0L, dropX + 36f, dropY, killer.playerId, now);
+        }
     }
 
     private static void spawnTieredDragonBall(ZoneInstance z, List<GroundDrop> spawned, float x, float y, int ownerId,

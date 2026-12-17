@@ -7,19 +7,25 @@ import com.badlogic.gdx.scenes.scene2d.ui.ButtonGroup;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Pool;
 import com.github.tommyettinger.textra.TextraLabel;
 
 /**
  * Cleaned PetSkillTable (aoi):
  *  - Removes legacy 50-gem skill reroll button and '+' early-unlock slot; slots 2/3/4 auto-unlock at Lv.10/25/40, reroll via Shenron.
- *  - Keeps #207 skill upgrade button active for unlocked Disciple skills with UiPalette >= 24pt styling.
+ *  - Hides direct upgrade button; Disciple skills are upgraded exclusively via #518..#521 cards in Bag (Mr. Satan).
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class aoi extends aly {
+    private static final java.util.regex.Pattern COOLDOWN_RE = java.util.regex.Pattern.compile(
+        "(?i)(Th\\u1eddi gian h\\u1ed3i|H\\u1ed3i chi\\u00eau)\\s*:\\s*[0-9.,]+\\s*(gi\\u00e2y|ms|s)");
     private static final String PET_SKILL_MILESTONE_HINT =
         UiPalette.TAG_WHITE + "Tự mở kỹ năng ở " + UiPalette.TAG_GOLD + "Lv.10 / Lv.25 / Lv.40"
             + UiPalette.TAG_WHITE + " · Đổi chiêu qua " + UiPalette.TAG_GOLD + "Rồng Thần[reset]";
+    private static final String PET_SKILL_UPGRADE_CARD_HINT =
+        UiPalette.TAG_WHITE + "Dùng thẻ " + UiPalette.TAG_GOLD + "Nâng kỹ năng Đệ tử"
+            + UiPalette.TAG_WHITE + " trong Hành trang (Mr. Satan)[reset]";
 
     private ButtonGroup<Button> a = new ButtonGroup<Button>();
     private Pool<a> b = new Pool<a>() {
@@ -42,6 +48,12 @@ public class aoi extends aly {
     private a g;
     private TextraLabel j;
     private alg l;
+    private String lastBodyText = "";
+    private String lastHintText = PET_SKILL_MILESTONE_HINT;
+    private a lastSelectedSlot;
+    private int lastSelectedSkillId = Integer.MIN_VALUE;
+    private int lastSelectedSkillLv = Integer.MIN_VALUE;
+    private String lastGuideRaw;
 
     public aoi(acw graphics) {
         super(graphics);
@@ -94,27 +106,31 @@ public class aoi extends aly {
         this.f.setWrap(true);
         this.e.add(this.f).grow();
 
-        Table bottomBar = new Table().right().pad(5.0f);
+        Table bottomBar = new Table().left().pad(5.0f, 8.0f, 5.0f, 8.0f);
         box.add(bottomBar).minHeight(54.0f).growX();
-        this.j = new TextraLabel(PET_SKILL_MILESTONE_HINT, aeh.a(aeh.g, (int) UiPalette.SIZE_DESC));
-        this.j.setAlignment(10);
+        this.j = new TextraLabel(PET_SKILL_MILESTONE_HINT, aeh.a(aeh.g, (int) UiPalette.SIZE_DESC, Color.WHITE, 2.7f));
+        this.j.setAlignment(Align.left);
         this.j.setWrap(true);
         bottomBar.add(this.j).grow();
 
         this.l = new alg(this.h, aeh.g, (int) UiPalette.SIZE_BTN, "");
-        bottomBar.add(this.l).size(160.0f, 50.0f).right();
         this.l.setVisible(false);
+    }
 
-        this.l.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                aje sel = (aoi.this.g != null) ? aoi.this.g.e : null;
-                if (sel == null || sel.at == null) {
-                    return;
-                }
-                adz.a().cw(sel.at.a);
-            }
-        });
+    private void setBodyText(String text) {
+        String next = (text != null) ? text : "";
+        if (!next.equals(this.lastBodyText)) {
+            this.lastBodyText = next;
+            this.f.setText(next);
+        }
+    }
+
+    private void setHintText(String text) {
+        String next = (text != null) ? text : "";
+        if (!next.equals(this.lastHintText)) {
+            this.lastHintText = next;
+            this.j.setText(next);
+        }
     }
 
     private static String applyFixedPetBeamCooldownText(int skillId, String rawDesc) {
@@ -123,11 +139,15 @@ public class aoi extends aly {
         if (skillId != 33 && skillId != 34 && skillId != 35) {
             return norm;
         }
-        String replaced = norm.replaceAll("(?i)(Th\\u1eddi gian h\\u1ed3i|H\\u1ed3i chi\\u00eau)\\s*:\\s*[0-9.,]+\\s*(gi\\u00e2y|ms|s)", "$1: 1 gi\u00e2y (c\u1ed1 \u0111\u1ecbnh \u0110\u1ec7 t\u1eed)");
+        String replaced = COOLDOWN_RE.matcher(norm).replaceAll("$1: 1 gi\u00e2y (c\u1ed1 \u0111\u1ecbnh \u0110\u1ec7 t\u1eed)");
         if (replaced.equals(norm)) {
             replaced = norm + "\n" + UiPalette.TAG_WHITE + "Th\u1eddi gian h\u1ed3i \u0110\u1ec7 t\u1eed: " + UiPalette.TAG_GOLD + "1.0 gi\u00e2y" + UiPalette.TAG_WHITE + " (c\u1ed1 \u0111\u1ecbnh)[reset]";
         }
         return replaced;
+    }
+
+    private static boolean strEquals(String a, String b) {
+        return a == b || (a != null && a.equals(b));
     }
 
     private void a(a slot) {
@@ -137,35 +157,36 @@ public class aoi extends aly {
         this.g = slot;
         if (this.g.f != null) {
             aez.a passive = this.g.f;
-            this.f.setText(UiPalette.TAG_WHITE + passive.b + "[reset]");
-            this.j.setText(PET_SKILL_MILESTONE_HINT);
+            this.lastSelectedSlot = slot;
+            this.lastSelectedSkillId = -2;
+            this.lastSelectedSkillLv = passive.a;
+            setBodyText(UiPalette.TAG_WHITE + passive.b + "[reset]");
+            setHintText(PET_SKILL_MILESTONE_HINT);
             this.j.setVisible(true);
             this.l.setVisible(false);
         } else if (this.g.e != null && this.g.e.at != null) {
             aje sk = this.g.e;
             int sid = sk.at.a;
+            this.lastSelectedSlot = slot;
+            this.lastSelectedSkillId = sid;
+            this.lastSelectedSkillLv = (sk.au != null) ? sk.au.a : 0;
+            String firstDesc = (sk.at.f != null && sk.at.f.size > 0 && sk.at.f.get(0) != null) ? sk.at.f.get(0).n : "";
             String body = (sk.au != null)
                 ? applyFixedPetBeamCooldownText(sid, sk.au.n)
-                : (UiPalette.TAG_RED + "Chưa học:\n[reset]" + applyFixedPetBeamCooldownText(sid, sk.at.f.get(0).n));
+                : (UiPalette.TAG_RED + "Chưa học:\n[reset]" + applyFixedPetBeamCooldownText(sid, firstDesc));
             String lvBadge = (sk.au != null)
                 ? (" " + UiPalette.TAG_WHITE + "(" + UiPalette.TAG_GOLD + "Cấp " + sk.au.a + UiPalette.TAG_WHITE + ")[reset]")
                 : "";
-            this.f.setText(
+            setBodyText(
                 UiPalette.TAG_GOLD + sk.at.b + "[reset]" + lvBadge + "\n"
                     + UiPalette.TAG_WHITE + sk.at.d + "\n" + body + "\n" + PET_SKILL_MILESTONE_HINT
             );
-            ajf.a nextLv = (sk.au == null) ? sk.at.f.first() : sk.au.o;
-            if (nextLv != null) {
-                String countTag = (afz.bf >= nextLv.r) ? UiPalette.TAG_GREEN : UiPalette.TAG_RED;
-                this.j.setText(UiPalette.TAG_WHITE + "Sách kỹ năng: " + countTag + afz.bf + UiPalette.TAG_WHITE + "/" + UiPalette.TAG_GOLD + nextLv.r + "[reset]");
-                this.l.a(sk.au == null ? "Học kỹ năng" : "Nâng cấp");
-                this.j.setVisible(true);
-                this.l.setVisible(true);
-            } else {
-                this.j.setText(PET_SKILL_MILESTONE_HINT);
-                this.j.setVisible(true);
-                this.l.setVisible(false);
-            }
+            ajf.a nextLv = (sk.au == null)
+                ? ((sk.at.f != null && sk.at.f.size > 0) ? sk.at.f.first() : null)
+                : sk.au.o;
+            setHintText((nextLv != null) ? PET_SKILL_UPGRADE_CARD_HINT : PET_SKILL_MILESTONE_HINT);
+            this.j.setVisible(true);
+            this.l.setVisible(false);
         } else {
             this.f();
         }
@@ -173,14 +194,18 @@ public class aoi extends aly {
 
     private void f() {
         this.g = null;
+        this.lastSelectedSlot = null;
+        this.lastSelectedSkillId = -1;
+        this.lastSelectedSkillLv = -1;
+        this.lastGuideRaw = afz.h;
         if (this.f != null) {
             String guide = (afz.h != null && !afz.h.trim().isEmpty())
                 ? UiPalette.normalizeMarkupTags(afz.h.replace("[#ffd166]", UiPalette.TAG_GOLD))
                 : PET_SKILL_MILESTONE_HINT;
-            this.f.setText(guide);
+            setBodyText(guide);
         }
         if (this.j != null) {
-            this.j.setText(PET_SKILL_MILESTONE_HINT);
+            setHintText(PET_SKILL_MILESTONE_HINT);
             this.j.setVisible(true);
         }
         if (this.l != null) {
@@ -196,6 +221,9 @@ public class aoi extends aly {
         int wantChildren = afz.d.bd.length;
         if (wantChildren != this.d.getChildren().size) {
             this.g = null;
+            this.lastSelectedSlot = null;
+            this.lastSelectedSkillId = Integer.MIN_VALUE;
+            this.lastSelectedSkillLv = Integer.MIN_VALUE;
             for (Actor actor : this.d.getChildren()) {
                 if (actor instanceof a) {
                     this.b.free((a) actor);
@@ -220,15 +248,41 @@ public class aoi extends aly {
             int[] pair = afz.d.bd[idx];
             a cell = (a) this.d.getChild(idx);
             cell.a((aez.a) null);
-            try {
-                cell.a((pair != null && pair.length >= 2 && pair[0] > 0) ? new aje(pair[0], (byte) pair[1]) : null);
-            } catch (Throwable ignored) {
+            aje cur = cell.getSkill();
+            if (pair != null && pair.length >= 2 && pair[0] > 0) {
+                int wantId = pair[0];
+                byte wantLv = (byte) pair[1];
+                boolean same = cur != null && cur.at != null && cur.at.a == wantId
+                    && ((cur.au == null && wantLv <= 0) || (cur.au != null && cur.au.a == wantLv));
+                if (!same) {
+                    try {
+                        cell.a(new aje(wantId, wantLv));
+                    } catch (Throwable ignored) {
+                        cell.a((aje) null);
+                    }
+                }
+            } else if (cur != null) {
                 cell.a((aje) null);
             }
         }
         if (this.g != null) {
-            this.a(this.g);
-        } else {
+            int curId = -1;
+            int curLv = -1;
+            if (this.g.f != null) {
+                curId = -2;
+                curLv = this.g.f.a;
+            } else if (this.g.e != null && this.g.e.at != null) {
+                curId = this.g.e.at.a;
+                curLv = (this.g.e.au != null) ? this.g.e.au.a : 0;
+            }
+            if (curId == -1) {
+                if (this.lastSelectedSkillId != -1 || !strEquals(this.lastGuideRaw, afz.h)) {
+                    this.a(this.g);
+                }
+            } else if (this.g != this.lastSelectedSlot || curId != this.lastSelectedSkillId || curLv != this.lastSelectedSkillLv) {
+                this.a(this.g);
+            }
+        } else if (this.lastSelectedSlot != null || this.lastSelectedSkillId != -1 || !strEquals(this.lastGuideRaw, afz.h)) {
             this.f();
         }
     }

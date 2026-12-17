@@ -25,6 +25,7 @@ public final class NpcDialogueManager {
     }
 
     public static void handleNpcTalk(PlayerAccount p, int npcTemplateId) {
+        p.pendingPetChangeConfirm = false;
         p.lastNpcId = npcTemplateId;
         DataMain.NpcTemplateDef npc = DataMain.NPCS.get(npcTemplateId);
         String npcName = npc != null ? npc.name : "NPC";
@@ -162,6 +163,10 @@ public final class NpcDialogueManager {
         String chosen = (prevOpts != null && optionIndex >= 0 && optionIndex < prevOpts.length)
             ? prevOpts[optionIndex].trim() : null;
         if (chosen == null || "Đóng".equalsIgnoreCase(chosen)) {
+            p.pendingPetChangeConfirm = false;
+            return;
+        }
+        if (p.pendingPetChangeConfirm && PetCardService.handleConfirmChangePet(p, chosen)) {
             return;
         }
 
@@ -366,6 +371,7 @@ public final class NpcDialogueManager {
     }
 
     static void openNpcMenu(PlayerAccount p, int npcId, String avatar, String title, String text, String[] options) {
+        p.pendingPetChangeConfirm = false;
         p.lastNpcMenuOpts = options;
         PacketWriter.send(p.conn, 54, out -> {
             out.writeByte(1);

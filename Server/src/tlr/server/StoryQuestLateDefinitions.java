@@ -86,12 +86,12 @@ public final class StoryQuestLateDefinitions {
                     setupKillOrCollect(v, p, "Đại Hội Xên: Siêu Xên và 7 Xên Con",
                         "Bước lên Võ đài Xên Bọ Hung đánh bại Xên Hoàn Thiện rồi về Làng Aru báo Tiến sĩ Brief mở đường tới Hành tinh Cold.",
                         "Hạ Xên Hoàn Thiện tại Võ đài Xên", "Lên Võ đài Xên Bọ Hung hạ gục Xên Hoàn Thiện và 7 Xên Con", 1,
-                        11, earthSpaceport, "Tiến sĩ Brief tại Trạm tàu Trái Đất", 55_000_000, 12_500_000, 207, 2);
+                        11, earthSpaceport, "Tiến sĩ Brief tại Trạm tàu Trái Đất", 55_000_000, 12_500_000, 204, 1);
                 } else {
                     setupKillOrCollect(v, p, "Dọn Sạch Dòng Sông Chết",
                         "Tiêu diệt 750 quái tại Dòng sông chết rồi về Làng Aru báo Tiến sĩ Brief.",
                         "Tiêu diệt 750 quái Dòng sông chết", "Đánh 750 quái tại Dòng sông chết", 750,
-                        11, earthSpaceport, "Tiến sĩ Brief tại Trạm tàu Trái Đất", 55_000_000, 12_500_000, 207, 2);
+                        11, earthSpaceport, "Tiến sĩ Brief tại Trạm tàu Trái Đất", 55_000_000, 12_500_000, 204, 1);
                 }
                 return;
             case 33:
@@ -150,12 +150,12 @@ public final class StoryQuestLateDefinitions {
                     setupKillOrCollect(v, p, "Vua Ma Giới Dabura",
                         "Đánh bại Vua Ma Giới Dabura tại Tầng Hầm Ma Giới rồi báo cáo Thần Vũ Trụ Shin.",
                         "Hạ Boss Vua Ma Giới Dabura", "Tìm và hạ gục Vua Ma Giới Dabura tại Tầng Hầm Ma Giới", 1,
-                        42, magioiHubMap, shin, 165_000_000, 48_000_000, 207, 3);
+                        42, magioiHubMap, shin, 165_000_000, 48_000_000, 204, 1);
                 } else {
                     setupKillOrCollect(v, p, "Quét Sạch Tầng Hầm Ma Giới",
                         "Tiêu diệt 1,000 quái tại Tầng Hầm Ma Giới rồi báo cáo Thần Vũ Trụ Shin.",
                         "Tiêu diệt 1,000 quái Tầng Hầm Ma Giới", "Đánh 1,000 quái tại Tầng Hầm Ma Giới", 1_000,
-                        42, magioiHubMap, shin, 165_000_000, 48_000_000, 207, 3);
+                        42, magioiHubMap, shin, 165_000_000, 48_000_000, 204, 1);
                 }
                 return;
             case 40:

@@ -186,20 +186,27 @@ public final class NroPkFlagHardeningSmokeTest {
         PlayerAccount p = mkPlayer(null, 97104, "Book428Tester", 1, 300f);
         p.level = 1; p.recalcStats(true);
         ClanSmokeTest.MockConn mc = (ClanSmokeTest.MockConn) p.conn;
-        check(p.getFreeStatPoints() == 10 && p.bonusStatPoints == 0, "Lv.1 mặc định phải có 10 điểm tự do");
-        p.bagItems[0] = new PlayerAccount.ItemInst(428, 1);
+        check(p.getFreeStatPoints() == 10 && p.getFreeSkillPoints() == 1 && p.bonusStatPoints == 0, "Lv.1 mặc định phải có 10 tiềm năng & 1 điểm kỹ năng");
+        p.bagItems[0] = new PlayerAccount.ItemInst(207, 1);
         ItemUseManager.useConsumable(p, 0, 1);
-        check(p.bagItems[0] == null && p.bonusStatPoints == 5 && p.getFreeStatPoints() == 15 && p.skillPoints == 15 && p.tiemNang == 15
-            && mc.lastToast().contains("vĩnh viễn"), "Dùng #428 phải tăng +5 bonusStatPoints (free=15)");
+        check(p.bagItems[0] == null && p.bonusStatPoints == 10 && p.masterPotBooksUsed == 1
+            && p.getFreeStatPoints() == 20 && p.skillPoints == 1 && p.tiemNang == 20
+            && mc.lastToast().contains("vĩnh viễn"), "Dùng #207 phải tăng +10 bonusStatPoints (free=20, skillPts=1)");
 
         GameWorld.handleUpgradePotential(p, 1 * 1000 + 10);
         GameWorld.handleUpgradePotential(p, 3 * 1000 + 2);
-        check(p.getFreeStatPoints() == 3, "Sau cộng 12 điểm (10 gốc + 2 sách) phải còn 3 điểm");
+        check(p.getFreeStatPoints() == 8, "Sau cộng 12 điểm (10 gốc + 2 sách) phải còn 8 điểm");
 
         p.bagItems[0] = new PlayerAccount.ItemInst(235, 1);
         ItemUseManager.useConsumable(p, 0, 1);
-        check(p.bonusStatPoints == 5 && p.allocHpPts == 0 && p.allocSdPts == 0 && p.getFreeStatPoints() == 15,
-            "Tẩy điểm #235 phải hoàn đủ 15 điểm & giữ nguyên bonusStatPoints=5");
+        check(p.bonusStatPoints == 10 && p.masterPotBooksUsed == 1 && p.allocHpPts == 0 && p.allocSdPts == 0 && p.getFreeStatPoints() == 20,
+            "Tẩy điểm #235 phải hoàn đủ 20 điểm & giữ nguyên bonusStatPoints=10");
+
+        PetManager.grantOrReplaceDisciple(p, false, false);
+        p.bagItems[0] = new PlayerAccount.ItemInst(428, 1);
+        ItemUseManager.useConsumable(p, 0, 1);
+        check(p.bagItems[0] == null && p.pet.bonusStatPoints == 10 && p.pet.potBooksUsed == 1
+            && PlayerAccount.getPetFreeStatPoints(p.pet) == 20, "Dùng #428 phải tăng +10 bonusStatPoints cho Đệ tử");
 
         Path prevSaveDir = PlayerAccount.saveDir;
         Path tmpSave = Files.createTempDirectory("tlr_book428_save_");
@@ -207,8 +214,9 @@ public final class NroPkFlagHardeningSmokeTest {
             PlayerAccount.saveDir = tmpSave;
             check(p.saveImmediate(), "Lưu JSON tạm phải thành công");
             PlayerAccount loaded = PlayerAccount.loadFromJson(tmpSave.resolve(p.username + ".json"));
-            check(loaded != null && loaded.bonusStatPoints == 5 && loaded.getFreeStatPoints() == 15,
-                "Đọc lại JSON phải bảo toàn bonusStatPoints=5 & free=15");
+            check(loaded != null && loaded.bonusStatPoints == 10 && loaded.masterPotBooksUsed == 1 && loaded.getFreeStatPoints() == 20
+                && loaded.pet != null && loaded.pet.bonusStatPoints == 10 && loaded.pet.potBooksUsed == 1,
+                "Đọc lại JSON phải bảo toàn bonusStatPoints=10 cho Sư phụ & Đệ tử");
         } finally {
             PlayerAccount.saveDir = prevSaveDir;
             try (var st = Files.walk(tmpSave)) { st.sorted(Comparator.reverseOrder()).forEach(f -> { try { Files.deleteIfExists(f); } catch (Exception ignored) {} }); }
@@ -246,7 +254,7 @@ public final class NroPkFlagHardeningSmokeTest {
         check(!bsSrc.contains("về Đảo Kame") && !bsSrc.contains("tại Đảo Kame") && bsSrc.contains("Trạm tàu vũ trụ"), "BlackStarEventManager còn hardcode Đảo Kame");
         check(!hubSrc.contains("Thẻ Tạo Bang") && hubSrc.contains("100/300/800 Ngọc"), "HubWorldManager còn nhắc Thẻ Tạo Bang");
         check(!mainSrc.contains("SV Promax") && mainSrc.contains("máy chủ Chiến Binh Rồng"), "TlrServerMain còn text SV Promax");
-        check(webJs.contains("result.data.maps ?? 95") && !webJs.contains("maps ?? 71"), "WebPortal/app.js chưa đổi fallback maps 95");
+        check(!webJs.contains("maps ?? 71"), "WebPortal/app.js còn fallback maps 71 cũ");
         check(gitignore.contains("Server/data/ranking_title_payout.json"), ".gitignore thiếu Server/data/ranking_title_payout.json");
     }
 

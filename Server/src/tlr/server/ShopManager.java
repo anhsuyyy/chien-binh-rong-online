@@ -40,6 +40,7 @@ public final class ShopManager {
             || templateId == 192
             || templateId == 235
             || templateId == 374
+            || PetCardService.isPetCardItem(templateId)
             || CostumeSoulManager.isCostumeSoulId(templateId);
     }
 
@@ -61,7 +62,6 @@ public final class ShopManager {
         list.add(new PlayerAccount.ItemInst(planetPodId, 5));
         list.add(new PlayerAccount.ItemInst(193, 5));
         list.add(new PlayerAccount.ItemInst(224, 5));
-        list.add(new PlayerAccount.ItemInst(207, 5));
         if (FeatureFlags.ENABLE_PETS) {
             list.add(new PlayerAccount.ItemInst(373, 5));
         }
@@ -147,23 +147,18 @@ public final class ShopManager {
             ? TitleWingEquipManager.buildShopItems()
             : Collections.emptyList();
         List<PlayerAccount.ItemInst> tabPrivilege = buildSatanPrivilegeTab();
-        int tabCount = (tabCostumes.isEmpty() ? 0 : 1) + 2
-            + (tabTitlesWings.isEmpty() ? 0 : 1) + (tabPrivilege.isEmpty() ? 0 : 1);
+        List<PlayerAccount.ItemInst> tabPetCards = FeatureFlags.ENABLE_PETS ? PetCardService.buildSatanPetCardTab() : Collections.emptyList();
+        int tabCount = (tabCostumes.isEmpty() ? 0 : 1) + 2 + (tabTitlesWings.isEmpty() ? 0 : 1) + (tabPrivilege.isEmpty() ? 0 : 1) + (tabPetCards.isEmpty() ? 0 : 1);
         PacketWriter.send(p.conn, 61, out -> {
             out.writeInt(shopSeqId);
             out.writeBoolean(true);
             out.writeByte(tabCount);
-            if (!tabCostumes.isEmpty()) {
-                writeShopTab(out, "Cải trang", tabCostumes, 174);
-            }
+            if (!tabCostumes.isEmpty()) writeShopTab(out, "Cải trang", tabCostumes, 174);
             writeShopTab(out, "Phụ kiện", tabAccessories, 174);
-            if (!tabTitlesWings.isEmpty()) {
-                writeShopTab(out, "Pet & Đeo lưng", tabTitlesWings, 174);
-            }
+            if (!tabTitlesWings.isEmpty()) writeShopTab(out, "Pet & Đeo lưng", tabTitlesWings, 174);
             writeShopTab(out, "Giáp LT", tabTrainingArmor, 170);
-            if (!tabPrivilege.isEmpty()) {
-                writeShopTab(out, "Đặc quyền", tabPrivilege, 174);
-            }
+            if (!tabPrivilege.isEmpty()) writeShopTab(out, "Đặc quyền", tabPrivilege, 174);
+            if (!tabPetCards.isEmpty()) writeShopTab(out, "Đệ Tử", tabPetCards, 174);
         });
     }
 
@@ -196,6 +191,7 @@ public final class ShopManager {
 
     static long getBaseItemShopPrice(int templateId, int currencyTplId) {
         if (currencyTplId == 174) {
+            if (PetCardService.isPetCardItem(templateId)) return PetCardService.getPetCardGemPrice(templateId);
             if (CostumeSoulManager.isCostumeSoulId(templateId)) return CostumeSoulManager.SOUL_SHOP_GEM_PRICE;
             if (TitleWingEquipManager.isShopItemId(templateId)) {
                 return TitleWingEquipManager.getGemPrice(templateId);
@@ -211,7 +207,6 @@ public final class ShopManager {
         if (templateId == 189 || templateId == 190 || templateId == 191 || templateId == 224) return 2_000L;
         if (templateId == 193 || templateId == 373) return 1_000L;
         if (templateId == MysteryCapsuleManager.ITEM_CAPSULE_DETECTOR) return MysteryCapsuleManager.DETECTOR_SHOP_GOLD_PRICE;
-        if (templateId == 207) return 10_000L;
         if (PetGearTierManager.isPetDedicatedEquip(templateId)) return PetGearTierManager.SHOP_PRICE_GOLD;
         DataMain.ItemTemplateDef tpl = DataMain.ITEMS.get(templateId);
         if (tpl == null) return 3_000L;
@@ -270,6 +265,9 @@ public final class ShopManager {
         if (itemTemplateId == 374 && FeatureFlags.ENABLE_PETS) {
             return TitleWingEquipManager.isSatanShopMap(p.mapId) && !FeatureFlags.STRICT_4_EQUIP_SLOTS;
         }
+        if (PetCardService.isPetCardItem(itemTemplateId)) {
+            return FeatureFlags.ENABLE_PETS && !FeatureFlags.STRICT_4_EQUIP_SLOTS && TitleWingEquipManager.isSatanShopMap(p.mapId);
+        }
         if (CostumeSoulManager.isCostumeSoulId(itemTemplateId)) {
             return FeatureFlags.ENABLE_COSTUME_SOUL && !FeatureFlags.STRICT_4_EQUIP_SLOTS
                 && TitleWingEquipManager.isSatanShopMap(p.mapId);
@@ -323,7 +321,7 @@ public final class ShopManager {
             PacketWriter.sendToast(p.conn, "Vật phẩm này không bán trong cửa hàng - hãy săn Quái hoặc Boss để thu thập!");
             return;
         }
-        if ((itemTemplateId == 373 || itemTemplateId == 374) && !FeatureFlags.ENABLE_PETS) {
+        if ((itemTemplateId == 373 || itemTemplateId == 374 || PetCardService.isPetCardItem(itemTemplateId)) && !FeatureFlags.ENABLE_PETS) {
             PacketWriter.sendToast(p.conn, "Tính năng Đệ tử / Bông tai Potara hiện chưa mở!");
             return;
         }

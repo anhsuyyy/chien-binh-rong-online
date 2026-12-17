@@ -176,11 +176,11 @@ public final class ClanV2SmokeTest {
             int p1 = in.readInt(); in.readInt(); in.readBoolean(); int cur = in.readInt();
             check(p1 == expLogoPrices[i] && cur == 174 && readWireItemTplId(in) == expLogoIds[i], "Sai Tab 1 Biểu tượng #" + i);
         }
-        check("Vật phẩm bang".equals(in.readUTF()) && in.readByte() == 7, "Tab 2 phải có 7 vật phẩm");
-        int[] expItIds = {193, 195, 207, 448, 239, 204, 205};
-        int[] expItCosts = {50_000, 200_000, 100_000, 12, 20, 40, 80};
-        int[] expItCur = {170, 170, 170, 174, 174, 174, 174};
-        for (int i = 0; i < 7; i++) {
+        check("Vật phẩm bang".equals(in.readUTF()) && in.readByte() == 6, "Tab 2 phải có 6 vật phẩm");
+        int[] expItIds = {193, 195, 448, 239, 204, 205};
+        int[] expItCosts = {50_000, 200_000, 12, 20, 40, 80};
+        int[] expItCur = {170, 170, 174, 174, 174, 174};
+        for (int i = 0; i < 6; i++) {
             int p1 = in.readInt(); in.readInt(); in.readBoolean(); int cur = in.readInt();
             check(p1 == expItCosts[i] && cur == expItCur[i] && readWireItemTplId(in) == expItIds[i], "Sai Tab 2 Vật phẩm #" + i);
         }
@@ -339,7 +339,7 @@ public final class ClanV2SmokeTest {
         return new DataInputStream(new ByteArrayInputStream(b.toByteArray()));
     }
 
-    private static int readWireItemTplId(DataInputStream in) throws IOException {
+    static int readWireItemTplId(DataInputStream in) throws IOException {
         int tplId = in.readInt();
         if (tplId <= 0) return tplId;
         in.readInt(); in.readLong(); in.readBoolean();
