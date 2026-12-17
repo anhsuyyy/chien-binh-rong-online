@@ -60,12 +60,12 @@ final class PetMovementHelper {
             }
             return c1;
         }
-        float[] offsets = {dir * desiredGap, -dir * desiredGap, dir * desiredGap * 0.65f, dir * desiredGap * 0.35f, -dir * desiredGap * 0.65f, 0f};
+        float[] offsets = {dir * desiredGap, -dir * desiredGap, dir * desiredGap * 0.65f, -dir * desiredGap * 0.65f, dir * desiredGap * 0.35f, -dir * desiredGap * 0.35f, 0f};
         for (float off : offsets) {
             float candX = clampMapX(md, master.x + off);
             if (off != 0f && Math.abs(candX - master.x) < Math.abs(off) * 0.5f) continue;
-            float candSurfY = findFootSurfaceY(md, candX, master.y);
-            if (Math.abs(candSurfY - masterSurfY) <= 65f
+            float candSurfY = PetNroParityHelper.findStrictFootSurfaceY(md, candX, master.y);
+            if (candSurfY > 0f && Math.abs(candSurfY - masterSurfY) <= 38f
                     && !md.hasSolidObstacleBetween(master.x, masterSurfY - 6f, candX, candSurfY - 6f)) {
                 return candX;
             }
@@ -370,5 +370,26 @@ final class PetMovementHelper {
             out.writeBoolean(outFlying);
             out.writeBoolean(false);
         });
+    }
+
+    static void moveOrTeleportToMaster(GameWorld.ZoneInstance z, PlayerAccount master, PlayerAccount.PetData pet,
+                                       DataMain.MapDef md, double masterDist, boolean masterHigh, boolean masterLanded, long now) {
+        float followX = resolveSafeFollowX(md, master, pet.x <= master.x ? -1 : 1, PetAiLoopService.FOLLOW_STAND_GAP_X);
+        float strictY = PetNroParityHelper.findStrictFootSurfaceY(md, followX, master.y);
+        float followSurfY = (strictY > 0f) ? strictY : findFootSurfaceY(md, followX, master.y);
+        float petSurfY = findFootSurfaceY(md, pet.x, pet.y);
+        boolean wallBetween = md != null && !masterHigh && md.hasSolidObstacleBetween(pet.x, pet.y - 6f, followX, followSurfY - 6f);
+        boolean diffTier = !masterHigh && (Math.abs(followSurfY - petSurfY) > 65f || wallBetween);
+        if (masterDist > 700.0 && (masterHigh || masterLanded) && now - pet.lastTeleportMs >= 1200L) {
+            teleportPetToExactPos(z, master, md, followX, masterHigh ? master.y : followSurfY, masterHigh, 0, now);
+        } else if (diffTier) {
+            if (masterLanded && now - pet.lastTeleportMs >= 1200L) {
+                teleportPetToExactPos(z, master, md, followX, followSurfY, false, 0, now);
+            } else if (pet.isFlying) {
+                movePetSmoothly(z, master, md, pet.x, petSurfY, false, now);
+            }
+        } else {
+            movePetSmoothly(z, master, md, followX, masterHigh ? master.y : followSurfY, masterHigh, now);
+        }
     }
 }

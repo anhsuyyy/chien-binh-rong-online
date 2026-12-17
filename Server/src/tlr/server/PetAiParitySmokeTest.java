@@ -128,29 +128,26 @@ public final class PetAiParitySmokeTest {
         DataMain.MapDef m4 = new DataMain.MapDef(); m4.pixelW = 2400; m4.pixelH = 1200;
         m4.bounds.add(mkRect(500f, 120f, 1000f, 240f, false)); m4.bounds.add(mkRect(1700f, 60f, 1400f, 120f, false));
         p.x = 1250f; p.y = 188f; p.pet.x = 980f; p.pet.y = 308f; p.pet.isFlying = false; p.pet.lastMoveMs = 0L;
-        for (int i = 0; i < 8; i++) {
-            PetMovementHelper.movePetSmoothly(z, p, m4, 1120f, 188f, false, t + 5200L + i * 100L);
-            check(p.pet.y <= 310f, "Bước xuống dốc 120px không được nhảy ngược lên trời (y=" + p.pet.y + ")");
-        }
+        for (int i = 0; i < 8; i++) { PetMovementHelper.movePetSmoothly(z, p, m4, 1120f, 188f, false, t + 5200L + i * 100L); check(p.pet.y <= 310f, "Xuống dốc không nảy ngược"); }
         check(!p.pet.isFlying && Math.abs(p.pet.y - 188f) <= 6f, "Bước xuống dốc 120px phải lướt đáp đất mượt");
-        p.x = 1200f; p.y = 318f; p.isFlying = false; p.pet.x = 1140f; p.pet.y = 188f; p.pet.isFlying = false; p.pet.lastTeleportMs = 0L;
-        p.pet.followingMaster = false; p.pet.lastIdleMoveMs = t + 60_000L; DataMain.MapDef oldMd11 = DataMain.MAPS.put(11, m1);
+        p.x = 1950f; p.y = 363f; p.isFlying = false; p.pet.x = 1990f; p.pet.y = 188f; p.pet.isFlying = false; p.pet.lastTeleportMs = 0L;
+        p.pet.followingMaster = false; p.pet.masterLandedSinceMs = 0L; p.pet.lastMasterStableY = Float.NaN; p.pet.lastIdleMoveMs = t + 60_000L;
+        DataMain.MapDef oldMd11 = DataMain.MAPS.put(11, m1);
         try {
             z.players.add(p); PetAiLoopService.tickPlayerPet(z, p, t + 5900L, 1L);
-            check(!p.pet.isFlying && Math.abs(p.pet.y - 318f) <= 6f && p.pet.lastTeleportMs == t + 5900L, "Sư phụ lên bậc trên >65px Đệ phải dịch chuyển thẳng lên bậc không kẹt");
+            check(!p.pet.isFlying && p.pet.lastTeleportMs == 0L, "Sư phụ chưa chạm đất không được tốc biến sớm hay bay đâm vách");
+            p.y = 318f; PetAiLoopService.tickPlayerPet(z, p, t + 6000L, 2L); PetAiLoopService.tickPlayerPet(z, p, t + 6200L, 3L);
+            check(!p.pet.isFlying && p.pet.lastTeleportMs == 0L, "Sư phụ vừa chạm đất <450ms chưa được tốc biến ngay");
+            PetAiLoopService.tickPlayerPet(z, p, t + 6700L, 4L);
+            check(!p.pet.isFlying && Math.abs(p.pet.y - 318f) <= 6f && p.pet.x <= 1982f && p.pet.lastTeleportMs == t + 6700L, "Chạm đất >=450ms tốc biến gọn trong lòng bục");
         } finally { DataMain.MAPS.put(11, oldMd11); z.players.remove(p); }
-        DataMain.MapDef md11 = DataMain.MAPS.get(11);
-        float g11 = md11 != null ? (md11.findGroundY(900f) + 68f) : 188f;
+        DataMain.MapDef md11 = DataMain.MAPS.get(11); float g11 = md11 != null ? (md11.findGroundY(900f) + 68f) : 188f;
         try {
-            z.players.add(p); p.x = 900f; p.y = g11; p.isFlying = false;
+            z.players.add(p); p.x = 900f; p.y = g11; p.isFlying = false; p.pet.masterLandedSinceMs = 0L; p.pet.lastMasterStableY = Float.NaN;
             p.pet.x = 800f; p.pet.y = g11 + 120f; p.pet.isFlying = true; p.pet.followingMaster = false; p.pet.lastIdleMoveMs = t + 60_000L;
             for (int i = 0; i < 6; i++) PetAiLoopService.tickPlayerPet(z, p, t + 6000L + i * 100L, i + 1L);
             check(!p.pet.isFlying && Math.abs(p.pet.y - g11) <= 6f, "Đệ bay gần Sư phụ <=175px phải đáp đất mượt");
-            for (int i = 0; i < 5; i++) {
-                p.pet.lastIdleMoveMs = 0L;
-                PetAiLoopService.tickPlayerPet(z, p, t + 10_000L + i * 9000L, 10L + i);
-                check(!p.pet.isFlying && p.pet.x <= p.x && Math.abs(p.pet.y - g11) <= 6f, "Idle wander đất không được bay & giữ phía");
-            }
+            for (int i = 0; i < 5; i++) { p.pet.lastIdleMoveMs = 0L; PetAiLoopService.tickPlayerPet(z, p, t + 10_000L + i * 9000L, 10L + i); check(!p.pet.isFlying && p.pet.x <= p.x && Math.abs(p.pet.y - g11) <= 6f, "Idle wander đất không bay & giữ phía"); }
         } finally { z.players.remove(p); }
     }
 

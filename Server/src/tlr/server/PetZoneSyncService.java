@@ -175,6 +175,8 @@ final class PetZoneSyncService {
         pet.y = safeXY[1];
         pet.isFlying = false;
         pet.followingMaster = false;
+        pet.masterLandedSinceMs = 0L;
+        pet.lastMasterStableY = Float.NaN;
         PetCombatDamageHandler.clearAllPetCc(z, master, false);
         pet.meleeContactTargetKey = 0;
         pet.lastTargetMobId = 0;

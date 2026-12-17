@@ -245,4 +245,52 @@ final class PetNroParityHelper {
             PetZoneSyncService.sendPetStatsOnly(master.conn, master);
         }
     }
+
+    /** Tìm mặt bục thực sự bên dưới chân với mép an toàn thụt vào trong (>=18px) để Đệ không bao giờ treo lơ lửng ngoài mép bục. */
+    static float findStrictFootSurfaceY(DataMain.MapDef md, float x, float actorCenterY) {
+        if (md == null) return actorCenterY;
+        float footY = Math.max(0f, actorCenterY - 68f);
+        float ceil = footY + 32f;
+        float best = -1f;
+        for (int i = 0, n = md.bounds.size(); i < n; i++) {
+            DataMain.BoundRect b = md.bounds.get(i);
+            if (b.type == 0 || b.type == 1) {
+                if (b.w < 40f) continue;
+                float inset = Math.min(18f, b.w * 0.22f);
+                if (x >= b.cx - b.w * 0.5f + inset && x <= b.cx + b.w * 0.5f - inset) {
+                    float top = b.cy + b.h * 0.5f;
+                    if (top <= ceil && top > best && top < md.pixelH - 80f) best = top;
+                }
+            } else if (b.type == 2 && b.poly != null && b.poly.length >= 4) {
+                float minPx = Float.MAX_VALUE, maxPx = -Float.MAX_VALUE, maxPy = -Float.MAX_VALUE;
+                for (int k = 0; k + 1 < b.poly.length; k += 2) {
+                    float vx = b.cx + b.poly[k], vy = b.cy + b.poly[k + 1];
+                    if (vx < minPx) minPx = vx;
+                    if (vx > maxPx) maxPx = vx;
+                    if (vy > maxPy) maxPy = vy;
+                }
+                float inset = Math.min(18f, Math.max(0f, (maxPx - minPx) * 0.22f));
+                if (x >= minPx + inset && x <= maxPx - inset && maxPy <= ceil && maxPy > best && maxPy < md.pixelH - 80f) {
+                    best = maxPy;
+                }
+            }
+        }
+        return best > 0f ? (best + 68f) : -1f;
+    }
+
+    /** Chỉ xác nhận Sư phụ đã chạm đất ổn định khi không bay, chân sát mặt sàn <=20px và đứng/chạy êm >=450ms (tránh tốc biến sớm giữa không trung). */
+    static boolean updateMasterLandedStable(PlayerAccount master, PlayerAccount.PetData pet, float masterSurfY, long now) {
+        boolean onGround = !master.isFlying && Math.abs(master.y - masterSurfY) <= 20f;
+        boolean steadyY = !Float.isNaN(pet.lastMasterStableY) && Math.abs(master.y - pet.lastMasterStableY) <= 4.0f;
+        pet.lastMasterStableY = master.y;
+        if (!onGround || !steadyY) {
+            pet.masterLandedSinceMs = 0L;
+            return false;
+        }
+        if (pet.masterLandedSinceMs <= 0L) {
+            pet.masterLandedSinceMs = now;
+            return false;
+        }
+        return (now - pet.masterLandedSinceMs) >= 450L;
+    }
 }
