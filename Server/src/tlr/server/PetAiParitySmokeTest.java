@@ -133,6 +133,12 @@ public final class PetAiParitySmokeTest {
             check(p.pet.y <= 310f, "Bước xuống dốc 120px không được nhảy ngược lên trời (y=" + p.pet.y + ")");
         }
         check(!p.pet.isFlying && Math.abs(p.pet.y - 188f) <= 6f, "Bước xuống dốc 120px phải lướt đáp đất mượt");
+        p.x = 1200f; p.y = 318f; p.isFlying = false; p.pet.x = 1140f; p.pet.y = 188f; p.pet.isFlying = false; p.pet.lastTeleportMs = 0L;
+        p.pet.followingMaster = false; p.pet.lastIdleMoveMs = t + 60_000L; DataMain.MapDef oldMd11 = DataMain.MAPS.put(11, m1);
+        try {
+            z.players.add(p); PetAiLoopService.tickPlayerPet(z, p, t + 5900L, 1L);
+            check(!p.pet.isFlying && Math.abs(p.pet.y - 318f) <= 6f && p.pet.lastTeleportMs == t + 5900L, "Sư phụ lên bậc trên >65px Đệ phải dịch chuyển thẳng lên bậc không kẹt");
+        } finally { DataMain.MAPS.put(11, oldMd11); z.players.remove(p); }
         DataMain.MapDef md11 = DataMain.MAPS.get(11);
         float g11 = md11 != null ? (md11.findGroundY(900f) + 68f) : 188f;
         try {
